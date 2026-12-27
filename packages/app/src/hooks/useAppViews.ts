@@ -88,6 +88,11 @@ export interface SystemViewBundle {
   /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
   settledEntryPath: string | null;
   svg: string;
+  /**
+   * The level `svg` draws. Behind the view path while the next one compiles, and
+   * `null` while `svg` is still another file's (#3083).
+   */
+  svgViewPath: readonly string[] | null;
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodeMetadata: Map<string, NodeMetadata>;
@@ -245,6 +250,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     settledEntryPath: systemSettledEntryPath,
     settledOpening,
     svg: systemSvg,
+    svgViewPath,
     warnings: systemWarnings,
     diagnostics: systemDiagnostics,
     nodeMetadata: systemNodeMetadata,
@@ -434,6 +440,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     system: {
       settledEntryPath: openEntryOf(systemSettledEntryPath),
       svg: systemSvg,
+      svgViewPath: systemCompiledEntryPath === effEntryPath ? svgViewPath : null,
       warnings: systemWarnings,
       diagnostics: systemDiagnostics,
       nodeMetadata: systemNodeMetadata,

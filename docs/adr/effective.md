@@ -242,6 +242,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
 - [ADR-4257](4257-core-stays-typescript-after-rust-spike.md) — core は TypeScript のままにし、Rust / wasm への移植は spike の記録として残す
 - [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
+- [ADR-4384](4384-dependabot-triage-2026-12-25.md) — Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -333,6 +334,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3702](3702-edge-style-kind-key-disjoint.md) — 解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする
 - [ADR-4050](4050-block-draws-edges-between-its-children.md) — ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま写せる形で示す
 - [ADR-4102](4102-compare-edges-one-by-one.md) — 比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消えた辺と足された辺として描く
+- [ADR-4385](4385-cyclic-edges-routed-like-others.md) — 循環に入る edge も、ほかの edge と同じ配線に載せる
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 
 ## navigation
@@ -352,6 +354,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2249](2249-permalink-generation-seam.md) — permalink 面と karasu-nest の境界 — 解決は本体、生成は nest、合流点は repo
 - [ADR-2259](2259-permalink-payload-cap.md) — repo-backed permalink の payload 上限 — degrade せず診断を返す
 - [ADR-2818](2818-cross-navigation-highlight-id-space.md) — クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる
+- [ADR-2935](2935-node-path-handovers.md) — 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か所で行う
 - [ADR-3113](3113-top-level-same-id-drill.md) — system の段のない path は、トップレベルのノードとして先に解決する
 - [ADR-4138](4138-non-ascii-anchors.md) — ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレベルだけが持つ
 - [ADR-4241](4241-org-anchor-with-organization.md) — team のアンカーは organization と team の id で書き、team の id だけの形は読むために残す
@@ -488,6 +491,9 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4098](4098-self-loop-around-a-corner.md) — 自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く
 - [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
 - [ADR-4237](4237-same-id-team-keys.md) — team は organization から始まるパスで引き、チーム間の依存の表示名だけは重なるときにパスを足す
+- [ADR-4286](4286-svg-survives-svgo-defaults.md) — 書き出した SVG は、svgo の既定の設定を通してもリンクと表示が壊れない形にする
+- [ADR-4347](4347-service-on-both-sides.md) — 表示中のサービスを呼び、そこから呼ばれてもいる別システムのサービスは、左右に 1 枚ずつ描く
+- [ADR-4376](4376-infra-medallion-cards.md) — database・queue・storage は、キーワードを変えずに、user と同じメダリオン付きのカードで描く
 - [ADR-9005](9005-svg-icon-file-import.md) — SVGアイコンファイルの外部インポート方式
 - [ADR-9007](9007-interactive-svg-rendering.md) — インタラクティブ SVG レンダリングと NodeDetailPanel
 - [ADR-9015](9015-all-diagrams-bundled-svg.md) — 全ビュー統合バンドル SVG（buildAllViewsSvg）

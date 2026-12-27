@@ -1,8 +1,8 @@
 import { Lexer } from "../lexer/lexer.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
-import { TokenType, type Token } from "../types/tokens.js";
-import { declarationEnd } from "./declaration-end.js";
+import { TokenType } from "../types/tokens.js";
+import { declarationEnd, replaceDeclaration, unpairedBracket } from "./declaration-end.js";
 
 /**
  * Puts each part (one or more top-level `domain` blocks) in the place of the
@@ -51,40 +51,16 @@ export function assembleKrs(krs: string, parts: readonly string[] = []): string 
       }
       const { loc } = places[0];
       const block = part.slice(domain.loc.start.offset, declarationEnd(part, domain.loc));
-      const after = model.slice(declarationEnd(model, loc));
-      // A block ends in `}`; a domain without one would run into the next word.
-      const gap = /[}\s]$/.test(block) || /^(\s|$)/.test(after) ? "" : " ";
-      model = model.slice(0, loc.start.offset) + block + gap + after;
+      model = replaceDeclaration(model, loc, block);
     }
   });
   return model;
 }
 
-/**
- * Throws where the brackets of `source` do not pair up. Not left to the
- * parser's diagnostics: it says nothing of a `(` still open at the end.
- */
+/** Throws where the brackets of `source` do not pair up. */
 function refuseUnclosed(name: string, source: string): void {
-  // In here, not at the top of the module, where a bundle that never assembles
-  // (the Pages Functions, through core's barrel) would keep them.
-  const closes: Partial<Record<TokenType, TokenType>> = {
-    [TokenType.LeftBrace]: TokenType.RightBrace,
-    [TokenType.LeftBracket]: TokenType.RightBracket,
-    [TokenType.LeftParen]: TokenType.RightParen,
-  };
-  const closing = new Set(Object.values(closes));
-  const open: Token[] = [];
-  const refuse = (token: Token) => {
-    throw new Error(`${name}: "${token.value}" at line ${token.loc.line} has no partner.`);
-  };
-  for (const token of new Lexer(source).tokenize()) {
-    if (closes[token.type]) open.push(token);
-    else if (closing.has(token.type)) {
-      const last = open.pop();
-      if (!last || closes[last.type] !== token.type) refuse(last ?? token);
-    }
-  }
-  if (open.length > 0) refuse(open[open.length - 1]);
+  const open = unpairedBracket(source);
+  if (open) throw new Error(`${name}: "${open.value}" at line ${open.loc.line} has no partner.`);
 }
 
 /** The start of what `part` holds outside `domains`, comments aside, or null. */

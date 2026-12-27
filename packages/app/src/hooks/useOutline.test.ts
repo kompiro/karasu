@@ -5,7 +5,6 @@ import {
   Parser,
   compile,
   nodePathRefId,
-  type NodeMetadata,
   type OrganizationBlock,
   type SystemNode,
 } from "@karasu-tools/core";
@@ -16,28 +15,23 @@ afterEach(cleanup);
 
 function setup(
   activeView: ActiveView,
-  {
-    systemNodeMetadata = new Map<string, NodeMetadata>(),
-    systemNodeMetadataByPath = new Map<string, NodeMetadata>(),
-    organizations = [] as OrganizationBlock[],
-    systems = [] as SystemNode[],
-  } = {},
+  { organizations = [] as OrganizationBlock[], systems = [] as SystemNode[] } = {},
 ) {
   const dispatch = vi.fn<() => void>();
   const navigateViewPath = vi.fn<(path: string[]) => void>();
+  const askForDetails = vi.fn<(asked: object) => void>();
   const { result } = renderHook(() =>
     useOutline({
       activeView,
       deployTree: [],
       organizations,
       resolvedSystems: systems,
-      systemNodeMetadata,
-      systemNodeMetadataByPath,
       dispatch,
       navigateViewPath,
+      askForDetails,
     }),
   );
-  return { result, dispatch, navigateViewPath };
+  return { result, dispatch, navigateViewPath, askForDetails };
 }
 
 describe("useOutline — onSelectNode (single click)", () => {
@@ -119,10 +113,8 @@ describe("useOutline — onActivateNode (double click drill)", () => {
   });
 
   it("system: drills to the row's own level", () => {
-    const systemNodeMetadataByPath = new Map<string, NodeMetadata>([
-      ["Sys.App", { kind: "service", viewPath: ["Sys", "App"] } as unknown as NodeMetadata],
-    ]);
-    const { result, dispatch, navigateViewPath } = setup("system", { systemNodeMetadataByPath });
+    const { systems } = Parser.parse("system Sys { service App {} }").value;
+    const { result, dispatch, navigateViewPath } = setup("system", { systems });
     act(() => result.current.onActivateNode("App", ["Sys"]));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_HIGHLIGHTED_NODE",
@@ -132,17 +124,24 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
-  it("system: navigates to an empty path when no candidate carries a viewPath", () => {
+  it("system: finds the row in the second of two blocks of one system (#3082)", () => {
+    const { systems } = Parser.parse(
+      "system S { service A {} } system S { service B { domain D {} } }",
+    ).value;
+    const { result, navigateViewPath } = setup("system", { systems });
+    act(() => result.current.onActivateNode("D", ["S", "B"]));
+    expect(navigateViewPath).toHaveBeenCalledWith(["S", "B", "D"]);
+  });
+
+  it("system: navigates to an empty path when the row is not in the tree", () => {
     const { result, navigateViewPath } = setup("system");
     act(() => result.current.onActivateNode("Unknown", []));
     expect(navigateViewPath).toHaveBeenCalledWith([]);
   });
 
   it("matrix: switches to the system view before drilling", () => {
-    const systemNodeMetadataByPath = new Map<string, NodeMetadata>([
-      ["Sys.App", { kind: "service", viewPath: ["Sys", "App"] } as unknown as NodeMetadata],
-    ]);
-    const { result, dispatch, navigateViewPath } = setup("matrix", { systemNodeMetadataByPath });
+    const { systems } = Parser.parse("system Sys { service App {} }").value;
+    const { result, dispatch, navigateViewPath } = setup("matrix", { systems });
     act(() => result.current.onActivateNode("App", ["Sys"]));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SET_ACTIVE_VIEW",
@@ -153,34 +152,75 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     expect(navigateViewPath).toHaveBeenCalledWith(["Sys", "App"]);
   });
 
-  // Every row against the metadata the root view compiles to, where the entry of
-  // the bare id is the client's.
+  // Every row against the tree the root view compiles to.
   it.each([
     ["Api", ["Shop"], ["Shop", "Api"]],
     ["Api", ["Admin"], ["Admin", "Api"]],
     ["Api", ["__unassigned__"], ["Api"]],
-    // A usecase has no level of its own, and shares its id with one that does.
-    ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api"]],
+    // Below the level on screen too (#3082).
+    ["Ord", ["Admin", "Api"], ["Admin", "Api", "Ord"]],
+    // A usecase with no resource has no level, and shares its id with one that does.
+    ["Api", ["Admin", "Api", "Ord"], ["Admin", "Api", "Ord"]],
     ["Buyer", ["Admin"], []],
-    // Of infra, a top-level one has a level.
-    ["DB", ["Admin"], []],
+    // The cards that a click opens: with something in them. Without, their parent's level.
+    ["Pay", ["Admin", "Api", "Ord"], ["Admin", "Api", "Ord", "Pay"]],
+    ["Card", ["Admin", "Api", "Ord", "Pay"], ["Admin", "Api", "Ord", "Pay"]],
+    ["DB", ["Admin"], ["Admin", "DB"]],
+    ["T", ["Admin", "DB"], ["Admin", "DB"]],
     ["Q", ["__unassigned__"], ["Q"]],
     ["Q", ["Admin"], []],
   ])("system: drills %s under %j to %j (#2935)", (nodeId, ancestors, path) => {
     const compiled = compile(
       `system Shop { client Api {} }
-       system Admin { user Buyer {} database DB { table T } queue Q {} service Api { domain Ord { usecase Api {} } } }
-       service Api {} queue Q {}`,
+       system Admin { user Buyer {} database DB { table T } queue Q {} service Api { domain Ord { usecase Api {} usecase Pay { resource Card {} } } } }
+       service Api {} queue Q { queue-item Job }`,
       { diagramType: "system" },
     );
     if (compiled.diagramType !== "system") throw new Error("not a system diagram");
-    expect(compiled.nodeMetadata.get("Api")?.kind).toBe("client");
     const { result, navigateViewPath } = setup("system", {
       systems: compiled.systems,
-      systemNodeMetadata: compiled.nodeMetadata,
-      systemNodeMetadataByPath: compiled.nodeMetadataByPath,
     });
     act(() => result.current.onActivateNode(nodeId, ancestors));
     expect(navigateViewPath).toHaveBeenCalledWith(path);
+  });
+});
+
+describe("useOutline — onShowDetails (#3083)", () => {
+  const SYSTEMS = Parser.parse(
+    "system Sys { service App { domain Ord { usecase Place {} entity Order {} } } } system Two { service App {} }",
+  ).value.systems;
+
+  // The level is the one that draws the node's card, not the node's own.
+  it.each([
+    ["App", ["Two"], "Two.App", []],
+    ["Ord", ["Sys", "App"], "Sys.App.Ord", ["Sys", "App"]],
+    ["Place", ["Sys", "App", "Ord"], "Sys.App.Ord.Place", ["Sys", "App", "Ord"]],
+  ])("highlights %s under %j and asks for its details", (nodeId, ancestors, nodePath, level) => {
+    const { result, dispatch, askForDetails } = setup("system", { systems: SYSTEMS });
+    act(() => result.current.onShowDetails(nodeId, ancestors));
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
+    expect(askForDetails).toHaveBeenCalledWith({ nodeId, nodePath, level });
+  });
+
+  it("matrix: goes to the system view, which has the panel", () => {
+    const { result, dispatch, askForDetails } = setup("matrix", { systems: SYSTEMS });
+    act(() => result.current.onShowDetails("App", ["Two"]));
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+    );
+    expect(askForDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["system", "Sys", []],
+    // The card of its path on the domain's level is a resource named after it.
+    ["system", "Order", ["Sys", "App", "Ord"]],
+    ["deploy", "unit", ["Prod"]],
+    ["org", "T", ["A"]],
+  ] as const)("%s: only highlights %s, which has no panel", (view, nodeId, ancestors) => {
+    const { result, dispatch, askForDetails } = setup(view, { systems: SYSTEMS });
+    act(() => result.current.onShowDetails(nodeId, [...ancestors]));
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(askForDetails).not.toHaveBeenCalled();
   });
 });

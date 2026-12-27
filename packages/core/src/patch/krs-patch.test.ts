@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { Parser } from "../parser/parser.js";
+import type { LogicalNodeKind } from "../types/ast.js";
 import { applyKrsPatch } from "./krs-patch.js";
 
 describe("applyKrsPatch", () => {
@@ -322,3 +324,125 @@ describe("applyKrsPatch", () => {
     });
   });
 });
+
+describe("a node without a block (#4371)", () => {
+  const kinds: Record<LogicalNodeKind, { id: string; decl: string; frame: [string, string] }> = {
+    system: { id: "X", decl: "system X", frame: ["", ""] },
+    service: { id: "X", decl: "service X", frame: ["system S {", "}"] },
+    domain: { id: "X", decl: "domain X", frame: ["service S {", "}"] },
+    usecase: { id: "X", decl: "usecase X", frame: ["domain S {", "}"] },
+    entity: { id: "X", decl: "entity X", frame: ["domain S {", "}"] },
+    resource: { id: "DB.X", decl: "resource DB.X", frame: ["domain D {\n  usecase S {", "  }\n}"] },
+    user: { id: "X", decl: "user X", frame: ["system S {", "}"] },
+    client: { id: "X", decl: "client X", frame: ["system S {", "}"] },
+    database: { id: "X", decl: "database X", frame: ["system S {", "}"] },
+    queue: { id: "X", decl: "queue X", frame: ["system S {", "}"] },
+    storage: { id: "X", decl: "storage X", frame: ["system S {", "}"] },
+    table: { id: "X", decl: "table X", frame: ["system S {\n  database S2 {", "  }\n}"] },
+    "queue-item": { id: "X", decl: "queue X", frame: ["system S {\n  queue S2 {", "  }\n}"] },
+    bucket: { id: "X", decl: "bucket X", frame: ["system S {\n  storage S2 {", "  }\n}"] },
+  };
+  const headers = [
+    "",
+    " [external]",
+    " @draft",
+    ' [external, my-tag] @my-mark @deprecated(until: "a)b")',
+  ];
+  const cases = Object.entries(kinds).flatMap(([kind, k]) =>
+    [...headers, ...(kind === "resource" ? [" #w", " [external] @draft #w"] : [])].map((h) => ({
+      ...k,
+      decl: k.decl + h,
+    })),
+  );
+
+  /** The file with `middle` where the node stands, between two lines that must not change. */
+  const file = ([open, close]: [string, string], middle: string) =>
+    [open, "    // above", ...(middle ? [middle] : []), "    // below", close, "// end", ""].join(
+      "\n",
+    );
+  const patched = (...args: Parameters<typeof applyKrsPatch>) => {
+    const result = applyKrsPatch(...args);
+    if (!result.ok) throw new Error(result.error);
+    expect(syntaxErrors(result.source)).toEqual([]);
+    return result.source;
+  };
+
+  it.each(cases)("remove, replace and insert-child keep every other line: $decl", (c) => {
+    const source = file(c.frame, `    ${c.decl} // note`);
+    expect(syntaxErrors(source)).toEqual([]);
+
+    expect(patched(source, "remove", c.id)).toBe(file(c.frame, "    // note"));
+    expect(patched(file(c.frame, `    ${c.decl}`), "remove", c.id)).toBe(file(c.frame, ""));
+    const block = `${c.decl} { label "New" }`;
+    expect(patched(source, "replace", c.id, block)).toBe(file(c.frame, `    ${block} // note`));
+    expect(patched(source, "insert-child", c.id, 'label "New"')).toBe(
+      file(c.frame, `    ${c.decl} {\n      label "New"\n    } // note`),
+    );
+  });
+
+  it("opens the block after a header that runs over several lines", () => {
+    const source = "system S {\n  service A\n    [external]\n    @draft\n  service B\n}";
+    expect(patched(source, "insert-child", "A", "domain D {}")).toBe(
+      "system S {\n  service A\n    [external]\n    @draft {\n    domain D {}\n  }\n  service B\n}",
+    );
+  });
+
+  it("keeps words on one line apart", () => {
+    const source = 'system S { service "A"service B }';
+    expect(patched(source, "replace", "A", "service A")).toBe("system S { service A service B }");
+    expect(patched(source, "remove", "A")).toBe("system S { service B }");
+    expect(patched("system S { service A }", "remove", "A")).toBe("system S { }");
+  });
+});
+
+describe("remove leaves the lines around the node as they are (#4371)", () => {
+  it.each([
+    [
+      "a line without indentation",
+      "service A // one\nservice B {}\nservice C\n",
+      "service A // one\nservice C\n",
+    ],
+    ["the last line", "service A // one\nservice B", "service A // one\n"],
+    [
+      "CRLF line ends",
+      "service A\r\n\r\nservice B\r\n\r\nservice C\r\n",
+      "service A\r\n\r\nservice C\r\n",
+    ],
+    ["a file that opens with blank lines", "\nservice B\n\n  service C\n", "\n  service C\n"],
+    ["a node after another on its line", "service A service B // two\n", "service A // two\n"],
+  ])("%s", (_, source, expected) => {
+    expect(applyKrsPatch(source, "remove", "B")).toEqual({ ok: true, source: expected });
+  });
+});
+
+describe("a file where the end of a node is a guess (#4371)", () => {
+  const refused = (source: string, id: string) =>
+    (["remove", "replace", "insert-child"] as const).map((operation) => {
+      const result = applyKrsPatch(source, operation, id, "service N {}");
+      return result.ok ? result.source : result.error;
+    });
+
+  it.each([
+    ["its own } is missing", "system S {\n  service A {\n  service B {}\n}\n", "{", 1],
+    ["a tag list is open", "system S {\n  service A [x\n  service B [y]\n}\n", "[", 2],
+    ["a tag list is open before {", "service A [x {\n}\nservice B {}\n", "[", 1],
+    ["a parameter list is open", "service A @draft(\nservice B\n", "(", 1],
+  ])("is refused when %s", (_, source, bracket, line) => {
+    const error = `"${bracket}" at line ${line} has no partner. Fix that before changing a node`;
+    expect(refused(source, "A")).toEqual([error, error, error]);
+  });
+
+  it.each([
+    ["deploy P {\n  oci A\n  oci B {}\n}\n"],
+    ["organization P {\n  team A\n  team B {}\n}\n"],
+  ])("is refused when A without its { took the block of the next: %j", (source) => {
+    const error = 'Node "A" is missing a "{". Fix that before changing it';
+    expect(refused(source, "A")).toEqual([error, error, error]);
+  });
+});
+
+function syntaxErrors(source: string): string[] {
+  return Parser.parse(source)
+    .diagnostics.filter((d) => d.severity === "error")
+    .map((d) => d.code);
+}

@@ -1,4 +1,5 @@
 import { parse as parseYaml } from "yaml";
+import { YAML_OPTIONS } from "./yaml-options.js";
 import { canonicalReference } from "./identifier.js";
 import type { OnTranslateWarning } from "./warnings.js";
 
@@ -11,7 +12,7 @@ import type { OnTranslateWarning } from "./warnings.js";
 export function parseMapFile(content: string | undefined): Map<string, string[]> {
   const result = new Map<string, string[]>();
   if (!content) return result;
-  const doc = parseYaml(content) as Record<string, unknown>;
+  const doc = parseYaml(content, YAML_OPTIONS) as Record<string, unknown>;
   if (!doc || typeof doc !== "object") return result;
   for (const [key, value] of Object.entries(doc)) {
     if (typeof value === "string") {

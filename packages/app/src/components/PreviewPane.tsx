@@ -8,12 +8,14 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { detailsPathOf, jumpTargetOf, ownIdOf } from "../utils/node-card.js";
+import { jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
+import { readerFocus } from "../keyboard/palette-origin.js";
+import { useDetailPanel } from "../hooks/useDetailPanel.js";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
-import { useDetailPanel } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
@@ -34,6 +36,13 @@ interface PreviewPaneProps {
   svg: string;
   diagnostics: Diagnostic[];
   viewPath?: string[];
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
+  /**
+   * The level `svg` draws. Behind `viewPath` while the next one compiles, `null`
+   * while `svg` is still another file's.
+   */
+  svgViewPath?: readonly string[] | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /**
    * Metadata keyed by a card's `data-node-path` (#2917). A click reads the
@@ -170,6 +179,8 @@ export function PreviewPane({
   nodeMetadata,
   nodeMetadataByPath = EMPTY_METADATA_BY_PATH,
   systemIds = NO_SYSTEMS,
+  detailsRequest,
+  svgViewPath,
   onDrillDown,
   onContainerClick,
   onDeployButtonClick,
@@ -205,28 +216,44 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
-  const { detailPanel, setDetailPanel, nodePanel, panelCard, drawn } = useDetailPanel(
-    svg,
-    nodeMetadataByPath,
-    systemIds,
-  );
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031) over the diagram.
   const focusTrail = useFocusTrail(svg, systemIds);
-  // Closing a canvas the command opened returns focus to the Outline entry
-  // the reader selected: the palette input that had focus at open is gone.
-  const [returnToOutline, setReturnToOutline] = useState(false);
-  const focusOpen = focusTrail.isOpen;
+  const { isOpen: focusOpen, shown: focusShown, open: openTrail, close: closeFocus } = focusTrail;
+  /** Where the reader was when the palette's command opened it; `null` for the pointer. */
+  const [focusFrom, setFocusFrom] = useState<Element | null>(null);
+  const {
+    detailPanel,
+    setDetailPanel,
+    openDetailPanel,
+    calcAnchor,
+    nodePanel,
+    nodePanelMetadata,
+    panelCard,
+  } = useDetailPanel({
+    containerRef,
+    svgRef,
+    svg,
+    svgViewPath: svgViewPath === undefined ? viewPath : svgViewPath,
+    viewPath,
+    nodeMetadata,
+    nodeMetadataByPath,
+    systems: systemIds,
+    request: detailsRequest,
+    highlightedNodeId,
+    highlightedNodePath,
+    uncover: closeFocus,
+  });
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
   useShowingSignal("focus-canvas", focusOpen);
-  const { shown: focusShown, open: openTrail, close: closeTrail } = focusTrail;
 
   /** Opens the focus canvas on `focus` when the diagram on screen can draw it. */
   const openFocus = useCallback(
-    (focus: Focus): boolean => {
-      const opened = openTrail(focus);
-      if (opened) setDetailPanel(null);
-      return opened;
+    (focus: Focus, from: Element | null = null): boolean => {
+      if (!openTrail(focus)) return false;
+      setDetailPanel(null);
+      setFocusFrom(from);
+      return true;
     },
     [openTrail, setDetailPanel],
   );
@@ -276,8 +303,7 @@ export function PreviewPane({
     setDetailPanel(null);
   }
   if (focusOpen && (moved || !focusShown)) {
-    closeTrail();
-    setReturnToOutline(false);
+    closeFocus();
   }
 
   // The keyboard route to a node's focus canvas (#3057): the node highlighted
@@ -292,7 +318,7 @@ export function PreviewPane({
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
         const card = svgRef.current?.querySelector(".karasu-highlighted");
         const id = card && cardKeyOf(card);
-        if (id && openFocus({ kind: "node", id })) setReturnToOutline(true);
+        if (id) openFocus({ kind: "node", id }, readerFocus());
       }
     },
   });
@@ -334,35 +360,6 @@ export function PreviewPane({
   // The bespoke document listeners are no longer needed.
 
   const hasErrors = diagnostics.some((d) => d.severity === "error");
-
-  const calcAnchor = useCallback((target: Element) => {
-    const rect = target.getBoundingClientRect();
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    if (!containerRect) return null;
-
-    // Position panel to the right of the target
-    let anchorX = rect.right - containerRect.left + 8;
-    const anchorY = rect.top - containerRect.top;
-
-    // If near right edge, position to the left
-    if (anchorX + 360 > containerRect.width) {
-      anchorX = rect.left - containerRect.left - 368;
-      if (anchorX < 0) anchorX = 8;
-    }
-
-    return { anchorX, anchorY };
-  }, []);
-
-  const openDetailPanel = useCallback(
-    (nodeId: string, target: Element) => {
-      const nodePath = detailsPathOf(target, nodeMetadataByPath);
-      const anchor = nodePath === undefined ? null : calcAnchor(target);
-      if (nodePath === undefined || !anchor) return setDetailPanel(null);
-      const cardKey = cardKeyOf(target) ?? nodeId;
-      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, svg, drawn, ...anchor });
-    },
-    [calcAnchor, drawn, nodeMetadataByPath, setDetailPanel, svg],
-  );
 
   const handleMouseUp = useCallback(
     (e: MouseEvent) => {
@@ -628,18 +625,12 @@ export function PreviewPane({
 
   useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
-  const closeFocus = useCallback(() => {
-    closeTrail();
-    setReturnToOutline(false);
-  }, [closeTrail]);
-
   const panelPath = nodePanel?.nodePath ?? null;
   // Of a card with a path, only what is under that path: the bare id may be another node's.
-  const ofPanelNode = <T,>(byPath?: Map<string, T>, byId?: Map<string, T>): T | undefined => {
-    if (nodePanel === null) return undefined;
-    return panelPath === null ? byId?.get(nodePanel.nodeId) : byPath?.get(panelPath);
-  };
-  const nodePanelMetadata = ofPanelNode(nodeMetadataByPath, nodeMetadata);
+  const panelNodeDiff =
+    panelPath === null
+      ? nodePanel && nodeDiff?.get(nodePanel.nodeId)
+      : nodeDiffByPath?.get(panelPath);
 
   return (
     <div
@@ -686,6 +677,9 @@ export function PreviewPane({
         )}
         {nodePanel && nodePanelMetadata && (
           <NodeDetailPanel
+            // Focus moves when the panel mounts, so each request mounts another one.
+            key={nodePanel.focus?.id ?? 0}
+            focus={nodePanel.focus}
             nodeId={nodePanel.nodeId}
             metadata={nodePanelMetadata}
             anchorX={nodePanel.anchorX}
@@ -698,7 +692,7 @@ export function PreviewPane({
             onJumpToEditor={
               onJumpToEditor ? () => onJumpToEditor(nodePanel.nodeId, panelPath) : undefined
             }
-            annotationDiff={ofPanelNode(nodeDiffByPath, nodeDiff)?.changes?.annotations}
+            annotationDiff={panelNodeDiff?.changes?.annotations}
             // The touch route to the focus canvas (#3057). Counted the way the pill
             // counts, so the number equals the lanes.
             relations={
@@ -728,11 +722,7 @@ export function PreviewPane({
             onNavigate={focusTrail.move}
             onBack={focusTrail.back}
             onClose={closeFocus}
-            returnFocus={
-              returnToOutline
-                ? () => document.querySelector<HTMLElement>('.outline-item[aria-current="true"]')
-                : undefined
-            }
+            from={focusFrom}
           />
         )}
         {detailPanel?.kind === "single-edge" && (

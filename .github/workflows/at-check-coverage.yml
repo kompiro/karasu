@@ -118,3 +118,11 @@ jobs:
       # reaches only this workflow, not `ci.yml` (Issue #4160).
       - name: The REVIEW.md check reads TPL checklists as tpl-tools does
         run: pnpm exec vitest run --project scripts scripts/lint/review-md-refs.test.ts
+
+      # The guide is a Markdown file with a generated copy and tested examples
+      # (#4331). Without this, a PR that edits only the guide would first fail
+      # in `mcp-deploy.yml`, on main.
+      - name: The MCP server's guide matches its copy, and its examples are valid
+        # Seconds; the bound marks a hang.
+        timeout-minutes: 5
+        run: pnpm --filter @karasu-tools/mcp run test

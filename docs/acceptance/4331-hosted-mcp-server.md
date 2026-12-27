@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-12-26
 - **関連 Issue**: [#4331](https://github.com/kompiro/karasu/issues/4331)、spike [#4285](https://github.com/kompiro/karasu/issues/4285)
 - **Related TPLs**: [TPL-2993](../test-perspectives/TPL-2993-third-party-content-runs-outside-session-origin.md)（opaque origin の文書で動く）、[TPL-2291](../test-perspectives/TPL-2291-mocked-transport-does-not-verify-the-remote-contract.md)（テストのホストは、本物の Claude が受け付けるかを示さない）
-- **対象ファイル**: `packages/app/src/viewer/mcp/main.tsx`、`packages/app/vite.mcp.config.ts`、`packages/app/src/hooks/navigation-history.ts`、`packages/core/src/patch/assemble-krs.ts`
+- **対象ファイル**: `packages/app/src/viewer/mcp/main.tsx`、`packages/app/vite.mcp.config.ts`、`packages/app/src/hooks/navigation-history.ts`、`packages/core/src/patch/assemble-krs.ts`、`packages/mcp/src/server.ts`、`packages/mcp/src/http.ts`
 
 > MCP のホスト（Claude など）は、図の HTML を `srcdoc` の iframe に入れる。掘り下げをブラウザの履歴に入れると、図が最初から出ないか、「戻る」で消える。
 
@@ -69,6 +69,20 @@ domain Lending {
 - [x] AT-E: ビルドは script と stylesheet を中に持つ HTML を 1 つだけ出し、別に読み込むファイルが混じると失敗する
 
   > ✅ Automated — `packages/app/src/viewer/mcp/build-config.test.ts` › `leaves one page that holds the script, the stylesheet and the storage shim` ／ `fails on a file the page would have to load`
+
+### AC-4: MCP のクライアントから、手順書・検証・図の取得までできる
+
+- [x] AT-H: `/mcp` につないで `guide` の例を `check` に渡すと指摘が無く、`show` は概要とリンクを返す。エラーのあるモデルは `show` が断る
+
+  > ✅ Automated — `packages/mcp/src/server.test.ts` › `the outline in the skill has no finding at all` ／ `show returns an outline and a link; it refuses a broken model`
+
+- [x] AT-I: `show` が指す URI から図の HTML が取れる。URI には図のハッシュが入り、前の deploy の URI を求められたら今の図を返す
+
+  > ✅ Automated — `packages/mcp/src/server.test.ts` › `show names the view by its hash, and an address of an earlier deploy gets today's`
+
+- [x] AT-J: ツールの中で例外が出たら、ツール名とエラーの種類だけがログに残り、モデルの内容はログにも応答にも出ない
+
+  > ✅ Automated — `packages/mcp/src/server.test.ts` › `a tool that throws logs its name and the kind of error, and nothing of the model`
 
 ## 手動確認
 

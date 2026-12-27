@@ -26,6 +26,7 @@ import { useSnapshotAutoCapture } from "../hooks/useSnapshotAutoCapture.js";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs.js";
 import { useJumpToEditor } from "../hooks/useJumpToEditor.js";
 import { useCrossNavigation } from "../hooks/useCrossNavigation.js";
+import { useHighlightedNodeCommands } from "../hooks/useHighlightedNodeCommands.js";
 import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
@@ -33,6 +34,7 @@ import { useStyleSource } from "../hooks/useStyleSource.js";
 import { useEditorDocument } from "../hooks/useEditorDocument.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
 import { useOutline } from "../hooks/useOutline.js";
+import { useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { usePreviewContextValue } from "../hooks/usePreviewContextValue.js";
 import { useOrgDisplayMode } from "../hooks/useOrgDisplayMode.js";
 import { DiffModeBanner } from "./DiffModeBanner.js";
@@ -172,7 +174,8 @@ export function AppShell({
   } = useOrgDisplayMode();
   // Entity sub-mode: while drilled into a domain in the system view, swap the
   // usecase view for the domain's entity view. Mirrors `isOrgTreeViewOpen`.
-  // Intentionally sticky across drills (like Org Tree View): the flag is a
+  // Intentionally sticky across drills (like Org Tree View), except to a level
+  // that a details request opens (below): the flag is a
   // display mode, and `PreviewColumn` gates the actual entity view on
   // `hasEntityView`, so it is inert on domains/levels without an entity view.
   // A sticky flag is also what lets the deep-permalink restore (`#krs-entity-…`)
@@ -301,15 +304,25 @@ export function AppShell({
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
+  const details = useNodeDetailsRequest(navigateViewPath);
   const outline = useOutline({
     activeView,
     deployTree: views.deploy.deployTree,
     organizations: views.org.organizations,
     resolvedSystems: views.system.resolvedSystems,
-    systemNodeMetadata: views.system.nodeMetadata,
-    systemNodeMetadataByPath: views.system.nodeMetadataByPath,
     dispatch,
     navigateViewPath,
+    askForDetails: details.ask,
+  });
+  useHighlightedNodeCommands({
+    activeView,
+    viewPath,
+    nodes: outline.nodes,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    onActivateNode: outline.onActivateNode,
+    onShowDetails: outline.onShowDetails,
   });
 
   const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
@@ -373,6 +386,11 @@ export function AppShell({
     // The All-layers panel's SVG is built only while the panel is open (#2758).
     { allLayersOpen: isAllLayersOpen },
   );
+
+  // Left on from another level, the entity view would cover the diagram that a
+  // details request has just opened (#3083). Set during render, so that the view
+  // neither shows nor reaches the history.
+  if (details.openedLevel && hasEntityView && isEntityViewOpen) setIsEntityViewOpen(false);
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -443,6 +461,7 @@ export function AppShell({
     highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest: details.request,
     // Passed straight through (#2015 point 8) — `usePreviewContextValue`'s arg
     // types are `Pick<...ViewBundle, ...>` slices of these same bundles, so
     // the extra fields each bundle carries (e.g. `nodeMetadata`) are simply
@@ -512,6 +531,7 @@ export function AppShell({
                 highlightedNodePath={highlightedNodePath}
                 onSelectNode={outline.onSelectNode}
                 onActivateNode={outline.onActivateNode}
+                onShowDetails={outline.onShowDetails}
               />
             ) : undefined
           }

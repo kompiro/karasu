@@ -12,6 +12,7 @@
     "@karasu-tools/i18n",
     "@karasu-tools/lsp",
     "@karasu-tools/nest",
+    "@karasu-tools/mcp",
     "@karasu-tools/e2e",
     "@karasu-tools/vscode-e2e"
   ],

@@ -1,23 +1,23 @@
 import { useCallback, useMemo } from "react";
 import { nodePathRefId, resolveTeamChain, withoutUnassignedSegment } from "@karasu-tools/core";
-import type { DeployBlock, NodeMetadata, OrganizationBlock, SystemNode } from "@karasu-tools/core";
+import type { DeployBlock, OrganizationBlock, SystemNode } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { toDeployOutline, toOrgOutline, toSystemOutline } from "../components/outline-adapters.js";
 import { modelPathRef } from "../utils/node-card.js";
+import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 interface UseOutlineArgs {
   activeView: ActiveView;
   deployTree: DeployBlock[];
   organizations: OrganizationBlock[];
   resolvedSystems: SystemNode[];
-  /** System AST node metadata, by id and by node path: which rows have a level to drill to. */
-  systemNodeMetadata: Map<string, NodeMetadata>;
-  systemNodeMetadataByPath: Map<string, NodeMetadata>;
   dispatch: (action: AppAction) => void;
   navigateViewPath: (path: string[]) => void;
+  /** Asks the preview for a node's detail panel (`useNodeDetailsRequest`). */
+  askForDetails: (asked: Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">) => void;
 }
 
 interface Outline {
@@ -26,10 +26,41 @@ interface Outline {
   onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   /** Double click — drill the preview to reveal the node, then highlight it. */
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  /** Shift+Enter — highlight the node and open its detail panel (#3083). */
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
-/** The kinds that open a level of their own wherever they are declared. */
+/** The kinds that open a level of their own even when it is empty. */
 const LEVEL_KINDS: ReadonlySet<string> = new Set(["service", "domain", "client"]);
+
+/** Every node at `row`: a file may open one system in two blocks. */
+function nodesAt(
+  nodes: readonly OutlineNode[],
+  [id, ...rest]: readonly string[],
+): readonly OutlineNode[] {
+  const own = nodes.filter((node) => node.id === id);
+  return rest.length === 0 ? own : own.flatMap((node) => nodesAt(node.children, rest));
+}
+
+/**
+ * Whether the node at `row` opens a level of its own: the ones a click on their
+ * card opens (a database with tables, a usecase with resources), and the kinds
+ * above. Read from the tree, which holds the whole model: the metadata of a
+ * compile covers the level on screen alone, so a row deeper than that stopped
+ * halfway down (#3082).
+ */
+function hasLevel(nodes: readonly OutlineNode[], row: readonly string[]): boolean {
+  return nodesAt(nodes, row).some(
+    (node) => node.kind !== "system" && (LEVEL_KINDS.has(node.kind) || node.children.length > 0),
+  );
+}
+
+/** The view path of the nearest level at or above `row`. */
+function levelAt(nodes: readonly OutlineNode[], row: readonly string[]): string[] {
+  let end = row.length;
+  while (end > 0 && !hasLevel(nodes, row.slice(0, end))) end--;
+  return [...withoutUnassignedSegment(row.slice(0, end))];
+}
 
 /**
  * Derives the active view's outline tree and owns the select (highlight) /
@@ -41,10 +72,9 @@ export function useOutline({
   deployTree,
   organizations,
   resolvedSystems,
-  systemNodeMetadata,
-  systemNodeMetadataByPath,
   dispatch,
   navigateViewPath,
+  askForDetails,
 }: UseOutlineArgs): Outline {
   // The Outline reflects the active view's AST (Issue #1410): the system AST
   // for system/matrix, the deploy block tree for deploy, the org AST for org.
@@ -122,30 +152,29 @@ export function useOutline({
       } else {
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
-      // By the row's path, not its id, which may name several nodes (#2935). The
-      // nodes of a level opened under the pseudo-system are keyed with it.
-      const hasLevel = (path: readonly string[]) => {
-        const own =
-          systemNodeMetadataByPath.get(modelPathRef(path)) ??
-          systemNodeMetadataByPath.get(nodePathRefId(path));
-        if (!own) return false;
-        if (LEVEL_KINDS.has(own.kind)) return true;
-        // Of the other kinds, a node the id index holds (top-level infra) has one.
-        const indexed = systemNodeMetadata.get(path[path.length - 1])?.viewPath;
-        return indexed !== undefined && modelPathRef(indexed) === modelPathRef(path);
-      };
-      while (row.length > 0 && !hasLevel(row)) row.pop();
-      navigateViewPath(withoutUnassignedSegment(row));
+      navigateViewPath(levelAt(nodes, row));
     },
-    [
-      activeView,
-      dispatch,
-      navigateViewPath,
-      systemNodeMetadata,
-      systemNodeMetadataByPath,
-      organizations,
-    ],
+    [activeView, dispatch, navigateViewPath, nodes, organizations],
   );
 
-  return { nodes, onSelectNode, onActivateNode };
+  // The detail panel belongs to the system canvas: the cards of deploy and org
+  // are not in the Outline's id space or have none, and a system has no card. An
+  // entity has one in the entity view only: here the card of its path is a
+  // resource named after it.
+  const onShowDetails = useCallback(
+    (nodeId: string, ancestorIds: string[]) => {
+      onSelectNode(nodeId, ancestorIds);
+      if (activeView === "deploy" || activeView === "org" || ancestorIds.length === 0) return;
+      const row = [...ancestorIds, nodeId];
+      if (nodesAt(nodes, row).every((node) => node.kind === "entity")) return;
+      askForDetails({
+        nodeId,
+        nodePath: modelPathRef(row),
+        level: levelAt(nodes, ancestorIds),
+      });
+    },
+    [activeView, askForDetails, nodes, onSelectNode],
+  );
+
+  return { nodes, onSelectNode, onActivateNode, onShowDetails };
 }

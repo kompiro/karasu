@@ -8,9 +8,8 @@ import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
  * the keyboard reaches it through the Outline and the command palette and moves
  * around it with Tab and Enter; touch reaches it through the node detail panel.
  *
- * The dense fixture's domains sit one level below the root, and the keyboard
- * has no way down yet (#3082). Each test drills to that level with one pointer
- * action as setup, then uses only the input it is about.
+ * The dense fixture's domains sit one level below the root. The keyboard goes
+ * down with Enter in the Outline (#3082), touch with a tap on the card.
  */
 
 const DENSE = readFileSync(
@@ -45,22 +44,22 @@ const edgesTouching = async (page: Page, id: string) => {
 };
 
 test.describe("AT-3057 focus canvas from the keyboard", () => {
-  test("Outline, then the palette command, then Tab and Enter: no mouse past the setup", async ({
+  test("Outline, then the palette command, then Tab and Enter: no mouse", async ({
     page,
     opfs,
   }) => {
     await openDenseProject(page, opfs);
-    // Setup: one level down, where the domains are (no keyboard route yet, #3082).
-    await page.locator('.preview-container svg [data-node-id="UmamiApp"]').click();
+    await page.getByRole("button", { name: "Show outline" }).focus();
+    await page.keyboard.press("Enter");
+    // One level down, where the domains are.
+    await page.locator(".outline-item", { hasText: "Umami app" }).focus();
+    await page.keyboard.press("Enter");
     await expect(page.locator(".breadcrumb-current")).toHaveText("Umami app");
     const lanesExpected = await edgesTouching(page, "Identity");
 
-    // Keyboard only from here.
-    await page.getByRole("button", { name: "Show outline" }).focus();
-    await page.keyboard.press("Enter");
     const entry = page.locator(".outline-item", { hasText: "Identity & access" });
     await entry.focus();
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
     await expect(
       page.locator('.preview-container svg [data-node-id="Identity"].karasu-highlighted'),
     ).toHaveCount(1);

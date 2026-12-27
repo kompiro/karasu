@@ -24,6 +24,7 @@ function renderView(overrides: Partial<Parameters<typeof OutlineView>[0]> = {}) 
     highlightedNodeId: null,
     onSelectNode: vi.fn<(id: string) => void>(),
     onActivateNode: vi.fn<(id: string, ancestors: string[]) => void>(),
+    onShowDetails: vi.fn<(id: string, ancestors: string[]) => void>(),
     ...overrides,
   };
   return { ...render(<OutlineView {...props} />), props };
@@ -54,6 +55,36 @@ describe("OutlineView", () => {
     fireEvent.doubleClick(screen.getByText("Orders"));
     // Orders is a domain nested under service API under system Shop.
     expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+  });
+
+  it("activates the node on Enter, once however long it is held (#3082)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    // `false`: the key's own click, which would select, is prevented.
+    expect(fireEvent.keyDown(entry, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(entry, { key: "Enter", repeat: true })).toBe(false);
+    expect(props.onActivateNode).toHaveBeenCalledTimes(1);
+    expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+    expect(props.onSelectNode).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { key: " " },
+    { key: "Enter", ctrlKey: true },
+    { key: "Enter", metaKey: true },
+    { key: "Enter", altKey: true },
+  ])("leaves %j to the browser (#3082)", (init) => {
+    const { props } = renderView();
+    expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
+
+  it("asks for the node's details on Shift+Enter, without opening its level (#3083)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    expect(fireEvent.keyDown(entry, { key: "Enter", shiftKey: true })).toBe(false);
+    expect(props.onShowDetails).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
   });
 
   it("passes an empty ancestor chain when a top-level node is activated", () => {
