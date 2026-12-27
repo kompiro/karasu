@@ -82,6 +82,19 @@ describe("karasu MCP server", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it("logs nothing of a file whose YAML only draws a warning", async () => {
+    const outputs = [
+      vi.spyOn(process, "emitWarning").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+    ];
+    const content =
+      "services:\n  web:\n    image: nginx\n    environment:\n      KEY: !vault hunter2\n";
+    const { text, isError } = await call("translate", { from: "compose", content });
+    expect(isError).toBeFalsy();
+    expect(text).toContain("nginx");
+    for (const output of outputs) expect(output).not.toHaveBeenCalled();
+  });
+
   it("answers at /mcp only, to any origin", async () => {
     expect((await serve(new Request("https://mcp.test/"))).status).toBe(404);
     const preflight = await serve(new Request("https://mcp.test/mcp", { method: "OPTIONS" }));

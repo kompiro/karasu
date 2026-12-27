@@ -1,5 +1,6 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import { parse as parseYaml } from "yaml";
+import { YAML_OPTIONS } from "./yaml-options.js";
 import type { Translator, TranslatorContext } from "./translator.js";
 import type { OnTranslateWarning } from "./warnings.js";
 import { canonicalId, finishId, pascalWords, reserveIds } from "./identifier.js";
@@ -254,7 +255,7 @@ export class OpenApiTranslator implements Translator {
   async translate(input: string, context: TranslatorContext): Promise<string> {
     let doc: OpenApiDoc;
     try {
-      const parsed = parseYaml(input) as OpenApiDoc;
+      const parsed = parseYaml(input, YAML_OPTIONS) as OpenApiDoc;
       if (!parsed || typeof parsed !== "object") {
         throw new Error("invalid YAML structure");
       }

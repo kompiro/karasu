@@ -1,5 +1,6 @@
 import { quoteString } from "../formatter/quote-string.js";
 import { parseAllDocuments } from "yaml";
+import { YAML_OPTIONS } from "./yaml-options.js";
 import { parseMapFile, resolveRealizes, realizesLines } from "./realizes.js";
 import type { Translator, TranslatorContext } from "./translator.js";
 
@@ -54,7 +55,7 @@ function getPrimaryImage(resource: K8sResource): string | undefined {
 export class K8sTranslator implements Translator {
   async translate(input: string, context: TranslatorContext): Promise<string> {
     // A k8s YAML file may contain multiple documents separated by ---
-    const docs = parseAllDocuments(input)
+    const docs = parseAllDocuments(input, YAML_OPTIONS)
       .map((d) => d.toJS() as K8sResource)
       .filter((d): d is K8sResource => !!d && typeof d === "object");
 
