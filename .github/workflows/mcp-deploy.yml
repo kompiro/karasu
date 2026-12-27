@@ -1,0 +1,85 @@
+name: Deploy karasu-mcp
+
+# The hosted MCP server (#4331), a Worker of its own: rolling it back leaves the
+# app and karasu-nest alone, and a fault in its dependencies cannot stop theirs.
+#
+# Deploys on every push to `main` that changes the Worker or the diagram inside
+# it, as karasu-nest does (ADR-3000). scripts/ci/nest-deploy-trigger.test.ts
+# keeps `paths:` equal to the workspace packages packages/mcp depends on.
+# `pnpm-workspace.yaml` is listed because security fixes for bundled third-party
+# code land there as `overrides:`.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/mcp/**"
+      - "packages/app/**"
+      - "packages/core/**"
+      - "packages/i18n/**"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/mcp-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and validate without deploying"
+        type: boolean
+        default: false
+
+concurrency:
+  group: mcp-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers
+    # GitHub-hosted: jobs that hold a deploy secret stay there (ADR-1890).
+    runs-on: ubuntu-latest
+    # A hang would hold the concurrency group, and with it every later deploy.
+    timeout-minutes: 30
+    # By hand, another branch can only be tried with `dry_run`.
+    if: github.ref == 'refs/heads/main' || inputs.dry_run
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck (mcp)
+        run: pnpm --filter @karasu-tools/mcp run typecheck
+
+      - name: Test (mcp)
+        timeout-minutes: 10
+        run: pnpm --filter @karasu-tools/mcp run test
+
+      # wrangler bundles core and i18n through their `dist/`, which typecheck
+      # and the tests do not need.
+      - name: Build (core, i18n)
+        run: pnpm --filter @karasu-tools/core --filter @karasu-tools/i18n run build
+
+      # Writes packages/mcp/view/, which the Worker's entry imports.
+      - name: Build (diagram)
+        run: pnpm --filter @karasu-tools/mcp run build:view
+
+      # A dry run bundles too, so it fails where a deploy would.
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4.1.3
+        with:
+          # A token of its own, so that it can be revoked without stopping the
+          # other deploys. scripts/ci/nest-deploy-token.test.ts guards it.
+          apiToken: ${{ secrets.CLOUDFLARE_MCP_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: packages/mcp
+          # packages/mcp has no lockfile, so the action would pick npm, which
+          # cannot read `workspace:*`.
+          packageManager: pnpm
+          command: deploy${{ inputs.dry_run && ' --dry-run' || '' }}

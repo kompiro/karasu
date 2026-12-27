@@ -533,7 +533,7 @@ boundary g2 {
     let crossings = 0;
     const segments: [Point, Point][] = [];
     for (const e of res.edges) {
-      if (e.ghost || e.cyclic) continue;
+      if (e.ghost) continue;
       const from = res.nodes.get(e.from)!;
       const to = res.nodes.get(e.to)!;
       const obstacles = obstaclesFor(res, frames, from, to);

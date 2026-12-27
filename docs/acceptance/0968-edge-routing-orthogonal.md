@@ -15,8 +15,8 @@
 - [x] 直線が中間ノードを横断しない skip-layer エッジは直線のまま残る
   > ✅ Automated — `packages/core/src/renderer/edge-routing-channels.test.ts` › `leaves an unobstructed straight edge alone`
 
-- [x] ghost edge と cyclic edge は対象外（直線のまま）
-  > ✅ Automated — `packages/core/src/renderer/edge-routing-channels.test.ts` › `skips ghost edges` / `skips cyclic edges`
+- [x] ghost edge は対象外（直線のまま）。cyclic edge はふつうの edge と同じく迂回する（[#4385](https://github.com/kompiro/karasu/issues/4385)）
+  > ✅ Automated — `packages/core/src/renderer/edge-routing-channels.test.ts` › `skips ghost edges` / `routes a cyclic edge like any other (#4385)`
 
 - [x] EC Platform 風の構造（actor が中間 client を介さず深い service に到達）で `Admin → ECSite` のエッジが MobileApp のバウンディングボックスを横断しない
   > ✅ Automated — `packages/core/src/renderer/layout.test.ts` › `adds waypoints to a skip-layer edge whose straight line crosses an intermediate node`
@@ -30,5 +30,5 @@
 ## スコープ外（follow-up）
 
 - ポート分散・チャネルレーン分散による fan-out ラベル重なり解消（Phase 3）
-- ghost domain edge / cyclic edge の直交化
+- ghost domain edge の直交化
 - 横方向 layered モード対応

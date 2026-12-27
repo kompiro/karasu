@@ -323,11 +323,10 @@ function edgeLabelWidth(label: string, fontSize: number): number {
  * drawn edge. Shared by the renderer and its tests so both measure the exact
  * same geometry.
  *
- * `edgeLines` covers **every** non-ghost/cyclic edge, labelled or not: an
- * unlabelled edge's stroke obscures label text just as thoroughly as a labelled
- * one's (#2360). A cyclic edge whose label may be left off the canvas
- * (`label-display: auto`) joins both lists. A ghost edge's line goes to
- * `ghostLines`, which only ghost labels avoid (#4135).
+ * `edgeLines` covers **every** non-ghost edge, labelled or not: an unlabelled
+ * edge's stroke obscures label text just as thoroughly as a labelled one's
+ * (#2360). A ghost edge's line goes to `ghostLines`, which only ghost labels
+ * avoid (#4135).
  */
 export function buildLabelInputs(
   edges: LayoutEdge[],
@@ -342,12 +341,6 @@ export function buildLabelInputs(
   }));
   const inputs: LabelInput[] = [];
   const edgeLines: EdgeLine[] = [];
-  // A cyclic edge is drawn as a full-strength line, so a label under it is as
-  // unreadable as one under any other line. Its line obstructs whenever the
-  // canvas has a label it may leave off (`label-display: auto`, #3022),
-  // whatever the cyclic edge's own label is: "may leave off" must mean "would
-  // have been unreadable", and an unlabelled cyclic line is just as opaque.
-  const cyclicLines: EdgeLine[] = [];
   // Every ghost line, labelled or not: a ghost label placed against them must not
   // sit on another ghost's line, or read as that line's label (#4135).
   const ghostLines: EdgeLine[] = [];
@@ -359,22 +352,16 @@ export function buildLabelInputs(
     // before the text: a paired half's label carries its segment's direction (#3027).
     const { anchor, segDir } = edgeLabelAnchor(edge, points, style);
     const drawn = canvasLabel(edge, style, segDir);
-    // A self-loop's label is placed like any other, though a sync one is a cycle (#4098).
-    const cyclic = edge.cyclic === true && !isSelfLoop(edge);
     // A loop's arrowhead hides text under it as a card does (#4098).
     if (isSelfLoop(edge)) nodeRects.push(loopArrowBox(edge, style.strokeWidth));
-    if (cyclic && edge.ghost !== true) {
-      cyclicLines.push(edgeLine(index, points, style.strokeWidth));
-    }
     if (edge.ghost === true) ghostLines.push(edgeLine(index, points, style.strokeWidth));
-    // Ghost/cyclic edges are peripheral (dimmed / back-arc styled) and stay out
-    // of this pass, a routed ghost band edge (#3881) included, unless the canvas
-    // may leave the label off (`label-display: auto`, #3022).
-    const peripheral = edge.ghost === true || cyclic;
-    if (peripheral && drawn?.display !== "auto") return;
+    // Ghost edges are peripheral (dimmed) and stay out of this pass, a routed
+    // ghost band edge (#3881) included, unless the canvas may leave the label off
+    // (`label-display: auto`, #3022). An edge of a cycle is drawn at full strength
+    // and routed among the others, so it takes part like them (#4385).
+    if (edge.ghost === true && drawn?.display !== "auto") return;
     // A dimmed ghost line never displaces a real label, in any mode (#2360).
-    // A cyclic line is added below, once for the whole canvas.
-    if (!peripheral) edgeLines.push(edgeLine(index, points, style.strokeWidth));
+    if (edge.ghost !== true) edgeLines.push(edgeLine(index, points, style.strokeWidth));
     // Nothing to place: no label, or one the canvas never draws.
     if (drawn === undefined || drawn.display === "hover") return;
     inputs.push({
@@ -396,10 +383,6 @@ export function buildLabelInputs(
       besideOwnLine: isSelfLoop(edge),
     });
   });
-  if (inputs.some((input) => input.deferrable === true)) {
-    edgeLines.push(...cyclicLines);
-    edgeLines.sort((a, b) => a.index - b.index);
-  }
   return { inputs, nodeRects, edgeLines, ghostLines };
 }
 

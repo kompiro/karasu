@@ -56,7 +56,7 @@ function nodeOf(res: LayoutResult, id: string): LayoutNode | undefined {
 function endpoints(res: LayoutResult): { node: LayoutNode; point: { x: number; y: number } }[] {
   const out: { node: LayoutNode; point: { x: number; y: number } }[] = [];
   for (const edge of res.edges) {
-    if (edge.ghost || edge.cyclic) continue;
+    if (edge.ghost) continue;
     const from = nodeOf(res, edge.from);
     const to = nodeOf(res, edge.to);
     if (from) out.push({ node: from, point: edge.fromPoint });

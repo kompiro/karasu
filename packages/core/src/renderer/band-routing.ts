@@ -5,9 +5,10 @@
  *
  * A **band edge** (a ghost entity or ghost domain relation) goes through the
  * routing chain like any other edge and keeps only its muted drawing. Every
- * other ghost edge (ghost users, ghost systems) and every cyclic edge stays
- * peripheral: the passes leave it as the straight line it was drawn with. An
- * edge from a card to itself is a loop, drawn after the passes (`self-loop.ts`).
+ * other ghost edge (ghost users, ghost systems) stays peripheral: the passes
+ * leave it as the straight line it was drawn with. An edge of a dependency cycle
+ * is routed like any other and keeps only its colour (#4385). An edge from a card
+ * to itself is a loop, drawn after the passes (`self-loop.ts`).
  *
  * A **band card** counts as a card of a row, so the channels between the focus
  * frame and the band are measured against it. Ghost user and ghost system
@@ -19,9 +20,9 @@ import { frameTitleWidth } from "./rendering-constants.js";
 import type { ShapePortFrame } from "../shapes/shape-registry.js";
 import { segmentCrossesRect, type Point } from "./edge-geometry.js";
 
-/** Whether the passes leave this edge as drawn: a ghost outside the band, a cycle, or a self-loop. */
+/** Whether the passes leave this edge as drawn: a ghost outside the band, or a self-loop. */
 export function isPeripheralEdge(edge: LayoutEdge): boolean {
-  return edge.cyclic === true || (edge.ghost === true && edge.band !== true) || isSelfLoop(edge);
+  return (edge.ghost === true && edge.band !== true) || isSelfLoop(edge);
 }
 
 /** Whether this card is one a row of the canvas is measured with. */
@@ -54,7 +55,7 @@ export const CANVAS_PHASE: RoutingPhase = {
 };
 
 export const BAND_PHASE: RoutingPhase = {
-  routes: (edge) => edge.band === true && edge.cyclic !== true,
+  routes: (edge) => edge.band === true,
   rowCard: isRowCard,
 };
 

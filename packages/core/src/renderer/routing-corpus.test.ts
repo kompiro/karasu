@@ -124,14 +124,14 @@ beforeAll(async () => {
 
 /**
  * Strict-interior crossings between the edges `computeCrossingMarks` marks
- * (ghost and cyclic edges are peripheral and carry none by design). An
+ * (ghost edges are peripheral and carry none by design). An
  * independent all-pairs count, so it does not inherit a pair the mark pass's
  * spatial index might skip.
  */
 function crossingsOf(res: LayoutResult): { at: Point; edges: [number, number] }[] {
   const segs: { a: Point; b: Point; edge: number }[] = [];
   res.edges.forEach((e, edge) => {
-    if (e.ghost || e.cyclic) return;
+    if (e.ghost) return;
     const pts = pointsOf(e);
     for (let k = 0; k < pts.length - 1; k++) segs.push({ a: pts[k], b: pts[k + 1], edge });
   });
@@ -368,7 +368,7 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
     // unmeasured. None may be.
     const unresolved = canvases.flatMap(({ where, res }) =>
       res.edges
-        .filter((e) => !e.ghost && !e.cyclic && endpointsOf(res, e).includes(undefined))
+        .filter((e) => !e.ghost && endpointsOf(res, e).includes(undefined))
         .map((e) => `${where}: ${e.from}->${e.to}`),
     );
     const pierced = canvases
@@ -473,7 +473,7 @@ describe("routing over every view of every example (TPL-1927)", { timeout: 60_00
   });
 
   it("the corpus holds the degenerate canvases, so the zero above covers them", () => {
-    const routes = (c: Canvas) => c.res.edges.some((e) => !e.ghost && !e.cyclic);
+    const routes = (c: Canvas) => c.res.edges.some((e) => !e.ghost);
     const frames = (c: Canvas) => c.res.containers.filter((r) => r.group).length;
     const grouped = canvases.filter((c) => c.mode !== "none" && routes(c));
     expect(

@@ -65,3 +65,4 @@ skill を追加・変更するとき、または CLI の command / adapter surfa
 ## 関連テスト
 
 - `scripts/lint/skill-cli-refs.test.ts`（`registeredCommands` / `codeText`（prose 除外）/ `referencedCommands` の単体 + 実 skill が CLI レジストリと同期している統合アサーション + 合成 fixture での dangling-command 検出）
+- `packages/mcp/src/server.test.ts`（`the guide names these tools, and each exists`）: MCP サーバーの手順書が名指すツールが、サーバーに登録されていることを確かめる（#4331）

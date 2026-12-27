@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  approveStaged,
+  attachedWithStderr,
   checkPassed,
   findStaged,
   outOfPlan,
+  reviewPending,
   stageOutcome,
   type Check,
+  type CommandOutcome,
   type RunJob,
   type StagedItem,
 } from "./approve.mts";
@@ -148,5 +152,97 @@ describe("stageOutcome", () => {
         job("Stage on npm", "completed", "success"),
       ]),
     ).toEqual({ state: "failed", problems: ["Pack: listed 2 times"] });
+  });
+});
+
+// #4395: what npm printed in the 2026-12-27 train, after the 2FA.
+const PENDING: CommandOutcome = {
+  status: 1,
+  stderr: [
+    "npm notice Approving staged package 13b505f8-3266-459a-9e25-724d3533f3b7",
+    "npm error code E409",
+    "npm error 409 Conflict - POST https://registry.npmjs.org/-/stage/***/approve - @karasu-tools/core@0.6.0 can't be approved yet because automated review hasn't finished. Try again in a few minutes.",
+  ].join("\n"),
+};
+const OTHER_CONFLICT: CommandOutcome = {
+  status: 1,
+  stderr: "npm error code E409\nnpm error 409 Conflict - the version is already published",
+};
+const APPROVED: CommandOutcome = { status: 0, stderr: "" };
+
+describe("reviewPending", () => {
+  it("recognizes only npm's unfinished automated review", () => {
+    expect(reviewPending(PENDING)).toBe(true);
+    expect(reviewPending(OTHER_CONFLICT)).toBe(false);
+    expect(reviewPending({ status: 1, stderr: "npm error code EOTP" })).toBe(false);
+    expect(reviewPending({ ...PENDING, status: 0 })).toBe(false);
+  });
+});
+
+describe("approveStaged", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const approving = (...outcomes: CommandOutcome[]) => {
+    const approve = vi.fn<() => Promise<CommandOutcome>>(async () =>
+      outcomes.length > 1 ? outcomes.shift()! : outcomes[0],
+    );
+    const wait = vi.fn<(ms: number) => Promise<void>>(async () => {});
+    return { approve, wait, result: approveStaged("karasu@0.12.0", approve, wait) };
+  };
+
+  it("does not wait when the first approval passes", async () => {
+    const { approve, wait, result } = approving(APPROVED);
+    await result;
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("waits minutes, not seconds, between retries, since each one asks for 2FA", async () => {
+    const { approve, wait, result } = approving(PENDING, PENDING, APPROVED);
+    await result;
+    expect(approve).toHaveBeenCalledTimes(3);
+    expect(wait.mock.calls).toEqual([[180_000], [180_000]]);
+  });
+
+  it("gives up after the last retry and says how to go on", async () => {
+    const { approve, wait, result } = approving(PENDING);
+    await expect(result).rejects.toThrow(/run pnpm release:approve again/);
+    expect(approve).toHaveBeenCalledTimes(11);
+    expect(wait).toHaveBeenCalledTimes(10);
+  });
+
+  it("stops at once on any other failure, also after a retry", async () => {
+    const first = approving(OTHER_CONFLICT);
+    await expect(first.result).rejects.toThrow(/approving karasu@0\.12\.0 failed \(exit 1\)/);
+    expect(first.wait).not.toHaveBeenCalled();
+
+    const later = approving(PENDING, OTHER_CONFLICT);
+    await expect(later.result).rejects.toThrow(/failed \(exit 1\)/);
+    expect(later.approve).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("attachedWithStderr", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns the exit status and stderr, and still shows the stderr", async () => {
+    const shown = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const outcome = await attachedWithStderr(process.execPath, [
+      "--eval",
+      "console.error('npm error code E409'); process.exitCode = 3;",
+    ]);
+    expect(outcome).toEqual({ status: 3, stderr: "npm error code E409\n" });
+    expect(shown.mock.calls.map(([chunk]) => chunk).join("")).toBe("npm error code E409\n");
+  });
+
+  it("fails when the command cannot start", async () => {
+    await expect(attachedWithStderr("karasu-no-such-command", [])).rejects.toThrow(/ENOENT/);
   });
 });

@@ -1,5 +1,6 @@
 import { quoteString } from "../formatter/quote-string.js";
 import { parse as parseYaml } from "yaml";
+import { YAML_OPTIONS } from "./yaml-options.js";
 import { parseMapFile, resolveRealizes, realizesLines } from "./realizes.js";
 import type { Translator, TranslatorContext } from "./translator.js";
 
@@ -32,7 +33,7 @@ export class ComposeTranslator implements Translator {
   async translate(input: string, context: TranslatorContext): Promise<string> {
     let doc: ComposeFile;
     try {
-      const parsed = parseYaml(input) as ComposeFile;
+      const parsed = parseYaml(input, YAML_OPTIONS) as ComposeFile;
       if (!parsed || typeof parsed !== "object") {
         throw new Error("invalid YAML structure");
       }

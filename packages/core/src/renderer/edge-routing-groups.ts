@@ -37,10 +37,10 @@
  * is clear is the edge left straight — strictly monotonic, never worse (AC-1).
  *
  * An edge that runs *against* the top-to-bottom group flow (target band above
- * source band) is flagged `groupBackward` so the renderer can dash it (AC-4).
+ * source band) is flagged `groupBackward` so the renderer can dash it (AC-4),
+ * unless its colour already says that it closes a cycle.
  *
- * Ghost / cyclic edges are skipped, mirroring the skip-layer router — their
- * back-arc styling and ghost-anchor logic are handled elsewhere.
+ * Ghost edges are skipped, like in the skip-layer router (own anchor logic).
  *
  * Determinism: every coordinate is derived from node/frame geometry; no random
  * or DOM input, so snapshots stay stable.
@@ -53,6 +53,7 @@ import { framePieces } from "./frame-geometry.js";
 import type { ObstacleIndex, ObstacleQuery } from "./obstacle-index.js";
 import { attachableSpans, BBOX_PORT_FRAME, mapToSpans, type PortResolver } from "./port-frame.js";
 import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { bundleEnd, byBundle } from "./edge-bundle-key.js";
 
 /**
  * A routable endpoint box — a laid-out node card or an in-place-expanded
@@ -298,7 +299,7 @@ export function routeGroupedEdges(
 
     // Against-flow (target band above source) → dash it. Independent of whether
     // the edge needs rerouting; a clear backward edge is still dashed.
-    if (markBackward && to.y + to.height <= from.y) edge.groupBackward = true;
+    if (markBackward && !edge.cyclic && to.y + to.height <= from.y) edge.groupBackward = true;
 
     const obstacles = obstaclesFor(edge, obstacleIndex);
 
@@ -1537,7 +1538,7 @@ function planGutterRoute(
  * the grouping analogue of karasu's aggregation concept.
  *
  * Only fan-in targets (≥ 2 gutter-routed incoming edges) form a trunk. Each
- * trunked edge is tagged `trunkId = <target id>`; the elbow where its horizontal
+ * trunked edge is tagged `trunkId = <target id>` (`bundleEnd`); the elbow where its horizontal
  * stub meets the spine (`waypoints[0]`) is the merge point a junction dot marks
  * in P2c-C. Edge identity is preserved — each `LayoutEdge` stays its own line
  * sharing the spine geometry, not a single merged edge (ADR-1185 stance).
@@ -1567,11 +1568,12 @@ export function aggregateGroupTrunks(
   // Group the gutter-routed edges (set by routeGroupedEdges) by their target.
   const byTarget = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
-    if (edge.ghost || edge.cyclic) continue;
+    if (edge.ghost) continue;
     if (!isVerticalGutterRoute(edge)) continue;
-    const list = byTarget.get(edge.to);
+    const key = bundleEnd(edge, edge.to);
+    const list = byTarget.get(key);
     if (list) list.push(edge);
-    else byTarget.set(edge.to, [edge]);
+    else byTarget.set(key, [edge]);
   }
 
   // Eligible trunks: a shared target with ≥ 2 incoming edges, all of which can
@@ -1579,10 +1581,9 @@ export function aggregateGroupTrunks(
   // (any x beyond maxRight has a clear vertical), so probe with a nominal x.
   const nominalX = maxRight + GUTTER_GAP;
   const eligible: { target: EdgeBox; edges: LayoutEdge[] }[] = [];
-  for (const [targetId, edges] of byTarget) {
-    if (edges.length < 2) continue;
-    const target = boxOf(targetId);
-    if (!target) continue;
+  for (const edges of byTarget.values()) {
+    const target = boxOf(edges[0].to);
+    if (edges.length < 2 || !target) continue;
     // Trunk the subset that can be cleanly re-routed onto the right spine. An
     // edge whose stub is blocked keeps its `routeGroupedEdges` result instead of
     // suppressing the trunk for every sibling — the resolvable edges still get
@@ -1596,9 +1597,9 @@ export function aggregateGroupTrunks(
     if (clear.length >= 2) eligible.push({ target, edges: clear });
   }
 
-  // Deterministic lane order: topmost target first, then id. Each trunk gets its
-  // own vertical lane so distinct targets' spines no longer overlap.
-  eligible.sort((a, b) => a.target.y - b.target.y || (a.target.id < b.target.id ? -1 : 1));
+  // Deterministic lane order: topmost target first, then its id and the cycle's
+  // trunk apart. Each gets its own vertical lane so distinct spines no longer overlap.
+  eligible.sort((a, b) => a.target.y - b.target.y || byBundle(a.edges, b.edges, "to"));
   eligible.forEach(({ target, edges }, lane) => {
     // Lanes start one gap *beyond* the default gutter (`maxRight + GUTTER_GAP`),
     // which `routeGroupedEdges` uses for non-trunked single edges — so a trunk
@@ -1614,7 +1615,7 @@ export function aggregateGroupTrunks(
         { x: trunkX, y: sourcePort.y },
         { x: trunkX, y: targetPort.y },
       ];
-      edge.trunkId = target.id;
+      edge.trunkId = bundleEnd(edge, target.id);
       // A trunked edge runs down the shared spine, so an against-flow dash would
       // stripe only its half of a spine it co-renders with forward siblings —
       // a visibly inconsistent solid/dashed overlap. The trunk subsumes the
@@ -1665,21 +1666,21 @@ export function aggregateGroupSourceTrunks(
 
   const bySource = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
-    if (edge.ghost || edge.cyclic || edge.trunkId !== undefined) continue;
+    if (edge.ghost || edge.trunkId !== undefined) continue;
     if (!isVerticalGutterRoute(edge)) continue;
-    const list = bySource.get(edge.from);
+    const key = bundleEnd(edge, edge.from);
+    const list = bySource.get(key);
     if (list) list.push(edge);
-    else bySource.set(edge.from, [edge]);
+    else bySource.set(key, [edge]);
   }
 
   // Probe with the same nominal x the fan-in pass uses: any x beyond `maxRight`
   // has a clear vertical, so clearance does not depend on the lane.
   const nominalX = maxRight + GUTTER_GAP;
   const eligible: { source: EdgeBox; edges: LayoutEdge[] }[] = [];
-  for (const [sourceId, edges] of bySource) {
-    if (edges.length < 2) continue;
-    const source = boxOf(sourceId);
-    if (!source) continue;
+  for (const edges of bySource.values()) {
+    const source = boxOf(edges[0].from);
+    if (edges.length < 2 || !source) continue;
     const clear = edges.filter((e) => {
       const target = boxOf(e.to);
       if (!target) return false;
@@ -1694,15 +1695,14 @@ export function aggregateGroupSourceTrunks(
   // spine towards the cards, so it crosses each inner spine whose extent spans
   // its row. A spine inside another's extent, placed outside it, would cross it
   // with every branch it has; placed inside, it is crossed only by the outer
-  // one's branches that fall within it. Then topmost source, then id, so the
-  // order is total and deterministic.
+  // one's branches that fall within it. Then topmost source, then bundle.
   const extent = ({ source, edges }: { source: EdgeBox; edges: LayoutEdge[] }) => {
     const ys = [rightPort(source).y, ...edges.map((e) => rightPort(boxOf(e.to)!).y)];
     return Math.max(...ys) - Math.min(...ys);
   };
   eligible.sort(
     (a, b) =>
-      extent(a) - extent(b) || a.source.y - b.source.y || (a.source.id < b.source.id ? -1 : 1),
+      extent(a) - extent(b) || a.source.y - b.source.y || byBundle(a.edges, b.edges, "from"),
   );
   eligible.forEach(({ source, edges }, lane) => {
     const spineX = spineBase + (lane + 1) * TRUNK_LANE_GAP;
@@ -1715,7 +1715,7 @@ export function aggregateGroupSourceTrunks(
         { x: spineX, y: sourcePort.y },
         { x: spineX, y: targetPort.y },
       ];
-      edge.outTrunkId = source.id;
+      edge.outTrunkId = bundleEnd(edge, source.id);
       // Siblings co-render on one spine, so an against-flow dash would stripe
       // only its half of a line it shares with forward siblings. Same reasoning
       // as the fan-in trunk: the bundle, not the dash, carries the shape.

@@ -1,8 +1,8 @@
 import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
 import type { SourceRange } from "../types/tokens.js";
 import type { BlockOwnership } from "./block-ownership.js";
+import { importTargets } from "./import-form.js";
 import { isInfra } from "./infra-merge.js";
-import { resolvePath } from "./path-utils.js";
 import { type ListedBlock, ReopenedLists } from "./reopened-lists.js";
 
 type ReconciledProperty = "label" | "description";
@@ -104,10 +104,7 @@ export class PropertyReconciler {
       const next = (depth.get(filePath) ?? 0) + 1;
       for (const nodeImport of file.nodeImports) {
         if (nodeImport.path === "") continue;
-        const targets = nodeImport.path.endsWith("/")
-          ? (dirExpansions.get(resolvePath(filePath, nodeImport.path)) ?? [])
-          : [resolvePath(filePath, nodeImport.path)];
-        for (const target of targets) {
+        for (const target of importTargets(filePath, nodeImport, dirExpansions)) {
           if (depth.has(target) || !fileMap.has(target)) continue;
           depth.set(target, next);
           queue.push(target);

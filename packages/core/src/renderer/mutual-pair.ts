@@ -63,13 +63,14 @@ function isCollapseStub(id: string): boolean {
 
 /**
  * Layout marks that change how an edge is drawn without reaching the style key:
- * a ghost is dimmed, a cyclic edge is a back-arc, a `groupBackward` edge is
+ * a ghost is dimmed, a cyclic edge is drawn as part of a cycle, a `groupBackward` edge is
  * dashed, a trunked edge shares its spine, and a parallel bundle slides its
  * labels. Any of them keeps the edge as its own line.
  */
 function eligible(e: LayoutEdge): boolean {
   return (
     !isPeripheralEdge(e) &&
+    e.cyclic !== true &&
     e.groupBackward !== true &&
     e.trunkId === undefined &&
     e.outTrunkId === undefined &&
