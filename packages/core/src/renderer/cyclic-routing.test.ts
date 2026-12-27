@@ -4,9 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { compile } from "../compile/compile.js";
+import { Parser } from "../parser/parser.js";
+import type { KrsNode } from "../types/ast.js";
+import { extractView } from "../view/view-extract.js";
 import type { Point } from "./edge-geometry.js";
-import { layoutView } from "./fixtures/layout-corpus.js";
+import { corpusViews, layoutView, type CorpusView } from "./fixtures/layout-corpus.js";
 import { endpointsOf, pointsOf, totalPenetrations } from "./fixtures/routing-metrics.js";
+import { layout } from "./layout.js";
 import type { LayoutEdge, LayoutResult } from "./layout-types.js";
 
 const MUTUAL = `system Shop {
@@ -67,6 +71,80 @@ function stackedPairs(res: LayoutResult): string[] {
     }
   });
   return out;
+}
+
+/** Draws from 0 to n - 1, the same on every run (a linear congruential step). */
+function random(seed: number): (n: number) => number {
+  let state = seed;
+  return (n) => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return Math.floor((state / 2147483648) * n);
+  };
+}
+
+type Mark = (index: number) => boolean;
+
+/** `view` laid out with `cyclic` set by `mark` instead of by the parser. */
+function laidOutWith(view: CorpusView, mark: Mark, groupBy?: "team"): LayoutResult {
+  const file = Parser.parse(view.src).value;
+  let index = 0;
+  const walk = (node: KrsNode) => {
+    for (const edge of node.edges) {
+      if (mark(index++)) edge.cyclic = true;
+      else delete edge.cyclic;
+    }
+    node.children.forEach(walk);
+  };
+  file.systems.forEach(walk);
+  return layout(extractView(file.systems, view.path), {
+    ownerIndex: file.ownerTeamKeys,
+    boundaryMembership: file.boundaryMembership,
+    groupBy,
+  });
+}
+
+/** Dense views of many rows, whose long edges need columns, gutters and trunks. */
+function layeredViews(): CorpusView[] {
+  const pick = random(4386);
+  return Array.from({ length: 200 }, (_, k) => {
+    const n = 6 + pick(11);
+    const ids = Array.from({ length: n }, (_id, i) => `N${i}`);
+    const edges = new Set<string>();
+    for (let i = 1; i < n; i++) {
+      for (let j = pick(5); j >= 0; j--) edges.add(`N${pick(i)} -> N${i}`);
+    }
+    // A page of domains and a system of services in teams, by turns.
+    const body = (kind: string) => [...ids.map((id) => `${kind} ${id} {}`), ...edges].join("\n");
+    const teams = [0, 1, 2].map(
+      (t) =>
+        `team T${t} {\n${ids
+          .filter((_id, i) => i % 3 === t)
+          .map((id) => `owns ${id}`)
+          .join("\n")}\n}`,
+    );
+    return k % 2 === 0
+      ? {
+          name: `layered ${k}`,
+          src: `system S {\nservice V {\n${body("domain")}\n}\n}`,
+          path: ["S", "V"],
+        }
+      : {
+          name: `layered ${k}`,
+          src: `system S {\n${body("service")}\n}\norganization O {\n${teams.join("\n")}\n}`,
+          path: [],
+        };
+  });
+}
+
+/** The ids of the trunks and lanes that bundle a marked edge with an unmarked one. */
+function mixedBundles(res: LayoutResult): string[] {
+  const marks = new Map<string, Set<boolean>>();
+  for (const e of res.edges) {
+    for (const id of [e.trunkId, e.outTrunkId]) {
+      if (id !== undefined) marks.set(id, (marks.get(id) ?? new Set()).add(e.cyclic === true));
+    }
+  }
+  return [...marks].filter(([, kinds]) => kinds.size > 1).map(([id]) => id);
 }
 
 describe("the edges of a dependency cycle (#4385)", () => {
@@ -138,13 +216,71 @@ describe("the edges of a dependency cycle (#4385)", () => {
     }
   });
 
+  it("share a line with one another, never with an edge outside the cycle", () => {
+    const res = layoutView(
+      `system Shop {
+  service Cart {}
+  service Orders {}
+  service Payments {}
+  service Ledger {}
+  Orders -> Payments "charge"
+  Payments -> Orders "confirm"
+  Orders -> Cart "read"
+  Orders --> Payments "event"
+  Cart -> Payments "price"
+  Orders -> Ledger "book"
+}
+organization Org {
+  team Store { owns Cart
+    owns Orders }
+  team Money { owns Payments }
+  team Books { owns Ledger }
+}`,
+      [],
+      { groupBy: "team" },
+    );
+    // The two plain edges into Payments still share theirs.
+    expect(res.edges.some((e) => e.trunkId ?? e.outTrunkId)).toBe(true);
+    expect(mixedBundles(res)).toEqual([]);
+    expect(stackedPairs(res)).toEqual([]);
+    expect(totalPenetrations(res)).toBe(0);
+  });
+
+  describe.each([undefined, "team"] as const)(
+    "on examples and dense views, grouped by %s",
+    (groupBy) => {
+      const views = [...corpusViews(), ...layeredViews()];
+
+      it("take the routes they would take without the mark", () => {
+        // With every line marked the bundles stay as they are: only the mark
+        // differs. Views with a derived line, which takes no mark, are left out.
+        const drawn = (res: LayoutResult) =>
+          JSON.stringify([
+            [...res.nodes.values()].map((n) => [n.x, n.y]),
+            res.containers.map((c) => [c.x, c.y, c.width, c.height]),
+            res.edges.map(pointsOf),
+          ]);
+        const all = views
+          .map((v) => ({ name: v.name, v, marked: laidOutWith(v, () => true, groupBy) }))
+          .filter(({ marked }) => marked.edges.length > 0 && marked.edges.every((e) => e.cyclic));
+        expect(all.length).toBeGreaterThan(80);
+        const differ = all.filter(
+          ({ v, marked }) => drawn(marked) !== drawn(laidOutWith(v, () => false, groupBy)),
+        );
+        expect(differ.map(({ name }) => name)).toEqual([]);
+      });
+
+      it("never share a line with an unmarked edge", () => {
+        const mixed = views.filter(
+          (v) => mixedBundles(laidOutWith(v, (i) => i % 2 === 0, groupBy)).length > 0,
+        );
+        expect(mixed.map((v) => v.name)).toEqual([]);
+      });
+    },
+  );
+
   it("clear every card of random models without grouping", () => {
-    // A linear congruential step: the models are the same on every run.
-    let state = 4385;
-    const pick = (n: number) => {
-      state = (state * 1103515245 + 12345) % 2147483648;
-      return Math.floor((state / 2147483648) * n);
-    };
+    const pick = random(4385);
     let cyclic = 0;
     const through: string[] = [];
     for (let k = 0; k < 60; k++) {

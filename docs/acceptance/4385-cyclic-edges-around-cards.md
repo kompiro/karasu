@@ -37,6 +37,22 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `keep their colour, and are not dashed when they run against the group flow`
 
+- [x] AT-E: 循環する線は、循環していない線と 1 本にまとまらない（赤い線に重なって、循環に見えることがない）
+
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `share a line with one another, never with an edge outside the cycle`
+  >
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `never share a line with an unmarked edge`
+
+### AC-3: ふつうの線と同じ規則に従う
+
+- [x] AT-F: 線の経路は、循環の印が無い場合とまったく同じになる
+
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `take the routes they would take without the mark`
+
+- [x] AT-G: ラベルは、`label-display` の値によらず、ふつうの線のラベルと同じく配置される
+
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones`
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている

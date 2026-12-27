@@ -13,7 +13,7 @@ import {
   maxTrunkXOf,
   TRUNK_LANE_GAP,
 } from "./edge-routing-groups.js";
-import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { bundleEnd, CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
 
 /**
  * Lane-separate non-trunked gutter corridors (Issue #1927, follow-up to #1859
@@ -157,7 +157,8 @@ interface LaneUnit {
  * Siblings are tagged `trunkId` / `outTrunkId` — ids unique per bundle, since
  * one node can have several bundles and `fanOutGutterPorts` moves every edge
  * sharing an id as one slot — and `trunkJoin` marks where each meets the
- * spine. Edges of different kinds (sync / async) never share a bundle: one
+ * spine. Edges of different kinds (sync / async), or one in a dependency cycle
+ * and one not (`bundleEnd`), never share a bundle: one
  * spine would draw a solid and a dashed stroke on the same pixels, which is
  * #2490's overlap (ADR-2598 decision 8). For the same reason the bundle drops
  * `groupBackward`, as the trunk passes do.
@@ -192,7 +193,7 @@ function bundleGutterCorridors(
   const tailKey = ({ e, corridor }: CorridorItem) => {
     const wps = e.waypoints!;
     const tail = [...wps.slice(corridor.i + 2), e.toPoint];
-    return `${e.kind ?? ""}|${e.to}|${wps[corridor.i + 1].y}|${pointsKey(tail)}`;
+    return `${e.kind ?? ""}|${bundleEnd(e, e.to)}|${wps[corridor.i + 1].y}|${pointsKey(tail)}`;
   };
   const rest: CorridorItem[] = [];
   for (const group of groupBy(items, tailKey)) {
@@ -213,7 +214,7 @@ function bundleGutterCorridors(
   const headKey = ({ e, corridor }: CorridorItem) => {
     const wps = e.waypoints!;
     const head = [e.fromPoint, ...wps.slice(0, corridor.i)];
-    return `${e.kind ?? ""}|${e.from}|${wps[corridor.i].y}|${pointsKey(head)}`;
+    return `${e.kind ?? ""}|${bundleEnd(e, e.from)}|${wps[corridor.i].y}|${pointsKey(head)}`;
   };
   for (const group of groupBy(rest, headKey)) {
     if (group.length < 2) {

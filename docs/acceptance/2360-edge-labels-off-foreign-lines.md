@@ -23,8 +23,8 @@
 - [x] 折れた（waypoint 付き）polyline は bounds ではなく実際の線分で判定される
   > ✅ Automated — `countLabelLinePenetrations follows a bent polyline's segments, not just its bounds`
 
-- [x] ラベルの無いエッジの線も障害物になり、ghost / cyclic エッジの線は障害物にならない
-  > ✅ Automated — `offers every drawn edge as a line obstacle, including unlabelled ones (#2360)` / `excludes ghost and cyclic edges (peripheral geometry — ADR-968), keeps real ones`
+- [x] ラベルの無いエッジの線も障害物になり、ghost エッジの線は障害物にならない。cyclic エッジの線は障害物になる（[#4385](https://github.com/kompiro/karasu/issues/4385)）
+  > ✅ Automated — `offers every drawn edge as a line obstacle, including unlabelled ones (#2360)` / `excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones`
 
 - [x] 逃がした先で、ラベルが自分のエッジより隣のエッジに近くならない（誤帰属しない）
   > ✅ Automated — `keeps a moved label nearest its own edge rather than a neighbouring one — #2360`。`examples/en` 全体の実測でも anchor 基準の誤帰属は 0

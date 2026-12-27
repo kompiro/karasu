@@ -442,12 +442,12 @@ describe("buildLabelInputs", () => {
     },
   ];
 
-  it("excludes ghost and cyclic edges (peripheral geometry — ADR-968), keeps real ones", () => {
+  it("excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones", () => {
     const { inputs, edgeLines } = buildLabelInputs(realGhostCyclic(), new Map(), alwaysStyleFor);
-    // Only the real edge (index 0) participates — ghost/cyclic neither move nor obstruct.
-    expect(inputs.map((i) => i.index)).toEqual([0]);
-    // …and their dimmed strokes are not obstacles either (#2360 keeps ADR-968's exclusion).
-    expect(edgeLines.map((l) => l.index)).toEqual([0]);
+    // A cyclic edge is routed among the real ones, so it is placed like them (#4385).
+    expect(inputs.map((i) => i.index)).toEqual([0, 2]);
+    // The ghost's dimmed stroke is no obstacle either (#2360 keeps ADR-968's exclusion).
+    expect(edgeLines.map((l) => l.index)).toEqual([0, 2]);
   });
 
   it("lets ghost and cyclic labels into the pass when the canvas may leave them off (auto, #3022)", () => {
@@ -463,27 +463,23 @@ describe("buildLabelInputs", () => {
     expect(edgeLines.map((l) => l.index)).toEqual([0, 2]);
   });
 
-  it("makes an unlabelled cyclic line an obstacle too, once any label may be left off (#3022)", () => {
+  it("makes an unlabelled cyclic line an obstacle too, in every mode (#3022, #4385)", () => {
     // Whether a cyclic line hides a label does not depend on the cyclic edge's
-    // own label. Otherwise `auto` would draw a label under an unlabelled cyclic
-    // line and call it readable.
+    // own label. Otherwise a label would be drawn under an unlabelled cyclic line.
     const edges = realGhostCyclic();
     edges[2] = { ...edges[2], label: undefined };
-    expect(buildLabelInputs(edges, new Map(), styleFor).edgeLines.map((l) => l.index)).toEqual([
-      0, 2,
-    ]);
-    // A canvas with nothing it may leave off places labels as before (ADR-968).
-    expect(
-      buildLabelInputs(edges, new Map(), alwaysStyleFor).edgeLines.map((l) => l.index),
-    ).toEqual([0]);
+    for (const style of [styleFor, alwaysStyleFor]) {
+      const { edgeLines } = buildLabelInputs(edges, new Map(), style);
+      expect(edgeLines.map((l) => l.index)).toEqual([0, 2]);
+    }
   });
 
   it("offers nothing to place for a label the canvas never draws (`label-display: hover`)", () => {
     const hover = () => ({ ...styles.defaultEdgeStyle, labelDisplay: "hover" as const });
     const { inputs, edgeLines } = buildLabelInputs(realGhostCyclic(), new Map(), hover);
     expect(inputs).toEqual([]);
-    // The real line is still drawn, so it still obstructs other edges' labels.
-    expect(edgeLines.map((l) => l.index)).toEqual([0]);
+    // The real and cyclic lines are still drawn, so they still obstruct other labels.
+    expect(edgeLines.map((l) => l.index)).toEqual([0, 2]);
   });
 
   it("measures the truncated text, not the authored one (`label-max-chars`)", () => {

@@ -52,7 +52,7 @@ import { NO_CHANNEL_LIMITS, type ChannelLimits } from "./edge-routing-lanes.js";
 import { framePieces } from "./frame-geometry.js";
 import type { ObstacleIndex, ObstacleQuery } from "./obstacle-index.js";
 import { attachableSpans, BBOX_PORT_FRAME, mapToSpans, type PortResolver } from "./port-frame.js";
-import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { bundleEnd, CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
 
 /**
  * A routable endpoint box — a laid-out node card or an in-place-expanded
@@ -1537,7 +1537,7 @@ function planGutterRoute(
  * the grouping analogue of karasu's aggregation concept.
  *
  * Only fan-in targets (≥ 2 gutter-routed incoming edges) form a trunk. Each
- * trunked edge is tagged `trunkId = <target id>`; the elbow where its horizontal
+ * trunked edge is tagged `trunkId = <target id>` (`bundleEnd`); the elbow where its horizontal
  * stub meets the spine (`waypoints[0]`) is the merge point a junction dot marks
  * in P2c-C. Edge identity is preserved — each `LayoutEdge` stays its own line
  * sharing the spine geometry, not a single merged edge (ADR-1185 stance).
@@ -1569,9 +1569,10 @@ export function aggregateGroupTrunks(
   for (const edge of layoutEdges) {
     if (edge.ghost) continue;
     if (!isVerticalGutterRoute(edge)) continue;
-    const list = byTarget.get(edge.to);
+    const key = bundleEnd(edge, edge.to);
+    const list = byTarget.get(key);
     if (list) list.push(edge);
-    else byTarget.set(edge.to, [edge]);
+    else byTarget.set(key, [edge]);
   }
 
   // Eligible trunks: a shared target with ≥ 2 incoming edges, all of which can
@@ -1579,10 +1580,9 @@ export function aggregateGroupTrunks(
   // (any x beyond maxRight has a clear vertical), so probe with a nominal x.
   const nominalX = maxRight + GUTTER_GAP;
   const eligible: { target: EdgeBox; edges: LayoutEdge[] }[] = [];
-  for (const [targetId, edges] of byTarget) {
-    if (edges.length < 2) continue;
-    const target = boxOf(targetId);
-    if (!target) continue;
+  for (const edges of byTarget.values()) {
+    const target = boxOf(edges[0].to);
+    if (edges.length < 2 || !target) continue;
     // Trunk the subset that can be cleanly re-routed onto the right spine. An
     // edge whose stub is blocked keeps its `routeGroupedEdges` result instead of
     // suppressing the trunk for every sibling — the resolvable edges still get
@@ -1614,7 +1614,7 @@ export function aggregateGroupTrunks(
         { x: trunkX, y: sourcePort.y },
         { x: trunkX, y: targetPort.y },
       ];
-      edge.trunkId = target.id;
+      edge.trunkId = bundleEnd(edge, target.id);
       // A trunked edge runs down the shared spine, so an against-flow dash would
       // stripe only its half of a spine it co-renders with forward siblings —
       // a visibly inconsistent solid/dashed overlap. The trunk subsumes the
@@ -1667,19 +1667,19 @@ export function aggregateGroupSourceTrunks(
   for (const edge of layoutEdges) {
     if (edge.ghost || edge.trunkId !== undefined) continue;
     if (!isVerticalGutterRoute(edge)) continue;
-    const list = bySource.get(edge.from);
+    const key = bundleEnd(edge, edge.from);
+    const list = bySource.get(key);
     if (list) list.push(edge);
-    else bySource.set(edge.from, [edge]);
+    else bySource.set(key, [edge]);
   }
 
   // Probe with the same nominal x the fan-in pass uses: any x beyond `maxRight`
   // has a clear vertical, so clearance does not depend on the lane.
   const nominalX = maxRight + GUTTER_GAP;
   const eligible: { source: EdgeBox; edges: LayoutEdge[] }[] = [];
-  for (const [sourceId, edges] of bySource) {
-    if (edges.length < 2) continue;
-    const source = boxOf(sourceId);
-    if (!source) continue;
+  for (const edges of bySource.values()) {
+    const source = boxOf(edges[0].from);
+    if (edges.length < 2 || !source) continue;
     const clear = edges.filter((e) => {
       const target = boxOf(e.to);
       if (!target) return false;
@@ -1715,7 +1715,7 @@ export function aggregateGroupSourceTrunks(
         { x: spineX, y: sourcePort.y },
         { x: spineX, y: targetPort.y },
       ];
-      edge.outTrunkId = source.id;
+      edge.outTrunkId = bundleEnd(edge, source.id);
       // Siblings co-render on one spine, so an against-flow dash would stripe
       // only its half of a line it shares with forward siblings. Same reasoning
       // as the fan-in trunk: the bundle, not the dash, carries the shape.

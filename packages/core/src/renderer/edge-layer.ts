@@ -48,9 +48,9 @@ function placeLabels(layoutResult: LayoutResult, styles: ResolvedStyles, palette
 /**
  * The labels the canvas would leave off `layoutResult` under `label-display:
  * auto` (#3022), at their default anchors, sized by the box the pass tested —
- * what `layout()` opens room for (#3036). Ghost and cyclic edges' labels are
- * left out: they are dimmed context that takes only the room the real labels
- * leave, and the canvas does not grow for them.
+ * what `layout()` opens room for (#3036). Ghost edges' labels are left out: they
+ * are dimmed context that takes only the room the real labels leave, and the
+ * canvas does not grow for them.
  */
 export function withheldLabelsOf(
   layoutResult: LayoutResult,
@@ -60,7 +60,7 @@ export function withheldLabelsOf(
   return placeLabels(layoutResult, styles, palette)
     .labelInputs.filter((label) => {
       const edge = layoutResult.edges[label.index];
-      return label.deferred === true && edge.ghost !== true && edge.cyclic !== true;
+      return label.deferred === true && edge.ghost !== true;
     })
     .map((label) => {
       const box = labelBox(label.anchor, label.width, label.fontSize);
