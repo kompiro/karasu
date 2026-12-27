@@ -7,7 +7,7 @@ import { compile } from "../compile/compile.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
 import { extractView } from "../view/view-extract.js";
-import { bundleEnd } from "./band-routing.js";
+import { bundleEnd } from "./edge-bundle-key.js";
 import type { Point } from "./edge-geometry.js";
 import { corpusViews, layoutView, type CorpusView } from "./fixtures/layout-corpus.js";
 import { endpointsOf, pointsOf, totalPenetrations } from "./fixtures/routing-metrics.js";
@@ -284,6 +284,48 @@ organization Org {
     expect(trunkOf("S4")).toBe(trunkOf("S3"));
     expect(trunkOf("S3")).not.toBe(trunkOf("S1"));
     expect(stackedPairs(res)).toEqual([]);
+  });
+
+  it("keep their place beside a card's other shared line when the lines are reordered", () => {
+    const calls = ["S1", "S2", "S3", "S4"].map((id) => `${id} -> S0`);
+    const spineOf = (order: number[]) => {
+      const src = `system Shop {
+  service S0 {}
+  service S1 {}
+  service S2 {}
+  service S3 {}
+  service S4 {}
+  service S5 {}
+  ${order.map((i) => calls[i]).join("\n  ")}
+  S3 -> S2
+  S4 -> S1
+  S2 -> S3
+  S3 -> S5
+}
+organization Org {
+  team T0 { owns S1
+    owns S2
+    owns S3
+    owns S4
+    owns S5 }
+  team T1 { owns S0 }
+}`;
+      // S1 and S2 call S0 in the cycle, S3 and S4 outside it.
+      const res = laidOutWith({ name: "", src, path: [] }, (i) => order[i] < 2, "team");
+      return Object.fromEntries(
+        res.edges
+          .filter((e) => e.to === "S0")
+          .map((e) => [`${e.from} ${e.trunkId}`, e.waypoints?.[0].x]),
+      );
+    };
+    const declared = spineOf([0, 1, 2, 3]);
+    expect(Object.keys(declared).sort()).toEqual([
+      "S1 S0#cyclic",
+      "S2 S0#cyclic",
+      "S3 S0",
+      "S4 S0",
+    ]);
+    expect(spineOf([2, 3, 0, 1])).toEqual(declared);
   });
 
   it("are not taken for the edges of a card whose id looks like the key of a cycle", () => {

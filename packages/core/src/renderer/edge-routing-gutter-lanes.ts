@@ -13,7 +13,8 @@ import {
   maxTrunkXOf,
   TRUNK_LANE_GAP,
 } from "./edge-routing-groups.js";
-import { bundleEnd, CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { bundleEnd } from "./edge-bundle-key.js";
 
 /**
  * Lane-separate non-trunked gutter corridors (Issue #1927, follow-up to #1859

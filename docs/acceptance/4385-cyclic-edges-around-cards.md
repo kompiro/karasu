@@ -44,10 +44,12 @@ type: product
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `never share a line with an unmarked edge`
   >
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `leave a card on a line of their own beside its other edges' shared line`
+  >
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `keep their place beside a card's other shared line when the lines are reordered`
 
 ### AC-3: ふつうの線と同じ規則に従う
 
-- [x] AT-F: 線の経路は、循環の印が無い場合とまったく同じになる
+- [x] AT-F: 線の経路は、まとまる相手が変わらなければ（AT-E）、循環の印が無い場合とまったく同じになる
 
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `take the routes they would take without the mark`
 

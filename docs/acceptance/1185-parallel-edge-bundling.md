@@ -28,7 +28,7 @@ type: product
 - [x] AT-D: `(A, B)` と `(B, A)` は別グループとして扱われ、互いに bundle を作らない
   > ✅ Automated — `edge-routing-bundles.test.ts` › `... › treats \`(A,B)\` and \`(B,A)\` as separate groups`
 
-- [x] AT-E: 通常エッジ（非 ghost。循環するエッジを含む、#4385）の `fromPoint` / `toPoint` は本パスでは変更されない（ポート位置は `distributePorts` に委譲）
+- [x] AT-E: 通常エッジ（非 ghost。循環するエッジを含む、#4385）の `fromPoint` / `toPoint` は、兄弟とぴったり重なっていなければ本パスでは変更されない（ポート位置は `distributePorts` に委譲）
   > ✅ Automated — `edge-routing-bundles.test.ts` › `... › does not move regular edge ports — leaves geometry to distributePorts`
 
 - [x] AT-F: ghost エッジが並列バンドルに含まれる場合と、通常エッジの線がぴったり重なったまま残った場合、`fromPoint` / `toPoint` がエッジ方向に対して垂直に `(i - (N-1)/2) * 12px` ずれる

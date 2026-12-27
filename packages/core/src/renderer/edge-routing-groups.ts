@@ -52,7 +52,8 @@ import { NO_CHANNEL_LIMITS, type ChannelLimits } from "./edge-routing-lanes.js";
 import { framePieces } from "./frame-geometry.js";
 import type { ObstacleIndex, ObstacleQuery } from "./obstacle-index.js";
 import { attachableSpans, BBOX_PORT_FRAME, mapToSpans, type PortResolver } from "./port-frame.js";
-import { bundleEnd, CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { bundleEnd, byBundle } from "./edge-bundle-key.js";
 
 /**
  * A routable endpoint box — a laid-out node card or an in-place-expanded
@@ -1596,9 +1597,9 @@ export function aggregateGroupTrunks(
     if (clear.length >= 2) eligible.push({ target, edges: clear });
   }
 
-  // Deterministic lane order: topmost target first, then id. Each trunk gets its
-  // own vertical lane so distinct targets' spines no longer overlap.
-  eligible.sort((a, b) => a.target.y - b.target.y || (a.target.id < b.target.id ? -1 : 1));
+  // Deterministic lane order: topmost target first, then its id and the cycle's
+  // trunk apart. Each gets its own vertical lane so distinct spines no longer overlap.
+  eligible.sort((a, b) => a.target.y - b.target.y || byBundle(a.edges, b.edges, "to"));
   eligible.forEach(({ target, edges }, lane) => {
     // Lanes start one gap *beyond* the default gutter (`maxRight + GUTTER_GAP`),
     // which `routeGroupedEdges` uses for non-trunked single edges — so a trunk
@@ -1694,15 +1695,14 @@ export function aggregateGroupSourceTrunks(
   // spine towards the cards, so it crosses each inner spine whose extent spans
   // its row. A spine inside another's extent, placed outside it, would cross it
   // with every branch it has; placed inside, it is crossed only by the outer
-  // one's branches that fall within it. Then topmost source, then id, so the
-  // order is total and deterministic.
+  // one's branches that fall within it. Then topmost source, then bundle.
   const extent = ({ source, edges }: { source: EdgeBox; edges: LayoutEdge[] }) => {
     const ys = [rightPort(source).y, ...edges.map((e) => rightPort(boxOf(e.to)!).y)];
     return Math.max(...ys) - Math.min(...ys);
   };
   eligible.sort(
     (a, b) =>
-      extent(a) - extent(b) || a.source.y - b.source.y || (a.source.id < b.source.id ? -1 : 1),
+      extent(a) - extent(b) || a.source.y - b.source.y || byBundle(a.edges, b.edges, "from"),
   );
   eligible.forEach(({ source, edges }, lane) => {
     const spineX = spineBase + (lane + 1) * TRUNK_LANE_GAP;

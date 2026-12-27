@@ -25,17 +25,6 @@ export function isPeripheralEdge(edge: LayoutEdge): boolean {
   return (edge.ghost === true && edge.band !== true) || isSelfLoop(edge);
 }
 
-/**
- * The end `id` as edges bundled on one line are grouped by it: a cyclic edge and
- * a plain one keep a line each. A shared one takes one colour, and would show an
- * edge outside the cycle as part of it (TPL-3027). A `#` of the id is doubled, so
- * a card whose id ends in `#cyclic` has no key in common with another card.
- */
-export function bundleEnd(edge: LayoutEdge, id: string): string {
-  const end = id.replaceAll("#", "##");
-  return edge.cyclic === true ? `${end}#cyclic` : end;
-}
-
 /** Whether this card is one a row of the canvas is measured with. */
 function isRowCard(node: LayoutNode): boolean {
   return node.ghost !== true || node.ghostBand !== undefined;

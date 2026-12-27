@@ -12,40 +12,40 @@
 ## 受け入れ条件
 
 - [x] 他エッジの線の上に既定配置されるラベルが、pass 後に線から外れる（label↔line 貫通数が 0 になる）
-  > ✅ Automated — `label-placement.test.ts` › `lifts a label off a foreign edge's line (label↔line penetrations → 0) — #2360`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `lifts a label off a foreign edge's line (label↔line penetrations → 0) — #2360`
 
 - [x] 自分のエッジの線の上に乗っているだけのラベルは動かない（override マップが空 = byte-stable）
-  > ✅ Automated — `never moves a label off its own edge's line (byte-stable) — #2360`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `never moves a label off its own edge's line (byte-stable) — #2360`
 
 - [x] `countLabelLinePenetrations` が他エッジの線による貫通だけを数え、自分の線は数えない
-  > ✅ Automated — `countLabelLinePenetrations counts labels crossed by a foreign line, and exempts the own line`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `countLabelLinePenetrations counts labels crossed by a foreign line, and exempts the own line`
 
 - [x] 折れた（waypoint 付き）polyline は bounds ではなく実際の線分で判定される
-  > ✅ Automated — `countLabelLinePenetrations follows a bent polyline's segments, not just its bounds`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `countLabelLinePenetrations follows a bent polyline's segments, not just its bounds`
 
 - [x] ラベルの無いエッジの線も障害物になり、ghost エッジの線は障害物にならない。cyclic エッジの線は障害物になる（[#4385](https://github.com/kompiro/karasu/issues/4385)）
-  > ✅ Automated — `offers every drawn edge as a line obstacle, including unlabelled ones (#2360)` / `excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `offers every drawn edge as a line obstacle, including unlabelled ones (#2360)` / `excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones`
 
 - [x] 逃がした先で、ラベルが自分のエッジより隣のエッジに近くならない（誤帰属しない）
-  > ✅ Automated — `keeps a moved label nearest its own edge rather than a neighbouring one — #2360`。`examples/en` 全体の実測でも anchor 基準の誤帰属は 0
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `keeps a moved label nearest its own edge rather than a neighbouring one — #2360`。`examples/en` 全体の実測でも anchor 基準の誤帰属は 0
 
 - [x] ただし逃げ場が隣のエッジの向こうしか無い場合は、衝突したまま留まらずそちらへ逃げる（曖昧さは重みであって拒否権ではない）
-  > ✅ Automated — `still prefers a clear-but-ambiguous spot over a colliding one (weights, not a veto)`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `still prefers a clear-but-ambiguous spot over a colliding one (weights, not a veto)`
 
 - [x] clear かつ曖昧な候補が最適解より先に複数現れても、コスト打ち切りが 2 つめを「衝突なし」と誤報して探索を止めない
-  > ✅ Automated — `does not report a second ambiguous candidate as clear when the cost cap is tight — #2413`。柵は退行時に実際に落ちることを確認済み（打ち切りを戻すと own 15px / foreign 5px で失敗する）
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `does not report a second ambiguous candidate as clear when the cost cap is tight — #2413`。柵は退行時に実際に落ちることを確認済み（打ち切りを戻すと own 15px / foreign 5px で失敗する）
 
 - [x] 線との判定が `strokeWidth` を織り込む（centreline が箱を外れていても、塗られたストロークが文字を覆っていれば衝突として数える）
-  > ✅ Automated — `carries the edge's stroke width, so a thick stroke counts before its centreline does`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `carries the edge's stroke width, so a thick stroke counts before its centreline does`
 
 - [x] 実サンプル（`examples/en/hr-tool/system.krs` の system top view）で、線を障害物に含めない配置では貫通が発生し、pass 後は label↔line・label↔node・label↔label の 3 軸すべてが 0 になる
-  > ✅ Automated — `real sample fence — hr-tool system top view (#2360)`。precondition で vacuous でないことを確認している（TPL-1954）
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `real sample fence — hr-tool system top view (#2360)`。precondition で vacuous でないことを確認している（TPL-1954）
 
 - [x] 既存の label↔node / label↔label の柵と byte-stability が退行しない
-  > ✅ Automated — `real sample fence — ec-platform system top view (#2048)` ほか `label-placement.test.ts` の既存ケース全 21 件。加えて core の renderer snapshot 群（124 test file / 3360 test）が無変更で green
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `real sample fence — ec-platform system top view (#2048)` ほか `label-placement.test.ts` の既存ケース全 21 件。加えて core の renderer snapshot 群（124 test file / 3360 test）が無変更で green
 
 - [x] 線を障害物に加えても pass は決定論的で、clear できない密なケースでも throw せず貫通を増やさない
-  > ✅ Automated — `is deterministic — identical inputs yield identical placements` / `stays best-effort when lines blanket the search area — never increases line penetrations`
+  > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `is deterministic — identical inputs yield identical placements` / `stays best-effort when lines blanket the search area — never increases line penetrations`
 
 - [ ] app の system top view で、エッジラベルの文字を他エッジの線が貫いていない
   > 🧑 Manual — <https://karasu.kompiro.dev/> で `examples/en/hr-tool/system.krs` の内容を `index.krs` として開き、"Check punch status" の文字を別エッジの水平線が横切っていないことを目視で確認する。
