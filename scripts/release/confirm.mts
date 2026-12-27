@@ -80,8 +80,9 @@ export function vscodeSucceeded(jobs: Job[]): boolean {
 }
 
 /**
- * Bumped versions where only some of a release's npm packages reached npm: the
- * next group waits for a re-run of release.yml to be staged.
+ * Bumped versions where only some of a release's npm packages reached npm:
+ * the rest waits for approval, and a later group first for a re-run of
+ * release.yml to stage it.
  */
 export function partialRelease(
   bumped: NpmPackage[],
@@ -447,7 +448,7 @@ function record(argv: string[]): void {
     commentOnce(
       issue,
       marker("next-group", waiting.join(",")),
-      `Part of this release is on npm. ${waiting.map((t) => `\`${t}\``).join(", ")} still has to be approved: run \`pnpm release:approve\`. If it says the version is not staged yet, re-run the release.yml run of ${sha} first.`,
+      `Part of this release is on npm. ${waiting.map((t) => `\`${t}\``).join(", ")} is not on npm yet: run \`pnpm release:approve\`. If it says the version is not staged yet, re-run the release.yml run of ${sha} first.`,
     );
   }
 

@@ -115,7 +115,7 @@ npm 公開対象は `karasu`（CLI、`packages/cli`）と `@karasu-tools/core`�
 7. **`release-confirm.yml`** が、リリースコミットで版を上げた npm パッケージのうち npm に載ってタグがまだ無い版を、承認の経路を問わず照合する。`verify` ジョブ（読み取りのみ）がリリースコミットをビルドして pack し、`npm pack <name>@<version>` で取り出した公開済みの tarball とファイルを比べる。npm はレジストリのメタデータから依存を解決するので、メタデータのうちインストールに効く項目（依存、`bin`、`scripts`、`os` / `cpu` など）も pack の `package.json` と比べる。`record` ジョブ（依存を入れない）が、一致した版にだけタグ（`karasu@X.Y.Z` / `@karasu-tools/core@X.Y.Z` / `karasu-skills@X.Y.Z`。対象は `scripts/release/github-release.mts` の `RELEASED_PACKAGES`）を打ってリリースコミットに push し、GitHub Release **`release-YYYY-MM-DD`**（リリースコミットの UTC 日付。同じ日の 2 回目以降は `-2`, `-3`）を作る。本文は各パッケージの `CHANGELOG.md` の該当版の節。
    - `pnpm release:approve` が最後に起動するほか、毎日 1 回の `schedule` でも走る（画面での承認を拾う）。開いているトレインが無いか、リリース PR がまだマージされていなければ何もしない。
    - 照合に落ちた版と、計画に無いのに公開された版（`latest` 以外の dist-tag のものも含む）があれば、Issue にコメントしてタグを打たない（下の「公開後の照合に落ちたとき」）。
-   - 一部のパッケージだけが npm に載っていれば、次のグループの stage を促すコメントを付ける。`karasu` が npm にあるのに、それが指す `karasu-skills` の版が無ければ失敗してコメントする。
+   - 一部のパッケージだけが npm に載っていれば、まだ載っていない版と、続きの進め方（`pnpm release:approve`）をコメントする。`karasu` が npm にあるのに、それが指す `karasu-skills` の版が無ければ失敗してコメントする。
 8. 同じ `release.yml` の run で VS Code 拡張も公開される（下の「VS Code 拡張のリリース」）。npm の承認を待たない。
 9. **トラッキング Issue を閉じるのは**、リリースコミットで版を上げた npm パッケージのタグがすべてリリースコミットを指し、`release.yml` の VS Code のジョブが成功（公開を飛ばした成功を含む）したとき。`release-confirm.yml` が Release のリンクを付けて閉じる。npm の版を上げなかったトレインは `release.yml` の `close-train` が閉じる。
    - `close-train` は、承認待ちの版があれば一覧と `pnpm release:approve` の案内をコメントし、Issue を開いたままにする（承認待ちは失敗ではない）。

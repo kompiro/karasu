@@ -508,12 +508,18 @@ export async function main(argv: string[]): Promise<void> {
         // run (its review may not finish), and a re-run no longer plans this one.
         try {
           await waitForPublished(check.release);
+        } catch (error) {
+          throw new Error(
+            `${error instanceof Error ? error.message : String(error)}. ${spec} is approved, but npm does not serve it yet, so its install fields are not checked here: release-confirm.yml checks them once npm serves it. Wait until npm view ${spec} shows it, then run pnpm release:approve again. If that says the next group is not staged yet, re-run the release.yml run of the release commit first.`,
+            { cause: error },
+          );
+        }
+        try {
           await checkInstallFields(spec, packed.get(spec)!);
         } catch (error) {
-          // The fields differ, or npm did not answer in time. Either way
-          // release-confirm.yml checks the version now, not at the next daily
-          // run: it reports on the train Issue and tags nothing that differs.
-          step("Starting release-confirm.yml to check it and report on the train Issue");
+          // The train Issue gets the report now, not at the next daily run;
+          // release-confirm.yml tags nothing that differs.
+          step("Starting release-confirm.yml to report on the train Issue");
           const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
           if (dispatch.status !== 0) {
             throw new Error(
