@@ -23,7 +23,7 @@ assumptions:
 - **日付**: 2026-12-27
 - **ステータス**: 決定済み・実装完了
 - **関連**:
-  - Issue [#4286](https://github.com/kompiro/karasu/issues/4286)（2 つの案の計測と kompiro の決定）
+  - Issue [#4286](https://github.com/kompiro/karasu/issues/4286)（2 つの案の計測と、kompiro が選んだ案）
   - 実装 PR: [#4368](https://github.com/kompiro/karasu/pull/4368)
   - [ADR-121](121-cli-render-command.md)（`karasu render` の出力を `svgo` にパイプする使い方）、[ADR-9015](9015-all-diagrams-bundled-svg.md)（全ビューを 1 つにまとめた SVG）、[ADR-22](22-svg-export-two-phase.md)
   - AT: [0042-cli-render-command.md](../acceptance/0042-cli-render-command.md) の「Pipe to svgo」
@@ -39,8 +39,8 @@ assumptions:
 **書き出した SVG は、svgo の既定の設定を通しても、リンクが動き、見た目が変わらない形で出力する。使う人に svgo の設定を求めない。**
 
 - 階層を開くリンクは、`href` と `xlink:href` の両方を持つ（`levelLink`）。svgo は `<a>` の `href` を知らない属性として消すが、`xlink:href` は残す
-- 要素を隠す CSS の規則には、必ず `:target` のような、svgo が評価できない条件を付ける。無条件の「既定で隠す」規則は要素に埋め込まれ、「いつも隠す」に変わる
-- 既定の見た目（タブの色など）は要素の属性に書き、CSS は開いているタブの色だけを変える。svgo は `<rect>` を `<path>` に変えるので、要素名で選ぶ規則は当たらなくなる
+- 要素を隠す CSS の規則には、必ず `:target` のような、svgo が評価できない条件を付ける。`:not(.class)` は svgo が評価できるので、条件にならない。無条件の「既定で隠す」規則は要素に埋め込まれ、「いつも隠す」に変わる
+- タブの既定の色は要素の属性に書き、CSS は開いているタブの色を変える。規則は class で選ぶ。svgo は角の丸くない `<rect>` を `<path>` に変えるので、`rect` で選ぶ規則は当たらなくなる
 
 ## 理由
 
@@ -50,7 +50,7 @@ assumptions:
 
 ## 却下した案
 
-- **壊れない `svgo.config.mjs` を資料と `--help` に載せる。** `unknownAttrs: false` と `inlineStyles: false` を書けば壊れないが、資料を読んだ人しか救えない。既定のまま svgo を走らせている利用者の図は、黙って壊れ続ける
+- **壊れない `svgo.config.mjs` を資料と `--help` に載せる。** `unknownAttrs: false` と `inlineStyles: false` でリンクと表示の切り替えは保てるが、タブの色には `convertShapeToPath` を止める設定も要る。設定がそろっても、資料を読んだ人しか救えない。既定のまま svgo を走らせている利用者の図は、黙って壊れ続ける
 
 ## 影響
 

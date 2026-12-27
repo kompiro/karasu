@@ -6,6 +6,8 @@ date: 2026-12-27
 topic: renderer
 authors: [kompiro]
 related_to:
+  - ADR-328
+  - ADR-460
   - ADR-1911
   - ADR-2223
 scope:
@@ -25,7 +27,7 @@ assumptions:
 - **関連**:
   - Issue [#4347](https://github.com/kompiro/karasu/issues/4347)（選択肢の比較と kompiro の決定）
   - 実装 PR: [#4379](https://github.com/kompiro/karasu/pull/4379)
-  - [ADR-2223](2223-service-anchored-edge-renders-on-parent-canvas.md)（caller ghost を描くビュー）、[ADR-1911](1911-cross-domain-ghost-entities.md)（ghost の表示）
+  - [ADR-2223](2223-service-anchored-edge-renders-on-parent-canvas.md)（caller ghost を描くビュー）、[ADR-328](328-ghost-system-rendering.md)（別システムを ghost で描く）、[ADR-460](460-ghost-domain-edges.md)（ghost の置き場所）、[ADR-1911](1911-cross-domain-ghost-entities.md)（ghost の表示）
   - 関連 TPL: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)
   - AT: [2819-injective-node-path-keys.md](../acceptance/2819-injective-node-path-keys.md) の AT-V・AT-W
   - spec: [`docs/spec/syntax.md`](../spec/syntax.md) の「Edges inside a service block」
@@ -40,16 +42,16 @@ assumptions:
 
 **両方に当たるサービスは、左に呼ぶ側のカード、右に呼ばれる側のカードを 1 枚ずつ描く。入ってくる線は左のカードから出て、出ていく線は右のカードで終わる。**
 
-- カードのキーは左右で別々に取る。呼ぶ側が先に取って、パスどおりのキー（`Pay.Gateway`）を持ち、呼ばれる側がその前に 1 段足したキーになる
-- `.krs.style` の規則は、サービスの名前だけで 2 枚のカードと 2 本の線に当たる。左右を書き分ける必要は無い
+- カードのキーは左右で別々に取る。呼ぶ側が先に取って、パスどおりのキー（`Pay.Gateway`）を持ち、呼ばれる側は、その前に予約済みの id を 1 段足したキー（`__unassigned__.Pay.Gateway`）になる
+- `.krs.style` の規則に、左右の区別やキーの違いを書く必要は無い。`#Gateway` は 2 枚のカードに、`edge[from=Pay.Gateway]` は入ってくる線に、`edge[to=Pay.Gateway]` は出ていく線に当たる
 - 足した 1 段はカードを区別するためだけのもので、edge のパネルの題名など、読み手に見せる名前には出さない（`ghostKeyName`）
 - どちらか片側だけのサービスは、キーも位置も変わらない
 
 ## 理由
 
 - **左右の意味が例外なく保たれる。** 左は「このサービスを呼ぶ」、右は「このサービスから呼ばれる」と読める。ほかのサービスの描き方と同じである
-- **線がほかの線と交わらない。** それぞれの線が、自分の側のカードで終わる
-- **呼ぶ側が先にキーを取ると、style の規則が両方の線に当たる。** 出ていく線は、モデルに書かれた宛先でも規則と照合する。入ってくる線を照合できるのはキーだけなので、呼ぶ側がパスどおりのキーを持つ必要がある
+- **線が図を横切らない。** それぞれの線が、自分の側のカードで終わる。試作で比べた 3 つの案のうち、線がほかの線と交わらず、左右の意味も保てたのはこの案だけだった
+- **呼ぶ側が先にキーを取ると、style の規則が両方の線に当たる。** 出ていく線は、モデルに書かれた宛先でも規則と照合する。入ってくる線は、モデルに書かれた端が裸の `Gateway` なので、パスの形（`Pay.Gateway`）で照合できるのはキーだけである。そのため、呼ぶ側がパスどおりのキーを持つ必要がある
 
 ## 却下した案
 
@@ -58,5 +60,5 @@ assumptions:
 
 ## 影響
 
-- 1 つのサービスが、1 枚の図に 2 枚のカードで出る。サービスとカードを 1 対 1 で数える読み手は、パスで同じサービスと判断する
+- 1 つのサービスが、1 枚の図に 2 枚のカードで出る。カードとサービスを 1 対 1 と見なすコードは、core の中なら ghost の `path` を、SVG を読む側なら `ghostKeyName` を通したキーを比べて、同じサービスだと判断する
 - 右のカードの `data-node-id` は長いほうのキーになる。前は `Pay.Gateway` が右のカードを指していたが、いまは左のカードを指す
