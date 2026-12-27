@@ -620,6 +620,14 @@ database OrderDB { table Orders }
       expect(fanInOf(krs)).toHaveLength(0);
     });
 
+    it("does not warn when a second entity of the same id makes the reference ambiguous", () => {
+      const krs = `${shared}system Other { ${entity}}\n${service("A")}${service("B")}`;
+      expect(fanInOf(krs)).toHaveLength(0);
+      const kinds = compile(krs).warnings.map((w) => w.kind);
+      expect(kinds).toContain("entity-anchor-collision");
+      expect(kinds).toContain("unassigned-resource");
+    });
+
     it("does not count a usecase of the top-level domain, which no service holds", () => {
       const reader = `domain Reports { usecase Build { resource Order { operations read } } }\n`;
       expect(fanInOf(shared + service("A") + reader)).toHaveLength(0);

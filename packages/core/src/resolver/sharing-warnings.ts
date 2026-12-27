@@ -240,9 +240,10 @@ function detectSharedInfraFanIn(file: KrsFile): Warning[] {
  * Paired with but **orthogonal** to `shared-infra-fan-in`: that keys on how
  * many services share a store; this keys on crossing an ownership boundary. The
  * two fire independently on the same store — no double counting, no mutual
- * suppression. The resource→store resolution reuses `buildEntityResolver`, kept
- * in sync with `deriveInfraEdges` / `detectSharedInfraFanIn` /
- * `detectUnassignedResources` (TPL-1720).
+ * suppression. The resource→store resolution reuses `buildEntityResolver`, as
+ * `deriveInfraEdges` / `detectSharedInfraFanIn` / `detectUnassignedResources` do
+ * (TPL-1720). They look an entity up in the whole model; this one looks only in
+ * the scope whose ownership it compares.
  * See ADR-1819 (docs/adr/1819-domain-store-ownership-diagnostic.md).
  */
 function detectCrossDomainStoreAccess(file: KrsFile): Warning[] {
