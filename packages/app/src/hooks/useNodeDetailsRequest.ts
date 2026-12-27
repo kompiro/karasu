@@ -9,8 +9,6 @@ export interface NodeDetailsRequest {
   nodePath: string;
   /** The view path of the level that draws the node's card. */
   level: string[];
-  /** Whether that level has entities, so that the entity view would cover its diagram. */
-  hasEntities: boolean;
   /** What had focus when the reader asked: where it goes when the panel closes. */
   returnTo: Element | null;
   /** Shows `level`. */
@@ -19,31 +17,35 @@ export interface NodeDetailsRequest {
   done: () => void;
 }
 
-export type AskedDetails = Pick<
-  NodeDetailsRequest,
-  "nodeId" | "nodePath" | "level" | "hasEntities"
->;
+type Asked = Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">;
 
 /**
  * The asking side. A request waits for the diagram that draws its node, so it
  * lives above the pane. The reader's next key or press ends one that still
  * waits, so a panel never takes focus from what they went on to do.
  */
-export function useNodeDetailsRequest(openLevel: (asked: AskedDetails) => void): {
+export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void): {
   request: NodeDetailsRequest | null;
-  ask: (asked: AskedDetails) => void;
+  /** The request has shown the level of its node, and waits for the diagram. */
+  openedLevel: boolean;
+  ask: (asked: Asked) => void;
 } {
   const [request, setRequest] = useState<NodeDetailsRequest | null>(null);
+  const [opened, setOpened] = useState(false);
   const ask = useCallback(
-    (asked: AskedDetails) => {
+    (asked: Asked) => {
+      setOpened(false);
       setRequest({
         ...asked,
         returnTo: returnPlaceOf(readerFocus()),
-        openLevel: () => openLevel(asked),
+        openLevel: () => {
+          setOpened(true);
+          navigateViewPath(asked.level);
+        },
         done: () => setRequest(null),
       });
     },
-    [openLevel],
+    [navigateViewPath],
   );
   useEffect(() => {
     if (!request) return;
@@ -58,7 +60,7 @@ export function useNodeDetailsRequest(openLevel: (asked: AskedDetails) => void):
       document.removeEventListener("pointerdown", goneOn, true);
     };
   }, [request]);
-  return { request, ask };
+  return { request, openedLevel: opened && request !== null, ask };
 }
 
 /**

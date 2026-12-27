@@ -28,7 +28,7 @@ type: product
 
 - [x] AT-B: 画面にないノードでは、そのカードが描かれる階層が先に開く。カードが見つからない、別のノードを選んだ、次のキーかクリックに進んだ、のどれかなら開かずに終わる。階層の図がまだ作られている途中なら、できるまで待つ
 
-  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node below the level on screen brings its level with it (AT-B)` ／ … › `a node asked for while its level is still opening is answered (AT-B)` ／ … › `the panel does not open over what the reader has gone on to do (AT-B)` ／ … › `from the CRUD view the System view opens with the panel (AT-B)` ／ … › `the entity view left on for its domain does not stop it elsewhere (AT-B)`
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node below the level on screen brings its level with it (AT-B)` ／ … › `a node asked for while its level is still opening is answered (AT-B)` ／ … › `the panel does not open over what the reader has gone on to do (AT-B)` ／ … › `from the CRUD view the System view opens with the panel (AT-B)` ／ … › `the entity view left on for its domain does not stop it elsewhere (AT-B)` ／ … › `nor the one left on before the CRUD view (AT-B)` ／ … › `the entity view stays on through a request for a level it does not cover (AT-B)`
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `ends the request when %s` 
 

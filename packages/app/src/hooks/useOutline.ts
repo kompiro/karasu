@@ -7,7 +7,7 @@ import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { toDeployOutline, toOrgOutline, toSystemOutline } from "../components/outline-adapters.js";
 import { modelPathRef } from "../utils/node-card.js";
-import type { AskedDetails } from "./useNodeDetailsRequest.js";
+import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 interface UseOutlineArgs {
   activeView: ActiveView;
@@ -17,7 +17,7 @@ interface UseOutlineArgs {
   dispatch: (action: AppAction) => void;
   navigateViewPath: (path: string[]) => void;
   /** Asks the preview for a node's detail panel (`useNodeDetailsRequest`). */
-  askForDetails: (asked: AskedDetails) => void;
+  askForDetails: (asked: Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">) => void;
 }
 
 interface Outline {
@@ -171,9 +171,6 @@ export function useOutline({
         nodeId,
         nodePath: modelPathRef(row),
         level: levelAt(nodes, ancestorIds),
-        hasEntities: nodesAt(nodes, ancestorIds).some((parent) =>
-          parent.children.some((node) => node.kind === "entity"),
-        ),
       });
     },
     [activeView, askForDetails, nodes, onSelectNode],

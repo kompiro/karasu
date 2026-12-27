@@ -41,7 +41,6 @@ function setup() {
     nodeId: nodePath.split(".").at(-1)!,
     nodePath,
     level,
-    hasEntities: false,
     returnTo: document.activeElement,
     openLevel: vi.fn<() => void>(),
     done: vi.fn<() => void>(),
