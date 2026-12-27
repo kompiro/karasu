@@ -7,9 +7,10 @@ topic: renderer
 authors: [kompiro]
 related_to:
   - ADR-2366
+  - ADR-2408
   - ADR-2803
 scope:
-  packages: [core]
+  packages: [core, app]
 assumptions:
   - "symbol: packages/core/src/renderer/shapes.ts :: medallionCard"
   - "symbol: packages/core/src/renderer/shapes.ts :: medallionPortFrame"
@@ -25,6 +26,7 @@ assumptions:
   - Issue [#4376](https://github.com/kompiro/karasu/issues/4376)（キーワードと対象の範囲は kompiro の決定）
   - 実装 PR: [#4380](https://github.com/kompiro/karasu/pull/4380)
   - [ADR-2366](2366-node-chrome-and-ports.md)（`user` のメダリオンと `portFrame`。**accepted のまま、メダリオン付きのカードの上辺のポートと、`cylinder`・`cloud` の輪郭の扱いを本 ADR が改める**）
+  - [ADR-2408](2408-owns-infra-target-and-chip-gate.md)（infra のカードに team のチップを描かない。**理由の 1 つだった図形の輪郭が、本 ADR で変わる**）
   - [ADR-2803](2803-slotted-icon-card-text.md)（`url()` のアイコンはカードの角に描く。変わらない）
   - 関連 TPL: [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)、[TPL-3494](../test-perspectives/TPL-3494-edge-never-crosses-its-own-endpoint-cards.md)
   - AT: [4376-infra-medallion-cards.md](../acceptance/4376-infra-medallion-cards.md)
@@ -43,9 +45,9 @@ ADR-2366 のもとになった #2366 で、同じ問題を `user` だけ、上�
 - 4 つの図形は、描画・`contentInset`・`portFrame` を共有し、違うのは絵だけにする
 - `resource[table]`・`resource[queue]`・`resource[storage]` と、これらのキーワードを使う利用者のスタイルシートの見た目も一緒に変わる
 - `hexagon` は変えない
-- 上辺の中央に来る edge はメダリオンの円の上で止め、ほかの edge は円から離してカードの枠線で止める。`user` にも同じ規則を当てる
-- edge をメダリオンの裏に通さない。経路が決まった後に、円の裏を通る端を、その edge が来る側へ座り直させる
-- コーナーレーンのバッジがメダリオンに届くカードは、届かなくなる幅まで広げる
+- shape mode の system view とそのドリルダウンのビューでは、上辺の中央に来る edge はメダリオンの円の上で止め、ほかの edge は円から離してカードの枠線で止める。`user` にも同じ規則を当てる。Relations canvas の線は、いつもカードの枠線で止める
+- 同じビューで、円の裏を通る edge の端は、経路が決まった後に、その edge が来る側へ座り直させる。動かすと別のカードを横切るときは動かさない。円に端が隠れるより、関係のないカードを通る線のほうが誤って読まれるからである
+- shape mode では、コーナーレーンのバッジがメダリオンに届くカードを、届かなくなる幅まで広げる。icon mode のカードは大きさが決まっているので広げない
 
 ## 理由
 
@@ -63,5 +65,5 @@ ADR-2366 のもとになった #2366 で、同じ問題を `user` だけ、上�
 ## 影響
 
 - 短いラベルのカードは約 13px 高くなり、バッジのあるカードは広くなることがある（例: 説明のある `storage DW [analytics]` は 160px から 191px）
-- edge の端を後から動かすパスを足すときは、動かした端がメダリオンの裏に回らないよう、`port-bulge.ts` の処理をその後に置く
-- infra のカードには team のチップと deploy のボタンを描いていない。引き伸ばした円柱と雲に収まらないことが理由だったが、その理由は無くなった。描くかどうかはここでは決めず、いまの動きを残す
+- edge の端を後から動かすパスを足すときは、動かした端がメダリオンの裏に回らないよう、`port-bulge.ts` の処理をその後に置くか、動かす前に `runsBehindBulge` で確かめる
+- infra のカードには team のチップと deploy のボタンを描いていない。引き伸ばした円柱と雲の角に収まらないことが理由だった（ADR-2408）が、その理由は無くなった。描くかどうかはここでは決めず、いまの動きを残す
