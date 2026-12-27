@@ -311,7 +311,11 @@ assisted by:
 - A **live preview** that re-renders as you type — no save required.
 - A collapsible **sidebar** (`Ctrl/Cmd+B`) that switches between a **Files** tree
   (`Ctrl/Cmd+Shift+E`) and an **Outline** of the current model (`Ctrl/Cmd+Shift+O`).
-  Selecting an outline node highlights it in the diagram.
+  Selecting an outline node highlights it in the diagram, and a double click opens
+  its level. From the keyboard, **Space** highlights the focused node and **Enter**
+  opens its level. A node with no level of its own opens its parent's.
+  **Drill Into Highlighted Node** in the command palette does the same for the node
+  that is highlighted.
 
 The edit pane also has a **Settings** tab. It holds the preferences that
 outlive a single diagram: **Language**, **Theme**, and **Display**.
@@ -356,6 +360,7 @@ reached the same way and share that limitation.
 | `Ctrl/Cmd+B`                | Toggle the sidebar (playground)                       |
 | `Ctrl/Cmd+Shift+E`          | Show the Files tree (playground)                      |
 | `Ctrl/Cmd+Shift+O`          | Show the Outline (playground)                         |
+| `Space` / `Enter`           | Outline: highlight / open the level (playground)      |
 | `Shift+Alt+F`               | Format the current `.krs` file (playground)           |
 
 ## See also
