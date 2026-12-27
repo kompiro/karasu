@@ -3,6 +3,7 @@ import type { KrsNode } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { splicedPath, type ViewSlice } from "../view/view-slice.js";
+import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -215,8 +216,11 @@ function layoutInner(
   // also handles a lone synthesized "Unassigned" pseudo-system, so it still
   // gets its own labeled frame instead of rendering as a frameless peer list.
   const isUnassignedOnly =
-    viewSlice.systems.length === 1 && viewSlice.systems[0].id === "__unassigned__";
-  if (viewSlice.systems.length > 1 || isUnassignedOnly) {
+    viewSlice.systems.length === 1 && viewSlice.systems[0].id === UNASSIGNED_SYSTEM_ID;
+  // A service expanded in place needs its frame, which only the single canvas draws:
+  // without it the edges of the service have no end, and nothing collapses it (#4383).
+  const isExpanded = viewSlice.expandedFrames.length > 0;
+  if (viewSlice.systems.length > 1 || (isUnassignedOnly && !isExpanded)) {
     // Each system stacks its own rows side by side, so there is no canvas-wide
     // row ordinal to reserve channel capacity on: the root view keeps its
     // default gaps (#2608 slice A's stated limit; see the parent's Slice status).
@@ -232,8 +236,9 @@ function layoutInner(
   // ancestor chain), which is the scope a top-level-looking `system X { boundary
   // … }` declares into. Resolved after the multi-system dispatch: the root view
   // resolves membership per system frame, not from this scope.
+  // The root of a model without a system has no scope: its cards are top-level nodes.
   const scopePath =
-    viewSlice.containerNode !== null
+    viewSlice.containerNode !== null && !isUnassignedOnly
       ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
       : [];
   const canvasMembership = canvasMembershipFor(scopePath, options);

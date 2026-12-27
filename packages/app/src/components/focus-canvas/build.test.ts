@@ -386,13 +386,13 @@ describe("a domain of an expanded service with an id that is taken (#4383)", () 
   it.each(["Free", "Buyer"])("shows the user its own relations beside a domain %s", (domain) => {
     const source = sourceWith(domain);
     expect(outOf(source, "Buyer")).toEqual(["pays"]);
-    expect(outOf(source, domain === "Free" ? "Free" : "Order.Buyer")).toEqual(["inside"]);
+    expect(outOf(source, domain === "Free" ? "Free" : "Order/Buyer")).toEqual(["inside"]);
   });
 
   it("leaves the edges on the frame out of the relations of a domain with its id", () => {
     const source = sourceWith("Order");
-    expect(edgesOf(source, "Order.Order").incoming).toEqual([]);
-    expect(outOf(source, "Order.Order")).toEqual(["inside"]);
+    expect(edgesOf(source, "Order/Order").incoming).toEqual([]);
+    expect(outOf(source, "Order/Order")).toEqual(["inside"]);
     expect(canFocus(source, { kind: "edge", from: "Buyer", to: "Order" })).toBe(false);
   });
 });

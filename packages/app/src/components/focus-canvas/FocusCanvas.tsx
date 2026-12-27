@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
 import { buildFocusCanvas, type Focus, type FocusSource } from "./build.js";
+import type { Visit } from "./use-focus-trail.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
 const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
@@ -22,7 +23,9 @@ const CLICK_THRESHOLD = 3;
 export interface FocusCanvasProps {
   source: FocusSource;
   /** What the canvas has shown, oldest first. The last entry is on screen. */
-  trail: readonly Focus[];
+  trail: readonly Visit[];
+  /** The last of `trail`, by the card keys of `source`. */
+  focus: Focus;
   /** Show `focus` next, keeping the trail for Back. */
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
@@ -48,6 +51,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
 export function FocusCanvas({
   source,
   trail,
+  focus,
   onNavigate,
   onBack,
   onClose,
@@ -146,7 +150,6 @@ export function FocusCanvas({
     };
     setPanning(true);
   };
-  const focus = trail[trail.length - 1];
 
   // One layout at its natural size, whatever the pane's width: the panel
   // scrolls instead of the picture rearranging.

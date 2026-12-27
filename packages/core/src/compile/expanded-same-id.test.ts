@@ -118,11 +118,11 @@ system Shop {
     const svg = svgOf(MODEL("Buyer"));
     const domain = groupOf(svg, 'data-node-path="Shop.Order.Buyer"');
     expect(domain).toContain('data-node-id="Buyer"');
-    expect(domain).toContain('data-node-key="Order.Buyer"');
+    expect(domain).toContain('data-node-key="Order/Buyer"');
     expect(groupOf(svg, 'data-node-path="Shop.Buyer"')).not.toContain("data-node-key");
     const inside = groupOf(svg, 'data-edge-label="inside"');
     expect(inside).toContain('data-edge-from="Buyer"');
-    expect(inside).toContain('data-edge-from-key="Order.Buyer"');
+    expect(inside).toContain('data-edge-from-key="Order/Buyer"');
     expect(inside).not.toContain("data-edge-to-key");
     expect(groupOf(svg, 'data-edge-label="buys"')).not.toContain("-key=");
   });
@@ -163,7 +163,70 @@ edge[from=Buyer][to=Pay] { color: #445566; }
       label: "Buyer",
       viewPath: ["Shop", "Order", "Buyer"],
     });
-    expect([...result.nodeMetadataByPath.keys()]).not.toContain("Shop.Order.Order.Buyer");
+    expect([...result.nodeMetadataByPath.keys()].filter((p) => p.includes("/"))).toEqual([]);
+  });
+});
+
+describe("a service of a model without a system, expanded in place (#4383)", () => {
+  const source = (domain: string) => `
+service Pay { Pay -> Order "asks" }
+service Order {
+  domain Other {}
+  domain ${domain} { ${domain} -> Other "inside" }
+}`;
+
+  // Only the single canvas draws the frame. The canvas of several systems, which draws
+  // the "Unassigned" frame, had no end for the edge and no control to collapse it again.
+  it.each(["Free", "Order"])("has its frame, its edges and its control with a domain %s", (id) => {
+    const svg = svgOf(source(id), { interactive: true, nodeControls: true });
+    expect(svg).toContain('data-edge-label="asks"');
+    expect(svg).toContain('data-edge-label="inside"');
+    expect(groupOf(svg, 'data-expand-node="Order"')).not.toBe("");
+    expect(svg).toContain(`data-node-path="Order.${id}"`);
+    expect(svg).not.toContain("Unassigned");
+  });
+
+  it("gives the panel the metadata of the domain by the path of its card", () => {
+    const result = compile(source("Order"), {
+      diagramType: "system",
+      expandedContainers: EXPANDED,
+    });
+    if (result.diagramType !== "system") throw new Error("not a system diagram");
+    expect(result.nodeMetadataByPath.get("Order.Order")?.kind).toBe("domain");
+  });
+});
+
+describe("the key of a domain is no other name on the canvas (#4383)", () => {
+  it("does not draw the label of a table with the same path", () => {
+    const svg = svgOf(`
+system Shop {
+  user Buyer {}
+  service Order { domain Buyer {} }
+}
+system Admin {
+  database Order { table Buyer { label "Buyers table" } }
+}`);
+    expect(svg).toContain('data-node-path="Shop.Order.Buyer"');
+    expect(svg).not.toContain("Buyers table");
+  });
+
+  it("is not the end of an edge from another system", () => {
+    const svg = svgOf(
+      `
+system Shop {
+  service Shop { domain Api {} }
+  service Api {}
+}
+system Admin { service X { X -> Shop.Api "calls" } }`.replace("{ X ->", "{\n X ->"),
+      {
+        expandedContainers: new Set(["Shop"]),
+      },
+    );
+    const end = /data-edge-to="([^"]*)"/.exec(groupOf(svg, 'data-edge-label="calls"'))?.[1];
+    const key = /data-node-key="([^"]*)"/.exec(svg)?.[1];
+    expect(end).toBeDefined();
+    expect(key).toBeDefined();
+    expect(key).not.toBe(end);
   });
 });
 
@@ -194,6 +257,55 @@ describe("the same in a compare (#4383)", () => {
     expect(states["Shop.Order.Buyer"]).toBe("unchanged");
     expect(paths).toEqual(["Shop.Buyer", "Shop.Order.Buyer", "Shop.Order.Other", "Shop.Pay"]);
     expect(edges.filter((e) => e.label === "inside")).toHaveLength(1);
+  });
+
+  it("keeps the frame of a removed service, for its domains and the lines to it", () => {
+    const before = `
+system Shop {
+  user U {}
+  service Order {
+    domain Order {}
+    domain X { X -> Order "in" }
+  }
+  U -> Order "buys"
+}`;
+    const views = extractComparedViews(
+      Parser.parse(before).value,
+      Parser.parse("system Shop { user U {} }").value,
+      [],
+      EXPANDED,
+    );
+    const { slice } = diffSystemViewSlices(views.before.slice, views.after.slice);
+    const result = layout(slice, {});
+    const frame = result.containers.find((c) => c.expanded)!;
+    expect(frame.nodeId).toBe("Order");
+    expect(result.edges.map((e) => e.label).sort()).toEqual(["buys", "in"]);
+    for (const card of result.nodes.values()) {
+      const inside = card.y > frame.y && card.y + card.height < frame.y + frame.height;
+      expect([card.kind, inside]).toEqual([card.kind, card.kind === "domain"]);
+    }
+  });
+
+  it("holds a removed domain in the frame of its service", () => {
+    const before = "system Shop { service Order { domain Gone {} domain Kept {} } }";
+    const views = extractComparedViews(
+      Parser.parse(before).value,
+      Parser.parse(before.replace("domain Gone {} ", "")).value,
+      [],
+      EXPANDED,
+    );
+    const { slice } = diffSystemViewSlices(views.before.slice, views.after.slice);
+    expect(slice.expandedFrames).toHaveLength(1);
+    expect([...slice.expandedFrames[0].memberIds].sort()).toEqual(["Gone", "Kept"]);
+  });
+
+  it("marks the domains removed when the whole model of two systems is", () => {
+    const before = `
+system Shop { user Buyer {} service Order { domain Buyer {} domain Other {} } }
+system Admin { service Api {} }`;
+    const { states, paths } = compared(before, "");
+    expect(paths.filter((path) => states[path] !== "removed")).toEqual([]);
+    expect(paths).toContain("Shop.Order.Buyer");
   });
 
   it("names a removed domain by its own path", () => {

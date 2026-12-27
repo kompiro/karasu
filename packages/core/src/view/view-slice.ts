@@ -234,7 +234,7 @@ export interface ViewSlice {
 
 /**
  * A domain drawn on the system view because its service is expanded in place.
- * Its card has the domain's id, or a key (`Order.Order`) where another card or an
+ * Its card has the domain's id, or a key (`Order/Order`) where another card or an
  * expanded service has that id (#4383): the canvas knows each card by one id.
  */
 export interface SplicedCard {

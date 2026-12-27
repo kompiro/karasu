@@ -55,8 +55,9 @@ type CardBox = Box & { rise?: number };
 
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 interface FocusCard {
-  /** What the edges call the card (`cardKeyOf`). `name` is its label, said first. */
+  /** What the edges call the card (`cardKeyOf`), its `data-node-path`, and its label. */
   id: string;
+  path: string | null;
   name: string;
   /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
   markup: string;
@@ -310,6 +311,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     stripIdentity(copy);
     cards.set(id, {
       id,
+      path: g.getAttribute("data-node-path"),
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
       box: { ...box, rise: medallionRise(g) },
@@ -363,10 +365,7 @@ export function edgesOf(
   };
 }
 
-/**
- * How many edges a node's focus canvas draws: the number the `Relations`
- * entries show, so it always equals the lanes that open.
- */
+/** How many edges a node's focus canvas draws: the number the `Relations` entries show. */
 export function relationsCount(source: FocusSource, id: string): number {
   const { incoming, outgoing } = edgesOf(source, id);
   return incoming.length + outgoing.length;

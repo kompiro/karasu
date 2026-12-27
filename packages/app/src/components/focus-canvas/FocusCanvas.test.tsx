@@ -565,6 +565,54 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
     hasChildren: true,
   };
 
+  it("stays on its node when a new card takes the node's key (#4383)", async () => {
+    const svgOf = (expanded: string[], user = "") =>
+      compile(
+        `system Shop {
+  ${user}
+  service A { domain Common { Common -> A1 "inA" } domain A1 {} }
+  service B { domain Common { Common -> B1 "inB" } domain B1 {} }
+}`,
+        { expandedContainers: new Set(expanded), interactive: true, nodeControls: true },
+      ).svg;
+    const lanes = (root: HTMLElement) =>
+      [...root.querySelectorAll(".focus-canvas__lane")].map(laneText);
+    const inB = (root: HTMLElement) =>
+      root.querySelector('.preview-container svg [data-node-path="Shop.B.Common"]')!;
+
+    // The canvas: `Common` is B's domain until A is expanded too.
+    const { container: root, rerender } = render(pane(svgOf(["B"])));
+    fireEvent.mouseOver(inB(root).querySelector("rect")!);
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    expect(lanes(root)).toEqual(["inB"]);
+    rerender(pane(svgOf(["A", "B"])));
+    expect(lanes(root)).toEqual(["inB"]);
+    // A user with the id is another card: the domain is still the one shown.
+    rerender(pane(svgOf(["B"], "user Common {}")));
+    expect(lanes(root)).toEqual(["inB"]);
+    // The domain is gone, and the user with its id does not stand in for it.
+    rerender(pane(svgOf([], "user Common {}")));
+    expect(canvas(root)).toBeNull();
+    cleanup();
+
+    // The panel's Relations button.
+    const withPanel = (svg: string) => (
+      <PreviewPane
+        svg={svg}
+        diagnostics={[]}
+        nodeMetadata={new Map([["Common", { ...identityMetadata, label: "Common" }]])}
+      />
+    );
+    const panel = render(withPanel(svgOf(["B"])));
+    click(panel.container, inB(panel.container).querySelector("rect")!);
+    panel.rerender(withPanel(svgOf(["A", "B"])));
+    const button = [...panel.container.querySelectorAll(".node-detail-panel button")].find((b) =>
+      b.textContent?.startsWith("⇄ Relations"),
+    );
+    await userEvent.setup().click(button!);
+    expect(lanes(panel.container)).toEqual(["inB"]);
+  });
+
   it("offers Relations in the node detail panel, which a tap opens", async () => {
     // The app draws each card's ⓘ (`nodeControls`); a tap on it opens the panel.
     const withControls = compile(dense, {

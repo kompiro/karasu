@@ -34,6 +34,12 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `a domain %s`
 
+- [x] AT-I: `system` のないモデルで service を展開しても、枠、その service への線、閉じるボタン（⊖）が描かれる
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `has its frame, its edges and its control with a domain %s`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the panel the metadata of the domain by the path of its card`
+
 ### AC-2: モデルに書いた id は変わらない
 
 - [x] AT-E: カードの名前、`data-node-id`、エッジのスタイル指定はモデルの id のまま。キーの属性は id がかぶるカードとその線だけに付く
@@ -43,6 +49,12 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `adds no key where every id is free`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `styles the domain's edge by the id the model writes, and only that edge`
+
+- [x] AT-J: キーが、図の中のほかの名前（表のラベル、別の system からの線の端）と取り違えられない
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `does not draw the label of a table with the same path`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `is not the end of an edge from another system`
 
 ### AC-3: カードを読む機能が 2 枚を取り違えない
 
@@ -63,3 +75,15 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `leaves the domain unchanged when a user with its id is %s`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names a removed domain by its own path`
+
+- [x] AT-K: 比較モードで、削除された service と domain は service の枠の中に描かれ、service への線も残る。モデル全体を消しても、domain は削除として示される
+
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `keeps the frame of a removed service, for its domains and the lines to it`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `holds a removed domain in the frame of its service`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
+
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`

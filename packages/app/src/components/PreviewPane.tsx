@@ -24,7 +24,8 @@ import type { DetailPanelState } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
-import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
+import { readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
+import { cardKeyAt, useFocusTrail } from "./focus-canvas/use-focus-trail.js";
 import { useCommand } from "../keyboard/use-command.js";
 import {
   attachNodeFocus,
@@ -209,30 +210,24 @@ export function PreviewPane({
   });
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
-  // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
-  const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
+  // The focus canvas (#3031) over the diagram.
+  const focusTrail = useFocusTrail(svg);
   // Closing a canvas the command opened returns focus to the Outline entry
   // the reader selected: the palette input that had focus at open is gone.
   const [returnToOutline, setReturnToOutline] = useState(false);
-  const focusOpen = focusTrail.length > 0;
+  const focusOpen = focusTrail.isOpen;
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
   useShowingSignal("focus-canvas", focusOpen);
-  // Parsed only while the focus canvas is open, and again for each new diagram
-  // so the canvas follows an edit.
-  const focusSource = useMemo(() => (focusOpen ? readFocusSource(svg) : null), [focusOpen, svg]);
-  const focusTop = focusTrail[focusTrail.length - 1];
-  const focusShown =
-    focusSource !== null && focusTop !== undefined && canFocus(focusSource, focusTop);
+  const { shown: focusShown, open: openTrail, close: closeTrail } = focusTrail;
 
   /** Opens the focus canvas on `focus` when the diagram on screen can draw it. */
   const openFocus = useCallback(
     (focus: Focus): boolean => {
-      if (!canFocus(readFocusSource(svg), focus)) return false;
-      setDetailPanel(null);
-      setFocusTrail([focus]);
-      return true;
+      const opened = openTrail(focus);
+      if (opened) setDetailPanel(null);
+      return opened;
     },
-    [svg],
+    [openTrail],
   );
 
   const handleContextMenu = useCallback(
@@ -272,7 +267,7 @@ export function PreviewPane({
   // should a later edit bring that back). Reset during render, from the value
   // that changed, rather than in an effect a render later.
   if (focusOpen && !focusShown) {
-    setFocusTrail([]);
+    closeTrail();
     setReturnToOutline(false);
   }
 
@@ -355,8 +350,7 @@ export function PreviewPane({
       if (!anchor) return;
       // The card's own path, when the canvas emits one (#2917).
       const nodePath = target.getAttribute("data-node-path");
-      const cardKey = cardKeyOf(target) ?? nodeId;
-      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, ...anchor });
+      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
     },
     [calcAnchor],
   );
@@ -633,25 +627,23 @@ export function PreviewPane({
   useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   const closeFocus = useCallback(() => {
-    setFocusTrail([]);
+    closeTrail();
     setReturnToOutline(false);
-  }, []);
+  }, [closeTrail]);
 
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.
-  const panelCardKey = detailPanel?.kind === "node" ? detailPanel.cardKey : null;
-  const panelRelations = useMemo(
-    () =>
-      panelCardKey === null
-        ? undefined
-        : {
-            count: relationsCount(readFocusSource(svg), panelCardKey),
-            onOpen: () => {
-              openFocus({ kind: "node", id: panelCardKey });
-            },
-          },
-    [panelCardKey, svg, openFocus],
-  );
+  const panelNodeId = detailPanel?.kind === "node" ? detailPanel.nodeId : null;
+  const panelNodePath = detailPanel?.kind === "node" ? detailPanel.nodePath : null;
+  const panelRelations = useMemo(() => {
+    if (panelNodeId === null) return undefined;
+    const source = readFocusSource(svg);
+    const id = cardKeyAt(source, panelNodePath, panelNodeId);
+    return {
+      count: relationsCount(source, id),
+      onOpen: () => void openFocus({ kind: "node", id }),
+    };
+  }, [panelNodeId, panelNodePath, svg, openFocus]);
 
   const nodePanelMetadata =
     detailPanel?.kind === "node"
@@ -737,10 +729,11 @@ export function PreviewPane({
         )}
         {focusShown && (
           <FocusCanvas
-            source={focusSource}
-            trail={focusTrail}
-            onNavigate={(focus) => setFocusTrail((trail) => [...trail, focus])}
-            onBack={() => setFocusTrail((trail) => trail.slice(0, -1))}
+            source={focusShown.source}
+            focus={focusShown.focus}
+            trail={focusTrail.trail}
+            onNavigate={focusTrail.move}
+            onBack={focusTrail.back}
             onClose={closeFocus}
             returnFocus={
               returnToOutline

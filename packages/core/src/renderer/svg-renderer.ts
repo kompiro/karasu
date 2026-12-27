@@ -338,7 +338,8 @@ export function renderFromLayout(
   // So the lookups below fall back to `layoutNode.id`, which lets deploy units
   // pick up their resolved style — notably the Icon Mode `shape: url(...)`,
   // without which they hit `defaultNodeStyle` and never render an icon. For
-  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op.
+  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op, except
+  // for a domain card with a key (#4383), which is looked up by its path.
   // Diff state is per card, so it is looked up by `nodeId` first: the bare id
   // may be another card's key, that of the same unit drawn unclassified (#4355).
   // The element id — `data-node-id` and every per-node lookup keyed by it — is

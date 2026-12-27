@@ -50,7 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -483,9 +483,7 @@ function buildNodeMetadata(
       s.children.some((c) => c.id === serviceId && c.children.some((d) => d.id === domainId)),
     );
     const systemPrefix =
-      owningSystem === undefined || owningSystem.id === "__unassigned__"
-        ? canvasScope
-        : [owningSystem.id];
+      owningSystem === undefined ? canvasScope : withoutUnassignedSegment([owningSystem.id]);
     // Its card's id may be a key (#4383); the metadata names the domain.
     addNode({ ...node, id: domainId }, [...systemPrefix, serviceId]);
   }

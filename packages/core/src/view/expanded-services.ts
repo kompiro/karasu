@@ -1,8 +1,8 @@
-import { nodePathIdentityKey } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import type { KrsNode } from "../types/ast.js";
 import { nodeId } from "./anchored-edges.js";
 import { applyInferredTags } from "./resource-promotion.js";
-import { createGhostKeys, freeGhostKey, type GhostKeys } from "./ghost-key.js";
+import { createGhostKeys, type GhostKeys } from "./ghost-key.js";
 import type { ExpandedFrame, SplicedCard } from "./view-slice.js";
 
 /**
@@ -35,6 +35,10 @@ export function resolveExpandedServices(
  * card or a frame by one id, so a domain that shares its id with a node beside the
  * services, with an expanded service, or with a domain of another one gets a key.
  * The domain gives way, as the edges of the rest spell their ends by id (#4383).
+ *
+ * The key is spelled with a slash. The spelling with a dot is in use for other things
+ * on the canvas: `Shop.Api` is the end of an edge from another system, and
+ * `Orders.Buyer` the label key of a table.
  */
 export function domainCardIds(
   allChildren: KrsNode[],
@@ -45,11 +49,13 @@ export function domainCardIds(
   for (const service of expandedServices.values()) {
     for (const domain of service.children) {
       if (domain.kind !== "domain") continue;
-      const path = [service.id, domain.id];
-      const identity = nodePathIdentityKey(path);
-      if (!keys.domains.has(identity)) {
-        keys.domains.set(identity, freeGhostKey(path, 1, keys.taken));
-      }
+      const identity = nodePathIdentityKey([service.id, domain.id]);
+      if (keys.domains.has(identity)) continue;
+      let id = domain.id;
+      if (keys.taken.has(id)) id = `${nodePathRefId([service.id])}/${nodePathRefId([domain.id])}`;
+      while (keys.taken.has(id)) id = `/${id}`;
+      keys.taken.add(id);
+      keys.domains.set(identity, id);
     }
   }
   return (service, domain) =>
