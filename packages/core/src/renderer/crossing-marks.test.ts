@@ -310,7 +310,7 @@ describe("computeCrossingMarks (#1859 P2c-C)", () => {
     expect(hops).toEqual([{ x: 50, y: 30, halfWidth: HOP_RADIUS, angle: 0, edge: 0 }]);
   });
 
-  it("ignores ghost and cyclic edges", () => {
+  it("ignores ghost edges, and marks a cyclic one", () => {
     const ghost = poly(
       [
         [0, 50],
@@ -333,7 +333,7 @@ describe("computeCrossingMarks (#1859 P2c-C)", () => {
       { from: "C", to: "D" },
     );
     expect(computeCrossingMarks([ghost, v]).hops).toHaveLength(0);
-    expect(computeCrossingMarks([cyclic, v]).hops).toHaveLength(0);
+    expect(computeCrossingMarks([cyclic, v]).hops).toHaveLength(1);
   });
 
   it("marks a diagonal crossing with an oriented hop (#1939 Part 1)", () => {
@@ -450,7 +450,7 @@ function referenceCrossingMarks(edges: LayoutEdge[]): {
     { x: number; entries: { y: number; edge: number }[]; endY: number }
   >();
   edges.forEach((edge, edgeIdx) => {
-    if (edge.ghost || edge.cyclic) return;
+    if (edge.ghost) return;
     const pts: Pt[] = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -586,7 +586,7 @@ function referenceCrossingMarks(edges: LayoutEdge[]): {
  * Random edge set biased towards the cases a prefilter can get wrong: a coarse
  * lattice (so segments touch end-to-end, share points, run collinear, and
  * three or more meet at one point), axis-aligned and diagonal runs, zero-length
- * segments, trunked stubs (junctions), ghost/cyclic edges (skipped), and the
+ * segments, trunked stubs (junctions), ghost edges (skipped), and the
  * occasional huge offset or hairline-scale set.
  */
 function randomEdges(rnd: () => number): LayoutEdge[] {

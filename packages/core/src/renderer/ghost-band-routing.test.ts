@@ -111,7 +111,7 @@ function collinearWithBand(res: LayoutResult): string[] {
   type Seg = { edge: LayoutEdge; axis: "v" | "h"; at: number; lo: number; hi: number };
   const segs: Seg[] = [];
   for (const edge of res.edges) {
-    if (edge.cyclic || (edge.ghost && !band.has(edge))) continue;
+    if (edge.ghost && !band.has(edge)) continue;
     const pts = pointsOf(edge);
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a, b] = [pts[i], pts[i + 1]];
@@ -258,7 +258,7 @@ for (const [name, src, extract] of [
 
     it("marks every crossing it is part of with a hop", () => {
       const band = new Set(bandEdges(res));
-      const lines = res.edges.filter((e) => !e.cyclic && !(e.ghost && !band.has(e)));
+      const lines = res.edges.filter((e) => !(e.ghost && !band.has(e)));
       const hops = res.crossingMarks?.hops ?? [];
       const crossings: { at: Point; pair: string }[] = [];
       lines.forEach((a, i) => {

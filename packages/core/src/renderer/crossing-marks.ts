@@ -249,9 +249,9 @@ export function detectMarks(edges: LayoutEdge[]): {
   };
 
   edges.forEach((edge, edgeIdx) => {
-    // A cyclic edge, or a ghost outside the band, is peripheral and carries no
-    // marks; a ghost band edge is routed like any other and does (#3881).
-    if (edge.cyclic || (edge.ghost && !edge.band)) return;
+    // A ghost outside the band is peripheral and carries no marks; a ghost band
+    // edge is routed like any other and does (#3881).
+    if (edge.ghost && !edge.band) return;
 
     const pts: Point[] = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
     for (let i = 0; i < pts.length - 1; i++) {

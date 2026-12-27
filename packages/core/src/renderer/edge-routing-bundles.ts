@@ -14,7 +14,7 @@
  * 2. Nudge every edge whose line is *still stacked* on another edge of the
  *    bundle perpendicular to the edge direction by `(i - (N-1)/2) * BUNDLE_GAP`.
  *    The test is the co-location itself, not the list of categories that
- *    produce it (#2477): ghost and cyclic edges are stacked because
+ *    produce it (#2477): ghost edges are stacked because
  *    `distributePorts` skips them by kind, and a frame-anchored edge is stacked
  *    because that pass looks its endpoints up in `layoutNodes` and an in-place
  *    expanded service is an `ExpandedFrame`, not a layout node (ADR-1815 /
@@ -86,7 +86,7 @@ export function markParallelBundles(
       edge.bundleIndex = i;
       edge.bundleSize = N;
 
-      // Ghost/cyclic keep their historical guarantee even where their anchor
+      // Ghosts keep their historical guarantee even where their anchor
       // logic left the lines apart; anything else moves only while it is still
       // drawn on top of a sibling.
       if (!isPeripheralEdge(edge) && !stacked[i]) continue;

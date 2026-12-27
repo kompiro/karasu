@@ -118,7 +118,7 @@ describe("distributePorts", () => {
     expect(eB.toPoint.y).toBeCloseTo(233.33, 1);
   });
 
-  it("skips ghost and cyclic edges", () => {
+  it("skips ghost edges, and counts a cyclic one", () => {
     const nodes = new Map<string, LayoutNode>([
       ["hub", node("hub", 0, 0, 100, 60)],
       ["a", node("a", 0, 200)],
@@ -139,11 +139,18 @@ describe("distributePorts", () => {
         toPoint: { x: 250, y: 200 },
         cyclic: true,
       },
+      {
+        from: "hub",
+        to: "a",
+        fromPoint: { x: 50, y: 60 },
+        toPoint: { x: 50, y: 200 },
+      },
     ];
     distributePorts(nodes, edges);
-    // Ghost / cyclic are excluded → both stay at the original midpoint.
+    // The ghost stays at the midpoint and takes no place among the others.
     expect(edges[0].fromPoint.x).toBe(50);
-    expect(edges[1].fromPoint.x).toBe(50);
+    expect(edges[1].fromPoint.x).toBeCloseTo(66.67, 1);
+    expect(edges[2].fromPoint.x).toBeCloseTo(33.33, 1);
   });
 
   it("does not touch endpoints not anchored on a node side", () => {

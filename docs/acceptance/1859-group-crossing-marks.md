@@ -25,7 +25,7 @@ Group by: team の P2c 最終 slice。P2c-A（直交ルーティング）/ P2c-B
 - [x] 別エッジの H×V が strict-interior で交差する点に hop を 1 つ記録する
 - [x] stub が spine 端点で合流する点（T 字合流）やエッジ自身の折れ角には hop を作らない（strict-interior 判定）
 - [x] 同一横線上の近接交点は `HOP_CLUSTER_GAP` 以内で 1 幅広 hop にクラスタ化、離れた交点は別 hop
-- [x] ghost / cyclic エッジは対象外
+- [x] ghost エッジは対象外。cyclic エッジには付く（[#4385](https://github.com/kompiro/karasu/issues/4385)）
 - [x] グループレイアウトの**全右角交差**が hop で覆われる（`res.crossingMarks.hops` が `rightAngleCrossings(res)` を全被覆）
 
 ### AC-2: junction 検出（core, #1859 AC-2 の junction dot）

@@ -13,8 +13,8 @@
  * (leftmost endpoint gets the leftmost port); for left/right sides we sort
  * by the y of the opposite endpoint.
  *
- * Out of scope (per ADR): ghost edges and cyclic edges are skipped — they
- * have specialised anchor logic that we don't disturb.
+ * Out of scope (per ADR): ghost edges outside the band are skipped — they have
+ * specialised anchor logic that we don't disturb.
  *
  * Since #2422 this pass also decides what a position on a side *means*: the
  * shape says which parts of the side its outline covers and how deep it sits

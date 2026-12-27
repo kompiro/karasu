@@ -150,8 +150,8 @@ export function channelRunsOf(edge: LayoutEdge): Omit<ChannelRun, "lane">[] {
  * below the run's y — not the run's exact y, so two runs a few pixels apart
  * in the same gap are one channel's traffic, and a run inside a frame is
  * bounded by the frame's rows rather than by the frame (which encloses it
- * and so bounds nothing). Ghost and cyclic edges are not routed and do not
- * count.
+ * and so bounds nothing). Ghost edges outside the band are not routed and do
+ * not count.
  *
  * The enclosing frame's {@link ChannelLimits} bound a channel too, so the
  * channels above the first row and below the last end at the frame (#3132).

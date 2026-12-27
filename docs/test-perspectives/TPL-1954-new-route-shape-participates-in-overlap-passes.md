@@ -72,6 +72,7 @@ scope:
 - `packages/e2e/tests/at-0006-builtin-style.spec.ts` / `at-0058-diff-colors.spec.ts`（#2362 — エッジを引くセレクタが `line, polyline, path` を揃える）
 - `packages/core/src/renderer/layout.expand.test.ts` / `edge-routing-bundles.test.ts`（#2477 — frame アンカーの並列エッジが分離すること、および分散済みエッジが動かないこと）
 - `packages/core/src/renderer/self-loop.test.ts`（#4098 — 自分自身への輪が、ラベル配置・ほかの線・ゴースト帯の線と重ならないこと）
+- `packages/core/src/renderer/cyclic-routing.test.ts`（#4385 — `cyclic` をまとめて配線から外していた gate を無くし、循環する線がカードを突き抜けず、ほかの線と重ならないこと）
 
 ## 派生元 spec / 設計
 

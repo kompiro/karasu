@@ -194,7 +194,7 @@ describe("markParallelBundles", () => {
     expect(e2.toPoint.y).toBeCloseTo(100);
   });
 
-  it("nudges cyclic edges perpendicular as well", () => {
+  it("nudges exactly stacked cyclic edges like any other", () => {
     const e1 = edge({
       cyclic: true,
       fromPoint: { x: 0, y: 0 },

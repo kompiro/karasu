@@ -201,7 +201,7 @@ export interface LayoutEdge {
   groupBackward?: boolean;
   /**
    * Set by the aggregation-trunk pass (`aggregateGroupTrunks`, #1859 P2c-B) to
-   * the shared target's id when this edge is merged onto a target's trunk spine
+   * the shared target's id (`bundleEnd`) when this edge is merged onto a target's trunk spine
    * with ≥ 1 other edge. Edges sharing a `trunkId` run down one vertical lane
    * and enter the target once; the elbow (`waypoints[0]`) where each stub meets
    * the spine is the merge point P2c-C marks with a junction dot. Edge identity
@@ -210,7 +210,7 @@ export interface LayoutEdge {
   trunkId?: string;
   /**
    * The mirror of `trunkId` (#2885): set by `aggregateGroupSourceTrunks` to the
-   * shared source's id when this edge leaves that source on one spine with ≥ 1
+   * shared source's id (`bundleEnd`) when this edge leaves that source on one spine with ≥ 1
    * other edge and branches off at its own target's row. Siblings share the
    * source exit and the spine down to where each leaves; the branch
    * (`waypoints[last]` onward) is the edge's own. Never set together with

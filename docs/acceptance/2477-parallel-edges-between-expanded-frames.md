@@ -28,8 +28,8 @@
 - [x] 分散済みのエッジは動かない。束の一部だけが重なっている場合、重なっていないエッジはその場に留まる。端点が同じでも経路が違うエッジは重なりとみなさない
   > ✅ Automated — `packages/core/src/renderer/edge-routing-bundles.test.ts` › `does not move ports that distributePorts already spread` / `leaves an edge alone when only its siblings are stacked` / `treats edges with the same ports but different routes as separated`
 
-- [x] ghost / cyclic エッジの nudge は従来どおり（ゼロ長の NaN 回避を含む）
-  > ✅ Automated — `packages/core/src/renderer/edge-routing-bundles.test.ts` › `nudges ghost edges perpendicular to the edge direction` / `nudges cyclic edges perpendicular as well` / `handles N=3 with symmetric offsets` / `does not nudge zero-length ghost edges (avoids NaN)`
+- [x] ghost エッジと、ぴったり重なった cyclic エッジの nudge は従来どおり（ゼロ長の NaN 回避を含む）
+  > ✅ Automated — `packages/core/src/renderer/edge-routing-bundles.test.ts` › `nudges ghost edges perpendicular to the edge direction` / `nudges exactly stacked cyclic edges like any other` / `handles N=3 with symmetric offsets` / `does not nudge zero-length ghost edges (avoids NaN)`
 
 - [ ] app 上で 2 つの service を展開した状態で、同期矢印（実線）と非同期矢印（破線）が 2 本とも見える
   > 🧑 Manual — 下記「手動検証の入力」を参照。
