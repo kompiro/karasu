@@ -479,7 +479,10 @@ function buildNodeMetadata(
         ),
       );
       const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
-      expandedPrefixOf.set(memberId, withoutUnassignedSegment([...systemPrefix, frame.containerId]));
+      expandedPrefixOf.set(
+        memberId,
+        withoutUnassignedSegment([...systemPrefix, frame.containerId]),
+      );
     }
   }
   for (const node of viewSlice.childNodes) {
