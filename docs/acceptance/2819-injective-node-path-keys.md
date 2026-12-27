@@ -95,6 +95,28 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › keeps a ghost domain and a ghost service apart whose ids join alike ／ … › keeps a domain of the service apart from a ghost service whose path spells its id ／ … › keeps a ghost domain apart from a user, and from the service, that has its id
 
+### AC-6: サービスの中の domain と同じ id の user やサービス自身が、別々に描かれる（#4345）
+
+- [x] AT-Q: `user Order` がサービス `Sales` を呼び、`Sales` の中にも `domain Order` があるとき、`Sales` のサービスビューに user と domain のカードが 1 枚ずつ描かれ、線は user のカードにつながる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a user with the id of a domain of the service (#4345) › draws both cards, and the user's edges end on the user
+
+- [x] AT-R: サービス `Order` の中に `domain Order` があっても、サービス自身を呼ぶ線と、サービス自身から出る線は、サービスの枠で終わる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a domain with the id of its service (#4345) › ends the service's own edges on its frame, with the domain %s
+
+- [x] AT-S: user と同じ id の domain を足した変更の compare で、その user と線は変更なしのまま描かれる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a user with the id of a domain of the service (#4345) › stays unchanged in a compare that adds the domain
+
+- [x] AT-X: サービス `Order` の中の `domain Order` の Relations とホバーは、domain 自身の線だけを数えて残し、サービス自身の線を含まない
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › a domain with the id of its service (#4345) › leaves the service's own edges out of the relations of %s ／ `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the focus canvas in the preview › dims the edges on the service's frame for a domain with the service's id (#4345)
+
+- [x] AT-Y: facet を選ぶと、サービスの枠で終わる線はサービス自身の facet だけで残り、同じ id の domain の facet では残らない
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a domain with the id of its service (#4345) › does not keep it lit for a facet that only the domain has / keeps a call to the service lit for a facet of the service
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。判定は索引の中身・SVG 属性・compare の diff state・遷移後に描かれたノードで、実機を要しない。

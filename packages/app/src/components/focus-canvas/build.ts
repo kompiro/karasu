@@ -18,6 +18,7 @@
  */
 
 import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
+import { CARD_EDGE } from "./edge-selectors.js";
 import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
 const PAD = 28;
@@ -287,8 +288,7 @@ function cardBox(g: Element): Box | null {
 }
 
 /**
- * Reads the cards and edges of a rendered diagram. Returns an empty source for
- * markup that is not an SVG diagram.
+ * Reads the cards and edges of a rendered diagram; other markup is an empty source.
  */
 export function readFocusSource(svgMarkup: string): FocusSource {
   const empty: FocusSource = { cards: new Map(), edges: [], background: null };
@@ -317,7 +317,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   }
 
   const edges: FocusEdge[] = [];
-  for (const g of root.querySelectorAll(".krs-edge[data-edge-from][data-edge-to]")) {
+  for (const g of root.querySelectorAll(CARD_EDGE)) {
     const line = g.querySelector(":scope > :is(path, line, polyline):not(.krs-edge__hitline)");
     const text = g.querySelector(":scope > text");
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";

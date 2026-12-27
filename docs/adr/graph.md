@@ -74,6 +74,7 @@ flowchart TD
     ADR_3689["ADR-3689<br/>フィードバックは GitHub Discussions の Feedback カテゴリで受け、..."]
     ADR_3883["ADR-3883<br/>プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする"]
     ADR_4060["ADR-4060<br/>プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせ..."]
+    ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -251,6 +252,7 @@ flowchart TD
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
+    ADR_4257["ADR-4257<br/>core は TypeScript のままにし、Rust / wasm への移植は spike..."]
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
@@ -283,6 +285,7 @@ flowchart TD
     ADR_1062["ADR-1062<br/>CRUD マトリクスビュー（usecase × resource）を派生プロジェクションとして..."]
     ADR_1104["ADR-1104<br/>translate adapter で usecase → resource バインディング ..."]
     ADR_1935["ADR-1935<br/>--from wrangler translate adapter と「adapter を採る基準」"]
+    ADR_3015["ADR-3015<br/>skill が読む資料は CLI に同梱し、karasu reference で出す"]
     ADR_3258["ADR-3258<br/>karasu serve は配信ディレクトリをまるごとブラウザのメモリに写して import ..."]
     ADR_3418["ADR-3418<br/>`karasu serve` を loopback で listen し、ローカルでない `H..."]
     ADR_3426["ADR-3426<br/>`/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う"]
@@ -499,6 +502,7 @@ flowchart TD
     ADR_3154["ADR-3154<br/>ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する"]
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
@@ -1203,6 +1207,7 @@ flowchart TD
   class ADR_3000 accepted
   class ADR_3002 accepted
   class ADR_3011 superseded
+  class ADR_3015 accepted
   class ADR_3017 accepted
   class ADR_3020 accepted
   class ADR_3022 accepted
@@ -1323,6 +1328,7 @@ flowchart TD
   class ADR_4050 accepted
   class ADR_4060 accepted
   class ADR_4094 accepted
+  class ADR_4098 accepted
   class ADR_4102 accepted
   class ADR_4129 accepted
   class ADR_4135 accepted
@@ -1333,7 +1339,9 @@ flowchart TD
   class ADR_4234 accepted
   class ADR_4237 accepted
   class ADR_4241 accepted
+  class ADR_4257 accepted
   class ADR_4258 accepted
+  class ADR_4289 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

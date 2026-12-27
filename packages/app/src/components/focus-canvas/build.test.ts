@@ -365,3 +365,24 @@ describe("canFocus", () => {
     expect(canFocus(source, { kind: "edge", from: edge.from, to: edge.from })).toBe(false);
   });
 });
+
+describe("a domain with the id of its service (#4345)", () => {
+  const svgWith = (domain: string) =>
+    compile(
+      `system Shop {
+  user Buyer {}
+  Buyer -> Order "asks"
+  service Order { domain ${domain} { ${domain} -> Pay "settles" } domain Pay {} Order -> Web.Front "tells" }
+}
+system Web { service Front { Front -> Shop.Order "calls" } }`,
+      { viewPath: ["Shop", "Order"] },
+    ).svg;
+
+  it.each(["Item", "Order"])("leaves the service's own edges out of the relations of %s", (id) => {
+    const source = readFocusSource(svgWith(id));
+    const { incoming, outgoing } = edgesOf(source, id);
+    expect(incoming).toEqual([]);
+    expect(outgoing.map((e) => e.label)).toEqual(["settles"]);
+    expect(canFocus(source, { kind: "edge", from: "Web.Front", to: id })).toBe(false);
+  });
+});
