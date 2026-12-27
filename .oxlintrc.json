@@ -204,8 +204,8 @@
         "max-lines": ["error", { "max": 600 }]
       }
     },
-    { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 759 }] } },
-    { "files": ["packages/app/src/components/focus-canvas/build.ts"], "rules": { "max-lines": ["error", { "max": 764 }] } },
+    { "files": ["packages/app/src/components/PreviewPane.tsx"], "rules": { "max-lines": ["error", { "max": 749 }] } },
+    { "files": ["packages/app/src/components/focus-canvas/build.ts"], "rules": { "max-lines": ["error", { "max": 767 }] } },
     { "files": ["packages/cli/src/index.ts"], "rules": { "max-lines": ["error", { "max": 638 }] } },
     { "files": ["packages/core/src/builtins/default-style.ts"], "rules": { "max-lines": ["error", { "max": 687 }] } },
     { "files": ["packages/core/src/builtins/reference-data.ts"], "rules": { "max-lines": ["error", { "max": 1167 }] } },

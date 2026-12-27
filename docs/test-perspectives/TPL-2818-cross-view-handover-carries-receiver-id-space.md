@@ -78,10 +78,12 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
 
 - [ ] 手渡す値の id 空間を **受け手のビューの要素属性** で言えるか（「system の
       `data-node-id`」のように）。送り手の要素から取った値をそのまま渡していないか [judgment]
+- [ ] 1 つのノードを名指す手渡しか。そうなら、同じ id のノードが複数あっても相手が決まるように、
+      id と一緒に **ノードのパス** を渡しているか [judgment]
 - [ ] identity のために綴りを変えた id（修飾・引用符・injective な畳み込み）を持つ
       要素には、**突き合わせ用の id を別属性で載せた**か。突き合わせを identity から
       逆変換で求めていないか（ADR-2714: identity と突き合わせは別の id）
-- [ ] 受け手の lookup は **そのビューの 1 つの属性** を引くか。複数の属性 / Map を順に
+- [ ] 受け手の lookup は **id と一緒に手渡された 1 つの属性** を引くか。複数の属性 / Map を順に
       試す fallback で空間の違いを吸収していないか（同じ綴りの別空間の要素が横取りする）
 - [ ] 持ち運ぶ経路（hash / share payload / postMessage）に載る値が **1 つの id 空間** に
       固定されているか。送り手のビューによって空間が変わる設計になっていないか [judgment]
@@ -95,10 +97,14 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
   導入）を deploy コンテナの `<g>` に `data-realized-node-id` として出し、両方向とも
   ノードの bare id で手渡す（#2818 の設計、
   [ADR-2818](../adr/2818-cross-navigation-highlight-id-space.md)）
-- **受け手はビューごとに 1 属性を引く**: system / org は `data-node-id`、deploy は
-  `data-realized-node-id`。fallback chain を持たない
-- **突き合わせできない要素は、光らせない**: `nodeId` を持たないコンテナ（bare id が
-  他のノードにも届く）はハイライト無しで切り替えるだけにする。間違った相手に点ける
+- **受け手は、手渡された 1 属性だけを引く**: どの属性かは id を渡す側が決める。サービスから deploy への
+  ジャンプは `data-realized-node-id`、アウトラインとノードのビューは `data-node-id`。fallback chain を持たない
+- **1 つのノードを名指す手渡しは、パスを運ぶ**: 同じ id のノードが複数あると bare id では相手が決まらない。
+  修飾か絞り込みのコンテナは `data-realized-node-path` を、アウトラインとカーソルはノードのパスを渡し、受け手は
+  そのパスのカードだけを光らせる。カードのパスとモデルのパスがずれる場合の規則は
+  `packages/app/src/utils/node-card.ts` に 1 つだけ置く（#2935）
+- **突き合わせできない要素は、光らせない**: `nodeId` もノードのパスも持たないコンテナ
+  （1 つのノードに決まらない）はハイライト無しで切り替えるだけにする。間違った相手に点ける
   より点けない（ADR-2714 の D ボタンと同じ判断）
 
 ## 関連テスト
@@ -113,17 +119,18 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
   realized id を渡す / 属性が無ければ `null`。› `highlightedNodeId` — 受け手: ペインに
   渡された 1 属性だけを引き、同じ綴りの unclassified unit に横取りさせない、
   `data-container-id` に fall back しない
+- `packages/app/src/utils/node-card.test.ts` — renderer が描いたカードとモデルのパスの突き合わせを両方向で
 - `packages/app/src/hooks/useCrossNavigation.test.ts` › `handleContainerClick(null)` —
   突き合わせできないときは切替のみ
 - `packages/e2e/tests/at-2818-cross-navigation-id-space.spec.ts` — 引用符付き id の両方向、
-  修飾コンテナと絞り込み参照は切替のみ。素の id の導線は
+  修飾コンテナと絞り込み参照は realize するノードだけが光る（#2935）。素の id の導線は
   `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts` › `Clicking a deploy
-container switches to System with the realizes target highlighted`
+  container switches to System with the realizes target highlighted`
 - `packages/app/src/components/PreviewPane.test.tsx` › `matches only data-realized-node-id when
-the pane is told to (#2818)` と `packages/vscode-e2e/tests/webview/at-0039-detail-panel.test.ts` ›
-  `AT-0042-2` — 同じ導線を持つもう 1 つの表示面（チェックリスト 5）。VS Code の preview は
+  the pane is told to (#2818)` と `packages/vscode-e2e/tests/webview/at-0039-detail-panel.test.ts` ›
+  `AT-0042-2` — 同じ導線を持つもう 1 つの表示面（チェックリスト 6）。VS Code の preview は
   #3312 以降 app の viewer なので、受け手の属性の扱いは app と同じ実装になる
 - `packages/app/src/state/app-reducer.test.ts` › `carries highlightAttribute with the highlight`、
   `packages/app/src/hooks/useHistoryNavigation.test.ts` › `restores a deploy hash highlight on
-data-realized-node-id` — 属性は手渡す側が id と一緒に state に載せる（受け手のペインの
+  data-realized-node-id` — 属性は手渡す側が id と一緒に state に載せる（受け手のペインの
   種類で決めると、同じペインに複数の producer がいるときどちらかが外れる）

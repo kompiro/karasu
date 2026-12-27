@@ -1,9 +1,9 @@
 /**
- * `main` has to keep pointing at the entry, not at the barrel.
+ * `entrypoint` has to keep pointing at the entry, not at the barrel.
  *
  * `packages/nest/src/worker.ts` exists because a Workers entry may export
  * only a default handler and bindable classes, while `index.ts` is the
- * package barrel and exports constants. Pointing `main` back at the barrel is
+ * package barrel and exports constants. Pointing `entrypoint` back at the barrel is
  * a one-word change that reads as tidying up, and its consequence is that the
  * Worker stops starting: workerd fails with `Incorrect type for map entry`
  * before any request is served.
@@ -14,22 +14,20 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import config from "../../packages/nest/cloudflare.config.ts";
 
 const root = join(import.meta.dirname, "../..");
 
 describe("the nest Worker entry", () => {
-  it("is what wrangler.toml points at", () => {
-    const config = readFileSync(join(root, "packages/nest/wrangler.toml"), "utf8");
-    expect(config).toMatch(/^main = "src\/worker\.ts"$/m);
+  it("is what cloudflare.config.ts points at", () => {
+    expect(config.worker?.entrypoint).toBe("src/worker.ts");
   });
 
   it("declares the CPU limit the pipeline needs", () => {
     // The free plan's 10ms killed a real run in 3 seconds of wall time. An
     // unset limit means the default, and the default is what killed it, so
     // the requirement is written down rather than left to be rediscovered.
-    const config = readFileSync(join(root, "packages/nest/wrangler.toml"), "utf8");
-    expect(config).toMatch(/^\[limits\]$/m);
-    expect(config).toMatch(/^cpu_ms = /m);
+    expect(config.worker?.limits?.cpuMs).toBeGreaterThan(10);
   });
 
   it("is a module whose exports the runtime will accept", () => {

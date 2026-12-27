@@ -219,6 +219,8 @@ export interface SystemCompileResult {
   physicalTargets: PhysicalTargetIndex;
   /** Maps each node id to the file path where it is defined. */
   nodeFileIndex: Map<string, string>;
+  /** The same per node, keyed by its full path in `nodePathRefId` form (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /**
    * Every facet the model knows, declared-first then reference-only, in the
    * order the overlay assigns colours (#2174). This is what the app's selector

@@ -10,7 +10,7 @@ export type CardBox = Box & { rise?: number };
 
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 export interface FocusCard {
-  /** What the edges call the card (`cardKeyOf`), its `data-node-path`, and its label. */
+  /** What the edges call the card (`cardKeyOf`), the path of its node (`cardPathOf`), and its label. */
   id: string;
   path: string | null;
   name: string;
@@ -32,7 +32,7 @@ export interface FocusEdge {
 
 export interface FocusSource {
   cards: ReadonlyMap<string, FocusCard>;
-  /** Card key by `data-node-path`, of every card: two systems may each have one of a key. */
+  /** Card key by `cardPathOf`, of every card: two systems may each have one of a key. */
   keyOfPath: ReadonlyMap<string, string>;
   edges: readonly FocusEdge[];
   /** The main canvas's background fill. */

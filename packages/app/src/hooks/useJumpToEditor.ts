@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, type Dispatch } from "react";
-import { Parser, type FileSystemProvider } from "@karasu-tools/core";
+import { Parser, type DeclaredPath, type FileSystemProvider } from "@karasu-tools/core";
 import type { editor } from "monaco-editor";
 import type { AppAction } from "../state/app-reducer.js";
 import { findNodeLine } from "../utils/find-node-line.js";
 
 interface UseJumpToEditorArgs {
   /** The file that defines the node; `undefined` falls back to the open file. */
-  fileOfNode: (nodeId: string, orgPath?: readonly string[]) => string | undefined;
+  fileOfNode: (nodeId: string, path?: DeclaredPath) => string | undefined;
   currentFilePath: string | null;
   fileContent: string;
   fs: FileSystemProvider;
@@ -15,8 +15,8 @@ interface UseJumpToEditorArgs {
 
 interface UseJumpToEditorResult {
   handleEditorReady: (instance: editor.IStandaloneCodeEditor) => void;
-  /** `orgPath`: a team's or member's full path, organization first (#4237). */
-  handleJumpToEditor: (nodeId: string, orgPath?: readonly string[]) => Promise<void>;
+  /** `path`: the node's full path, when its card names one node (#4237, #2935). */
+  handleJumpToEditor: (nodeId: string, path?: DeclaredPath) => Promise<void>;
 }
 
 /**
@@ -62,12 +62,12 @@ export function useJumpToEditor({
   }, [fileContent]);
 
   const handleJumpToEditor = useCallback(
-    async (nodeId: string, orgPath?: readonly string[]) => {
+    async (nodeId: string, path?: DeclaredPath) => {
       const ed = editorRef.current;
       if (!ed) return;
       const jump = ++latestJumpRef.current;
 
-      const definitionFilePath = fileOfNode(nodeId, orgPath);
+      const definitionFilePath = fileOfNode(nodeId, path);
       const targetFilePath = definitionFilePath ?? currentFilePath;
       if (!targetFilePath) return;
 
@@ -86,7 +86,7 @@ export function useJumpToEditor({
         } catch {
           return;
         }
-        const line = findNodeLine(parseResult.value, nodeId, orgPath);
+        const line = findNodeLine(parseResult.value, nodeId, path);
         if (line === null) return;
         const monacoLine = line + 1;
         pendingJumpLineRef.current = monacoLine;
@@ -103,7 +103,7 @@ export function useJumpToEditor({
       } catch {
         return;
       }
-      const line = findNodeLine(parseResult.value, nodeId, orgPath);
+      const line = findNodeLine(parseResult.value, nodeId, path);
       if (line === null) return;
       const monacoLine = line + 1;
       ed.setPosition({ lineNumber: monacoLine, column: 1 });

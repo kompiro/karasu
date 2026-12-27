@@ -20,6 +20,7 @@
 import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
 import type { Box, CardBox, Focus, FocusCard, FocusEdge, FocusSource } from "./focus-types.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
+import { cardPathOf } from "../../utils/node-card.js";
 import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
 const PAD = 28;
@@ -270,15 +271,17 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     const id = cardKeyOf(g);
     // A bare id can name two cards on a multi-system root (#2917). Edges name
     // their ends by the same bare id, so the first card is the one they meet.
-    if (id) keyOfPath.set(g.getAttribute("data-node-path") ?? id, id);
-    if (!id || cards.has(id)) continue;
+    if (!id) continue;
+    const path = cardPathOf(g);
+    keyOfPath.set(path ?? id, id);
+    if (cards.has(id)) continue;
     const box = cardBox(g);
     if (!box || box.width <= 0 || box.height <= 0) continue;
     const copy = g.cloneNode(true) as Element;
     stripIdentity(copy);
     cards.set(id, {
       id,
-      path: g.getAttribute("data-node-path"),
+      path,
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
       box: { ...box, rise: medallionRise(g) },

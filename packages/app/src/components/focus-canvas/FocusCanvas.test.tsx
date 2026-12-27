@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { render as rtlRender, fireEvent, cleanup, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { compile, type NodeMetadata } from "@karasu-tools/core";
+import { compile, type CompileOptions, type NodeMetadata } from "@karasu-tools/core";
 import { PreviewPane } from "../PreviewPane.js";
 import { LocaleProvider } from "../../i18n/index.js";
 import { edgesOf, readFocusSource } from "./build.js";
@@ -32,6 +32,19 @@ const pane = (svg = denseSvg) => (
   <PreviewPane svg={svg} diagnostics={[]} nodeMetadata={new Map()} />
 );
 
+/** The pane with the details of the nodes, which a click on a card opens by its path. */
+const paneWithDetails = (source: string, options: CompileOptions = {}) => {
+  const result = compile(source, options);
+  if (result.diagramType !== "system") throw new Error("expected the system view");
+  return (
+    <PreviewPane
+      svg={result.svg}
+      diagnostics={[]}
+      nodeMetadata={result.nodeMetadata}
+      nodeMetadataByPath={result.nodeMetadataByPath}
+    />
+  );
+};
 const container = (root: HTMLElement) => root.querySelector<HTMLElement>(".preview-container")!;
 
 /** A press and release without movement: what the pane counts as a click. */
@@ -566,15 +579,17 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
   };
 
   it("stays on its node when a new card takes the node's key (#4383)", async () => {
-    const svgOf = (expanded: string[], user = "") =>
-      compile(
-        `system Shop {
+    const model = (user: string) => `system Shop {
   ${user}
   service A { domain Common { Common -> A1 "inA" } domain A1 {} }
   service B { domain Common { Common -> B1 "inB" } domain B1 {} }
-}`,
-        { expandedContainers: new Set(expanded), interactive: true, nodeControls: true },
-      ).svg;
+}`;
+    const optionsOf = (expanded: string[]) => ({
+      expandedContainers: new Set(expanded),
+      interactive: true,
+      nodeControls: true,
+    });
+    const svgOf = (expanded: string[], user = "") => compile(model(user), optionsOf(expanded)).svg;
     const lanes = (root: HTMLElement) =>
       [...root.querySelectorAll(".focus-canvas__lane")].map(laneText);
     const inB = (root: HTMLElement) =>
@@ -596,16 +611,10 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
     cleanup();
 
     // The panel's Relations button.
-    const withPanel = (svg: string) => (
-      <PreviewPane
-        svg={svg}
-        diagnostics={[]}
-        nodeMetadata={new Map([["Common", { ...identityMetadata, label: "Common" }]])}
-      />
-    );
-    const panel = render(withPanel(svgOf(["B"])));
+    const withPanel = (expanded: string[]) => paneWithDetails(model(""), optionsOf(expanded));
+    const panel = render(withPanel(["B"]));
     click(panel.container, inB(panel.container).querySelector("rect")!);
-    panel.rerender(withPanel(svgOf(["A", "B"])));
+    panel.rerender(withPanel(["A", "B"]));
     const button = [...panel.container.querySelectorAll(".node-detail-panel button")].find((b) =>
       b.textContent?.startsWith("⇄ Relations"),
     );
@@ -619,22 +628,16 @@ describe("keyboard and touch routes into the focus canvas (#3057)", () => {
     );
 
   it("offers Relations for a card with the id of one in another system (#4383)", () => {
-    const { svg } = compile(`system Shop {
+    const model = `system Shop {
   service Api {}
   service Web { Web -> Api "s" }
 }
 system Admin {
   service Api {}
   service Ops { Ops -> Api "a" }
-}`);
+}`;
     for (const path of ["Shop.Api", "Admin.Api"]) {
-      const { container: root } = render(
-        <PreviewPane
-          svg={svg}
-          diagnostics={[]}
-          nodeMetadata={new Map([["Api", { ...identityMetadata, label: "Api" }]])}
-        />,
-      );
+      const { container: root } = render(paneWithDetails(model));
       click(root, root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!);
       expect(relationsButton(root)?.textContent).toBe("⇄ Relations 2");
       cleanup();
@@ -890,18 +893,12 @@ system Admin {
     expect(canvas(root)).toBeNull();
     cleanup();
 
-    const id = path.split(".").at(-1)!;
-    const withPanel = (svg: string) => (
-      <PreviewPane
-        svg={svg}
-        diagnostics={[]}
-        nodeMetadata={new Map([[id, { ...identityMetadata, label: id }]])}
-      />
-    );
-    const panel = render(withPanel(svgOf(was)));
+    const withPanel = (model: string) =>
+      paneWithDetails(model, { expandedContainers: new Set(expanded) });
+    const panel = render(withPanel(was));
     click(panel.container, card(panel.container));
     expect(relationsButton(panel.container)).toBeDefined();
-    panel.rerender(withPanel(svgOf(now)));
+    panel.rerender(withPanel(now));
     expect(panel.container.querySelector(".node-detail-panel")).toBeNull();
   });
 
@@ -917,6 +914,7 @@ system Admin {
         svg={withControls}
         diagnostics={[]}
         nodeMetadata={new Map([["Identity", identityMetadata]])}
+        nodeMetadataByPath={new Map([["Umami.UmamiApp.Identity", identityMetadata]])}
       />,
     );
     // ⓘ opens the panel (a tap is a click without movement).
@@ -935,6 +933,28 @@ system Admin {
     );
     // The panel gave way to the canvas.
     expect(root.querySelector(".node-detail-panel")).toBeNull();
+  });
+
+  // A ghost names its node by `data-source-node-path` (#2935).
+  it("offers a ghost's Relations, and closes on another domain with its id (#4383)", async () => {
+    const tree = (bill: string) =>
+      paneWithDetails(
+        `system Shop {
+  service Sales { domain Order { Order -> Shop.${bill}.Card "charge" } }
+  service ${bill} { domain Card { description "Takes cards" } }
+}`,
+        { viewPath: ["Shop", "Sales"] },
+      );
+    const lanes = () => [...root.querySelectorAll(".focus-canvas__lane")].map(laneText);
+    const { container: root, rerender } = render(tree("Bill"));
+    click(root, root.querySelector('[data-source-node-path="Shop.Bill.Card"] rect')!);
+    expect(root.querySelector(".node-detail-panel")?.textContent).toContain("Takes cards");
+    expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+    await userEvent.setup().click(relationsButton(root)!);
+    expect(lanes()).toEqual(["charge"]);
+    // The domain of another service is another node, though its card has the same key.
+    rerender(tree("Till"));
+    expect(canvas(root)).toBeNull();
   });
 
   it("shows no Relations button for a node with no edges", () => {

@@ -314,6 +314,22 @@ system Shop {
     expect(result.nodeMetadataByPath.has("Shop.Orders")).toBe(false);
   });
 
+  it.each([
+    ["alone", ""],
+    ["beside a system", "system Shop { service Worker {} }"],
+  ])("keys an expanded domain of a top-level service the way its card does: %s", (_n, system) => {
+    const result = compile(`${system} service Pay { domain Billing { description "Bills" } }`, {
+      diagramType: "system",
+      viewPath: [],
+      expandedContainers: new Set(["Pay"]),
+    });
+    if (result.diagramType !== "system") throw new Error();
+    const paths = [...result.svg.matchAll(/ data-node-path="([^"]*)"/g)].map((m) => m[1]);
+    // Only the first frame expands in place (#1921), so beside a system `Pay` stays a card.
+    expect(paths).toContain(system === "" ? "Pay.Billing" : "Pay");
+    for (const path of paths) expect(result.nodeMetadataByPath.has(path)).toBe(true);
+  });
+
   it("omits data-node-path on ghost cards", () => {
     const result = compile(
       `
@@ -527,6 +543,26 @@ system ${second} { service Api { description "${second}" } }`).nodeMetadata.get(
       expect(krsFile.nodeFileIndex.get("Api")).toBe("/shop.krs");
     },
   );
+
+  it("files every kind of top-level node and what is below it (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/lib.krs",
+      "service Parked { domain Bay { usecase Dock {} } }\ndomain Loose { usecase Tie {} }\ndatabase DB { table T }",
+    );
+    await fs.writeFile("/index.krs", `import "./lib.krs"\nsystem Shop {}`);
+    const { krsFile } = await new ImportResolver(fs).resolve("/index.krs");
+    expect([...krsFile.nodeFileIndexByPath]).toEqual([
+      ["Shop", "/index.krs"],
+      ["Parked", "/lib.krs"],
+      ["Parked.Bay", "/lib.krs"],
+      ["Parked.Bay.Dock", "/lib.krs"],
+      ["Loose", "/lib.krs"],
+      ["Loose.Tie", "/lib.krs"],
+      ["DB", "/lib.krs"],
+      ["DB.T", "/lib.krs"],
+    ]);
+  });
 
   it.each([
     ["a stub it completes", "service Payments\n  Api -> Payments"],

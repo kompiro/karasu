@@ -1,10 +1,11 @@
 import * as vscode from "vscode";
 import { promises as nodeFs } from "node:fs";
 import * as nodePath from "node:path";
+import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag } from "@karasu-tools/i18n";
 import type {
   HostMessage,
-  WebviewHighlightAttribute,
+  DeclaredAt,
   WebviewMessage,
 } from "@karasu-tools/app/vscode-webview-protocol";
 import type { ExtensionAssets } from "./extension-assets.js";
@@ -33,7 +34,7 @@ export interface PreviewPanelHost {
   /** Where the preview bundle is (TPL-1024). */
   assets: ExtensionAssets;
   /** Jump the editor to `nodeId`, defined in `filePath` (already checked to be readable). */
-  onRevealNode(nodeId: string, filePath: string, orgPath?: readonly string[]): void;
+  onRevealNode(nodeId: string, filePath: string, path?: DeclaredPath): void;
   onDispose(): void;
 }
 
@@ -143,11 +144,12 @@ export class PreviewPanel {
   }
 
   /**
-   * Light the element that stands for `nodeId`. `attribute` names the id space
-   * the caller hands over (#2818); the editor cursor names the source's own ids.
+   * Light the element that stands for `nodeId`. `declaredAt` is where the editor
+   * cursor found it, which tells it from others of its id (#2935). The id is the
+   * source's own, so the message names no other id space (#2818).
    */
-  highlight(nodeId: string | null, attribute?: WebviewHighlightAttribute): void {
-    this._post({ type: "highlight", nodeId, attribute });
+  highlight(nodeId: string | null, declaredAt?: DeclaredAt): void {
+    this._post({ type: "highlight", nodeId, declaredAt });
   }
 
   /**
@@ -209,8 +211,7 @@ export class PreviewPanel {
         break;
       case "revealNode":
         void this.readableSourcePath(message.filePath).then((path) => {
-          if (path && !this._disposed)
-            this._host.onRevealNode(message.nodeId, path, message.orgPath);
+          if (path && !this._disposed) this._host.onRevealNode(message.nodeId, path, message.path);
         });
         break;
       case "openExternal":
