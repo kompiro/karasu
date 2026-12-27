@@ -253,7 +253,7 @@ system Admin { service X { X -> Shop.Api "calls" } }`.replace("{ X ->", "{\n X -
     expect(svg).toContain('data-node-path="Shop.Shop.Api" data-node-key="Shop/Api"');
     const edge = groupOf(svg, 'data-edge-label="calls"');
     expect(edge).toContain('data-edge-to="Shop.Api"');
-    expect(edge).not.toContain("data-edge-to-key");
+    expect(edge).toContain('data-edge-to-key="Api"');
   });
 });
 
@@ -485,6 +485,26 @@ system Admin {
     const line = groupOf(svg, 'data-edge-label="pays"');
     expect(line).toContain('data-edge-from="Api"');
     expect(line).toContain('data-edge-from-key="Admin/Api"');
+  });
+
+  it.each([
+    ["free", "Shop.Pay", "Pay"],
+    ["taken", "Shop.Api", "Shop/Api"],
+  ])("names the card at the far end of a line to another system, its id %s", (_, to, key) => {
+    const svg = svgOf(
+      `system Admin {
+  service Api {}
+  service Ops { Ops -> ${to} "calls" }
+}
+system Shop {
+  service Api {}
+  service Pay {}
+}`,
+      NONE,
+    );
+    const line = groupOf(svg, 'data-edge-label="calls"');
+    expect(line).toContain(`data-edge-to="${to}"`);
+    expect(line).toContain(`data-edge-to-key="${key}"`);
   });
 
   it("gives each card a key of its own when a service is expanded too", () => {

@@ -193,7 +193,9 @@ export function renderEdgeLayer(
     const endOf = (side: "from" | "to"): EdgeEnd => {
       const id = edgeLayout[side];
       const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      if (card?.id !== id) return { id };
+      if (!card) return { id };
+      // The far end of a line between systems reads `Shop.<id>`, which names no card.
+      if (card.id !== id) return { id, key: card.key ?? card.id };
       return { id: cardNodeId(card), key: cardKey(card) };
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);

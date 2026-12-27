@@ -691,6 +691,25 @@ system Admin {
     }
   });
 
+  it("shows a line between two systems in the Relations of both its cards", async () => {
+    const model = `system Shop {
+  service Web { Web -> Admin.Api "calls" }
+}
+system Admin {
+  service Api {}
+}`;
+    for (const path of ["Shop.Web", "Admin.Api"]) {
+      const { container: root } = render(paneWithDetails(model));
+      click(root, root.querySelector(`.preview-container svg [data-node-path="${path}"] rect`)!);
+      expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+      await userEvent.setup().click(relationsButton(root)!);
+      expect([...root.querySelectorAll(".focus-canvas__lane")].map(laneText)).toEqual(["calls"]);
+      const cards = [...root.querySelectorAll(".focus-canvas [data-focus-node]")];
+      expect(cards).toHaveLength(2);
+      cleanup();
+    }
+  });
+
   it("stays on its node when the system is renamed or wrapped around it (#4383)", async () => {
     const services = `service Order {}
   service Web { Web -> Order "buys" }`;

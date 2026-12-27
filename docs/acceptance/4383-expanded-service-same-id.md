@@ -144,7 +144,7 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps focus in the canvas when an edit takes the Back button away (#4383)`
 
-- [x] AT-M: 2 つの system に同じ id の service があるとき、Relations とカードへのホバーは、そのカードの線だけを扱う（#4411）
+- [x] AT-M: 2 つの system に同じ id の service があるとき、Relations とカードへのホバーは、そのカードの線だけを扱う（#4411）。system をまたぐ線は、両端のカードの線として扱う
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`
   >
@@ -157,3 +157,7 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the card its key at the near end of a line to another system`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives each card a key of its own when a service is expanded too`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names the card at the far end of a line to another system, its id %s`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `shows a line between two systems in the Relations of both its cards`
