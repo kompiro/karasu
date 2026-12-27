@@ -56,7 +56,7 @@ assert している（presentation が狭いのは infra の図形にチップ�
   valid-target set と独立に描画してしまい、検証だけが実態に追従していない不整合に気づきにくい
 - ユーザーは warning を消すために正当なモデリング（`realizes Web` / `owns Web`）を削るしかなくなる（hato ドッグフーディングで実発生）
 - parser と resolver で valid-id 集合がずれ、「resolver は OK だが parser が warn」のような切り分け困難な非対称が出る
-- 同じ解決（bare `resource` → `entity`）を使う検査が、解決の対象にする範囲をそれぞれ組み立て、片方だけトップレベルの `domain` を入れ忘れる。同じ参照が `cross-domain-store-access` では解決し、`shared-infra-fan-in` では解決しなかった（#4334）。範囲は `storeScopes`（`packages/core/src/resolver/sharing-warnings.ts`）の 1 か所で作る
+- モデル全体で 1 つに決まる id を、検査が自分の数える範囲（1 つの system の中）だけで引く。bare `resource` の `entity` がトップレベルの `domain` や別の system にあると、図は線を描くのに `shared-infra-fan-in` は出なかった（#4334）。id を引く範囲と、結果を数える範囲は分けて書く
 - 新 kind 追加時、片方の集合だけ更新して回帰テストが kind 網羅していないと、抜けがすり抜ける
 
 ## チェックリスト

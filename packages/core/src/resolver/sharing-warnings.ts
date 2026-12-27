@@ -127,22 +127,6 @@ function collectInfraInScope(nodes: KrsNode[]): InfraInScope {
 }
 
 /**
- * The scopes the shared-store diagnostics look at, each on its own: a system is
- * an organizational boundary, and sharing or reaching across it is not reported.
- *
- * What no system holds forms one more scope. A top-level domain is in it because
- * its entities say which table a bare `resource Order` in a service means
- * (#4334), and top-level infra because it is bucketed apart from the services.
- * A system's own children already hold all of these.
- */
-function storeScopes(file: KrsFile): KrsNode[][] {
-  return [
-    ...file.systems.map((system) => system.children),
-    [...file.services, ...file.domains, ...file.databases, ...file.queues, ...file.storages],
-  ];
-}
-
-/**
  * Surface the shared-store "fan-in": ≥2 services with a resolved `resource`
  * dependency on the same `database` / `queue` / `storage` within one system
  * scope. Symmetric with `detectDomainDispersal` (same id under ≥2 services),
@@ -157,16 +141,21 @@ function storeScopes(file: KrsFile): KrsNode[][] {
  */
 function detectSharedInfraFanIn(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
-  const targets = physicalTargetsOf(file); // one model-wide index for every scope
+  // A bare `resource Order` backed by `entity Order { table OrderDB.orders }` counts
+  // like `resource OrderDB.orders`. An entity id names one entity in the whole model,
+  // so this is built from every root and not per scope: the entity may sit in a
+  // top-level domain, or in another system than the service (#4334, TPL-1720).
+  const resolver = buildEntityResolver(
+    [...file.systems, ...file.services, ...file.domains],
+    physicalTargetsOf(file),
+  );
+  // Each system is an organizational boundary; cross-system sharing of a store
+  // is intentional and not surfaced. Top-level services form their own scope.
   function detectInScope(nodes: KrsNode[]): void {
     // Infra ids in this scope, `[external]` and role-tagged stores excluded
     // (see collectInfraInScope for the rationale).
     const infraInScope = collectInfraInScope(nodes);
     const infraToServices = new Map<string, Set<string>>();
-
-    // A bare `resource Order` backed by `entity Order { table OrderDB.orders }` counts
-    // like `resource OrderDB.orders`; dotted targets come from the model index (TPL-1720).
-    const resolver = buildEntityResolver(nodes, targets);
 
     function collectRefs(node: KrsNode, parentServiceId?: string): void {
       if (node.kind === "service") {
@@ -202,7 +191,18 @@ function detectSharedInfraFanIn(file: KrsFile): Warning[] {
     }
   }
 
-  for (const scope of storeScopes(file)) detectInScope(scope);
+  for (const system of file.systems) {
+    detectInScope(system.children);
+  }
+  // Top-level (system-less) scope: services live in `file.services`, but
+  // top-level infra is bucketed separately in `file.databases` / `queues` /
+  // `storages` (not under any service subtree), so feed both in. Without the
+  // infra buckets the canonical "top-level store shared by several services"
+  // idiom (docs/spec/syntax.md) would never be collected. Each system's own
+  // scope already has both, since infra and services are alike `system.children`.
+  if (file.services.length > 0) {
+    detectInScope([...file.services, ...file.databases, ...file.queues, ...file.storages]);
+  }
 
   return warnings;
 }
@@ -342,7 +342,21 @@ function detectCrossDomainStoreAccess(file: KrsFile): Warning[] {
     }
   }
 
-  for (const scope of storeScopes(file)) detectInScope(scope);
+  for (const system of file.systems) {
+    detectInScope(system.children);
+  }
+  // Top-level (system-less) scope: a top-level domain's usecase can reach into
+  // another top-level domain's store, so include `file.domains` alongside the
+  // services and the separately-bucketed top-level infra.
+  if (file.services.length > 0 || file.domains.length > 0) {
+    detectInScope([
+      ...file.services,
+      ...file.domains,
+      ...file.databases,
+      ...file.queues,
+      ...file.storages,
+    ]);
+  }
 
   return warnings;
 }

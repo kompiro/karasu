@@ -584,10 +584,9 @@ database OrderDB { table Orders }
   });
 
   describe("a store reached through an entity in a top-level domain (#4334)", () => {
-    const shared = `
-domain Shared { entity Order { table DB.orders } }
-database DB { table orders }
-`;
+    const entity = "domain Shared { entity Order { table DB.orders } }\n";
+    const store = "database DB { table orders }\n";
+    const shared = entity + store;
     const service = (id: string) =>
       `service ${id} { domain ${id}D { usecase ${id}U { resource Order { operations read } } } }\n`;
     const fanInOf = (krs: string) =>
@@ -603,8 +602,22 @@ database DB { table orders }
       });
     });
 
+    it.each([
+      ["a top-level domain", entity],
+      ["another system", `system Other { ${entity}}\n`],
+    ])("warns once when two services of one system do, with the entity in %s", (_, declared) => {
+      const fanIn = fanInOf(`${declared}system S {\n${service("A")}${service("B")}${store}}\n`);
+      expect(fanIn.map((w) => w.params.services)).toEqual([["A", "B"]]);
+    });
+
     it("does not warn when only one service does", () => {
       expect(fanInOf(shared + service("A"))).toHaveLength(0);
+      expect(fanInOf(`${entity}system S {\n${service("A")}${store}}\n`)).toHaveLength(0);
+    });
+
+    it("does not warn when the two services are in different systems", () => {
+      const krs = `${entity}system S {\n${service("A")}${store}}\nsystem T {\n${service("B")}${store}}\n`;
+      expect(fanInOf(krs)).toHaveLength(0);
     });
 
     it("does not count a usecase of the top-level domain, which no service holds", () => {
