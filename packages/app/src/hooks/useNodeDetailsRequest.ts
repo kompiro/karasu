@@ -21,8 +21,8 @@ type Asked = Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">;
 
 /**
  * The asking side. A request waits for the diagram that draws its node, so it
- * lives above the pane. The reader's next key or press ends one that still
- * waits, so a panel never takes focus from what they went on to do.
+ * lives above the pane. The reader's next key, press or move in the history ends
+ * one that still waits, so a panel never takes focus from what they went on to do.
  */
 export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void): {
   request: NodeDetailsRequest | null;
@@ -55,9 +55,12 @@ export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void
     };
     document.addEventListener("keydown", goneOn, true);
     document.addEventListener("pointerdown", goneOn, true);
+    // Back and Forward of the browser itself. Captured, to end it before the move.
+    window.addEventListener("popstate", goneOn, true);
     return () => {
       document.removeEventListener("keydown", goneOn, true);
       document.removeEventListener("pointerdown", goneOn, true);
+      window.removeEventListener("popstate", goneOn, true);
     };
   }, [request]);
   return { request, openedLevel: opened && request !== null, ask };

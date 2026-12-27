@@ -33,6 +33,9 @@ it("ends a waiting request on the reader's next key or press, not on the held on
   act(() => result.current.ask(ASKED));
   fireEvent.pointerDown(document.body);
   expect(result.current.request).toBeNull();
+  act(() => result.current.ask(ASKED));
+  fireEvent.popState(window);
+  expect(result.current.request).toBeNull();
 });
 
 it("returns to where the reader was, before the palette too, and past a panel it replaces", () => {
