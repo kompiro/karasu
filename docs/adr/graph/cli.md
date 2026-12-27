@@ -17,6 +17,7 @@ flowchart TD
     ADR_1062["ADR-1062<br/>CRUD マトリクスビュー（usecase × resource）を派生プロジェクションとして..."]
     ADR_1104["ADR-1104<br/>translate adapter で usecase → resource バインディング ..."]
     ADR_1935["ADR-1935<br/>--from wrangler translate adapter と「adapter を採る基準」"]
+    ADR_3015["ADR-3015<br/>skill が読む資料は CLI に同梱し、karasu reference で出す"]
     ADR_3258["ADR-3258<br/>karasu serve は配信ディレクトリをまるごとブラウザのメモリに写して import ..."]
     ADR_3418["ADR-3418<br/>`karasu serve` を loopback で listen し、ローカルでない `H..."]
     ADR_3426["ADR-3426<br/>`/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う"]
@@ -55,6 +56,7 @@ flowchart TD
   class ADR_1062 accepted
   class ADR_1104 accepted
   class ADR_1935 accepted
+  class ADR_3015 accepted
   class ADR_3258 accepted
   class ADR_3418 accepted
   class ADR_3426 accepted
