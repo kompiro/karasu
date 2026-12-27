@@ -47,7 +47,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "svgo": "^4.1.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "engines": {

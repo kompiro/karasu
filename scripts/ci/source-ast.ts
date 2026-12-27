@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { type ParserPlugin, parse } from "@babel/parser";
-import { API } from "typescript/unstable/sync";
+import { API } from "typescript/sync";
 
 export const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -323,7 +323,7 @@ function compilerOptions(tsconfig: string): Record<string, unknown> {
   if (cached) return cached;
   const api = new API({ cwd: dirname(tsconfig) });
   try {
-    const project = api.updateSnapshot({ openProjects: [tsconfig] }).getProject(tsconfig);
+    const project = api.createSnapshot({ openProjects: [tsconfig] }).getConfiguredProject(tsconfig);
     if (project === undefined) throw new Error(`TypeScript did not open ${tsconfig}`);
     // 18003, "No inputs were found", says only that the config names no file.
     const errors = project.program
