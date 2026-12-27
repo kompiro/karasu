@@ -174,7 +174,8 @@ export function AppShell({
   } = useOrgDisplayMode();
   // Entity sub-mode: while drilled into a domain in the system view, swap the
   // usecase view for the domain's entity view. Mirrors `isOrgTreeViewOpen`.
-  // Intentionally sticky across drills (like Org Tree View): the flag is a
+  // Intentionally sticky across drills (like Org Tree View), except one that
+  // a details request makes (`openDiagram`): the flag is a
   // display mode, and `PreviewColumn` gates the actual entity view on
   // `hasEntityView`, so it is inert on domains/levels without an entity view.
   // A sticky flag is also what lets the deep-permalink restore (`#krs-entity-…`)
@@ -303,6 +304,35 @@ export function AppShell({
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
+  // Left on, the entity view would cover the diagram of the level a request opens.
+  const openDiagram = useCallback(
+    (path: string[]) => {
+      setIsEntityViewOpen(false);
+      navigateViewPath(path);
+    },
+    [navigateViewPath],
+  );
+  const details = useNodeDetailsRequest(openDiagram);
+  const outline = useOutline({
+    activeView,
+    deployTree: views.deploy.deployTree,
+    organizations: views.org.organizations,
+    resolvedSystems: views.system.resolvedSystems,
+    dispatch,
+    navigateViewPath,
+    askForDetails: details.ask,
+  });
+  useHighlightedNodeCommands({
+    activeView,
+    viewPath,
+    nodes: outline.nodes,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    onActivateNode: outline.onActivateNode,
+    onShowDetails: outline.onShowDetails,
+  });
+
   const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
     useEditorDocument({
       fs,
@@ -364,36 +394,6 @@ export function AppShell({
     // The All-layers panel's SVG is built only while the panel is open (#2758).
     { allLayersOpen: isAllLayersOpen },
   );
-
-  const details = useNodeDetailsRequest(navigateViewPath);
-  const { ask } = details;
-  const askForDetails = useCallback<typeof ask>(
-    (asked) => {
-      // Left on from another level, the entity view would cover the one the request opens.
-      if (activeView !== "system" || !hasEntityView) setIsEntityViewOpen(false);
-      ask(asked);
-    },
-    [activeView, ask, hasEntityView],
-  );
-  const outline = useOutline({
-    activeView,
-    deployTree: views.deploy.deployTree,
-    organizations: views.org.organizations,
-    resolvedSystems: views.system.resolvedSystems,
-    dispatch,
-    navigateViewPath,
-    askForDetails,
-  });
-  useHighlightedNodeCommands({
-    activeView,
-    viewPath,
-    nodes: outline.nodes,
-    highlightedNodeId,
-    highlightedNodePath,
-    highlightAttribute,
-    onActivateNode: outline.onActivateNode,
-    onShowDetails: outline.onShowDetails,
-  });
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);

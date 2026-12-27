@@ -318,9 +318,9 @@ assisted by:
   that is highlighted. **Shift+Enter** opens the node's detail panel (its description,
   its links, the jump to its definition) and moves focus into it, and **Esc** closes it
   and gives focus back. **Show Details of Highlighted Node** in the command palette opens
-  the same panel. Only the System view's diagram opens it this way: on an entity,
-  in Deploy and Org, or while the entity view or **Show All Layers** covers the diagram,
-  the key only highlights the node.
+  the same panel. Only the System view's diagram opens it this way: on a
+  system or an entity, in Deploy and Org, or while the entity view or **Show All Layers**
+  covers the diagram, the key only highlights the node.
 
 The edit pane also has a **Settings** tab. It holds the preferences that
 outlive a single diagram: **Language**, **Theme**, and **Display**.

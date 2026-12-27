@@ -40,7 +40,7 @@ type: product
 
 - [x] AT-I: パネルと一緒に戻り先も消えたとき（Relations のキャンバスから開いた、パネルから Deploy ビューに移った、フォーカスモードで隠れた）は、アウトラインの行か、表示中のビューのタブにフォーカスが移る
 
-  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `Escape goes on to the view's tab when the panel took the canvas it was asked from (AT-C)` ／ … › `a move to the Deploy view from the panel keeps a place for focus (AT-A)` ／ … › `Escape goes on to the view's tab when Focus mode has hidden the Outline (AT-I)`
+  > ✅ Automated — `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `Escape goes on to the view's tab when the panel took the canvas it was asked from (AT-C)` ／ … › `a move to the Deploy view from the panel keeps a place for focus (AT-A)` ／ … › `Escape goes on to the view's tab when Focus mode has hidden the Outline (AT-I)` ／ … › `so does the Relations canvas (AT-I)`
 
 - [x] AT-D: 読み手がパネルの外に移したフォーカスは奪わない（閉じたとき、編集でパネルがいったん消えて戻ったとき）
 

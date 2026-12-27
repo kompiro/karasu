@@ -152,6 +152,31 @@ test("Escape goes on to the view's tab when Focus mode has hidden the Outline (A
   await expect(page.getByRole("tab", { name: "System" })).toBeFocused();
 });
 
+test("so does the Relations canvas (AT-I)", async ({ page }) => {
+  await row(page, /Admin API$/).focus();
+  await page.keyboard.press("Space");
+  await command(page, "Show Relations");
+  await expect(page.locator(".focus-canvas")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Shift+F");
+  await expect(row(page, /Admin API$/)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".focus-canvas")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "System" })).toBeFocused();
+});
+
+test("nor the one left on before the CRUD view (AT-B)", async ({ page }) => {
+  await row(page, /Audit log$/).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Toggle entity view" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".preview-pane--entity")).toBeVisible();
+  await page.getByRole("tab", { name: /CRUD/ }).focus();
+  await page.keyboard.press("Enter");
+  await row(page, /Browse entries$/).focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Browse entries")).toBeFocused();
+});
+
 test("the panel replaces the Relations canvas that covers it (AT-F)", async ({ page }) => {
   await row(page, /Admin API$/).focus();
   await page.keyboard.press("Space");

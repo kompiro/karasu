@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
-import { keepReturnPlace, returnPlaceOf } from "../../keyboard/return-place.js";
+import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas, type Focus, type FocusSource } from "./build.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
@@ -83,9 +83,7 @@ export function FocusCanvas({
       // keyboard opened over this canvas, #3083) stays there.
       const now = document.activeElement;
       if (now && now !== document.body && !canvas?.contains(now)) return;
-      const target =
-        before instanceof HTMLElement && before.isConnected ? before : returnFocusRef.current?.();
-      target?.focus();
+      returnFocusTo(before?.isConnected ? before : returnFocusRef.current?.());
     };
   }, []);
   useEffect(() => {
