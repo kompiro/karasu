@@ -1022,6 +1022,38 @@ system Admin {
     }
   });
 
+  it("stays on its ghost of the two when that gets its first line out (#4383)", async () => {
+    const tree = (paid: string) =>
+      paneWithDetails(
+        `system Shop {
+  service Sales { domain Order { Order -> Shop.Bill.Card "ask" } Sales -> Shop.Bill.Card "charge" }
+  service Bill { domain Card { description "Takes cards" ${paid} } }
+}`,
+        { viewPath: ["Shop", "Sales"] },
+      );
+    const { container: root, rerender } = render(tree(""));
+    expect(root.querySelectorAll('[data-source-node-path="Shop.Bill.Card"]')).toHaveLength(2);
+    click(root, root.querySelector('.preview-container svg [data-node-id="Card"] rect')!);
+    expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+    rerender(tree('Card -> Shop.Sales.Order "paid"'));
+    expect(relationsButton(root)?.textContent).toBe("⇄ Relations 2");
+    await userEvent.setup().click(relationsButton(root)!);
+    rerender(tree(""));
+    rerender(tree('Card -> Shop.Sales.Order "paid"'));
+    expect([...root.querySelectorAll(".focus-canvas__lane")].map(laneText).sort()).toEqual([
+      "ask",
+      "paid",
+    ]);
+  });
+
+  it("keeps Relations in the panel when the system around the node goes away (#4383)", () => {
+    const services = `service Order {}\nservice Web { Web -> Order "buys" }`;
+    const { container: root, rerender } = render(paneWithDetails(`system S { ${services} }`));
+    click(root, root.querySelector('.preview-container svg [data-node-path="S.Order"] rect')!);
+    rerender(paneWithDetails(services));
+    expect(relationsButton(root)?.textContent).toBe("⇄ Relations 1");
+  });
+
   it("closes the panel and Relations of a domain when another service replaces its own (#4383)", async () => {
     const tree = (id: string) =>
       paneWithDetails(`service ${id} { domain Item { Item -> Other "x" } domain Other {} }`, {

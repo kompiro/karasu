@@ -130,6 +130,10 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its ghost of the two when the keys change (#4383)`
   >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its ghost of the two when that gets its first line out (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps Relations in the panel when the system around the node goes away (#4383)`
+  >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes the panel and Relations of a domain when another service replaces its own (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `keeps the details of a node open when its system is renamed (#4383)`

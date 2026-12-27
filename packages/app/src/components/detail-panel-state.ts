@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import type { DomainEdgeDetail, NodeMetadata } from "@karasu-tools/core";
+import { parseNodePathRefId, type DomainEdgeDetail, type NodeMetadata } from "@karasu-tools/core";
+import { modelPathRef } from "../utils/node-card.js";
 import type { SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
 import { cardAt, pathNow, type DrawnNodes } from "./focus-canvas/use-focus-trail.js";
@@ -36,7 +37,11 @@ function followed(panel: NodePanelState, svg: string, drawn: DrawnNodes): NodePa
   const nodePath = pathNow(panel.nodePath, drawn, panel.drawn);
   if (nodePath === null) return null;
   const now = readFocusSource(svg);
-  const card = cardAt(now, nodePath, panel.cardKey, readFocusSource(panel.svg));
+  const card = cardAt(now, nodePath, {
+    source: readFocusSource(panel.svg),
+    path: panel.nodePath,
+    key: panel.cardKey,
+  });
   return { ...panel, svg, drawn, nodePath, cardKey: card ?? panel.cardKey };
 }
 
@@ -49,7 +54,11 @@ export function useDetailPanel(
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
   const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
   const drawn = useMemo(
-    () => ({ paths: new Set(metadataByPath.keys()), systems }),
+    () => ({
+      // A top-level node is also there under the pseudo-system that holds it on the root.
+      paths: new Set([...metadataByPath.keys()].map((p) => modelPathRef(parseNodePathRefId(p)))),
+      systems,
+    }),
     [metadataByPath, systems],
   );
   // During render, from the value that changed, so no frame shows the old node.

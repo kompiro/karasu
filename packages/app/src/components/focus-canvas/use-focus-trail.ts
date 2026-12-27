@@ -59,18 +59,28 @@ export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): stri
 
 const hasLineOut = (source: FocusSource, key: string) => source.edges.some((e) => e.from === key);
 
+/** A card of one diagram: the path of its node, and what the edges call it. */
+interface CardOn {
+  source: FocusSource;
+  path: string;
+  key: string;
+}
+
 /**
- * The key on the diagram `now` of the card at `path`, which had `key` on the diagram
- * `before`; null when there is none. The old key says nothing about it: a domain of an
- * expanded service has its id or a longer key, by what else is drawn (#4383). Of the two
- * ghosts of a node, it is the one that also calls, or the one that also does not.
+ * The key on the diagram `now` of the card at `path`, which was the card `was`; null when
+ * there is none. The old key says little about it: a domain of an expanded service has its
+ * id or a longer key, by what else is drawn (#4383). Two ghosts of one node are told apart
+ * by which of them has a line out, where that did so before.
  */
-export function cardAt(now: FocusSource, path: string, key: string, before: FocusSource) {
+export function cardAt(now: FocusSource, path: string, was: CardOn): string | null {
   const keys = now.keysOfPath.get(path) ?? [];
-  const calls = hasLineOut(before, key);
-  const alike = keys.filter((k) => hasLineOut(now, k) === calls);
-  const among = keys.length > 1 && alike.length > 0 ? alike : keys;
-  return among.includes(key) ? key : (among[0] ?? null);
+  const calls = hasLineOut(was.source, was.key);
+  const told = was.source.keysOfPath
+    .get(was.path)
+    ?.some((k) => k !== was.key && hasLineOut(was.source, k) !== calls);
+  const alike = told ? keys.filter((k) => hasLineOut(now, k) === calls) : [];
+  const among = alike.length > 0 ? alike : keys;
+  return among.includes(was.key) ? was.key : (among[0] ?? null);
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -99,7 +109,7 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     // A card with no path is known by its key alone.
     if (!path) return key;
     const moved = pathNow(path, drawn, visit.drawn);
-    return moved === null ? null : cardAt(source, moved, key, visit.source);
+    return moved === null ? null : cardAt(source, moved, { source: visit.source, path, key });
   };
   if (focus.kind === "node") {
     const id = now(focus.id);
