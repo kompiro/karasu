@@ -280,6 +280,15 @@ describe("karasu MCP server", () => {
     expect(text).not.toContain("no edge between");
   });
 
+  it("takes a quoted domain id with a dot in it as one id", async () => {
+    const model = (edge: string) =>
+      `system S { service A { domain X { ${edge} usecase U {} entity E { E -> "a.b".F } } domain "a.b" { usecase V {} entity F {} } } }`;
+    const { text } = await call("check", { krs: model('X -> "a.b"') });
+    expect(text).not.toContain("no domain edge");
+    expect(text).not.toContain("no edge between");
+    expect((await call("check", { krs: model("") })).text).toContain("its entities refer to a.b,");
+  });
+
   it("translate says in words what the draft lacks", async () => {
     const content = "services:\n  api:\n    image: acme/api:1\n";
     const { text } = await call("translate", { from: "compose", system: "S", content });
