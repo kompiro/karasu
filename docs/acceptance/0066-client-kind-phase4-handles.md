@@ -54,7 +54,7 @@ system S {
 }
 ```
 
-診断パネル（閉じていれば見出しを押して開く）に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは "WebApp の handles "Ordr" を expose する送信先エッジが見つかりません"）と表示される。
+診断パネル（閉じていれば見出しを押して開く）に「client "WebApp" declares handles "Ordr" but no outgoing edge target exposes that domain」（日本語ロケールでは「client "WebApp" の handles "Ordr" を expose する送信先エッジが見つかりません」）と表示される。
 
 ### 4. エッジ抜けで警告が出る
 
@@ -98,7 +98,7 @@ client B [web] {
 
 ```krs invalid
 system S {
-  user U [human] { handles X }    // → "handles" is only valid for client and service nodes
+  user U [human] { handles X }    // → "handles" property is only valid for client and service nodes
 }
 ```
 
