@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-26
 - **関連 Issue**: [#4376](https://github.com/kompiro/karasu/issues/4376)
-- **関連 ADR**: [ADR-2366](../adr/2366-node-chrome-and-ports.md)
+- **関連 ADR**: [ADR-2366](../adr/2366-node-chrome-and-ports.md)、[ADR-4376](../adr/4376-infra-medallion-cards.md)
 - **Related TPLs**: [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)（輪郭は描画出力から読む）、[TPL-3494](../test-perspectives/TPL-3494-edge-never-crosses-its-own-endpoint-cards.md)（矢印がカードの裏に隠れない）
 - **対象ファイル**: `packages/core/src/renderer/shapes.ts`
 
