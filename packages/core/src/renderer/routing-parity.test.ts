@@ -83,7 +83,7 @@ function straightCentrePenetrations(res: LayoutResult): number {
   const centre = (n: LayoutNode): Point => ({ x: n.x + n.width / 2, y: n.y + n.height / 2 });
   let total = 0;
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const [from, to] = endpointsOf(res, e);
     if (!from || !to) continue;
     const obstacles = obstaclesForEdge(
@@ -111,7 +111,7 @@ function straightCentrePenetrations(res: LayoutResult): number {
 function collinearOverlaps(res: LayoutResult, axis: "v" | "h"): number {
   const segs: { edge: number; fixed: number; a0: number; a1: number }[] = [];
   res.edges.forEach((e, idx) => {
-    if (e.ghost || e.cyclic) return;
+    if (e.ghost) return;
     const pts = pointsOf(e);
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -451,7 +451,7 @@ describe("multi-system root view routes its edges (#2363)", () => {
       let min = c.x;
       let max = c.x + c.width;
       for (const e of res.edges) {
-        if (e.ghost || e.cyclic || !inside(e.from)) continue;
+        if (e.ghost || !inside(e.from)) continue;
         for (const p of pointsOf(e)) {
           min = Math.min(min, p.x);
           max = Math.max(max, p.x);
@@ -1497,7 +1497,7 @@ describe("drill-down channels end at the frame (#3132, TPL-3132 / TPL-2598)", ()
     return frame;
   }
   function runsOf(res: LayoutResult) {
-    return res.edges.filter((e) => !e.ghost && !e.cyclic).flatMap(channelRunsOf);
+    return res.edges.filter((e) => !e.ghost).flatMap(channelRunsOf);
   }
   function runsOutsideFrame(res: LayoutResult): number[] {
     const frame = focusFrame(res);
@@ -1674,7 +1674,7 @@ describe("drill-down gutters stay inside the frame (#3154, TPL-3132 / TPL-2598)"
   }
   function verticalXs(res: LayoutResult): number[] {
     return res.edges
-      .filter((e) => !e.ghost && !e.cyclic)
+      .filter((e) => !e.ghost)
       .flatMap((e) => {
         const pts = pointsOf(e);
         return pts.slice(1).flatMap((p, i) => (Math.abs(p.x - pts[i].x) < 1e-6 ? [p.x] : []));
@@ -1942,7 +1942,7 @@ describe("the obstacle index measures what the fences measure (#2790, TPL-1927)"
     let checked = 0;
     let blocked = 0;
     for (const e of res.edges) {
-      if (e.ghost || e.cyclic) continue;
+      if (e.ghost) continue;
       const [from, to] = endpointsOf(res, e);
       if (!from || !to) continue;
       const obstacles = obstaclesForEdge(

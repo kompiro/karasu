@@ -16,8 +16,8 @@
 - [x] ポートの並び順は対岸の方向（top/bottom 側は対岸の x、left/right 側は対岸の y）に従い、エッジ同士が辺の上で交差しない
   > ✅ Automated — `packages/core/src/renderer/edge-routing-ports.test.ts` › `does not cross edges at the node side` / `distributes across left/right sides by opposite endpoint y`
 
-- [x] ghost edge と cyclic edge はポート分散の対象外
-  > ✅ Automated — `packages/core/src/renderer/edge-routing-ports.test.ts` › `skips ghost and cyclic edges`
+- [x] ghost edge はポート分散の対象外。cyclic edge はふつうの edge と同じく分散する（[#4385](https://github.com/kompiro/karasu/issues/4385)）
+  > ✅ Automated — `packages/core/src/renderer/edge-routing-ports.test.ts` › `skips ghost edges, and counts a cyclic one`
 
 - [x] ノード辺に乗っていない端点（ghost domain の上下アンカー等）は変更されない
   > ✅ Automated — `packages/core/src/renderer/edge-routing-ports.test.ts` › `does not touch endpoints not anchored on a node side`
@@ -37,5 +37,5 @@
 ## スコープ外（follow-up）
 
 - 1 channel あたりのレーン数上限（密な fan-out で channel が縦に広がりすぎる問題）— ADR-968 の判断保留事項
-- ghost domain edge / cyclic edge の port 分散
+- ghost domain edge の port 分散
 - 横方向 layered モード対応

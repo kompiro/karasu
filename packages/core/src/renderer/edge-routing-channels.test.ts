@@ -88,7 +88,7 @@ describe("routeOrthogonalEdges", () => {
     expect(edges[0].waypoints).toBeUndefined();
   });
 
-  it("skips cyclic edges", () => {
+  it("routes a cyclic edge like any other (#4385)", () => {
     const nodes = new Map<string, LayoutNode>([
       ["a", node("a", 200, 0)],
       ["b", node("b", 150, 100)],
@@ -98,7 +98,7 @@ describe("routeOrthogonalEdges", () => {
       { ...edge("a", "c", { x: 250, y: 60 }, { x: 50, y: 200 }), cyclic: true },
     ];
     routeOrthogonalEdges(nodes, edges, obstaclesOf(nodes));
-    expect(edges[0].waypoints).toBeUndefined();
+    expect(edges[0].waypoints).toHaveLength(2);
   });
 
   it("falls back to straight line when an L-shape stub would still cross an obstacle", () => {

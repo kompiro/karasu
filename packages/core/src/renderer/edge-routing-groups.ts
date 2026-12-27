@@ -37,10 +37,10 @@
  * is clear is the edge left straight — strictly monotonic, never worse (AC-1).
  *
  * An edge that runs *against* the top-to-bottom group flow (target band above
- * source band) is flagged `groupBackward` so the renderer can dash it (AC-4).
+ * source band) is flagged `groupBackward` so the renderer can dash it (AC-4),
+ * unless its colour already says that it closes a cycle.
  *
- * Ghost / cyclic edges are skipped, mirroring the skip-layer router — their
- * back-arc styling and ghost-anchor logic are handled elsewhere.
+ * Ghost edges are skipped, like in the skip-layer router (own anchor logic).
  *
  * Determinism: every coordinate is derived from node/frame geometry; no random
  * or DOM input, so snapshots stay stable.
@@ -298,7 +298,7 @@ export function routeGroupedEdges(
 
     // Against-flow (target band above source) → dash it. Independent of whether
     // the edge needs rerouting; a clear backward edge is still dashed.
-    if (markBackward && to.y + to.height <= from.y) edge.groupBackward = true;
+    if (markBackward && !edge.cyclic && to.y + to.height <= from.y) edge.groupBackward = true;
 
     const obstacles = obstaclesFor(edge, obstacleIndex);
 
@@ -1567,7 +1567,7 @@ export function aggregateGroupTrunks(
   // Group the gutter-routed edges (set by routeGroupedEdges) by their target.
   const byTarget = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
-    if (edge.ghost || edge.cyclic) continue;
+    if (edge.ghost) continue;
     if (!isVerticalGutterRoute(edge)) continue;
     const list = byTarget.get(edge.to);
     if (list) list.push(edge);
@@ -1665,7 +1665,7 @@ export function aggregateGroupSourceTrunks(
 
   const bySource = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
-    if (edge.ghost || edge.cyclic || edge.trunkId !== undefined) continue;
+    if (edge.ghost || edge.trunkId !== undefined) continue;
     if (!isVerticalGutterRoute(edge)) continue;
     const list = bySource.get(edge.from);
     if (list) list.push(edge);
