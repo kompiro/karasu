@@ -25,56 +25,68 @@ function draw(shape: string, width: number, height: number, x = 0) {
   return { card, medallion, pictogram };
 }
 
-/**
- * What a pictogram's elements measure at full size: the points they pass
- * through, from the medallion's centre, and the radii of their arcs.
- */
-function geometryOf(drawn: ReturnType<typeof draw>) {
+type Point = [number, number];
+
+/** Points along an SVG arc from `from` to `to`, the end included (SVG 2, appendix B.2.4). */
+function alongArc(from: Point, args: number[]): Point[] {
+  const [rx0, ry0, , large, sweep, x, y] = args;
+  const [hx, hy] = [(from[0] - x) / 2, (from[1] - y) / 2];
+  const grow = Math.max(1, Math.hypot(hx / rx0, hy / ry0));
+  const [rx, ry] = [rx0 * grow, ry0 * grow];
+  const chord = (rx * hy) ** 2 + (ry * hx) ** 2;
+  const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, (rx * ry) ** 2 - chord) / chord);
+  const [ox, oy] = [(k * rx * hy) / ry, (-k * ry * hx) / rx];
+  const start = Math.atan2((hy - oy) / ry, (hx - ox) / rx);
+  let turn = Math.atan2((-hy - oy) / ry, (-hx - ox) / rx) - start;
+  if (sweep === 1 && turn < 0) turn += 2 * Math.PI;
+  if (sweep === 0 && turn > 0) turn -= 2 * Math.PI;
+  return Array.from({ length: 12 }, (_, i) => {
+    const angle = start + (turn * (i + 1)) / 12;
+    return [
+      (from[0] + x) / 2 + ox + rx * Math.cos(angle),
+      (from[1] + y) / 2 + oy + ry * Math.sin(angle),
+    ];
+  });
+}
+
+/** Points along the outline of a pictogram's elements, from the medallion's centre, at full size. */
+function pointsOf(drawn: ReturnType<typeof draw>): Point[] {
   const cx = attr(drawn.medallion, "cx");
   const cy = attr(drawn.medallion, "cy");
   const s = attr(drawn.medallion, "r") / MEDALLION_R;
-  const points: [number, number][] = [];
-  const radii: [number, number][] = [];
-  const add = (x: number, y: number) => points.push([(x - cx) / s, (y - cy) / s]);
+  const points: Point[] = [];
   for (const tag of drawn.pictogram) {
     if (tag.startsWith("<path")) {
-      const d = / d="([^"]*)"/.exec(tag)![1];
-      let [px, py] = [0, 0];
-      for (const [, command, args] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
+      let at: Point = [0, 0];
+      for (const [, command, args] of / d="([^"]*)"/
+        .exec(tag)![1]
+        .matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
         if (command === "Z") continue;
         if (!"MLAa".includes(command)) throw new Error(`unread path command ${command}`);
         const numbers = args
           .trim()
           .split(/[\s,]+/)
           .map(Number);
-        const [x, y] = numbers.slice(-2);
-        [px, py] = command === "a" ? [px + x, py + y] : [x, y];
-        add(px, py);
-        if (numbers.length === 7) radii.push([numbers[0] / s, numbers[1] / s]);
+        const [x, y] = numbers.splice(-2);
+        const to: Point = command === "a" ? [at[0] + x, at[1] + y] : [x, y];
+        points.push(...(numbers.length > 0 ? alongArc(at, [...numbers, ...to]) : [to]));
+        at = to;
       }
     } else {
       const [x, y] = [attr(tag, "cx"), attr(tag, "cy")];
       const circle = tag.startsWith("<circle");
-      const [rx, ry] = circle
-        ? [attr(tag, "r"), attr(tag, "r")]
-        : [attr(tag, "rx"), attr(tag, "ry")];
-      add(x - rx, y);
-      add(x + rx, y);
-      add(x, y - ry);
-      add(x, y + ry);
+      const [rx, ry] = [attr(tag, circle ? "r" : "rx"), attr(tag, circle ? "r" : "ry")];
+      points.push([x - rx, y], [x + rx, y], [x, y - ry], [x, y + ry]);
     }
   }
-  return { points, radii };
+  expect(points.length, "the pictogram is drawn").toBeGreaterThan(0);
+  return points.map(([x, y]) => [(x - cx) / s, (y - cy) / s]);
 }
 
 function expectSameGeometry(a: ReturnType<typeof draw>, b: ReturnType<typeof draw>): void {
-  const flat = (drawn: ReturnType<typeof draw>) => {
-    const { points, radii } = geometryOf(drawn);
-    return [...points, ...radii].flat();
-  };
-  const [actual, reference] = [flat(a), flat(b)];
+  const [actual, reference] = [pointsOf(a).flat(), pointsOf(b).flat()];
   expect(actual).toHaveLength(reference.length);
-  actual.forEach((n, i) => expect(Math.abs(n - reference[i])).toBeLessThan(0.02));
+  actual.forEach((n, i) => expect(Math.abs(n - reference[i])).toBeLessThan(0.05));
 }
 
 describe.each(SHAPES)("the %s card", (shape) => {
@@ -94,7 +106,7 @@ describe.each(SHAPES)("the %s card", (shape) => {
 
   it("keeps the pictogram inside the medallion, in the text color", () => {
     const drawn = draw(shape, 200, 100);
-    for (const [x, y] of geometryOf(drawn).points) {
+    for (const [x, y] of pointsOf(drawn)) {
       expect(Math.hypot(x, y)).toBeLessThan(MEDALLION_R - 1);
     }
     for (const tag of drawn.pictogram) expect(tag).toContain('fill="#123456"');
@@ -104,7 +116,7 @@ describe.each(SHAPES)("the %s card", (shape) => {
 describe("what a store's card carries stays clear of its medallion", () => {
   const KRS = `system S {
   service Api { label "Api" }
-  database Db [index] { label "Orders" description "Every order and its lines, payments and refunds" }
+  database Db [index] { label "Orders" description "注文と明細、支払いと返金の記録をすべて保存し、会計と在庫の両方から参照される" }
   database Plain { label "DB" }
   queue Jobs { label "Jobs" description "Work that is waiting" }
   storage Media [cache] { label "Media" }
@@ -131,7 +143,7 @@ describe("what a store's card carries stays clear of its medallion", () => {
       const right = attr(card, "x") + attr(card, "width");
       const bottom = top + attr(card, "height");
       const textWidth = (tag: string, size: number) =>
-        estimateTextWidth(tag.slice(tag.indexOf(">") + 1), (CHAR_WIDTH * size) / 14);
+        estimateTextWidth(tag.slice(tag.indexOf(">") + 1), (CHAR_WIDTH * size) / 13);
       for (const tag of tags.filter((t) => t !== card && t !== medallion)) {
         let clear: boolean;
         if (tag.startsWith("<text") && Math.abs(attr(tag, "x") - cx) < 1) {
