@@ -1,13 +1,26 @@
+import type { WarningParamsByKind } from "@karasu-tools/core";
+import type { DiagnosticRenderers, WarningRenderers, Translator } from "../translator.js";
+
 /**
- * Messages about an edge declaration: how it is written, and which node its
- * ends name. Kept apart from `types.ts` / `en.ts` / `ja.ts` for the same
- * line-budget reason as `first-run.ts`, and joined with it in `catalog-parts.ts`.
+ * Messages about an edge: how it is written, which node its ends name, and the
+ * cycles edges make.
  */
 
 /** An edge to write, as the `.krs` takes it, and the block to write it in. */
 type EdgePlacement = { hostKind: string; host: string; edge: string };
 
 export type EdgeTranslations = {
+  "warning.crossSystemRefUnresolved.message": (params: { ref: string }) => string;
+  "warning.crossSystemRefImplicitExternal.message": (params: {
+    ref: string;
+    sourceSystemId: string;
+    sourceNodeId: string;
+  }) => string;
+  "warning.crossSystemRefImplicitExternal.suppressHint": (params: {
+    targetSystemId: string;
+    sourceSystemId: string;
+  }) => string;
+  "warning.cyclicDependency.message": (params: { path: string }) => string;
   "warning.unresolvedEdgeEndpoint.message": (params: {
     from: string;
     to: string;
@@ -61,6 +74,13 @@ export type EdgeTranslations = {
 };
 
 export const edgesEn: EdgeTranslations = {
+  "warning.crossSystemRefUnresolved.message": ({ ref }) =>
+    `"${ref}" names nothing in the model, so this edge is drawn on no view`,
+  "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
+    `"${ref}" is referenced from ${sourceSystemId}.${sourceNodeId} but is not explicitly annotated as @external`,
+  "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
+    `Add 'service ${targetSystemId} [external]' to system ${sourceSystemId} to suppress this warning`,
+  "warning.cyclicDependency.message": ({ path }) => `Circular dependency detected: ${path}`,
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -111,6 +131,13 @@ export const edgesEn: EdgeTranslations = {
 };
 
 export const edgesJa: EdgeTranslations = {
+  "warning.crossSystemRefUnresolved.message": ({ ref }) =>
+    `"${ref}" に当たるノードがモデルにありません。このエッジはどのビューにも描画されません`,
+  "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
+    `"${ref}" は ${sourceSystemId}.${sourceNodeId} から参照されていますが、@external として明示されていません`,
+  "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
+    `system ${sourceSystemId} に 'service ${targetSystemId} [external]' を追加するとこの警告を抑制できます`,
+  "warning.cyclicDependency.message": ({ path }) => `循環依存を検出しました: ${path}`,
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジは描画されません（解決できた側のノードは保持されます）`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -159,3 +186,108 @@ export const edgesJa: EdgeTranslations = {
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
     `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。これらのエッジは per-edge style selector では一致しません`,
 };
+
+export const edgesWarnings = {
+  "cross-system-ref-unresolved": (params, t) => ({
+    message: t("warning.crossSystemRefUnresolved.message", { ref: params.ref }),
+    details: [],
+  }),
+  "unresolved-edge-endpoint": (params, t) => ({
+    message: t("warning.unresolvedEdgeEndpoint.message", {
+      from: params.from,
+      to: params.to,
+      unresolvedId: params.unresolvedId,
+    }),
+    details: [],
+  }),
+  "edge-endpoint-not-at-scope": (params, t) => {
+    const { ownerId, endpointId, endpointKind, scopeKind, from, to } = params;
+    const details = [edgeScopeHint(params, t)];
+    if (params.pathSource) {
+      const message = t("warning.edgeEndpointNotAtScope.pathSourceMessage", { from, to });
+      return { message, details };
+    }
+    return {
+      message: t("warning.edgeEndpointNotAtScope.message", {
+        from,
+        to,
+        endpointId,
+        endpointKind,
+        ownerId: ownerId ?? "",
+        ownerKind: params.ownerKind ?? "",
+        scopeId: params.scopeId,
+        scopeKind,
+      }),
+      details,
+    };
+  },
+  "edge-target-ambiguous": (params, t) => ({
+    message: t("warning.edgeTargetAmbiguous.message", {
+      path: params.path,
+      candidates: params.candidates,
+    }),
+    // The candidate paths and the "qualify further" fix are in the message
+    // itself, matching the four `*-target-ambiguous` diagnostics.
+    details: [],
+  }),
+  "cross-system-ref-implicit-external": (params, t) => ({
+    message: t("warning.crossSystemRefImplicitExternal.message", {
+      ref: params.ref,
+      sourceSystemId: params.sourceSystemId,
+      sourceNodeId: params.sourceNodeId,
+    }),
+    details: [
+      t("warning.crossSystemRefImplicitExternal.suppressHint", {
+        targetSystemId: params.targetSystemId,
+        sourceSystemId: params.sourceSystemId,
+      }),
+    ],
+  }),
+  "cyclic-dependency": (params, t) => {
+    const { cyclePath } = params;
+    const path =
+      cyclePath.length === 2 && cyclePath[0] === cyclePath[1]
+        ? `${cyclePath[0]} → ${cyclePath[0]}`
+        : cyclePath.join(" → ");
+    return {
+      message: t("warning.cyclicDependency.message", { path }),
+      details: [],
+    };
+  },
+} satisfies WarningRenderers<EdgeTranslations>;
+
+export const edgesDiagnostics = {
+  "edge-source-mismatch": (params, t) => t("diagnostic.edgeSourceMismatch.message", params),
+  "duplicate-edge-id": (params, t) => t("diagnostic.duplicateEdgeId.message", params),
+  "duplicate-edge-label": (params, t) => t("diagnostic.duplicateEdgeLabel.message", params),
+  "two-way-edge": (params, t) => t("diagnostic.twoWayEdge.message", params),
+  "label-on-later-line": (params, t) =>
+    params.construct === "edge"
+      ? t("diagnostic.labelOnLaterLine.edge")
+      : t("diagnostic.labelOnLaterLine.link"),
+  "ambiguous-edge-base": (params, t) => t("diagnostic.ambiguousEdgeBase.message", params),
+} satisfies DiagnosticRenderers<EdgeTranslations>;
+
+/**
+ * One code, one hint per fix: the split ADR-2075 chose over new codes. The
+ * detector decides which fix works, since only it sees the model.
+ */
+function edgeScopeHint(
+  p: WarningParamsByKind["edge-endpoint-not-at-scope"],
+  t: Translator<EdgeTranslations>,
+): string {
+  const [target = ""] = p.candidates ?? [];
+  if (p.fix === "spell") {
+    const { endpointId, candidates = [] } = p;
+    return t("warning.edgeEndpointNotAtScope.descendHint", { endpointId, candidates });
+  }
+  if (p.fix === "qualify") return t("warning.edgeEndpointNotAtScope.qualifyHint", { target });
+  if (p.fix !== "apart" && p.placement !== undefined) {
+    const { hostKind, host, source, arrow, target: to } = p.placement;
+    const placement = { hostKind, host, edge: `${source} ${arrow} ${to}` };
+    if (p.pathSource) return t("warning.edgeEndpointNotAtScope.pathSourceHint", placement);
+    if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", placement);
+    return t("warning.edgeEndpointNotAtScope.placeHint", placement);
+  }
+  return t("warning.edgeEndpointNotAtScope.apartHint");
+}

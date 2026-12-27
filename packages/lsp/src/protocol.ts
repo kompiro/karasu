@@ -29,6 +29,7 @@
  * the wire, while standard LSP requests keep working. That is the whole of the
  * "LSP 3.17/3.18 position drift" — see ADR-2456 and Issue #2456.
  */
+import type { DeclaredPath } from "@karasu-tools/core";
 import { RequestType } from "vscode-languageserver-protocol";
 import type { LspPosition, LspRange } from "./lsp-position.js";
 
@@ -39,6 +40,8 @@ export interface NodeAtPositionParams {
 
 export interface NodeAtPositionResult {
   nodeId: string | null;
+  /** The node's full path in this file, which tells it from others of its id (#2935). */
+  path?: DeclaredPath;
 }
 
 export const NodeAtPositionRequest = new RequestType<
@@ -50,8 +53,8 @@ export const NodeAtPositionRequest = new RequestType<
 export interface PositionOfNodeParams {
   uri: string;
   nodeId: string;
-  /** A team's or member's full path, organization first: the id may name several (#4237). */
-  orgPath?: readonly string[];
+  /** The node's full path: the id may name several (#4237, #2935). */
+  path?: DeclaredPath;
 }
 
 export interface PositionOfNodeResult {

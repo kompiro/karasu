@@ -40,7 +40,7 @@ import { purgeByPrefix } from "./sweep.js";
  *
  * Bytes are not what the Worker pays for, though. Rendering cost follows the
  * number of domains and drill-down views more than the byte count, and the
- * CPU budget in `wrangler.toml` is sized against that measurement, not this
+ * CPU budget in `cloudflare.config.ts` is sized against that measurement, not this
  * number. Raising this again means re-measuring there.
  */
 export const MAX_SUBMISSION_BYTES = 1024 * 1024;

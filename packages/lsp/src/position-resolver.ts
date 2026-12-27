@@ -1,5 +1,5 @@
-import { findOrgNode, physicalTargetsOf, resolvePhysicalRef } from "@karasu-tools/core";
-import type { KrsFile, KrsNode, TeamNode } from "@karasu-tools/core";
+import { findDeclaredNode, physicalTargetsOf, resolvePhysicalRef } from "@karasu-tools/core";
+import type { DeclaredPath, KrsFile, KrsNode, TeamNode } from "@karasu-tools/core";
 import type { Range } from "vscode-languageserver/node";
 import { toLspRange, type LspPosition } from "./lsp-position.js";
 
@@ -7,6 +7,8 @@ interface NodeEntry {
   id: string;
   /** A client's storage id (#3794): findable, but never the node at a position. */
   storage?: true;
+  /** Where a logical node, team or member sits; a deploy block or unit has none. */
+  path?: DeclaredPath;
   start: { line: number; column: number };
   end: { line: number; column: number };
 }
@@ -43,6 +45,8 @@ interface NamedEntity {
   /** Present only for entity kinds whose AST shape carries `properties.description`. */
   description?: string;
   group: NamedEntityGroup;
+  /** The full path of a logical node, team or member (#2935). */
+  path?: DeclaredPath;
 }
 
 /**
@@ -69,12 +73,14 @@ function* visitNamedEntities(
   krsFile: KrsFile,
   stopDescending?: (entity: NamedEntity) => boolean,
 ): Generator<NamedEntity> {
-  function* walkKrsNode(node: KrsNode): Generator<NamedEntity> {
+  function* walkKrsNode(node: KrsNode, parent: readonly string[] = []): Generator<NamedEntity> {
+    const segments = [...parent, node.id];
     const entity: NamedEntity = {
       id: node.id,
       loc: node.loc,
       description: node.properties.description,
       group: "krs",
+      path: { tree: "model", segments },
     };
     yield entity;
     // Original `searchKrsNode` returned at a matching node without recursing
@@ -88,15 +94,17 @@ function* visitNamedEntities(
         if (res.id !== undefined) yield { id: res.id, loc: res.loc, group: "client-storage" };
       }
     }
-    for (const child of node.children) yield* walkKrsNode(child);
+    for (const child of node.children) yield* walkKrsNode(child, segments);
   }
 
-  function* walkTeam(team: TeamNode): Generator<NamedEntity> {
+  function* walkTeam(team: TeamNode, parent: readonly string[]): Generator<NamedEntity> {
+    const segments = [...parent, team.id];
     const teamEntity: NamedEntity = {
       id: team.id,
       loc: team.loc,
       description: team.properties.description,
       group: "team",
+      path: { tree: "org", segments },
     };
     yield teamEntity;
     // Original `searchTeam` returned at a matching team without descending.
@@ -108,6 +116,7 @@ function* visitNamedEntities(
           loc: child.loc,
           description: child.properties.description,
           group: "member",
+          path: { tree: "org", segments: [...segments, child.id] },
         };
         yield memberEntity;
         // Original `searchTeam` returned *inline* at a matching member,
@@ -115,7 +124,7 @@ function* visitNamedEntities(
         // the member's — members are leaves anyway). Bail out of the team.
         if (stopDescending?.(memberEntity)) return;
       } else {
-        yield* walkTeam(child);
+        yield* walkTeam(child, segments);
       }
     }
   }
@@ -150,7 +159,7 @@ function* visitNamedEntities(
     yield orgEntity;
     // Original `searchOrg` returned at a matching org without visiting teams.
     if (stopDescending?.(orgEntity)) continue;
-    for (const team of org.teams) yield* walkTeam(team);
+    for (const team of org.teams) yield* walkTeam(team, [org.id]);
   }
 }
 
@@ -170,6 +179,7 @@ export function collectNodes(krsFile: KrsFile): NodeEntry[] {
     if (entity.group === "org") continue;
     entries.push({
       id: entity.id,
+      ...(entity.path ? { path: entity.path } : {}),
       start: entity.loc.start,
       end: entity.loc.end,
       ...(entity.group === "client-storage" ? { storage: true as const } : {}),
@@ -180,9 +190,12 @@ export function collectNodes(krsFile: KrsFile): NodeEntry[] {
 
 /**
  * Given an LSP position (0-based), find the innermost node that contains it.
- * Returns the node ID, or null if no node covers the position.
+ * Returns its id and full path, or null if no node covers the position.
  */
-export function findNodeAtPosition(krsFile: KrsFile, position: LspPosition): string | null {
+export function findNodeAtPosition(
+  krsFile: KrsFile,
+  position: LspPosition,
+): Pick<NodeEntry, "id" | "path"> | null {
   // Convert LSP 0-based to AST 1-based
   const astLine = position.line + 1;
   const astCol = position.character + 1;
@@ -204,7 +217,7 @@ export function findNodeAtPosition(krsFile: KrsFile, position: LspPosition): str
       best = entry;
     }
   }
-  return best ? best.id : null;
+  return best;
 }
 
 function containsPosition(entry: NodeEntry, astLine: number, astCol: number): boolean {
@@ -234,9 +247,9 @@ export function findRangeOfNode(
   return toLspRange(entry);
 }
 
-/** The range of the team or member at `path` (organization first), or null. */
-export function findRangeOfOrgNode(krsFile: KrsFile, path: readonly string[]): Range | null {
-  const node = findOrgNode(krsFile.organizations, path);
+/** The range of the one node `path` names (`findDeclaredNode` in core), or null. */
+export function findRangeOfDeclaredPath(krsFile: KrsFile, path: DeclaredPath): Range | null {
+  const node = findDeclaredNode(krsFile, path);
   return node ? toLspRange(node.loc) : null;
 }
 

@@ -6,6 +6,7 @@ import {
   type ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
+import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag, translate } from "@karasu-tools/i18n";
 import { NodeAtPositionRequest, PositionOfNodeRequest } from "@karasu-tools/lsp/protocol";
 import { isKarasuSourcePath } from "./host-files.js";
@@ -90,11 +91,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // Jump from the preview to a node's definition (ADR-177), in the file that
   // defines it, which may be another file than the preview's entry (#3312).
   // The panel has checked that `filePath` is a readable .krs.
-  async function revealNode(
-    nodeId: string,
-    filePath: string,
-    orgPath?: readonly string[],
-  ): Promise<void> {
+  async function revealNode(nodeId: string, filePath: string, path?: DeclaredPath): Promise<void> {
     if (!client) return;
     const uri = vscode.Uri.file(filePath);
     const visible = vscode.window.visibleTextEditors.find(
@@ -115,7 +112,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const result = await client.sendRequest(PositionOfNodeRequest, {
       uri: editor.document.uri.toString(),
       nodeId,
-      orgPath,
+      path,
     });
     if (!result.range) return;
     const range = new vscode.Range(
@@ -143,10 +140,10 @@ export function activate(context: vscode.ExtensionContext): void {
       previewPanel = PreviewPanel.create(
         {
           assets,
-          onRevealNode: (nodeId, filePath, orgPath) => {
+          onRevealNode: (nodeId, filePath, path) => {
             // A file deleted since it was drawn, or an LSP that is not up:
             // the jump does nothing rather than leave a rejection unhandled.
-            revealNode(nodeId, filePath, orgPath).catch(() => undefined);
+            revealNode(nodeId, filePath, path).catch(() => undefined);
           },
           onDispose: () => {
             previewPanel = undefined;
@@ -221,8 +218,9 @@ export function activate(context: vscode.ExtensionContext): void {
           uri,
           position: { line: pos.line, character: pos.character },
         })
-        .then(({ nodeId }) => {
-          previewPanel?.highlight(nodeId);
+        .then(({ nodeId, path }) => {
+          const filePath = e.textEditor.document.uri.fsPath;
+          previewPanel?.highlight(nodeId, path && { path, filePath });
         });
     }, CURSOR_DEBOUNCE_MS);
   });

@@ -50,7 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -76,6 +76,7 @@ export type {
   CompileResult,
 } from "./compile-types.js";
 import type { NodeMetadata, CompileOptions, CompileResult } from "./compile-types.js";
+import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -86,7 +87,7 @@ interface PreparedCompileInput {
   krsFile: KrsFile;
   diagnostics: Diagnostic[];
   sheets: StyleSheet[];
-  nodeFileIndex: Map<string, string>;
+  fileIndexes: NodeFileIndexes;
 }
 
 /**
@@ -97,7 +98,7 @@ function _compileFromPreparedInput(
   input: PreparedCompileInput,
   opts: CompileOptions,
 ): CompileResult {
-  const { krsFile, diagnostics, sheets, nodeFileIndex } = input;
+  const { krsFile, diagnostics, sheets, fileIndexes } = input;
   const {
     diagramType = "system",
     viewPath,
@@ -312,7 +313,8 @@ function _compileFromPreparedInput(
     physicalTargets,
     deployBlocks,
     systems: effectiveSystems,
-    nodeFileIndex,
+    nodeFileIndex: fileIndexes.nodeFileIndex,
+    nodeFileIndexByPath: fileIndexes.nodeFileIndexByPath,
   };
 }
 
@@ -335,7 +337,7 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
   // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
+    { krsFile: parseResult.value, diagnostics, sheets, fileIndexes: emptyNodeFileIndexes() },
     opts,
   );
 }
@@ -360,12 +362,7 @@ async function _compileProjectCore(
   // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    {
-      krsFile: resolved.krsFile,
-      diagnostics,
-      sheets,
-      nodeFileIndex: resolved.krsFile.nodeFileIndex,
-    },
+    { krsFile: resolved.krsFile, diagnostics, sheets, fileIndexes: resolved.krsFile },
     opts,
   );
 }
@@ -480,11 +477,9 @@ function buildNodeMetadata(
           (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
         ),
       );
-      const systemPrefix =
-        owningSystem === undefined || owningSystem.id === "__unassigned__"
-          ? canvasScope
-          : [owningSystem.id];
-      expandedPrefixOf.set(memberId, [...systemPrefix, frame.containerId]);
+      const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
+      const prefix = withoutUnassignedSegment([...systemPrefix, frame.containerId]);
+      expandedPrefixOf.set(memberId, prefix);
     }
   }
   for (const node of viewSlice.childNodes) {
@@ -521,11 +516,14 @@ function buildNodeMetadata(
   for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
     byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
   }
-  // A user's card carries no path, so a click names only its key (#4345), which
-  // may be the bare id of another node. The outline still drills by that id.
+  // A user beside the frame goes by its key (#4345), which may be the bare id of
+  // another node. The outline still drills by that id.
   for (const { key, path } of viewSlice.ghostUsers) {
     byId.set(key, { ...byPath.get(nodePathRefId(path))!, viewPath: nodePathIndex?.get(key) });
   }
+  // The domains of other services, for the details of a click (#2935). By path
+  // only, as a bare id never found them.
+  for (const { node, path } of viewSlice.ghostDomains) addNode(node, path.slice(0, -1));
   return { byId, byPath };
 }
 

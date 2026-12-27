@@ -20,7 +20,7 @@ vi.mock("../gallery/render.js", async (importOriginal) => {
 });
 
 // vitest cannot load resvg's `.wasm`, so the rasterizer is the one piece of the
-// image route replaced here. `wrangler dev` is where the real one is checked
+// image route replaced here. `cf dev` is where the real one is checked
 // (`docs/acceptance/2995-nest-gallery-ogp.md`).
 const PNG = vi.hoisted(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 vi.mock("../gallery/og-rasterize.js", () => ({

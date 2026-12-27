@@ -3,7 +3,7 @@
 - **日付**: 2026-06-23
 - **関連 Issue**: [#1720](https://github.com/kompiro/karasu/issues/1720)
 - **関連 ADR**: [ADR-1720](../adr/1720-client-realize-owns-target.md)
-- **対象ファイル**: `packages/core/src/resolver/warnings.ts`, `packages/core/src/parser/parser.ts`
+- **対象ファイル**: `packages/core/src/resolver/realizes-owns-warnings.ts`, `packages/core/src/parser/parser.ts`
 
 ## 受け入れ条件
 

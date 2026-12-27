@@ -7,7 +7,7 @@
 - **対象ファイル**:
   - `packages/nest/src/routes/gallery.ts`（`GET /g/:id` を viewer として返す）
   - `packages/nest/src/gallery/viewer-page.ts`（本文の埋め込みとヘッダー）
-  - `packages/nest/src/gallery/viewer-assets.ts`、`packages/nest/scripts/stage-viewer.ts`、`packages/nest/wrangler.toml`（viewer の配置と配信範囲）
+  - `packages/nest/src/gallery/viewer-assets.ts`、`packages/nest/scripts/stage-viewer.ts`、`packages/nest/cloudflare.config.ts`（viewer の配置と配信範囲）
   - `packages/app/viewer.html`、`packages/app/src/viewer/`（viewer 本体）
 
 ## 受け入れ条件
