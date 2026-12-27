@@ -158,7 +158,7 @@ storage {
 }
 
 /* database[index]: a derived search / secondary index (not the system of
-   record). Keeps the database cylinder; an index badge marks the derived role.
+   record). Keeps the database pictogram; an index badge marks the derived role.
    The concrete technology (ElasticSearch, a vector store) belongs in the
    physical layer via the store kind. See Issue #1718. */
 database[index] {

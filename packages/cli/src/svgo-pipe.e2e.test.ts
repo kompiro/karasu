@@ -163,13 +163,62 @@ describe("karasu render output through the svgo pipeline", () => {
     },
   );
 
+  // svgo deletes a plain `href` from an `<a>`, which left every link dead (#4286).
+  it("keeps the target of every link in the bundle", async () => {
+    const krsPath = join(tmpDir, "links.krs");
+    writeFileSync(
+      krsPath,
+      `system S { service A { domain D { entity E {} usecase U {} } } }
+       organization O { team T { team Sub {} } }`,
+    );
+    const svg = await renderToString(krsPath);
+    const optimized = optimize(svg, { multipass: true }).data;
+
+    // Where each link goes, in document order, whichever spelling it is left with.
+    const targets = (input: string) =>
+      Array.from(
+        input.matchAll(/<a\b[^>]*>/g),
+        ([tag]) => /\s(?:xlink:)?href="([^"]*)"/.exec(tag)?.[1],
+      );
+    expect(targets(svg)).toContain("#krs-org-root"); // a tab
+    expect(targets(svg)).toContain("#krs-system-A"); // a card, and a Back button
+    expect(targets(svg)).not.toContain(undefined);
+    expect(targets(optimized)).toEqual(targets(svg));
+    // Without the declaration of the prefix the file is not XML.
+    expect(optimized).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+  });
+
+  // svgo turns the boxes of the tabs into paths, which a rule for `rect` lost, and
+  // moves a rule for one tab onto it, where it wins over the one for the open tab.
+  it.each([
+    ["one", "organization O { team T {} }"],
+    ["two", "system S { service A {} }\norganization O { team T {} }"],
+  ])("keeps the colours of the tab bar with %s of its tabs enabled", async (_name, krs) => {
+    const krsPath = join(tmpDir, "tabs.krs");
+    writeFileSync(krsPath, krs);
+    const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;
+
+    const boxes = Array.from(
+      optimized.matchAll(/<\w+ [^>]*class="krs-tab-box"[^>]*>/g),
+      (m) => m[0],
+    );
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) {
+      expect(box).toMatch(/ fill="#/);
+      expect(box).not.toContain("style=");
+    }
+    expect(optimized).toMatch(/svg:has\(\[id\^=krs-org-\]:target\) \.krs-tab--org \.krs-tab-box/);
+  });
+
   // svgo moves a rule that matches one element onto it, then deletes what that
-  // hides: a plain `.krs-pane { display: none }` empties a bundle of one view.
-  // A bundle of one level is still emptied (#4286).
+  // hides: a plain `display: none` for `.krs-pane` or `.krs-view` empties a
+  // bundle of one view or of one level (#4286).
   it.each([
     ["system", "system S { service A { domain D { usecase U {} } } }", "A"],
     ["org", "organization O { team T { team Sub {} } }", "T"],
-  ])("keeps the only view of a bundle with several levels: %s", async (view, krs, node) => {
+    ["system", "system S { service A {} }", "A"],
+    ["org", "organization O { team T {} }", "T"],
+  ])("keeps the only view of a bundle: %s, %s", async (view, krs, node) => {
     const krsPath = join(tmpDir, "one-view.krs");
     writeFileSync(krsPath, krs);
     const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;

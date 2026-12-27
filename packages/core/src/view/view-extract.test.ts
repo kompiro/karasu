@@ -164,7 +164,7 @@ system S {
       const systems = parseSystem(FULL_KRS);
       const view = extractView(systems, ["ECPlatform", "ECommerce"]);
 
-      expect(view.ghostUsers.map((n) => n.id)).toEqual(["Customer", "Admin"]);
+      expect(view.ghostUsers.map((n) => n.key)).toEqual(["Customer", "Admin"]);
       expect(view.ghostUserEdges).toHaveLength(2);
     });
 
@@ -2156,7 +2156,7 @@ system T {
 }
 `);
       const view = extractView(systems, ["T", "S1"]);
-      expect(view.ghostUsers.map((u) => u.id)).toEqual(["Ops"]);
+      expect(view.ghostUsers.map((u) => u.key)).toEqual(["Ops"]);
     });
 
     it("renders between orphan services on the unassigned canvas", () => {

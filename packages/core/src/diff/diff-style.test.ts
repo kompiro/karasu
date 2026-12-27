@@ -47,7 +47,8 @@ const STROKE = { added: "#22c55e", removed: "#ef4444", changed: "#f59e0b" } as c
 const EXCLUDED = {
   line: ":where(:not(.krs-edge__hitline, [data-facet-casing]))",
   polyline: ":where(:not(.krs-edge__hitline, [data-facet-casing]))",
-  path: ":where(:not([data-facet-casing]))",
+  path: ":where(:not([data-facet-casing], [data-pictogram]))",
+  circle: ":where(:not([data-pictogram]))",
   rect: ":where(:not([data-facet-ring], .krs-edge__label-hit))",
 } as const;
 
@@ -68,6 +69,29 @@ describe("diff stylesheet leaves hit targets and facet marks alone (#4173)", () 
         expect(selector).toMatch(new RegExp(`${shape}${exclusion.replace(/[()[\].]/g, "\\$&")}$`));
     },
   );
+
+  it("leaves the picture in a card's medallion out, and strokes the medallion (#4376)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    const stores =
+      "  database Db {}\n  queue Jobs {}\n  storage Files {}\n  user Buyer {}\n  service Api {}\n";
+    await fs.writeFile("/b/index.krs", "system Shop {\n  service Api {}\n}\n");
+    await fs.writeFile("/a/index.krs", `system Shop {\n${stores}}\n`);
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/b/index.krs",
+      afterEntryPath: "/a/index.krs",
+      fs,
+    });
+    for (const id of ["Db", "Jobs", "Files", "Buyer"]) {
+      const card = svg.split(`data-node-id="${id}"`)[1].split("data-node-id=")[0];
+      // The card's frame and the ring come first, then the picture.
+      const [frame, ring, ...rest] = [
+        ...card.matchAll(/<(?:rect|circle|path|ellipse)\b[^>]*>/g),
+      ].map((m) => m[0]);
+      expect([frame, ring].join(), `card ${id}`).not.toContain("data-pictogram");
+      expect(rest.length, `card ${id}`).toBeGreaterThan(0);
+      for (const tag of rest) expect(tag, `card ${id}`).toContain("data-pictogram");
+    }
+  });
 
   it.each(Object.entries(STROKE))(
     "strokes a straight and a routed %s edge in its colour",

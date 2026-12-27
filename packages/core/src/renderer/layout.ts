@@ -12,7 +12,7 @@ import {
   gutterReservations,
   type FrameSides,
 } from "./layout-reservations.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
+import { bundleCanvasEdges } from "./port-bulge.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
 import { computeLayers } from "./layer-assignment.js";
 import { placeExternalServicesOnSides } from "./external-columns.js";
@@ -24,13 +24,7 @@ import {
   normalizeCoordinates,
 } from "./layout-geometry.js";
 import { computeLayoutEdges, drawLoops, portResolver, runRoutingChain } from "./layout-edges.js";
-import {
-  bandGapReservations,
-  placeGhostUsers,
-  placeGhostBands,
-  placeCallerGhostSystems,
-  placeOutgoingGhostSystems,
-} from "./ghost-layout.js";
+import { bandGapReservations, placeGhosts } from "./ghost-layout.js";
 import {
   canvasFacetMembership,
   canvasLayoutHints,
@@ -207,6 +201,8 @@ function layoutInner(
   const measureCtx: MeasureContext = {
     displayMode,
     shapeForNode: options.shapeForNode,
+    chipZoneFor: options.chipZoneFor,
+    borderWidthFor: options.borderWidthFor,
     effectiveAnnotations,
     drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
   };
@@ -468,11 +464,8 @@ function layoutInner(
   }
 
   // Place ghost nodes; the ghost band (#2823) reports a row the width budget cut.
-  placeGhostUsers(viewSlice, layoutNodes, containers, measureCtx);
   const ghostBand = { remap: remapGhostEndpoint, widthBudget, bandGaps };
-  const bandBound = placeGhostBands(viewSlice, layoutNodes, containers, measureCtx, ghostBand);
-  placeCallerGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
-  placeOutgoingGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
+  const bandBound = placeGhosts(viewSlice, layoutNodes, containers, ownerOf, measureCtx, ghostBand);
 
   // Move [external] services to side columns before edges are computed, so
   // anchors re-pick sides from the new positions (#1728). Skipped in group-by
@@ -553,10 +546,7 @@ function layoutInner(
   // renderer can slide labels along the edge instead of stacking them at
   // the midpoint. Also nudges perpendicular whatever the passes above left
   // co-located: ghost/cyclic, and frame-anchored edges (ADR-1185, ADR-2477).
-  markParallelBundles(
-    layoutEdges,
-    (nodeId) => layoutNodes.get(nodeId) ?? expandedFrameRects?.get(nodeId),
-  );
+  bundleCanvasEdges(layoutNodes, layoutEdges, portResolver(options), expandedFrameRects);
 
   const labels = drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
   normalizeCoordinates(containers, layoutNodes, layoutEdges, labels);

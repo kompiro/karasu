@@ -10,9 +10,14 @@ import {
   withTarget,
 } from "./anchored-edges.js";
 import { domainsByPath } from "./derived-edges.js";
-import { freeGhostKey, GHOST_PATH_SEPARATOR } from "./ghost-key.js";
+import {
+  createGhostKeys,
+  freeGhostKey,
+  GHOST_PATH_SEPARATOR,
+  type GhostKeys,
+} from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
-import type { GhostDomain, GhostSystem, RespelledEdge } from "./view-slice.js";
+import type { GhostDomain, GhostSystem, GhostUser, RespelledEdge } from "./view-slice.js";
 
 /** The key of the ghost card of the node at `path`, one for each path. */
 type GhostKeyOf = (path: NodeIdPath) => string;
@@ -175,8 +180,8 @@ function buildGhostDomains(
 }
 
 export interface GhostSynthesis {
-  ghostUsers: KrsNode[];
-  ghostUserEdges: KrsEdge[];
+  ghostUsers: GhostUser[];
+  ghostUserEdges: RespelledEdge[];
   ghostSystems: GhostSystem[];
   ghostSystemEdges: RespelledEdge[];
   callerGhostSystems: GhostSystem[];
@@ -210,6 +215,7 @@ export function synthesizeGhosts(
   system: KrsNode,
   systems: KrsNode[],
   resolveGhost: (ref: NodeIdPath) => GhostEndpointMatch | undefined,
+  keys: GhostKeys = createGhostKeys(),
 ): GhostSynthesis {
   const containerId = nodeId(containerNode);
   // Service-anchored edges behave as system-scope edges (#2223), so every
@@ -233,9 +239,6 @@ export function synthesizeGhosts(
       return ids;
     }),
   );
-  const ghostUsers = users.filter((p) => connectedUserIds.has(nodeId(p)));
-  const ghostUserEdges = connectedEdges;
-
   // Ghost systems: edges from this service to qualified targets in other known
   // systems. An edge of the service that goes from a child with its id to another
   // child is already on this canvas.
@@ -249,9 +252,29 @@ export function synthesizeGhosts(
       !(containerNode.edges.includes(e) && peerEdge(e, containerPath, childIds)),
   );
   // One key for each node drawn as a ghost, which no other node on this canvas has
-  // (a service that calls this one and is called by it has one key). A user keeps
-  // its bare id, and so does this service, whose edges end on its frame.
-  const takenKeys = new Set([...childIds, containerId, ...ghostUsers.map(nodeId)]);
+  // (a service that calls this one and is called by it has one key). This service
+  // keeps its id, which its edges to the frame end on.
+  const takenKeys = keys.taken;
+  for (const id of [...childIds, containerId]) takenKeys.add(id);
+  // Users come before the other ghosts of this side. In a compare, the ghosts of the
+  // side that was keyed first come before both.
+  const ghostUsers = users
+    .filter((user) => connectedUserIds.has(nodeId(user)))
+    .map((node, i, all): GhostUser => {
+      const path = [...systemPath, nodeId(node)];
+      // An invalid model may declare one user twice; each has a card.
+      const nth = all.slice(0, i).filter((user) => nodeId(user) === nodeId(node)).length;
+      const identity = nodePathIdentityKey([...path, String(nth)]);
+      const key = keys.users.get(identity) ?? freeGhostKey(path, 1, takenKeys);
+      keys.users.set(identity, key);
+      return { node, path, key };
+    });
+  const userKeys = new Map(ghostUsers.map((user) => [nodeId(user.node), user.key]));
+  const ghostUserEdges = connectedEdges.map((edge): RespelledEdge => {
+    const from = edge.from === containerId ? edge.from : (userKeys.get(edge.from) ?? edge.from);
+    const to = edge.to === containerId ? edge.to : (userKeys.get(edge.to) ?? edge.to);
+    return from === edge.from && to === edge.to ? edge : { ...edge, from, to, written: edge };
+  });
   const systemKeyOf = ghostSystemKeys(takenKeys);
   const ghostSystems = buildGhostSystems(candidateEdges, resolveGhost, systemKeyOf);
   // Only include edges that resolved to a known ghost system. Asking the

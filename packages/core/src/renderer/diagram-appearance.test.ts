@@ -3,10 +3,12 @@
  * card stands: which end the arrow points at, whether the call is sync or async,
  * which kind a ghost is of (#4019, #4023, #4055, #3495).
  */
-import { describe, it, expect } from "vitest";
+import { afterAll, beforeAll, describe, it, expect } from "vitest";
 import { buildAllViewsSvg, compile, renderEntityView } from "../index.js";
 import { compileSystemDiff } from "../compile/compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+import { registerShape } from "../shapes/shape-registry.js";
+import { resetRegistryToBuiltins } from "./shapes.js";
 import type { CategoryId } from "./category-collapse.js";
 import type { DiagramTheme } from "./palette.js";
 
@@ -322,7 +324,24 @@ system Shop { service Checkout { domain Payment {} } service Web { -> Checkout }
 });
 
 describe("an arrow into another system touches the shape it points at (#4023)", () => {
-  // The left side of a queue is hollow: its outline is 15 right of the box's corner.
+  // No builtin shape is hollow on its left, so one is registered here: its
+  // outline is 15 right of the box's corner.
+  const whole = { spans: [{ from: 0, to: 1 }], depth: 0 };
+  beforeAll(() =>
+    registerShape(
+      "hollow-left",
+      (c) => `<path d="M${c.x} ${c.y} h1"/>`,
+      undefined,
+      () => ({
+        top: whole,
+        right: whole,
+        bottom: whole,
+        left: { ...whole, depth: 15 },
+      }),
+    ),
+  );
+  afterAll(resetRegistryToBuiltins);
+  const styleSource = `queue { shape: url("hollow-left"); }`;
   const KRS = `system Portal { service Web { domain D {} -> Shop.Q } }
 system Shop { queue Q {} }`;
   const PAGES: [name: string, viewPath: string[], id: string][] = [
@@ -330,7 +349,7 @@ system Shop { queue Q {} }`;
     ["the caller's page", ["Portal", "Web"], "Shop.Q"],
   ];
   it.each(PAGES)("on %s", (_name, viewPath, id) => {
-    const { svg } = compile(KRS, { viewPath });
+    const { svg } = compile(KRS, { viewPath, styleSource });
     const card = svg.slice(svg.indexOf(`data-node-id="${id}"`));
     const corner = Number(/<path d="M([\d.]+) /.exec(card)![1]);
     expect(Number(linesOf(svg)[0].attr("x2"))).toBe(corner + 15);

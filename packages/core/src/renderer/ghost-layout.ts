@@ -22,10 +22,32 @@ import {
   type OwnerResolver,
 } from "./layout-measure.js";
 
+/**
+ * Place every ghost of this view around the focused container's cards.
+ * @returns whether the width budget cut a band row or a frame's columns.
+ */
+export function placeGhosts(
+  viewSlice: ViewSlice,
+  layoutNodes: Map<string, LayoutNode>,
+  containers: ContainerRect[],
+  ownerOf: OwnerResolver,
+  measureCtx: MeasureContext,
+  band: GhostBandRun,
+): boolean {
+  // No ghost is in the focused container, so none inherits an annotation in it: a
+  // hit in that map would be a child of the container with the ghost's id (#4345).
+  const ctx: MeasureContext = { ...measureCtx, effectiveAnnotations: (n) => n.annotations };
+  placeGhostUsers(viewSlice, layoutNodes, containers, ctx);
+  const bandBound = placeGhostBands(viewSlice, layoutNodes, containers, ctx, band);
+  placeCallerGhostSystems(viewSlice, layoutNodes, containers, ownerOf, ctx);
+  placeOutgoingGhostSystems(viewSlice, layoutNodes, containers, ownerOf, ctx);
+  return bandBound;
+}
+
 /** The rounded corner of a frame, which an edge must not meet. */
 const FRAME_CORNER = 8;
 
-export function placeGhostUsers(
+function placeGhostUsers(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -40,19 +62,19 @@ export function placeGhostUsers(
   let userY = (mainContainer?.y ?? 0) + CONTAINER_LABEL_HEIGHT + NODE_GAP;
   const ghostUserNodes: LayoutNode[] = [];
 
-  for (const userNode of viewSlice.ghostUsers) {
-    const dims = measureNode(userNode, undefined, ctx);
-    const uid = userNode.id;
-    const gNode = makeLayoutNode(userNode, uid, {
+  for (const { node: userNode, key, path } of viewSlice.ghostUsers) {
+    const dims = measureNode(userNode, undefined, ctx, path);
+    const gNode = makeLayoutNode(userNode, key, {
       label: userNode.label ?? userNode.id,
       annotations: ctx.effectiveAnnotations(userNode),
+      sourcePath: path,
       x: userX - dims.width,
       y: userY,
       width: dims.width,
       height: dims.height,
       ghost: true,
     });
-    layoutNodes.set(uid, gNode);
+    layoutNodes.set(key, gNode);
     ghostUserNodes.push(gNode);
     userY += dims.height + NODE_GAP / 2;
   }
@@ -169,7 +191,7 @@ function placeGhostEntities(
  * short-circuits the other.
  * @returns whether the width budget cut a band row or a frame's columns.
  */
-export function placeGhostBands(
+function placeGhostBands(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -195,7 +217,7 @@ function ghostSystemTop(containers: readonly ContainerRect[]): number {
   return inner !== undefined ? inner.y - GHOST_MARGIN : containers[0].y;
 }
 
-export function placeCallerGhostSystems(
+function placeCallerGhostSystems(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],
@@ -240,7 +262,7 @@ export function placeCallerGhostSystems(
   }
 }
 
-export function placeOutgoingGhostSystems(
+function placeOutgoingGhostSystems(
   viewSlice: ViewSlice,
   layoutNodes: Map<string, LayoutNode>,
   containers: ContainerRect[],

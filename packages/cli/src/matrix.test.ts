@@ -23,6 +23,16 @@ system EC {
 }
 `;
 
+const SAME_ID_KRS = `
+system Shop {
+  service Shop1 {
+    domain Orders { usecase Create { label "Create order" resource DB.OrdersT { operations create } } }
+    domain Users { usecase Create { label "Create user" resource DB.UsersT { operations create } } }
+  }
+  database DB { table OrdersT table UsersT }
+}
+`;
+
 beforeEach(async () => {
   tmpDir = await mkdtemp(join(tmpdir(), "karasu-matrix-test-"));
   krsPath = join(tmpDir, "index.krs");
@@ -41,16 +51,48 @@ describe("matrix CLI", () => {
   it("writes markdown to stdout by default", async () => {
     await matrix(krsPath, {});
     const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
-    expect(out).toContain("| usecase \\ resource | Order table | ΣC | ΣR | ΣU | ΣD |");
-    expect(out).toContain("| PlaceOrder | CR | 1 | 1 | 0 | 0 |");
+    expect(out).toContain(
+      "| service | domain | usecase \\ resource | Order table | ΣC | ΣR | ΣU | ΣD |",
+    );
+    expect(out).toContain("| Svc | D | PlaceOrder | CR | 1 | 1 | 0 | 0 |");
     expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  // Every format looks its cells and totals up on its own, so each is checked.
+  it.each([
+    [
+      "md",
+      [
+        "| Shop1 | Orders | Create order | C |  | 1 | 0 | 0 | 0 |",
+        "| Shop1 | Users | Create user |  | C | 1 | 0 | 0 | 0 |",
+      ],
+    ],
+    ["csv", ["Shop1,Orders,Create order,C,,1,0,0,0,", "Shop1,Users,Create user,,C,1,0,0,0,"]],
+    ["svg", [">Create order<", ">Create user<", ">Shop1<", ">Orders<", ">Users<"]],
+  ] as const)(
+    "gives usecases that share an id in two domains a row each in %s (#4300)",
+    async (format, rows) => {
+      await writeFile(krsPath, SAME_ID_KRS, "utf-8");
+      await matrix(krsPath, { format });
+      const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+      for (const row of rows) expect(out).toContain(row);
+    },
+  );
+
+  it("draws one write cell and one total per usecase of a shared id in svg (#4300)", async () => {
+    await writeFile(krsPath, SAME_ID_KRS, "utf-8");
+    await matrix(krsPath, { format: "svg" });
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+    expect(out.match(/font-weight="bold" fill="#111827">C</g)).toHaveLength(2);
+    // A row and a column total of 1 for each; a total that is not found prints 0.
+    expect(out.match(/>1</g)).toHaveLength(4);
   });
 
   it("writes csv to file when --format csv -o is given", async () => {
     const outPath = join(tmpDir, "matrix.csv");
     await matrix(krsPath, { format: "csv", output: outPath });
     const content = await readFile(outPath, "utf-8");
-    expect(content).toContain("usecase,service,Order table,ΣC,ΣR,ΣU,ΣD");
+    expect(content).toContain("service,domain,usecase,Order table,ΣC,ΣR,ΣU,ΣD");
   });
 
   it("writes svg to file when --format svg is given", async () => {
