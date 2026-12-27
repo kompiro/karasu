@@ -53,6 +53,15 @@ function lastSegments(svg: string, id: string): number[][] {
 
 const tipsAt = (svg: string, id: string) => lastSegments(svg, id).map((s) => s.slice(2));
 
+/** Whether a point is on the medallion's circle, or on the top border beside it and between the corners. */
+function onTopOutline(card: string, x: number, y: number): boolean {
+  const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(/<circle[^>]*>/.exec(card)![0], n));
+  const [left, top, width] = ["x", "y", "width"].map((n) => num(/<rect[^>]*>/.exec(card)![0], n));
+  if (Math.abs(Math.hypot(x - cx, y - cy) - r) < 0.5) return true;
+  const beside = Math.abs(x - cx) > r && x > left + 7.5 && x < left + width - 7.5;
+  return Math.abs(y - top) < 0.5 && beside;
+}
+
 /** The distance from the medallion's edge to each edge that ends on `id`; negative is behind it. */
 function clearances(svg: string, id: string): number[] {
   const medallion = /<circle[^>]*>/.exec(svg.split(`data-node-id="${id}"`)[1])![0];
@@ -108,13 +117,10 @@ describe("an edge of the ghost band ends on the outline of a card with a medalli
     let onTop = 0;
     for (const id of ["D0", "D1", "D2"]) {
       const card = svg.split(`data-node-id="${id}"`)[1];
-      const [frame, ring] = [/<rect[^>]*>/.exec(card)![0], /<circle[^>]*>/.exec(card)![0]];
-      const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(ring, n));
-      for (const [bx, by] of tipsAt(svg, id)) {
-        if (by > num(frame, "y") + 1) continue;
+      for (const [x, y] of tipsAt(svg, id)) {
+        if (y > num(/<rect[^>]*>/.exec(card)![0], "y") + 1) continue;
         onTop++;
-        const onRing = Math.abs(Math.hypot(bx - cx, by - cy) - r) < 0.5;
-        expect(onRing || Math.abs(by - num(frame, "y")) < 0.5, `${id} at ${bx}`).toBe(true);
+        expect(onTopOutline(card, x, y), `${id} at ${x}, ${y}`).toBe(true);
       }
     }
     expect(onTop).toBeGreaterThan(4);
@@ -208,16 +214,9 @@ Hub -> Api }`);
     const { svg } = compile(`system S { service Api {} queue Hub {} ${calls.join("\n")}
 Hub -> Api }`);
     const card = svg.split('data-node-id="Hub"')[1];
-    const [cx, cy, r] = ["cx", "cy", "r"].map((n) => num(/<circle[^>]*>/.exec(card)![0], n));
-    const [left, top, width] = ["x", "y", "width"].map((n) => num(/<rect[^>]*>/.exec(card)![0], n));
     const tips = tipsAt(svg, "Hub");
     expect(tips).toHaveLength(count);
-    for (const [x, y] of tips) {
-      const onRing = Math.abs(Math.hypot(x - cx, y - cy) - r) < 0.5;
-      const onBorder =
-        Math.abs(y - top) < 0.5 && Math.abs(x - cx) > r && x > left + 7.5 && x < left + width - 7.5;
-      expect(onRing || onBorder, `the end at ${x - cx}, ${y - cy}`).toBe(true);
-    }
+    for (const [x, y] of tips) expect(onTopOutline(card, x, y), `${x}, ${y}`).toBe(true);
     const xs = tips.map(([x]) => x).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(6);
   });

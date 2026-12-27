@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compile } from "../index.js";
 import type { ResolvedNodeStyle } from "../types/style.js";
+import { CHAR_WIDTH, estimateTextWidth } from "./rendering-constants.js";
 import { renderShape } from "./shapes.js";
 
 /**
@@ -24,19 +25,32 @@ function draw(shape: string, width: number, height: number, x = 0) {
   return { card, medallion, pictogram };
 }
 
-/** The points a pictogram's elements pass through, from the medallion's centre, at full size. */
-function pointsOf(drawn: ReturnType<typeof draw>): [number, number][] {
+/**
+ * What a pictogram's elements measure at full size: the points they pass
+ * through, from the medallion's centre, and the radii of their arcs.
+ */
+function geometryOf(drawn: ReturnType<typeof draw>) {
   const cx = attr(drawn.medallion, "cx");
   const cy = attr(drawn.medallion, "cy");
   const s = attr(drawn.medallion, "r") / MEDALLION_R;
   const points: [number, number][] = [];
+  const radii: [number, number][] = [];
   const add = (x: number, y: number) => points.push([(x - cx) / s, (y - cy) / s]);
   for (const tag of drawn.pictogram) {
     if (tag.startsWith("<path")) {
       const d = / d="([^"]*)"/.exec(tag)![1];
-      for (const [, x, y] of d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)) add(+x, +y);
-      for (const [, x, y] of d.matchAll(/A[\d.]+ [\d.]+ 0 [01] [01] (-?[\d.]+) (-?[\d.]+)/g)) {
-        add(+x, +y);
+      let [px, py] = [0, 0];
+      for (const [, command, args] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
+        if (command === "Z") continue;
+        if (!"MLAa".includes(command)) throw new Error(`unread path command ${command}`);
+        const numbers = args
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        const [x, y] = numbers.slice(-2);
+        [px, py] = command === "a" ? [px + x, py + y] : [x, y];
+        add(px, py);
+        if (numbers.length === 7) radii.push([numbers[0] / s, numbers[1] / s]);
       }
     } else {
       const [x, y] = [attr(tag, "cx"), attr(tag, "cy")];
@@ -50,34 +64,39 @@ function pointsOf(drawn: ReturnType<typeof draw>): [number, number][] {
       add(x, y + ry);
     }
   }
-  return points;
+  return { points, radii };
+}
+
+function expectSameGeometry(a: ReturnType<typeof draw>, b: ReturnType<typeof draw>): void {
+  const flat = (drawn: ReturnType<typeof draw>) => {
+    const { points, radii } = geometryOf(drawn);
+    return [...points, ...radii].flat();
+  };
+  const [actual, reference] = [flat(a), flat(b)];
+  expect(actual).toHaveLength(reference.length);
+  actual.forEach((n, i) => expect(Math.abs(n - reference[i])).toBeLessThan(0.02));
 }
 
 describe.each(SHAPES)("the %s card", (shape) => {
   it("draws the same pictogram on a narrow card and on a wide one", () => {
-    const reference = pointsOf(draw(shape, 100, 100));
+    const reference = draw(shape, 100, 100);
     for (const width of [160, 300, 640]) {
-      pointsOf(draw(shape, width, 100, 37)).forEach(([x, y], i) => {
-        expect(Math.abs(x - reference[i][0])).toBeLessThan(0.02);
-        expect(Math.abs(y - reference[i][1])).toBeLessThan(0.02);
-      });
+      expectSameGeometry(draw(shape, width, 100, 37), reference);
     }
   });
 
   it("scales both axes together on a short card", () => {
-    const reference = pointsOf(draw(shape, 160, 100));
     // 56 is the icon-mode card, whose medallion is smaller than the full 13px.
     const short = draw(shape, 160, 56);
     expect(attr(short.medallion, "r")).toBeLessThan(MEDALLION_R);
-    pointsOf(short).forEach(([x, y], i) => {
-      expect(Math.abs(x - reference[i][0])).toBeLessThan(0.02);
-      expect(Math.abs(y - reference[i][1])).toBeLessThan(0.02);
-    });
+    expectSameGeometry(short, draw(shape, 160, 100));
   });
 
   it("keeps the pictogram inside the medallion, in the text color", () => {
     const drawn = draw(shape, 200, 100);
-    for (const [x, y] of pointsOf(drawn)) expect(Math.hypot(x, y)).toBeLessThan(MEDALLION_R - 1);
+    for (const [x, y] of geometryOf(drawn).points) {
+      expect(Math.hypot(x, y)).toBeLessThan(MEDALLION_R - 1);
+    }
     for (const tag of drawn.pictogram) expect(tag).toContain('fill="#123456"');
   });
 });
@@ -103,19 +122,25 @@ describe("what a store's card carries stays clear of its medallion", () => {
       const start = svg.indexOf(`data-node-id="${id}"`);
       const next = svg.indexOf("data-node-id=", start + 1);
       const group = svg.slice(start, next === -1 ? undefined : next);
-      const tags = [...group.matchAll(/<(?:rect|circle|text)\b[^>]*>/g)].map((m) => m[0]);
+      const tags = [...group.matchAll(/<(?:rect|circle|text)\b[^>]*>[^<]*/g)].map((m) => m[0]);
       // The card and the medallion come first; the rest is what the card carries.
       const card = tags.find((t) => t.startsWith("<rect"))!;
       const medallion = tags.find((t) => t.startsWith("<circle"))!;
       const [cx, cy, r] = ["cx", "cy", "r"].map((n) => attr(medallion, n));
       const top = attr(card, "y");
       const right = attr(card, "x") + attr(card, "width");
+      const bottom = top + attr(card, "height");
+      const textWidth = (tag: string, size: number) =>
+        estimateTextWidth(tag.slice(tag.indexOf(">") + 1), (CHAR_WIDTH * size) / 14);
       for (const tag of tags.filter((t) => t !== card && t !== medallion)) {
         let clear: boolean;
         if (tag.startsWith("<text") && Math.abs(attr(tag, "x") - cx) < 1) {
-          // The label and the description sit under the medallion.
+          // The label and the description sit under the medallion, inside the border.
           const size = Number(/ font-size="([\d.]+)px"/.exec(tag)![1]);
-          clear = attr(tag, "y") - size / 2 > cy + r;
+          clear =
+            attr(tag, "y") - size / 2 > cy + r &&
+            attr(tag, "y") + size / 2 < bottom &&
+            textWidth(tag, size) < attr(card, "width");
           seen.centred++;
         } else if (tag.startsWith("<text")) {
           clear = attr(tag, "x") > cx + r && attr(tag, "x") < right;
