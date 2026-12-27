@@ -42,6 +42,8 @@ type: product
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `share a line with one another, never with an edge outside the cycle`
   >
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `never share a line with an unmarked edge`
+  >
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `leave a card on a line of their own beside its other edges' shared line`
 
 ### AC-3: ふつうの線と同じ規則に従う
 
@@ -52,6 +54,8 @@ type: product
 - [x] AT-G: ラベルは、`label-display` の値によらず、ふつうの線のラベルと同じく配置される
 
   > ✅ Automated — `packages/core/src/renderer/label-placement.test.ts` › `excludes ghost edges (peripheral geometry, ADR-968), keeps real and cyclic ones`
+  >
+  > ✅ Automated — `packages/core/src/renderer/label-room.test.ts` › `opens the same room when the labels are those of a dependency cycle (#4385)`
 
 ## 手動確認
 

@@ -8,6 +8,7 @@ import { getBuiltinStyleSheet } from "../builtins/default-style.js";
 import { extractView } from "../view/view-extract.js";
 import { compile } from "../compile/compile.js";
 import type { EdgeDirection } from "../types/style.js";
+import type { KrsNode } from "../types/ast.js";
 import { layout } from "./layout.js";
 import { withheldLabelsOf } from "./edge-layer.js";
 import { resolvePalette } from "./palette.js";
@@ -25,9 +26,15 @@ const DENSE = readFileSync(resolve(here, "fixtures/dense-domain-canvas.krs"), "u
 const DENSE_PATH = ["Umami", "UmamiApp"];
 
 /** Lays out the dense fixture's drill-down, with or without the renderer's label pass. */
-function denseLayout(withheld: "renderer" | "none" | "empty"): LayoutResult {
+function denseLayout(withheld: "renderer" | "none" | "empty", cyclic = false): LayoutResult {
   const parsed = Parser.parse(DENSE);
+  const mark = (node: KrsNode) => {
+    for (const edge of node.edges) edge.cyclic = cyclic || undefined;
+    node.children.forEach(mark);
+  };
   const styles = resolveStyles(parsed.value.systems, [getBuiltinStyleSheet()]);
+  // After the styles, so that the marked edges keep the plain ones' label size.
+  parsed.value.systems.forEach(mark);
   const palette = resolvePalette();
   const options: LayoutOptions = {
     ownerIndex: parsed.value.ownerIndex,
@@ -62,6 +69,14 @@ describe("the dense fixture opens room for its withheld labels (#3036)", () => {
     // The search's winner, then candidates A and B: no channel, column or side
     // ran short on the first placement, so there is no structural pass.
     expect(result.placementPasses).toBe(3);
+  });
+
+  it("opens the same room when the labels are those of a dependency cycle (#4385)", () => {
+    const cyclic = denseLayout("renderer", true);
+    expect(cyclic.edges.some((e) => e.cyclic && e.label)).toBe(true);
+    const plain = denseLayout("renderer");
+    expect(cyclic.labelRoom).toBe(plain.labelRoom);
+    expect([cyclic.width, cyclic.height]).toEqual([plain.width, plain.height]);
   });
 
   it("without the renderer's label pass, `layout()` tries no candidate", () => {

@@ -28,11 +28,11 @@ type: product
 - [x] AT-D: `(A, B)` と `(B, A)` は別グループとして扱われ、互いに bundle を作らない
   > ✅ Automated — `edge-routing-bundles.test.ts` › `... › treats \`(A,B)\` and \`(B,A)\` as separate groups`
 
-- [x] AT-E: 通常エッジ（非 ghost / 非 cyclic）の `fromPoint` / `toPoint` は本パスでは変更されない（ポート位置は `distributePorts` に委譲）
+- [x] AT-E: 通常エッジ（非 ghost。循環するエッジを含む、#4385）の `fromPoint` / `toPoint` は本パスでは変更されない（ポート位置は `distributePorts` に委譲）
   > ✅ Automated — `edge-routing-bundles.test.ts` › `... › does not move regular edge ports — leaves geometry to distributePorts`
 
-- [x] AT-F: ghost / cyclic エッジが並列バンドルに含まれる場合、`fromPoint` / `toPoint` がエッジ方向に対して垂直に `(i - (N-1)/2) * 12px` ずれる
-  > ✅ Automated — `edge-routing-bundles.test.ts` › `... › nudges ghost edges perpendicular to the edge direction` / `... › nudges cyclic edges perpendicular as well` / `... › handles N=3 with symmetric offsets`
+- [x] AT-F: ghost エッジが並列バンドルに含まれる場合と、通常エッジの線がぴったり重なったまま残った場合、`fromPoint` / `toPoint` がエッジ方向に対して垂直に `(i - (N-1)/2) * 12px` ずれる
+  > ✅ Automated — `edge-routing-bundles.test.ts` › `... › nudges ghost edges perpendicular to the edge direction` / `... › nudges exactly stacked cyclic edges like any other` / `... › handles N=3 with symmetric offsets`
 
 - [x] AT-G: ゼロ長 ghost エッジ（`from === to` の自己ループ等）に対して NaN を出さず、ポートも変更しない
   > ✅ Automated — `edge-routing-bundles.test.ts` › `... › does not nudge zero-length ghost edges (avoids NaN)`
@@ -52,5 +52,5 @@ type: product
 ## 補足
 
 - **常時自動**: bundling は opt-out なし。並列が無いケースは no-op で SVG に影響しない（AT-B / AT-J で担保）。将来 `style` で抑止したくなった場合は後方互換に追加可能
-- **`distributePorts` との分業**: 通常エッジのポート分散は既存パスに任せる。本パスはラベルスライドと、ghost/cyclic（既存パスがスキップする）の救済のみ担当（AT-E / AT-F）
+- **`distributePorts` との分業**: 通常エッジのポート分散は既存パスに任せる。本パスはラベルスライドと、ghost（既存パスがスキップする）と、重なったまま残った線の救済のみ担当（AT-E / AT-F）
 - **直交ルーティングとの合成**: 本パスは `routeOrthogonalEdges` / `distributeChannelLanes` の後に走るので waypoints が既に決まったエッジに対しては `bundleIndex` / `bundleSize` の付与のみで干渉しない

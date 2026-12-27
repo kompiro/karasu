@@ -7,6 +7,7 @@ import { compile } from "../compile/compile.js";
 import { Parser } from "../parser/parser.js";
 import type { KrsNode } from "../types/ast.js";
 import { extractView } from "../view/view-extract.js";
+import { bundleEnd } from "./band-routing.js";
 import type { Point } from "./edge-geometry.js";
 import { corpusViews, layoutView, type CorpusView } from "./fixtures/layout-corpus.js";
 import { endpointsOf, pointsOf, totalPenetrations } from "./fixtures/routing-metrics.js";
@@ -244,6 +245,53 @@ organization Org {
     expect(mixedBundles(res)).toEqual([]);
     expect(stackedPairs(res)).toEqual([]);
     expect(totalPenetrations(res)).toBe(0);
+  });
+
+  it("leave a card on a line of their own beside its other edges' shared line", () => {
+    const src = `system Shop {
+  service S0 {}
+  service S1 {}
+  service S4 {}
+  service S3 {}
+  service S2 {}
+  service S5 {}
+  S0 -> S1
+  S0 -> S2
+  S0 -> S3
+  S0 -> S4
+  S1 -> S0
+  S2 -> S1
+  S3 -> S2
+  S2 -> S0
+  S5 -> S3
+}
+organization Org {
+  team T0 { owns S0 }
+  team T1 { owns S4 }
+  team T2 { owns S2
+    owns S3
+    owns S5 }
+  team T3 { owns S1 }
+}`;
+    // S0 calls S1 and S2 in the cycle, S3 and S4 outside it.
+    const inCycle = [0, 1, 4, 5, 7];
+    const res = laidOutWith({ name: "", src, path: [] }, (i) => inCycle.includes(i), "team");
+    const trunkOf = (to: string) =>
+      res.edges.find((e) => e.from === "S0" && e.to === to)!.outTrunkId;
+    expect(trunkOf("S1")).toBeDefined();
+    expect(trunkOf("S2")).toBe(trunkOf("S1"));
+    expect(trunkOf("S3")).toBeDefined();
+    expect(trunkOf("S4")).toBe(trunkOf("S3"));
+    expect(trunkOf("S3")).not.toBe(trunkOf("S1"));
+    expect(stackedPairs(res)).toEqual([]);
+  });
+
+  it("are not taken for the edges of a card whose id looks like the key of a cycle", () => {
+    const ends = ["S0", "S0#", "S0#cyclic", "S0##cyclic"];
+    const keys = ends.flatMap((id) =>
+      [true, undefined].map((cyclic) => bundleEnd({ cyclic } as LayoutEdge, id)),
+    );
+    expect(new Set(keys).size).toBe(ends.length * 2);
   });
 
   describe.each([undefined, "team"] as const)(
