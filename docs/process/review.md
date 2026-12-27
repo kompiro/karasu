@@ -121,8 +121,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 - **`Refs #N` の PR を裏付けるには、行頭を `Refs #N` にし、同じ行に Design Doc のパスを書く**（例:
   ``Refs #4048 (slice B of `docs/design/same-id-arrival.md`)``）。試験導入やスライスなど、Issue の Plan の途中の段を終える
   PR が使う。`Closes` の Issue を挙げた Design Doc があれば、そちらだけを使う。`Related:` の行、文の途中の `Refs #N`、
-  引用・表・コードの中の行は数えない。パスの無い `Refs #N` は文脈だけの言及として扱い、その Issue を挙げた Design Doc が
-  あれば、summary が足す行を知らせる
+  引用・表・コード・アラート・取り消し線の中の行は数えない。行頭とは、段落・箇条書きの項目・改行の先頭をいう。
+  パスの無い `Refs #N` は文脈だけの言及として扱い、その Issue を挙げた Design Doc があれば、summary が足す行を知らせる
 - **読まなくてよくなるのは、決定のパス（`docs/spec/**`・`docs/concepts*.md`・`docs/process.md`・`docs/process/**`・
   `.claude/rules/**`）と言語の挙動のコードだけである。** どちらも中身を Design Doc で合意し、ずれは照合が拾う。
   セキュリティの境界（テストファイルも含む）と、それ以外の High（レビューやリリースの仕組み、依存の変更など）は、

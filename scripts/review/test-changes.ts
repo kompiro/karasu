@@ -124,8 +124,10 @@ export interface RefsLine {
   docs: string[];
 }
 
-/** Elements whose text is not the author's own line: a quotation, a table, a code block. */
-const NOT_A_LINE: ReadonlySet<string> = new Set(["blockquote", "table", "pre"]);
+/** All a line may sit in: a quotation, a table, code or an alert is not the author's own line. */
+const LINE_PARENTS: ReadonlySet<string> = new Set(["p", "ul", "ol", "li"]);
+const VOID_ELEMENTS: ReadonlySet<string> = new Set(["br", "hr", "img", "input", "wbr"]);
+const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
 
 /**
  * The lines of a rendered body that start with `Refs #N` for this repository,
@@ -133,25 +135,31 @@ const NOT_A_LINE: ReadonlySet<string> = new Set(["blockquote", "table", "pre"]);
  * open, so it says `Refs`; but so does a mention that is only context, and the
  * path is what tells the two apart. Only the start of a paragraph, a list item
  * or a line counts, so `Related:`, a table cell and a `Refs` inside a sentence
- * do not. The path may be in code or a link; `Refs #N` may not.
+ * do not. The path may be in code or a link; `Refs #N` may not. Struck text is
+ * withdrawn and never counts.
  */
 export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
   let text = "";
-  /** The open {@link NOT_A_LINE} elements, innermost last. */
-  const skipped: string[] = [];
+  /** The open elements, innermost last. */
+  const open: string[] = [];
   for (const part of bodyHtml.split(/(<(?:[^<>"]|"[^"]*")*>)/)) {
     const tag = /^<(\/?)(\w+)/.exec(part);
     if (tag === null) {
-      if (skipped.length === 0) text += part;
+      // A newline in the source is a space on the page; `<br>` breaks a line.
+      if (!open.some((e) => STRUCK.has(e))) text += part.replace(/\n/g, " ");
       continue;
     }
     const closing = tag[1] === "/";
     const name = tag[2];
-    if (NOT_A_LINE.has(name)) {
-      if (!closing) skipped.push(name);
-      else if (skipped.at(-1) === name) skipped.pop();
+    if (closing) {
+      if (open.at(-1) === name) open.pop();
+    } else if (!VOID_ELEMENTS.has(name)) {
+      open.push(name);
     }
-    if (name === "br" || name === "p" || name === "li") text += "\n";
+    if (name === "br" || name === "p" || name === "li") {
+      const starts = !closing && open.every((e) => LINE_PARENTS.has(e));
+      text += starts ? "\n" : "\n<>";
+    }
     // Any other tag leaves a mark, except the link GitHub makes of a reference.
     else if (closing ? name !== "a" : !part.startsWith('<a class="issue-link')) text += "<>";
   }

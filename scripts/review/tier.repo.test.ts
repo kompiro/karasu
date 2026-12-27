@@ -129,6 +129,7 @@ describe("tier.ts classify --closes with #3320's spec diff (#3542)", () => {
     const other = classify("--refs", `${ISSUE}=${DOC.replace(".md", "-other.md")}`);
     expect(other.tier).toBe("high");
     expect(other.designDoc.reason).toContain(`${DOC} links #${ISSUE}`);
+    expect(() => classify("--refs", String(ISSUE))).toThrow("Command failed");
   });
 
   it("is High, both files, when the Design Doc's block has one line reworded", () => {

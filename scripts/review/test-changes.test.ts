@@ -182,6 +182,7 @@ describe("refsLines (#3819)", () => {
     ["no path", `<p>Refs ${link(1)} (worked on in the same session)</p>`],
     ["the path on the next line", `<p>Refs ${link(1)}<br>\n${code}</p>`],
     ["the path in the next paragraph", `<p>Refs ${link(1)}</p>\n<p>${code}</p>`],
+    ["the path struck out", `<p>Refs ${link(1)} (<del>${code}</del> no longer)</p>`],
     ["the path of another repository", `<p>Refs ${link(1)} other/repo/${DOC}</p>`],
   ])("gives a line with %s no Design Doc", (_, html) => {
     expect(refs(html)).toEqual([{ issue: 1, docs: [] }]);
@@ -196,6 +197,13 @@ describe("refsLines (#3819)", () => {
     ["a code block", `<pre class="notranslate">Refs #1 ${DOC}\nRefs #1 ${DOC}</pre>`],
     ["a quotation", `<blockquote>\n<p>Refs ${link(1)} (${code})</p>\n</blockquote>`],
     ["a table cell", `<table>\n<tr>\n<td>\nRefs ${link(1)} ${code}</td></tr></table>`],
+    ["a line struck out", `<p><del>old<br>\nRefs ${link(1)} ${code}</del></p>`],
+    ["a second line in code", `<p><code>x<br>Refs #1 ${DOC}</code></p>`],
+    [
+      "an alert",
+      `<div class="markdown-alert"><p class="markdown-alert-title">Note</p><p>Refs ${link(1)} ${code}</p>\n</div>`,
+    ],
+    ["a source newline that is a space on the page", `<p>Related:\nRefs ${link(1)} ${code}</p>`],
     ["another repository's Issue", `<p>Refs ${link(1, "other/repo#1")} (${code})</p>`],
     ["Refs and the number on two lines", `<p>Refs<br>\n${link(1)} ${code}</p>`],
   ])("does not read %s", (_, html) => {
