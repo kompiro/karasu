@@ -125,6 +125,16 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/compare-shared-id.test.ts` › a user with the id of a card of the other side (#4346) › draws a removed user beside a domain of another service that is new here / keeps a user unchanged when a domain with its id is removed / tells a removed user from one whose key spells its quoted id
 
+### AC-7: 呼び、呼ばれるサービスが、両側に 1 枚ずつ描かれる（#4347）
+
+- [x] AT-V: 別のシステムのサービスが、表示中のサービスを呼び、そこから呼ばれてもいるとき、左右の枠にカードが 1 枚ずつ描かれ、呼ぶ線は左のカードから出て、呼ばれる線は右のカードで終わる。空の枠は描かれない
+
+  > ✅ Automated — `packages/core/src/compile/service-on-both-sides.test.ts` › a service that calls the viewed service and is called by it (#4347) › has a card on each side, and no frame is empty / ends each edge on the card of its side
+
+- [x] AT-W: その 2 枚のカードには同じ `.krs.style` の rule が当たり、draw.io と compare にも 2 枚とも描かれる
+
+  > ✅ Automated — `packages/core/src/compile/service-on-both-sides.test.ts` › a service that calls the viewed service and is called by it (#4347) › styles both cards and both edges by the rules that name the service / exports both cards, each joined to its own edge / draws both cards in a compare, where the service calls it on the new side only
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。判定は索引の中身・SVG 属性・compare の diff state・遷移後に描かれたノードで、実機を要しない。
