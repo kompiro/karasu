@@ -21,6 +21,7 @@ const DEFAULTS: Required<MatrixSvgOptions> = {
 
 const PADDING = 12;
 const CELL_PADDING_X = 16;
+const MIN_OWNER_COL_WIDTH = 80;
 const MIN_DATA_COL_WIDTH = 64;
 const MIN_LABEL_COL_WIDTH = 160;
 const MIN_TOTAL_COL_WIDTH = 56;
@@ -85,7 +86,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
   const opts: Required<MatrixSvgOptions> = { ...DEFAULTS, ...options };
   const { cellHeight, showTotals } = opts;
 
-  // Auto-size the leading usecase-label column to fit the longest label
+  // Auto-size the usecase-label column to fit the longest label
   // (corner header included).
   const cornerLabel = "usecase \\ resource";
   const labelWidth = Math.max(
@@ -94,6 +95,19 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
     ...matrix.rows.map((r) => estimateTextWidth(r.label, FONT_SIZE) + CELL_PADDING_X),
     ...CRUD_VERB_ORDER.map(
       (v) => estimateTextWidth(`Σ${v.charAt(0).toUpperCase()}`, HEADER_FONT_SIZE) + CELL_PADDING_X,
+    ),
+  );
+
+  // The columns left of the usecase, which say where it is.
+  const ownerCols = [
+    { header: "service", labels: matrix.rows.map((r) => r.serviceLabel ?? "") },
+    { header: "domain", labels: matrix.rows.map((r) => r.domainLabel ?? "") },
+  ];
+  const ownerColWidths = ownerCols.map(({ header, labels }) =>
+    Math.max(
+      MIN_OWNER_COL_WIDTH,
+      estimateTextWidth(header, HEADER_FONT_SIZE) + CELL_PADDING_X,
+      ...labels.map((l) => estimateTextWidth(l, FONT_SIZE) + CELL_PADDING_X),
     ),
   );
 
@@ -116,8 +130,15 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
     : [];
 
   // Cumulative x positions for each column edge (start position).
+  let cursor = 0;
+  const ownerColXs: number[] = [];
+  for (const w of ownerColWidths) {
+    ownerColXs.push(cursor);
+    cursor += w;
+  }
+  const labelColX = cursor;
+  cursor += labelWidth;
   const dataColXs: number[] = [];
-  let cursor = labelWidth;
   for (const w of dataColWidths) {
     dataColXs.push(cursor);
     cursor += w;
@@ -147,8 +168,16 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
 
   // Header row background
   parts.push(rect(x0, y0, gridWidth, headerHeight, HEADER_FILL));
-  // Corner cell
-  parts.push(text(cornerLabel, x0 + 8, y0 + headerHeight / 2 + 4, { weight: "bold" }));
+  // Service and domain column headers
+  ownerCols.forEach(({ header }, i) => {
+    const cx = x0 + ownerColXs[i];
+    if (i > 0) parts.push(line(cx, y0, cx, y0 + gridHeight, BORDER));
+    parts.push(text(header, cx + 8, y0 + headerHeight / 2 + 4, { weight: "bold" }));
+  });
+  // Corner cell, where the usecase labels meet the resource headers
+  const labelX = x0 + labelColX;
+  parts.push(line(labelX, y0, labelX, y0 + gridHeight, BORDER));
+  parts.push(text(cornerLabel, labelX + 8, y0 + headerHeight / 2 + 4, { weight: "bold" }));
 
   // Resource column headers (horizontal, centered)
   matrix.columns.forEach((col, i) => {
@@ -178,14 +207,18 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
 
   // Data rows
   let cy = y0 + headerHeight;
-  for (const row of matrix.rows) {
+  matrix.rows.forEach((row, rowIndex) => {
     parts.push(line(x0, cy, x0 + gridWidth, cy, BORDER));
-    parts.push(text(row.label, x0 + 8, cy + cellHeight / 2 + 4));
+    ownerCols.forEach(({ labels }, i) => {
+      const label = labels[rowIndex];
+      if (label) parts.push(text(label, x0 + ownerColXs[i] + 8, cy + cellHeight / 2 + 4));
+    });
+    parts.push(text(row.label, labelX + 8, cy + cellHeight / 2 + 4));
 
     matrix.columns.forEach((col, i) => {
       const cx = x0 + dataColXs[i];
       const w = dataColWidths[i];
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       const fill = cellFill(cell);
       if (fill) parts.push(rect(cx, cy, w, cellHeight, fill));
       const label = formatCell(cell);
@@ -199,7 +232,7 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
       }
     });
     if (showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       CRUD_VERB_ORDER.forEach((v, i) => {
         const cx = x0 + totalColXs[i];
         const w = totalColWidths[i];
@@ -210,15 +243,20 @@ export function renderMatrixAsSvg(matrix: CrudMatrix, options: MatrixSvgOptions 
       });
     }
     cy += cellHeight;
-  }
+  });
 
   // Bottom Σ rows
   if (showTotals) {
     for (const v of CRUD_VERB_ORDER) {
       parts.push(line(x0, cy, x0 + gridWidth, cy, BORDER));
-      parts.push(rect(x0, cy, labelWidth, cellHeight, TOTAL_FILL));
+      ownerColXs.forEach((ox, i) => {
+        parts.push(rect(x0 + ox, cy, ownerColWidths[i], cellHeight, TOTAL_FILL));
+      });
+      parts.push(rect(labelX, cy, labelWidth, cellHeight, TOTAL_FILL));
       parts.push(
-        text(`Σ${v.charAt(0).toUpperCase()}`, x0 + 8, cy + cellHeight / 2 + 4, { weight: "bold" }),
+        text(`Σ${v.charAt(0).toUpperCase()}`, labelX + 8, cy + cellHeight / 2 + 4, {
+          weight: "bold",
+        }),
       );
       matrix.columns.forEach((col, i) => {
         const cx = x0 + dataColXs[i];

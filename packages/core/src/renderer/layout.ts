@@ -24,13 +24,7 @@ import {
   normalizeCoordinates,
 } from "./layout-geometry.js";
 import { computeLayoutEdges, drawLoops, portResolver, runRoutingChain } from "./layout-edges.js";
-import {
-  bandGapReservations,
-  placeGhostUsers,
-  placeGhostBands,
-  placeCallerGhostSystems,
-  placeOutgoingGhostSystems,
-} from "./ghost-layout.js";
+import { bandGapReservations, placeGhosts } from "./ghost-layout.js";
 import {
   canvasFacetMembership,
   canvasLayoutHints,
@@ -468,11 +462,8 @@ function layoutInner(
   }
 
   // Place ghost nodes; the ghost band (#2823) reports a row the width budget cut.
-  placeGhostUsers(viewSlice, layoutNodes, containers, measureCtx);
   const ghostBand = { remap: remapGhostEndpoint, widthBudget, bandGaps };
-  const bandBound = placeGhostBands(viewSlice, layoutNodes, containers, measureCtx, ghostBand);
-  placeCallerGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
-  placeOutgoingGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
+  const bandBound = placeGhosts(viewSlice, layoutNodes, containers, ownerOf, measureCtx, ghostBand);
 
   // Move [external] services to side columns before edges are computed, so
   // anchors re-pick sides from the new positions (#1728). Skipped in group-by

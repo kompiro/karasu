@@ -47,10 +47,9 @@ const drawnIds = (svg: string): string[] =>
 /** Card path → the anchor it links to. */
 const cardLinks = (svg: string): Record<string, string> =>
   Object.fromEntries(
-    [...svg.matchAll(/<a href="#([^"]+)"><g (?:[^>]*? )?data-node-path="([^"]+)"/g)].map((m) => [
-      m[2],
-      m[1],
-    ]),
+    [...svg.matchAll(/<a [^>]*xlink:href="#([^"]+)"><g (?:[^>]*? )?data-node-path="([^"]+)"/g)].map(
+      (m) => [m[2], m[1]],
+    ),
   );
 
 const BUNDLES: [string, (mode: "shape" | "icon") => SvgResult][] = [
@@ -77,8 +76,8 @@ describe.each(BUNDLES)("%s: two organizations with a team of one id", (_name, bu
     expect(drawnIds(levels.get("krs-org-B.T")!)).toEqual(["y", "U"]);
     expect(drawnIds(levels.get("krs-org-B.U")!)).toEqual(["z"]);
     // Each back button opens the level its card was on.
-    expect(levels.get("krs-org-B.U")).toContain('<a href="#krs-org-B.T" tabindex="0">');
-    expect(levels.get("krs-org-B.T")).toContain('<a href="#krs-org-root" tabindex="0">');
+    expect(levels.get("krs-org-B.U")).toContain('xlink:href="#krs-org-B.T" tabindex="0">');
+    expect(levels.get("krs-org-B.T")).toContain('xlink:href="#krs-org-root" tabindex="0">');
     expect(diagnostics).toEqual([]);
   });
 

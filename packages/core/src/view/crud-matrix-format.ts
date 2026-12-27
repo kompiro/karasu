@@ -49,36 +49,41 @@ export function formatMatrixAsMarkdown(
     return "_(empty matrix)_\n";
   }
 
-  const headerCells = ["usecase \\ resource", ...matrix.columns.map((c) => labelWithFlags(c))];
+  const headerCells = [
+    "service",
+    "domain",
+    "usecase \\ resource",
+    ...matrix.columns.map((c) => labelWithFlags(c)),
+  ];
   if (opts.showTotals) headerCells.push(...tallyHeader());
   const headerSep = headerCells.map(() => "---");
 
   const lines: string[] = [];
-  lines.push(`| ${headerCells.join(" | ")} |`);
-  lines.push(`| ${headerSep.join(" | ")} |`);
+  lines.push(markdownRow(headerCells));
+  lines.push(markdownRow(headerSep));
 
   for (const row of matrix.rows) {
-    const cells: string[] = [row.label];
+    const cells: string[] = [row.serviceLabel ?? "", row.domainLabel ?? "", row.label];
     for (const col of matrix.columns) {
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       cells.push(formatCell(cell));
     }
     if (opts.showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       cells.push(...(t ? tallyRow(t) : emptyTallyRow()));
     }
-    lines.push(`| ${cells.join(" | ")} |`);
+    lines.push(markdownRow(cells));
   }
 
   if (opts.showTotals && matrix.columns.length > 0) {
     for (const verb of CRUD_VERB_ORDER) {
-      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`];
+      const cells: string[] = ["", "", `Σ${verb.charAt(0).toUpperCase()}`];
       for (const col of matrix.columns) {
         const t = matrix.columnTotals.get(col.resourceId);
         cells.push(t ? String(t[verb]) : "");
       }
       cells.push(...emptyTallyRow());
-      lines.push(`| ${cells.join(" | ")} |`);
+      lines.push(markdownRow(cells));
     }
   }
 
@@ -97,21 +102,21 @@ export function formatMatrixAsCsv(
 ): string {
   const opts = { ...DEFAULT_FORMAT_OPTS, ...options };
   const lines: string[] = [];
-  const header = ["usecase", "service", ...matrix.columns.map((c) => labelWithFlags(c))];
+  const header = ["service", "domain", "usecase", ...matrix.columns.map((c) => labelWithFlags(c))];
   if (opts.showTotals) header.push(...tallyHeader());
   if (matrix.cells.size > 0) header.push("unknown_verbs");
   lines.push(header.map(csvEscape).join(","));
 
   for (const row of matrix.rows) {
-    const cells: string[] = [row.label, row.serviceLabel ?? ""];
+    const cells: string[] = [row.serviceLabel ?? "", row.domainLabel ?? "", row.label];
     const unknownInRow = new Set<string>();
     for (const col of matrix.columns) {
-      const cell = matrix.cells.get(cellKey(row.usecaseId, col.resourceId));
+      const cell = matrix.cells.get(cellKey(row.rowKey, col.resourceId));
       cells.push(formatCell(cell));
       if (cell) for (const v of cell.unknownVerbs) unknownInRow.add(v);
     }
     if (opts.showTotals) {
-      const t = matrix.rowTotals.get(row.usecaseId);
+      const t = matrix.rowTotals.get(row.rowKey);
       cells.push(...(t ? tallyRow(t) : emptyTallyRow()));
     }
     if (matrix.cells.size > 0) cells.push(Array.from(unknownInRow).sort().join("|"));
@@ -120,7 +125,7 @@ export function formatMatrixAsCsv(
 
   if (opts.showTotals && matrix.columns.length > 0) {
     for (const verb of CRUD_VERB_ORDER) {
-      const cells: string[] = [`Σ${verb.charAt(0).toUpperCase()}`, ""];
+      const cells: string[] = ["", "", `Σ${verb.charAt(0).toUpperCase()}`];
       for (const col of matrix.columns) {
         const t = matrix.columnTotals.get(col.resourceId);
         cells.push(t ? String(t[verb]) : "");
@@ -132,6 +137,16 @@ export function formatMatrixAsCsv(
   }
 
   return lines.join("\n") + "\n";
+}
+
+/** One table row. */
+function markdownRow(cells: readonly string[]): string {
+  return `| ${cells.map(markdownCell).join(" | ")} |`;
+}
+
+/** A line break in a label would end the row, and a `|` its cell. */
+function markdownCell(text: string): string {
+  return text.replace(/\r\n?|\n/g, " ").replace(/\|/g, "\\|");
 }
 
 function csvEscape(value: string): string {

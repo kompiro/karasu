@@ -207,8 +207,9 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
+    const path = node.path ?? node.sourcePath;
     const meta =
-      (node.path !== undefined ? page.metadataByPath?.get(nodePathRefId(node.path)) : undefined) ??
+      (path !== undefined ? page.metadataByPath?.get(nodePathRefId(path)) : undefined) ??
       metadata.get(node.id);
     const annotations = node.annotations ?? meta?.annotations;
     const tags = meta?.tags;
