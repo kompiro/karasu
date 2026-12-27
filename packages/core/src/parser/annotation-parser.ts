@@ -11,7 +11,7 @@ import type { ParseContext } from "./parse-context.js";
 // array in the order the parser would have pushed it.
 
 /** Where the parameter list stops being read: its `)`, EOF, or a brace that shows the `)` is missing. */
-function isAnnotationParamListEnd(token: Token): boolean {
+export function isAnnotationParamListEnd(token: Token): boolean {
   return token.type !== TokenType.Comma && isAnnotationParamBoundary(token);
 }
 

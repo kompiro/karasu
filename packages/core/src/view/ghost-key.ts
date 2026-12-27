@@ -28,6 +28,18 @@ export function freeGhostKey(path: NodeIdPath, depth: number, taken: Set<string>
 }
 
 /**
+ * An end of a drawn edge as the model names it, for a reader. The key of a ghost may
+ * go on into the system that holds the top-level nodes ({@link freeGhostKey}): that
+ * part keeps two cards apart and names nothing (#4347).
+ */
+export function ghostKeyName(key: string): string {
+  const inUnassigned = `${UNASSIGNED_SYSTEM_ID}.`;
+  let name = key;
+  while (name.startsWith(inUnassigned)) name = name.slice(inUnassigned.length);
+  return name;
+}
+
+/**
  * The keys given out on the canvas of one service. The two sides of a compare share
  * one, as both are drawn on one canvas (#4346): a card of either side holds its id
  * against the ghosts of both, and a user has one key on both sides.

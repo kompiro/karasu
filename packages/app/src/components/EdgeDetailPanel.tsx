@@ -1,7 +1,7 @@
 import { useId, useMemo } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { isSafeLinkUrl } from "@karasu-tools/core";
+import { ghostKeyName, isSafeLinkUrl } from "@karasu-tools/core";
 import type { DomainEdgeDetail } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -118,7 +118,8 @@ export function EdgeDetailPanel(props: EdgeDetailPanelProps) {
           <div className="node-detail-header">
             <span className="node-detail-icon">{props.edge.kind === "async" ? "⇢" : "→"}</span>
             <span id={titleId} className="node-detail-label">
-              {props.edge.from} {props.edge.kind === "async" ? "⇢" : "→"} {props.edge.to}
+              {ghostKeyName(props.edge.from)} {props.edge.kind === "async" ? "⇢" : "→"}{" "}
+              {ghostKeyName(props.edge.to)}
             </span>
             <button
               className="node-detail-close"

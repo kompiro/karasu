@@ -44,7 +44,7 @@ export function resolveNodeStyle(
  * The two insets the corner lane needs (#2420). Content insets are what the
  * shape registry exposes today, and they are the conservative choice: the lane
  * lands inside the shape's drawn body on every registered shape, where the
- * bounding box would hang the ⓘ over a `user` card's medallion strip or a
+ * bounding box would hang the ⓘ over the empty strip beside a card's medallion or a
  * hexagon's cut corner. Slice C's `portFrame` may offer a tighter outline.
  */
 export function laneInsetOf(

@@ -17,6 +17,7 @@
  * runtime, and the unit tests can count collisions on what they get back.
  */
 
+import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
 import { CARD_EDGE } from "./edge-selectors.js";
 import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
@@ -33,10 +34,6 @@ const NEAR = 18;
 const EASE = 40;
 /** Room for lanes to fan into the centre card's side. */
 const FAN = 84;
-/** Two lanes meeting the same side of a card stay at least this far apart. */
-const PORT_GAP = 12;
-/** A port stays this far inside a card's corner. */
-const PORT_INSET = 10;
 /** Width of the invisible band along a lane that takes a press (#3180). */
 const LANE_HIT_WIDTH = 12;
 /** How far the invisible area behind a lane's label reaches past the text. */
@@ -53,6 +50,9 @@ export interface Box {
   height: number;
 }
 
+/** A card's box; `rise` of its height is a medallion standing over its border. */
+type CardBox = Box & { rise?: number };
+
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 interface FocusCard {
   id: string;
@@ -61,7 +61,7 @@ interface FocusCard {
   /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
   markup: string;
   /** The card's extent in the main canvas: its frame, and any text it draws below the frame. */
-  box: Box;
+  box: CardBox;
 }
 
 export interface FocusEdge {
@@ -157,8 +157,8 @@ class Bounds {
 /**
  * Adds a path's extent: every point it passes through, every control point
  * (a curve stays inside its control polygon), and for an arc the box of the
- * radii around its chord's midpoint, which holds the bulge of the shapes core
- * draws (a cylinder's base, a queue's ends). Generous rather than exact: an
+ * radii around its chord's midpoint, which holds the bulge of the pictograms
+ * core draws (a drum's base, a cloud's lobes). Generous rather than exact: an
  * over-estimate only adds space around a card.
  */
 function addPath(bounds: Bounds, d: string, dx: number, dy: number): void {
@@ -230,8 +230,8 @@ function translation(el: Element): [number, number] {
 
 /**
  * The extent of a card, from its own geometry: the frame whatever its shape
- * (a box is a `<rect>`, a database a cylinder `<path>`, a cloud a curve, an
- * icon whatever the icon draws), and any caption written under it. Read from
+ * (a `<rect>`, with a medallion `<circle>` above it on a store, a hexagon's
+ * `<polygon>`, an icon whatever the icon draws), and any caption written under it. Read from
  * attributes, not `getBBox()`: a parsed document is never laid out, so its
  * boxes are all zero.
  */
@@ -312,7 +312,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
       id,
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
-      box,
+      box: { ...box, rise: medallionRise(g) },
     });
   }
 
@@ -388,7 +388,7 @@ interface Row {
   id: string;
   lanes: Lane[];
   height: number;
-  size: { width: number; height: number };
+  size: CardBox;
 }
 
 const lanesHeight = (lanes: Lane[]) => lanes.reduce((sum, l) => sum + l.height, 0);
@@ -410,7 +410,7 @@ function rowsOf(
       id,
       lanes: [],
       height: 0,
-      size: { width: box.width, height: box.height },
+      size: box,
     };
     row.lanes.push(laneOf(edge));
     rows.set(id, row);
@@ -427,27 +427,6 @@ function stackLanes(lanes: Lane[], top: number): { top: number; y: number }[] {
     t += lane.height;
     return placed;
   });
-}
-
-/** `n` points spread evenly along a side that starts at `start`. */
-const spread = (start: number, length: number, n: number): number[] =>
-  Array.from({ length: n }, (_, i) => start + ((i + 1) * length) / (n + 1));
-
-/**
- * Where lanes stacked top to bottom meet a card's side. A lane level with the
- * card leaves it straight; one that is not takes the nearest point on the
- * side, kept {@link PORT_GAP} from its neighbours.
- */
-function cardPorts(cardY: number, cardHeight: number, lineYs: number[]): number[] {
-  const lo = cardY + PORT_INSET;
-  const hi = cardY + cardHeight - PORT_INSET;
-  if ((lineYs.length - 1) * PORT_GAP > hi - lo) return spread(cardY, cardHeight, lineYs.length);
-  const ports = lineYs.map((y) => Math.min(hi, Math.max(lo, y)));
-  for (let i = 1; i < ports.length; i++) ports[i] = Math.max(ports[i], ports[i - 1] + PORT_GAP);
-  for (let i = ports.length - 1; i >= 0; i--) {
-    ports[i] = Math.min(ports[i], i === ports.length - 1 ? hi : ports[i + 1] - PORT_GAP);
-  }
-  return ports;
 }
 
 // ── Paths ────────────────────────────────────────────────────────────────────
@@ -668,8 +647,8 @@ function drawEdge(source: FocusSource, from: string, to: string, idPrefix: strin
   const x1 = x0 + zone;
   const placed = stackLanes(lanes, (height - lanesHeight(lanes)) / 2);
   const ys = placed.map((p) => p.y);
-  const aPorts = cardPorts(ay, a.height, ys);
-  const bPorts = cardPorts(by, b.height, ys);
+  const aPorts = cardPorts(ay, a, ys);
+  const bPorts = cardPorts(by, b, ys);
   lanes.forEach((lane, i) => {
     const forward = lane.edge.from === from;
     const left = { x: x0, y: aPorts[i] };
@@ -719,10 +698,10 @@ function drawColumn(
   side: "in" | "out",
   columnX: number,
   top: number,
-  centre: Box,
+  centre: CardBox,
 ): void {
   const width = columnWidth(rows);
-  const centrePorts = spread(centre.y, centre.height, laneCount(rows));
+  const centrePorts = spreadPorts(centre.y, centre, laneCount(rows));
   let port = 0;
   let y = top;
   for (const row of rows) {
@@ -731,7 +710,7 @@ function drawColumn(
     const placed = stackLanes(row.lanes, y + (row.height - lanesHeight(row.lanes)) / 2);
     const own = cardPorts(
       cardY,
-      row.size.height,
+      row.size,
       placed.map((p) => p.y),
     );
     row.lanes.forEach((lane, i) => {
@@ -782,12 +761,7 @@ function drawColumns(
   const height = Math.max(stackHeight(ins), stackHeight(outs), c.height) + PAD * 2;
   const canvas = new Canvas(source, idPrefix, id, true);
   const inWidth = ins.length > 0 ? columnWidth(ins) + ZONE : 0;
-  const centre: Box = {
-    x: PAD + inWidth,
-    y: (height - c.height) / 2,
-    width: c.width,
-    height: c.height,
-  };
+  const centre = { ...c, x: PAD + inWidth, y: (height - c.height) / 2 };
   drawColumn(canvas, ins, "in", PAD, (height - stackHeight(ins)) / 2, centre);
   drawColumn(
     canvas,

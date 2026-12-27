@@ -9,6 +9,7 @@ import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { unionEdgeFacets } from "../types/edge.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import type { ViewSlice } from "../view/view-slice.js";
+import { reseatOnTop } from "./port-bulge.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import { edgeDetailOf } from "./layout-edges.js";
 import { seatStraightEnds, type PortResolver } from "./port-frame.js";
@@ -151,6 +152,8 @@ export function layoutCrossSystemEdges(
   // *only* re-targeted edges (one stub can absorb several), so authored
   // parallel cross-system edges between two expanded nodes are untouched and
   // the un-collapsed path stays byte-identical.
+  /** The cards each edge was drawn between, which its ids alone do not name across systems. */
+  const endsOf = new Map<LayoutEdge, [LayoutNode, LayoutNode]>();
   const seenCrossStub = new Map<string, LayoutEdge>();
   /**
    * Identity unless *that system's* copy of `id` was folded into a stub. A known
@@ -225,6 +228,7 @@ export function layoutCrossSystemEdges(
       ...facingAnchors(fromNode, toNode),
     };
     if (stubKey !== undefined) seenCrossStub.set(stubKey, le);
+    endsOf.set(le, [fromNode, toNode]);
     if (ports) seatStraightEnds(le, fromNode, toNode, ports);
     out.push(le);
     const group = crossEdgesBySource.get(sourceSystem);
@@ -236,7 +240,8 @@ export function layoutCrossSystemEdges(
   // qualified `to` (`Sys.Svc`) never resolved before either, so the nudge keeps
   // falling back to the chord perpendicular for it.
   for (const [sourceSystem, edges] of crossEdgesBySource) {
-    markParallelBundles(edges, (nodeId) => nodeIn(sourceSystem, nodeId));
+    const reseat = reseatOnTop((e, isFrom) => endsOf.get(e)?.[isFrom ? 0 : 1], ports);
+    markParallelBundles(edges, (nodeId) => nodeIn(sourceSystem, nodeId), reseat);
   }
   return out;
 }

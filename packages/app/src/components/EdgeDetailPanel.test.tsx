@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render as rtlRender, cleanup } from "@testing-library/react";
 import type { ReactElement } from "react";
-import type { DomainEdgeDetail } from "@karasu-tools/core";
+import { compile, type DomainEdgeDetail } from "@karasu-tools/core";
 import { EdgeDetailPanel } from "./EdgeDetailPanel.js";
 import { LocaleProvider } from "../i18n/index.js";
 
@@ -160,6 +160,30 @@ describe("EdgeDetailPanel", () => {
       const anchors = container.querySelectorAll(".node-detail-links a");
       expect(anchors).toHaveLength(1);
       expect(anchors[0].getAttribute("href")).toBe("https://runbook.example.com/x");
+    });
+
+    it("names a service on both sides of the view as the model does (#4347)", () => {
+      const { svg } = compile(
+        `system Shop { service Sales { domain Order {} Sales -> Pay.Gateway "charge" } }
+system Pay { service Gateway { Gateway -> Shop.Sales "result" } }`,
+        { viewPath: ["Shop", "Sales"] },
+      );
+      const titleOf = (label: string) => {
+        const [, from, to] = new RegExp(
+          `data-edge-from="([^"]*)" data-edge-to="([^"]*)"[^>]*data-edge-label="${label}"`,
+        ).exec(svg)!;
+        const { container } = render(
+          <EdgeDetailPanel
+            edge={{ from, to, kind: "sync", label, links: [] }}
+            anchorX={0}
+            anchorY={0}
+            onClose={() => {}}
+          />,
+        );
+        return container.querySelector(".node-detail-label")!.textContent;
+      };
+      expect(titleOf("charge")).toBe("Sales → Pay.Gateway");
+      expect(titleOf("result")).toBe("Pay.Gateway → Sales");
     });
 
     it("localizes its section titles", () => {

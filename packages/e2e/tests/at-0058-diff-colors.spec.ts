@@ -535,4 +535,21 @@ ${domains}  }
     await expect(page.locator(target).first()).toBeAttached();
     await expect.poll(styleOf(page, target, "stroke")).toBe("none");
   });
+
+  test("a changed store's medallion takes the colour, and the picture in it does not (#4376)", async ({
+    page,
+    opfs,
+  }) => {
+    await seedAndOpen(opfs, {
+      "index.krs": "system Shop {\n  service Api {}\n  database Db {}\n  storage Files {}\n}\n",
+      "before.krs": "system Shop {\n  service Api {}\n}\n",
+    });
+    await enterDiff(page);
+    const tokens = await diffTokens(page);
+    for (const id of ["Db", "Files"]) {
+      const card = `[data-node-id="${id}"][data-diff-state="added"]`;
+      await expect.poll(styleOf(page, `${card} rect + circle`, "stroke")).toBe(tokens.added);
+      await expect.poll(styleOf(page, `${card} path[data-pictogram]`, "stroke")).toBe("none");
+    }
+  });
 });

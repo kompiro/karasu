@@ -31,6 +31,7 @@ discovered_from:
   - issue: "#4300"
   - issue: "#4345"
   - issue: "#4346"
+  - issue: "#4347"
   - issue: "#4355"
   - issue: "#4370"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
@@ -254,6 +255,8 @@ path は segment の区切りを保つ injective な形に揃えること（call
   同じ id のカードがあるときは `data-edge-frame-end` で枠側を示し、線を id で引く読み手（Relations、ホバー）が読む
 - compare は 2 つの版のカードを 1 つの canvas に描くので、集合は両側で 1 つにする。片側ずつキーを取ると、
   消えた domain と、別のサービスに移した同じ id の domain が 1 枚になる（#4346）
+- 同じ要素を 1 つの canvas に 2 枚描くとき（呼ぶ側と呼ばれる側の両方に出る別システムのサービス）は、どちら側の
+  カードかもキーの次元になる。パスだけのキーだと、後に置いた 1 枚が先の 1 枚を置き換え、空の枠が残る（#4347）
 - 線に元の綴り（`X.y.z`）を持たせてスタイルを引かせると、2 本が同じ綴りになって色が混ざる。引く側にも
   injective なほうのキーを渡す
 
@@ -273,6 +276,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/compile/injective-identity-keys.test.ts` — "separator-joined keys left after #2819 (#3111)" / "ghosts of another system keep one card per service (#3490)"
 - `packages/core/src/compile/service-view-shared-id.test.ts` — "a user with the id of a domain of the service (#4345)" / "a domain with the id of its service (#4345)"
 - `packages/core/src/compile/compare-shared-id.test.ts` — "a removed domain with the id of a domain of another service (#4346)" / "a user with the id of a card of the other side (#4346)"
+- `packages/core/src/compile/service-on-both-sides.test.ts` — "a service that calls the viewed service and is called by it (#4347)"
 - `packages/core/src/view/view-extract.test.ts` — "two foreign entities whose short names are equal (#3490)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111)"
 - `packages/core/src/renderer/static-bundle-same-id.test.ts` — "one level per anchor id (#2933) › draws the later system's subtree from its own nodes"
