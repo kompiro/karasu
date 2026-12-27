@@ -97,6 +97,8 @@ export interface SystemViewBundle {
   resolvedSystems: SystemNode[];
   physicalTargets?: PhysicalTargetIndex;
   nodeFileIndex: Map<string, string>;
+  /** The same keyed by each node's full path, for the declarations of one id (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /** Per-node diff metadata when diff mode is active. */
   nodeDiff?: Map<string, NodeDiffMeta>;
   /** The same keyed by each card's `data-node-path` (#3126). */
@@ -254,6 +256,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     systems: resolvedSystems,
     physicalTargets,
     nodeFileIndex,
+    nodeFileIndexByPath,
     collapsedCategories,
     toggleCategory,
     groupBy,
@@ -439,6 +442,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       resolvedSystems,
       physicalTargets,
       nodeFileIndex,
+      nodeFileIndexByPath,
       nodeDiff: systemNodeDiff,
       nodeDiffByPath: systemNodeDiffByPath,
       collapsedCategories,

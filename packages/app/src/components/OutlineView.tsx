@@ -1,4 +1,5 @@
-import { iconNameForNode, nodePathRefId, renderPictogram } from "@karasu-tools/core";
+import { iconNameForNode, renderPictogram } from "@karasu-tools/core";
+import { modelPathRef } from "../utils/node-card.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 /**
@@ -26,7 +27,7 @@ interface OutlineViewProps {
   nodes: OutlineNode[];
   /** Currently highlighted node id (shared with the preview). */
   highlightedNodeId: string | null;
-  /** The highlighted card's `nodePathRefId` path, when known: of rows sharing its id, only that one is selected. */
+  /** The highlighted node's path (`modelPathRef`), when known: of rows sharing its id, only that one is selected. */
   highlightedNodePath?: string | null;
   /** Single click — highlight the node in the preview. */
   onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
@@ -122,8 +123,7 @@ function OutlineItem({
 }: OutlineItemProps) {
   const selected =
     node.id === highlightedNodeId &&
-    (highlightedNodePath === null ||
-      nodePathRefId([...ancestors, node.id]) === highlightedNodePath);
+    (highlightedNodePath === null || modelPathRef([...ancestors, node.id]) === highlightedNodePath);
   const label = node.label ?? node.id;
   // Shared `(kind, tags) → icon` resolution with the preview's Icon Mode,
   // so tag-driven variants (`client[mobile]`, `resource[table]`, …) match.

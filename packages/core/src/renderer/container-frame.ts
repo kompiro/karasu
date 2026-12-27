@@ -392,6 +392,11 @@ export function renderContainer(
       // against `data-container-id`, whose spelling is the container's
       // identity (ADR-2714). Absent when no single node answers to the bare id.
       "data-realized-node-id": container.realizedNodeId,
+      // That node's full path, where the ref names exactly one: it tells two
+      // nodes of one id apart, where the id above is absent (#2935).
+      "data-realized-node-path": container.realizedNodePath
+        ? nodePathRefId(container.realizedNodePath)
+        : undefined,
       "data-kind-band": container.kindBand,
       "data-group": container.group ? "true" : undefined,
       "data-expanded": expanded ? "true" : undefined,
