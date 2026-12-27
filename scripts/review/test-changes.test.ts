@@ -173,6 +173,10 @@ describe("refsLines (#3819)", () => {
       `<p>Refs ${link(1)}, <a href="https://github.com/kompiro/karasu">${code}</a></p>`,
     ],
     ["the repository spelled out", `<p>Refs ${link(1, "kompiro/karasu#1")} ${DOC}</p>`],
+    [
+      "a line after a picture and an unclosed element",
+      `<p><picture><source srcset="a.png"><img src="b.png"></picture><embed></p>\n<p>Refs ${link(1)} ${code}</p>`,
+    ],
     ["the path at the end of a sentence", `<p>Refs ${link(1)}. A step of ${DOC}.</p>`],
   ])("reads the Issue and the Design Doc of %s", (_, html) => {
     expect(refs(html)).toEqual([{ issue: 1, docs: [DOC] }]);
@@ -182,6 +186,7 @@ describe("refsLines (#3819)", () => {
     ["no path", `<p>Refs ${link(1)} (worked on in the same session)</p>`],
     ["the path on the next line", `<p>Refs ${link(1)}<br>\n${code}</p>`],
     ["the path in the next paragraph", `<p>Refs ${link(1)}</p>\n<p>${code}</p>`],
+    ["a longer file name", `<p>Refs ${link(1)} ${DOC}.bak</p>`],
     ["the path struck out", `<p>Refs ${link(1)} (<del>${code}</del> no longer)</p>`],
     ["the path of another repository", `<p>Refs ${link(1)} other/repo/${DOC}</p>`],
   ])("gives a line with %s no Design Doc", (_, html) => {

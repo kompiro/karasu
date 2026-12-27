@@ -126,7 +126,16 @@ export interface RefsLine {
 
 /** All a line may sit in: a quotation, a table, code or an alert is not the author's own line. */
 const LINE_PARENTS: ReadonlySet<string> = new Set(["p", "ul", "ol", "li"]);
-const VOID_ELEMENTS: ReadonlySet<string> = new Set(["br", "hr", "img", "input", "wbr"]);
+const VOID_ELEMENTS: ReadonlySet<string> = new Set([
+  "br",
+  "col",
+  "hr",
+  "img",
+  "input",
+  "source",
+  "track",
+  "wbr",
+]);
 const STRUCK: ReadonlySet<string> = new Set(["del", "s", "strike"]);
 
 /**
@@ -152,7 +161,9 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
     const closing = tag[1] === "/";
     const name = tag[2];
     if (closing) {
-      if (open.at(-1) === name) open.pop();
+      // Back to its opening tag, so an element this list lacks cannot hide what follows.
+      const at = open.lastIndexOf(name);
+      if (at >= 0) open.length = at;
     } else if (!VOID_ELEMENTS.has(name)) {
       open.push(name);
     }
@@ -169,7 +180,9 @@ export function refsLines(bodyHtml: string, repo: string): RefsLine[] {
   return text.split("\n").flatMap((line) => {
     const m = head.exec(line);
     if (m === null) return [];
-    const docs = [...line.matchAll(/(?<![\w./-])docs\/design\/[\w.-]+\.md\b/g)].map((d) => d[0]);
+    const docs = [...line.matchAll(/(?<![\w./-])docs\/design\/[\w.-]+\.md(?![\w-]|\.\w)/g)].map(
+      (d) => d[0],
+    );
     return [{ issue: Number(m[1]), docs: [...new Set(docs)] }];
   });
 }

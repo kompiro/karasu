@@ -2878,7 +2878,7 @@ function main(argv: string[]): number {
     // `--refs <n>=<design doc>`: the PR will have a `Refs #<n>` line naming that doc.
     const refFlag = flag(rest, "--refs");
     const ref = /^(\d+)=(\S+)$/.exec(refFlag ?? "");
-    if (refFlag !== undefined && ref === null) throw new Error(USAGE);
+    if (rest.includes("--refs") && ref === null) throw new Error(USAGE);
     const refs = ref ? [{ issue: Number(ref[1]), docs: [ref[2]] }] : [];
     const { backing, agreed } =
       closes.length > 0 || refs.length > 0

@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // `tier.ts classify --closes` against a real git repository (Issue #3542): the
@@ -130,6 +130,47 @@ describe("tier.ts classify --closes with #3320's spec diff (#3542)", () => {
     expect(other.tier).toBe("high");
     expect(other.designDoc.reason).toContain(`${DOC} links #${ISSUE}`);
     expect(() => classify("--refs", String(ISSUE))).toThrow("Command failed");
+  });
+
+  it("reads the Refs line from the PR's rendered body in the check (#3819)", () => {
+    write(DOC, designDoc());
+    commit("docs(design): agree the label text");
+    publish();
+    implement();
+    const view = {
+      number: 7,
+      author: { login: "kompiro" },
+      labels: [{ name: "risk: medium" }],
+      headRefOid: git("rev-parse", "HEAD").trim(),
+      baseRefName: "main",
+      title: "feat: x",
+      body: "",
+      closingIssuesReferences: [],
+    };
+    const bin = mkdtempSync(join(tmpdir(), "tier-gh-"));
+    const checked = (bodyHtml: string) => {
+      writeFileSync(join(bin, "view"), JSON.stringify(view));
+      writeFileSync(join(bin, "html"), bodyHtml);
+      const gh = `#!/bin/sh\nif [ "$1" = pr ]; then cat "${bin}/view"; else cat "${bin}/html"; fi\n`;
+      writeFileSync(join(bin, "gh"), gh, { mode: 0o755 });
+      const run = spawnSync(
+        process.execPath,
+        [join(ROOT, "scripts/review/tier.ts"), "check", "--pr", "7"],
+        {
+          cwd: repo,
+          encoding: "utf-8",
+          env: { ...ENV, PATH: `${bin}${delimiter}${process.env.PATH}` },
+        },
+      );
+      return run.stdout;
+    };
+    try {
+      const agreed = "(the text the backing Design Doc agreed)";
+      expect(checked(`<p>Refs #${ISSUE} (<code>${DOC}</code>)</p>`)).toContain(agreed);
+      expect(checked(`<p>Related: #${ISSUE} (<code>${DOC}</code>)</p>`)).not.toContain(agreed);
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
   });
 
   it("is High, both files, when the Design Doc's block has one line reworded", () => {
