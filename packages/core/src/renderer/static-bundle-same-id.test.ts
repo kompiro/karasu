@@ -78,13 +78,16 @@ const levelNamed = (svg: string, id: string): Level => {
 };
 
 const backTarget = (level: Level): string | undefined =>
-  /<a href="#([^"]+)" tabindex="0"><g class="krs-back-button"/.exec(level.body)?.[1];
+  /<a [^>]*xlink:href="#([^"]+)" tabindex="0"><g class="krs-back-button"/.exec(level.body)?.[1];
 
 /** Card paths wrapped in a link to `anchor` on this level. */
 const linkedCards = (level: Level, anchor: string): string[] =>
   [
     ...level.body.matchAll(
-      new RegExp(`<a href="#${anchor}"><g data-node-id="[^"]+" data-node-path="([^"]+)"`, "g"),
+      new RegExp(
+        `<a [^>]*xlink:href="#${anchor}"><g data-node-id="[^"]+" data-node-path="([^"]+)"`,
+        "g",
+      ),
     ),
   ].map((m) => m[1]);
 
