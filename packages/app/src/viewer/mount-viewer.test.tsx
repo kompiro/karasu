@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import { createMemoryHistory } from "../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle, type ViewerOptions } from "./mount-viewer.js";
 
 // The seams a host drives the viewer through (#3311). Each test mounts the
@@ -219,6 +220,18 @@ describe("mountViewer — host file system", () => {
 });
 
 describe("mountViewer — host callbacks", () => {
+  it("keeps the drill in the host's history and out of the browser's (#4331)", async () => {
+    const history = createMemoryHistory();
+    const before = { hash: window.location.hash, length: window.history.length };
+    const el = mount({ fs: await projectFs(), entryPath: ENTRY, history });
+    await drillIntoApi(el);
+    expect(history.hash()).toContain("#krs-system-Api");
+    history.go(-1);
+    await shows(el, "Web");
+    expect(node(el, "Orders")).toBeNull();
+    expect({ hash: window.location.hash, length: window.history.length }).toEqual(before);
+  });
+
   it("offers no jump without onRevealNode", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });
