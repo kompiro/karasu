@@ -58,6 +58,7 @@ jobs:
         run: pnpm --filter @karasu-tools/mcp run typecheck
 
       - name: Test (mcp)
+        timeout-minutes: 10
         run: pnpm --filter @karasu-tools/mcp run test
 
       # wrangler bundles core and i18n through their `dist/`, which typecheck
