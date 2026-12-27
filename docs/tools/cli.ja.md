@@ -177,6 +177,7 @@ CI ステップの成否判定に使えます。すぐ使える GitHub Actions �
 | `remove <node-id> <file>` | 指定 id のノードを `.krs` から in-place で削除 |
 | `diff <before> <after>` | 2 つの `.krs` リビジョン間の差分 SVG を描画（どちらの側も `-` で stdin 可。`--view` で 1 つのビューを選ぶ） |
 | `capabilities` | この CLI が受け付けるコマンド・フラグと、廃止した名前を一覧（skill やスクリプトからは `--json`。[下記](#karasu-capabilities-この-cli-が受け付けるもの)） |
+| `reference [topic]` | この CLI に合う karasu の資料を Markdown で出力。topic を省くと topic の一覧（[下記](#karasu-reference-この版の資料を出す)） |
 | `skill install [name]` | karasu の agent skill（省略時はすべて）を `.claude/skills/` か `--dir <path>` にコピー。Claude Code の plugin を入れられないエージェント向け（[下記](#karasu-skill-agent-skill-を入れる)） |
 | `skill path [name]` | インストール済み CLI が skill を置いている場所を表示 |
 
@@ -243,6 +244,37 @@ karasu: deprecated: 'render --out' -> 'render --output' (since 0.8.0, removal 1.
 `^karasu: (deprecated|removed): '(.+)' -> '(.+)' \(since (\S+), removal (\S+)\)$`
 で照合できます。
 
+## `karasu reference`: この版の資料を出す
+
+`karasu reference` は、使っている CLI と同じコミットから作った karasu の資料を
+出力します。エージェントや人が読む文法は、いつもこの CLI が受け付ける文法に
+なります。ネットワークは要りません。
+
+| topic | 内容 |
+| --- | --- |
+| `syntax` | `.krs` の文法 |
+| `notation-cookbook` | よくある場面での `.krs` の書き方 |
+| `tags-annotations` | タグとアノテーション。boundary や facet との使い分け |
+| `diagnostics` | 診断（`KRS041` など）の意味と直し方 |
+| `style` | `.krs.style` の文法 |
+
+```bash
+# topic を一覧する
+karasu reference
+
+# エージェントに読ませる文法を保存する
+karasu reference syntax > syntax.md
+
+# 診断を ID で引く
+karasu reference diagnostics | grep KRS041
+```
+
+出力は資料の Markdown そのもので、前後に何も足しません。ロケールによらず英語です。
+資料は長いので、エージェントに渡すときはファイルに保存してください。資料どうしは
+`<topic>.md` の名前でリンクしているので、その名前で同じディレクトリに保存すれば
+開けます。ほかのリンクは GitHub の karasu リポジトリを指します。知らない topic を
+渡すと、topic の一覧を出して終了コード `1` で終わります。
+
 ## `karasu skill`: agent skill を入れる
 
 CLI は karasu の agent skill（[`karasu-skills`](https://www.npmjs.com/package/karasu-skills)
@@ -262,7 +294,8 @@ npx karasu skill install
 npx karasu skill install karasu-author --dir .agents/skills
 ```
 
-skill は `<dir>/<name>/` に `SKILL.md` と同梱の reference と一緒に入ります。
+skill は `<dir>/<name>/` に入ります。karasu の資料は、CLI の
+[`karasu reference`](#karasu-reference-この版の資料を出す) から読みます。
 インストール済みの skill は上書きしません。`--force` を付けると、この CLI が
 持つ版で置き換えます。コピーせずにエージェントに場所を教えたいときは
 `karasu skill path <name>` で場所を表示できます。

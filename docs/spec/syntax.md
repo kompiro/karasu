@@ -975,7 +975,11 @@ references this domain goes **above** the frame, and one this domain references
 goes **below**. A ghost with relations both ways goes to the side with more of
 them, and below on a tie. On each side, two or more ghosts of one foreign domain
 share a muted frame titled with that domain; a ghost that is the only one of its
-domain on that side is a card sub-labelled with its owning domain. The band
+domain on that side is a card sub-labelled with its owning domain. Where
+another domain on the canvas (the viewed one included) has the same label but
+belongs to a service with a different label, or to none, the title and the sub-label name
+the service as well (`Web › Account`); a top-level domain has no service and
+keeps its label alone. The band
 wraps into rows to keep the canvas screen-shaped. A **bare** id that does not match a local entity is **not** resolved
 cross-domain — it is dropped from the entity view (write it qualified to surface
 the relation).
@@ -1371,7 +1375,9 @@ it keeps the edge next to the source it belongs to, and it is what the
 
 A qualified target (`OtherSystem.Svc`) takes the cross-system path instead: the
 target system is drawn as a ghost on the declaring service's view, and the
-declaring service as a caller ghost on the target's view.
+declaring service as a caller ghost on the target's view. Caller ghosts are on the
+left and called ones on the right, so a service that does both has a card on each
+side.
 
 An explicit service edge — in either spelling — suppresses the implicit service
 edge that cross-service domain edges would otherwise derive for the same pair
@@ -1723,7 +1729,7 @@ organization TechCorp {
 - Team IDs must be unique within the same organization. Duplicates produce an error.
 - During parsing, an `ownerIndex` (`node full path → team id`, #2548) is built so that a logical-diagram node can look up its owner team; each `owns` reference is expanded through the suffix rule at build time.
 - `owns` accepts the kinds in the table below, at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
-- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, because the rectangular chip does not fit a cylinder / cloud corner (the same constraint the deploy button carries). Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
+- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, as it draws no deploy button. Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
 
 The kinds `owns` accepts:
 

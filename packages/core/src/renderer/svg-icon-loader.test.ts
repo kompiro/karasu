@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { parseSvgIcon, loadAndRegisterIcon, loadAndRegisterIcons } from "./svg-icon-loader.js";
-import { getShape, getIconDef, renderPictogram } from "../shapes/shape-registry.js";
+import { getShape, getIconDef, pictogramGroup, renderPictogram } from "../shapes/shape-registry.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
 import { BUILTIN_ICON_SOURCES } from "../shapes/builtin-icons.generated.js";
 
@@ -212,13 +212,19 @@ describe("renderPictogram", () => {
     expect(result).not.toContain("{{color}}");
   });
 
-  it("fills every placeholder of every built-in icon when given both colors (#2858)", () => {
-    const left = BUILTIN_ICON_SOURCES.map(({ name }) => ({
-      name,
-      svg: renderPictogram(name, "#FF0000", 20, "#00FF00"),
-    })).filter(({ svg }) => svg === undefined || svg.includes("{{"));
+  it("leaves no placeholder of any built-in icon, inline or on a card (#4278)", () => {
+    const left = BUILTIN_ICON_SOURCES.flatMap(({ name }) => [
+      { name, svg: renderPictogram(name, "#FF0000") },
+      { name, svg: pictogramGroup(getIconDef(name)!, "#FF0000", 6, 4) },
+    ]).filter(({ svg }) => svg === undefined || svg.includes("{{"));
     expect(left).toEqual([]);
-    expect(renderPictogram("usecase", "#FF0000", 20, "#00FF00")).toContain('stroke="#00FF00"');
+  });
+
+  it("cuts the usecase icon's U out of its disc instead of painting it (#4278)", () => {
+    // Nothing is stroked in a surface color, which a fill-less card does not have.
+    const svg = renderPictogram("usecase", "#FF0000")!;
+    expect(svg).not.toContain("stroke");
+    expect(svg.match(/fill="[^"]*"/g)).toEqual(['fill="#FF0000"', 'fill="#FF0000"']);
   });
 
   it("does not replace {{color}} for non-builtIn icons", () => {

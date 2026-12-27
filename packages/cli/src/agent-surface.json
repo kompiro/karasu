@@ -39,8 +39,10 @@
     "team-dependencies": ["--format", "--output", "-o"],
     "subtree": ["--output", "--with-ancestors", "-o"],
     "capabilities": ["--json"],
+    "reference": [],
     "skill": [],
     "skill install": ["--dir", "--force"],
     "skill path": []
-  }
+  },
+  "referenceTopics": ["syntax", "notation-cookbook", "tags-annotations", "diagnostics", "style"]
 }

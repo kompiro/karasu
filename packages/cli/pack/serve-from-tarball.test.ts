@@ -12,6 +12,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bundledContent } from "../scripts/stage-reference.ts";
+import { REFERENCE_TOPICS } from "../src/reference-topics.ts";
 import { BUILTIN_ICON_SOURCES } from "../../core/src/shapes/builtin-icons.generated.ts";
 import {
   type BuiltChunk,
@@ -272,6 +274,41 @@ describe("karasu serve from the tarball (#3017)", () => {
     expect(JSON.parse(body)).toEqual({
       files: [{ path: "index.krs", content: "system A { service B {} }\n" }],
     });
+  });
+});
+
+describe("karasu reference from the tarball (#3015, TPL-1024)", () => {
+  const env = { ...process.env, VITEST: undefined };
+
+  it.each(REFERENCE_TOPICS.map((t) => [t.topic, t.source]))(
+    "prints %s as this commit has it",
+    (topic, source) => {
+      const result = spawnSync(
+        process.execPath,
+        [join(work, "package/dist/index.js"), "reference", topic],
+        { encoding: "utf8", env },
+      );
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const expected = bundledContent(source, readFileSync(join(REPO_ROOT, source), "utf8"));
+      expect(result.stdout === expected, `${topic} differs from ${source}`).toBe(true);
+    },
+  );
+
+  it("ends quietly when the reader stops early", () => {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'set -o pipefail; "$0" "$1" reference syntax | head -n 1',
+        process.execPath,
+        join(work, "package/dist/index.js"),
+      ],
+      { encoding: "utf8", env },
+    );
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("# .krs Syntax Reference\n");
+    expect(result.status).toBe(0);
   });
 });
 

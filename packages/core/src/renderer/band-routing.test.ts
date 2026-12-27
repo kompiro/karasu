@@ -2,7 +2,7 @@
  * The band phase's helpers (#3881), driven directly on hand-placed routes.
  */
 import { describe, it, expect } from "vitest";
-import { clearHeldPorts } from "./band-routing.js";
+import { clearHeldPorts } from "./band-ports.js";
 import { distributeChannelLanes, LANE_PITCH, NO_CHANNEL_LIMITS } from "./edge-routing-lanes.js";
 import { BAND_PHASE } from "./band-routing.js";
 import type { LayoutEdge, LayoutNode } from "./layout-types.js";

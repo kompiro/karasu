@@ -2,7 +2,14 @@ import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
 import type { ResolvedStyleWarning, StyleSheet } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
 import type { DisplayMode } from "./layout-types.js";
-import { VIEW_TYPES, type ViewType } from "./bundle-views.js";
+import { VIEW_TYPES } from "./bundle-views.js";
+import { backButtonCss, renderBackButton } from "./back-button.js";
+import {
+  VIEW_TARGET_CSS,
+  assembleTabbedBundle,
+  type BundledLevel,
+  type BundlePane,
+} from "./tabbed-bundle.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
@@ -21,7 +28,7 @@ import {
 } from "./group-labels.js";
 import { orgDrillCallbacks } from "./org-drill.js";
 import { renderDeploy } from "./deploy-renderer.js";
-import { escapeXml } from "./svg-builder.js";
+import { XLINK_NS_ATTR, escapeXml } from "./svg-builder.js";
 import { pageStyles, resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import {
@@ -30,6 +37,7 @@ import {
   buildNoDiagramSvg,
   buildLegendRenderOptions,
   systemDrillChildren,
+  systemViewHasNodes,
   type LegendRenderOptions,
   type SvgResult,
   type AllViewsSvgResult,
@@ -40,34 +48,14 @@ import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palett
 import { resolveFacetOverlay, type FacetOverlay } from "./facet-overlay.js";
 import "../renderer/shapes.js"; // ensure built-in shapes are registered
 
-/**
- * Which level a fragment opens, for both bundles. A level opens by its own `id`
- * or by the `krs-anchor` in it, which carries an older spelling (#4241).
- */
-const VIEW_TARGET_CSS = `.krs-view { display: none; }
-  svg:not(:has(.krs-view:target, .krs-anchor:target)) .krs-root-level { display: block; }
-  .krs-view:target, .krs-view:has(> .krs-anchor:target) { display: block; }`;
-
 function buildDrillDownCss(palette: DiagramPalette): string {
   return `
   ${VIEW_TARGET_CSS}
-  .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
-  .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
-  .krs-back-button { cursor: pointer; }
+  ${backButtonCss(palette)}
 `.trim();
 }
 
-function renderBackButton(parentAnchor: string): string {
-  return `<a href="#${parentAnchor}" tabindex="0"><g class="krs-back-button" transform="translate(20, 10)"><rect x="0" y="0" width="80" height="26" rx="4"/><text x="40" y="17" text-anchor="middle">&#x2190; Back</text></g></a>`;
-}
-
 // ─── Drill-down SVG (CSS :target navigation) ───────────────────────────────
-
-interface BundledLevel {
-  element: string;
-  width: number;
-  height: number;
-}
 
 /** Draws the levels {@link planDrillDown} lists, one `<g id="krs-<view>-…">` each. */
 function collectDrillDownLevels<S>(callbacks: AnchoredDrillCallbacks<S>): BundledLevel[] {
@@ -118,7 +106,7 @@ export function buildDrillDownSvg(
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const rootSlice = extract([]);
-  if (rootSlice.childNodes.length === 0) {
+  if (!systemViewHasNodes(rootSlice)) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
       diagnostics: [],
@@ -192,7 +180,7 @@ export function buildDrillDownSvg(
   levels.push(...entityLevels);
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
@@ -303,15 +291,12 @@ export function buildDrillDownSvgOrg(
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
 }
 
 // ─── All Views Bundled SVG (tab navigation + per-view drill-down) ─────────────
-
-const TAB_HEIGHT = 32;
-const TAB_WIDTH = 100;
 
 /**
  * Collect the per-domain **entity view** levels for the all-views bundle. Each
@@ -424,49 +409,6 @@ function nearestOwnLevel(path: readonly string[], anchors: AnchorOwner): string 
     if (anchors.opens(path.slice(0, depth))) return anchors.anchorOf(path.slice(0, depth));
   }
   return anchors.anchorOf([]);
-}
-
-function renderTabBar(enabledViews: Set<ViewType>): string {
-  const tabs = VIEW_TYPES.map(({ type, label }, i) => {
-    const x = i * TAB_WIDTH;
-    const disabled = !enabledViews.has(type);
-    const cssClass = disabled
-      ? `krs-tab krs-tab--${type} krs-tab--disabled`
-      : `krs-tab krs-tab--${type}`;
-    const inner = `<rect x="${x}" y="0" width="${TAB_WIDTH}" height="${TAB_HEIGHT}"/><text x="${x + TAB_WIDTH / 2}" y="${TAB_HEIGHT / 2 + 5}" text-anchor="middle">${escapeXml(label)}</text>`;
-    if (disabled) {
-      return `<g class="${cssClass}">${inner}</g>`;
-    }
-    return `<a href="#${anchorId(type, "root")}"><g class="${cssClass}">${inner}</g></a>`;
-  });
-  return `<g class="krs-tab-bar">${tabs.join("")}</g>`;
-}
-
-function buildAllViewsCss(palette: DiagramPalette): string {
-  return `
-  .krs-pane { display: none; }
-  ${VIEW_TARGET_CSS}
-  .krs-pane--system { display: block; }
-  :has([id^="krs-deploy-"]:target) .krs-pane--system { display: none; }
-  :has([id^="krs-deploy-"]:target) .krs-pane--deploy { display: block; }
-  :has([id^="krs-org-"]:target) .krs-pane--system { display: none; }
-  :has([id^="krs-org-"]:target) .krs-pane--org { display: block; }
-  :has([id^="krs-system-"]:target) .krs-pane--system { display: block; }
-  .krs-tab-bar rect { fill: ${palette.surfaceBg}; stroke: ${palette.border}; stroke-width: 1; }
-  .krs-tab-bar text { fill: ${palette.textSubtle}; font-family: sans-serif; font-size: 12px; }
-  .krs-tab--disabled rect { fill: ${palette.canvasBg}; }
-  .krs-tab--disabled text { fill: ${palette.mutedBorder}; }
-  .krs-tab:not(.krs-tab--disabled) { cursor: pointer; }
-  .krs-tab:not(.krs-tab--disabled) rect { fill: ${palette.surfaceBg}; }
-  .krs-tab:not(.krs-tab--disabled) text { fill: ${palette.textPrimary}; }
-  :has([id^="krs-system-"]:target) .krs-tab--system rect,
-  .krs-pane--system:not([style*="display: none"]) ~ * .krs-tab--system rect { fill: ${palette.border}; }
-  :has([id^="krs-deploy-"]:target) .krs-tab--deploy rect { fill: ${palette.border}; }
-  :has([id^="krs-org-"]:target) .krs-tab--org rect { fill: ${palette.border}; }
-  .krs-back-button rect { fill: ${palette.border}; stroke: ${palette.textMuted}; stroke-width: 1; }
-  .krs-back-button text { fill: ${palette.textPrimary}; font-family: sans-serif; font-size: 13px; }
-  .krs-back-button { cursor: pointer; }
-`.trim();
 }
 
 function collectDeployLevel(
@@ -595,8 +537,7 @@ export function buildAllViewsSvg(
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
   const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
-  const systemRootSlice = extract([]);
-  if (systemRootSlice.childNodes.length > 0) {
+  if (systemViewHasNodes(extract([]))) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
     const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
@@ -673,50 +614,23 @@ export function buildAllViewsSvg(
 
   warnings.push(...mergeStyleWarningPasses(styleWarningPasses));
 
-  // Determine which views have content
-  const enabledViews = new Set<ViewType>();
-  if (systemLevels.length > 0) enabledViews.add("system");
-  if (deployLevel !== null) enabledViews.add("deploy");
-  if (orgLevels.length > 0) enabledViews.add("org");
-
-  if (enabledViews.size === 0) {
-    return {
-      svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
-      diagnostics,
-      warnings,
-    };
-  }
-
-  // Compute SVG dimensions from the reachable tab views only. Entity views are
-  // fragment-only in v1 (no tab / toggle yet), so they must not inflate the
-  // shared canvas and rescale the system/deploy/org views.
-  const allLevels = [...systemLevels, ...(deployLevel ? [deployLevel] : []), ...orgLevels];
-  const maxWidth = Math.max(...allLevels.map((l) => l.width));
-  const maxHeight = Math.max(...allLevels.map((l) => l.height));
-  const totalWidth = maxWidth;
-  const totalHeight = TAB_HEIGHT + maxHeight;
-
-  // Build panes
   // Entity views live inside the system pane — they are drilled from a domain
-  // in the system view, so they share its pane visibility.
-  const systemPaneLevels = [...systemLevels, ...entityLevels];
-  const systemPane =
-    systemPaneLevels.length > 0
-      ? `<g class="krs-pane krs-pane--system" transform="translate(0, ${TAB_HEIGHT})">${systemPaneLevels.map((l) => l.element).join("")}</g>`
-      : "";
-  const deployPane = deployLevel
-    ? `<g class="krs-pane krs-pane--deploy" transform="translate(0, ${TAB_HEIGHT})">${deployLevel.element}</g>`
-    : "";
-  const orgPane =
-    orgLevels.length > 0
-      ? `<g class="krs-pane krs-pane--org" transform="translate(0, ${TAB_HEIGHT})">${orgLevels.map((l) => l.element).join("")}</g>`
-      : "";
-
-  const tabBar = renderTabBar(enabledViews);
-  const css = buildAllViewsCss(resolvePalette(theme));
+  // in the system view. They have no size and give the view no tab of their own.
+  const svg = assembleTabbedBundle(
+    [
+      {
+        type: "system",
+        levels: [...systemLevels, ...entityLevels],
+        hasTab: systemLevels.length > 0,
+      },
+      { type: "deploy", levels: deployLevel ? [deployLevel] : [], hasTab: deployLevel !== null },
+      { type: "org", levels: orgLevels, hasTab: orgLevels.length > 0 },
+    ],
+    theme,
+  );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${tabBar}${systemPane}${deployPane}${orgPane}</svg>`,
+    svg: svg ?? buildNoDiagramSvg(emptyStateLabels, true, theme),
     diagnostics,
     warnings,
   };
@@ -739,35 +653,13 @@ export function bundleSingleLevelViews(
   },
   theme?: DiagramTheme,
 ): string | null {
-  const enabledViews = new Set<ViewType>();
-  if (panes.system !== undefined) enabledViews.add("system");
-  if (panes.deploy !== undefined) enabledViews.add("deploy");
-  if (panes.org !== undefined) enabledViews.add("org");
-  if (enabledViews.size === 0) return null;
-
-  const wrap = (
-    type: ViewType,
-    svg: string,
-  ): { element: string; width: number; height: number } => {
+  const bundled = VIEW_TYPES.flatMap(({ type }): BundlePane[] => {
+    const svg = panes[type];
+    if (svg === undefined) return [];
     const { viewBox, innerContent, width, height } = extractSvgParts(svg);
     const innerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%">${innerContent}</svg>`;
-    const element = `<g class="krs-pane krs-pane--${type}" transform="translate(0, ${TAB_HEIGHT})"><g id="${anchorId(type, "root")}" class="krs-view krs-root-level">${innerSvg}</g></g>`;
-    return { element, width, height };
-  };
-
-  const built: { type: ViewType; element: string; width: number; height: number }[] = [];
-  if (panes.system !== undefined) built.push({ type: "system", ...wrap("system", panes.system) });
-  if (panes.deploy !== undefined) built.push({ type: "deploy", ...wrap("deploy", panes.deploy) });
-  if (panes.org !== undefined) built.push({ type: "org", ...wrap("org", panes.org) });
-
-  const maxWidth = Math.max(...built.map((b) => b.width));
-  const maxHeight = Math.max(...built.map((b) => b.height));
-  const totalWidth = maxWidth;
-  const totalHeight = TAB_HEIGHT + maxHeight;
-
-  const tabBar = renderTabBar(enabledViews);
-  const css = buildAllViewsCss(resolvePalette(theme));
-  const panesXml = built.map((b) => b.element).join("");
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${tabBar}${panesXml}</svg>`;
+    const element = `<g id="${anchorId(type, "root")}" class="krs-view krs-root-level">${innerSvg}</g>`;
+    return [{ type, levels: [{ element, width, height }], hasTab: true }];
+  });
+  return assembleTabbedBundle(bundled, theme);
 }

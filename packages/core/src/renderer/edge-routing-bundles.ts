@@ -33,11 +33,21 @@
  * does not move.
  */
 import { type AnchorRect, detectSide } from "./edge-routing-ports.js";
+import type { Point } from "./edge-geometry.js";
 import type { LayoutEdge } from "./layout-types.js";
 import { edgeKey } from "../view/edge-key.js";
 import { isPeripheralEdge } from "./band-routing.js";
+import { isSelfLoop } from "./card-edge.js";
 
 const BUNDLE_GAP = 12;
+
+/** Where an end goes that a nudge moved from `before` to `after`, or undefined to leave it there. */
+export type Reseat = (
+  edge: LayoutEdge,
+  isFrom: boolean,
+  before: Point,
+  after: Point,
+) => Point | undefined;
 
 export function markParallelBundles(
   layoutEdges: LayoutEdge[],
@@ -48,9 +58,14 @@ export function markParallelBundles(
    * one the nudge falls back to the chord perpendicular.
    */
   anchorRectFor?: (nodeId: string) => AnchorRect | undefined,
+  /** Puts an end the nudge slid along a medallion back on its outline (`reseatOnTop`). */
+  reseat?: Reseat,
 ): void {
   const groups = new Map<string, LayoutEdge[]>();
   for (const edge of layoutEdges) {
+    // Loops on one card are set apart by their routes (`self-loop.ts`), and each
+    // label sits on its own loop.
+    if (isSelfLoop(edge)) continue;
     const key = edgeKey(edge);
     const list = groups.get(key);
     if (list) {
@@ -94,10 +109,17 @@ export function markParallelBundles(
       // The whole polyline travels, so a routed edge keeps its shape (and its
       // corridors keep clear of what the router steered it around) instead of
       // gaining a kink at each end.
-      edge.fromPoint = { x: edge.fromPoint.x + px, y: edge.fromPoint.y + py };
-      edge.toPoint = { x: edge.toPoint.x + px, y: edge.toPoint.y + py };
+      const moved = (p: Point): Point => ({ x: p.x + px, y: p.y + py });
+      const [from, to] = [edge.fromPoint, edge.toPoint];
+      const way = edge.waypoints ?? [];
+      edge.fromPoint = reseat?.(edge, true, from, moved(from)) ?? moved(from);
+      edge.toPoint = reseat?.(edge, false, to, moved(to)) ?? moved(to);
       if (edge.waypoints) {
-        edge.waypoints = edge.waypoints.map((p) => ({ x: p.x + px, y: p.y + py }));
+        edge.waypoints = way.map(moved);
+        // The run into a re-seated end stays vertical.
+        const last = way.length - 1;
+        if (way[0]?.x === from.x) edge.waypoints[0].x = edge.fromPoint.x;
+        if (way[last]?.x === to.x) edge.waypoints[last].x = edge.toPoint.x;
       }
     }
   }

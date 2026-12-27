@@ -9,10 +9,11 @@ import type { KrsNode } from "../types/ast.js";
 import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
+import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
+import { bundleCanvasEdges } from "./port-bulge.js";
 import {
   CONTAINER_PADDING,
   CONTAINER_LABEL_HEIGHT,
@@ -29,12 +30,14 @@ import {
 } from "./layout-geometry.js";
 import {
   computeEdgePoints,
+  drawLoops,
   listedDomainEdges,
   NO_BAND,
   portResolver,
   runRoutingChain,
 } from "./layout-edges.js";
 import {
+  canvasFacetMembership,
   canvasLayoutHints,
   canvasMembershipFor,
   collapseAndAssignGroupLayers,
@@ -122,6 +125,7 @@ export function layoutMultipleSystems(
   // Group-by-team (#1884): diff-state re-keyed onto collapsed-group stub edges,
   // accumulated across systems (empty unless a team collapses in diff mode).
   const foldedEdgeDiffState = new Map<string, string>();
+  const foldedFacetMembership = new Map<string, string[]>();
   // Where each system's folds sent its children, for the cross-system edges
   // drawn after the loop (#1884, #2646).
   const crossSystemRemap = createCrossSystemRemap(viewSlice.systems);
@@ -276,9 +280,11 @@ export function layoutMultipleSystems(
     // Cross-system edges are a separate list that neither collapse pass
     // rewrites, so record this system's folded members → stub for the
     // re-anchor after the loop (#1884 for groups, #2646 for categories).
-    recordSystemFolds(crossSystemRemap, sys, systemNodes, (id) =>
-      groupRemap(sysCollapsedCat.remapEndpoint(id)),
-    );
+    const foldOf = (id: string): string => groupRemap(sysCollapsedCat.remapEndpoint(id));
+    recordSystemFolds(crossSystemRemap, sys, systemNodes, foldOf);
+    const facetsOf = canvasFacetMembership(options, framePathOf);
+    const folded = foldFacetMembership(systemNodes, foldOf, facetsOf, options.facetOrder ?? []);
+    for (const [k, v] of folded ?? []) foldedFacetMembership.set(k, v);
 
     const nodeIds = workNodes.map((n) => n.id);
     const idSet = new Set(nodeIds);
@@ -548,7 +554,7 @@ export function layoutMultipleSystems(
     // systems that both draw `Api -> Worker` were folded into one bundle.
     // Placed after the slide above so the nudge sees final coordinates, exactly
     // where the single run saw them.
-    markParallelBundles(systemEdges, (nodeId) => localNodes.get(nodeId));
+    bundleCanvasEdges(localNodes, systemEdges, portResolver(options));
   }
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.
@@ -556,10 +562,13 @@ export function layoutMultipleSystems(
     ...layoutCrossSystemEdges(viewSlice, crossSystemRemap, allLayoutNodes, portResolver(options)),
   );
 
+  // After the cross-system edges: a path into the source's own content is one of them (#4098).
+  const labels = drawLoops(allLayoutNodes, allEdges, allContainers, options);
+
   // The first system's left side column (#1728) can extend to negative x;
   // shift everything back into the positive quadrant so it isn't clipped.
   // No-op when nothing went negative (the common case without side columns).
-  normalizeCoordinates(allContainers, allLayoutNodes, allEdges);
+  normalizeCoordinates(allContainers, allLayoutNodes, allEdges, labels);
 
   // Canvas dimensions from the same helper the single-system path uses, so the
   // root view also folds node and edge-waypoint extents into the maximum
@@ -571,6 +580,7 @@ export function layoutMultipleSystems(
     allLayoutNodes,
     allEdges,
     displayMode,
+    labels,
   );
 
   // Hop marks for the root view too (#2363). Derived from final coordinates like
@@ -584,6 +594,7 @@ export function layoutMultipleSystems(
     height: totalHeight,
     widthBound: anyWidthBound,
     foldedEdgeDiffState: foldedEdgeDiffState.size > 0 ? foldedEdgeDiffState : undefined,
+    foldedFacetMembership: foldedFacetMembership.size > 0 ? foldedFacetMembership : undefined,
     degradedMemberships: allDegradedMemberships.length > 0 ? allDegradedMemberships : undefined,
   };
 }

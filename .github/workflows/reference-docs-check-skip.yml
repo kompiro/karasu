@@ -34,7 +34,7 @@ on:
       - "packages/docs-site/**"
       - "scripts/lint/docs-site-ci-paths-sync.ts"
       - "packages/skills/**"
-      - "scripts/lint/skill-reference-bundle-sync.ts"
+      - "scripts/lint/cli-reference-links.ts"
       - "docs/process.md"
       - "docs/process/**"
       - "scripts/lint/process-index.ts"

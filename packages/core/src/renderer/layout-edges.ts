@@ -17,16 +17,20 @@ import {
 import { distributeGutterLanes } from "./edge-routing-gutter-lanes.js";
 import { framePieces } from "./frame-geometry.js";
 import { ObstacleIndex, type ObstacleQuery } from "./obstacle-index.js";
-import { routeBandEdges } from "./band-phase.js";
+import { finalLabelBoxes, routeBandEdges } from "./band-phase.js";
 
 export { NO_BAND } from "./band-routing.js";
 import type { BandRouting } from "./band-routing.js";
 import { distributePorts } from "./edge-routing-ports.js";
 import { channelLimitsOf, distributeChannelLanes } from "./edge-routing-lanes.js";
 import { BBOX_PORT_FRAME, seatPortsOnOutline, type PortResolver } from "./port-frame.js";
+import { clearBulges } from "./port-bulge.js";
+import { routeCanvasLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
-import type { CardEdge } from "./card-edge.js";
+import { nodeId } from "../view/anchored-edges.js";
+import { withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { isSelfLoop, type CardEdge, type FrameEnd } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -51,6 +55,22 @@ export function computeLayoutEdges(
   expandedFrames?: Map<string, { x: number; y: number; width: number; height: number }>,
 ): LayoutEdge[] {
   const layoutEdges: LayoutEdge[] = [];
+  // The service of this page is the frame. A card with its id is a child of it, so
+  // that end of an edge is neither looked up nor re-targeted (#4345).
+  const containerId = viewSlice.containerNode?.id;
+  const endId = (id: string): string => (id === containerId ? id : remapGhostEndpoint(id));
+  const cardAt = (id: string) => (id === containerId ? undefined : layoutNodes.get(id));
+  const frameEndOf = (from: string, to: string): { frameEnd?: FrameEnd } => {
+    const container = viewSlice.containerNode;
+    if (!container || (from !== containerId && to !== containerId)) return {};
+    return {
+      frameEnd: {
+        side: from === containerId ? "from" : "to",
+        path: withoutUnassignedSegment([...viewSlice.ancestorChain, container].map(nodeId)),
+        sharesId: layoutNodes.has(container.id),
+      },
+    };
+  };
 
   // Regular edges
   for (const edge of allEdges) {
@@ -74,9 +94,9 @@ export function computeLayoutEdges(
     const toNode = layoutNodes.get(edge.to);
     if (!toNode) continue;
 
-    const fromId = remapGhostEndpoint(edge.from);
+    const fromId = endId(edge.from);
     let fromPoint: { x: number; y: number };
-    const fromNode = layoutNodes.get(fromId);
+    const fromNode = cardAt(fromId);
     if (fromNode) {
       fromPoint = {
         x: fromNode.x + fromNode.width,
@@ -103,6 +123,7 @@ export function computeLayoutEdges(
       fromPoint,
       toPoint,
       ghost: true,
+      ...frameEndOf(fromId, edge.to),
     });
   }
 
@@ -111,8 +132,8 @@ export function computeLayoutEdges(
     const fromNode = layoutNodes.get(edge.from);
     if (!fromNode) continue;
 
-    const toId = remapGhostEndpoint(edge.to);
-    const toNode = layoutNodes.get(toId);
+    const toId = endId(edge.to);
+    const toNode = cardAt(toId);
     let toPoint: { x: number; y: number };
     if (toNode) {
       toPoint = { x: toNode.x, y: toNode.y + toNode.height / 2 };
@@ -136,14 +157,14 @@ export function computeLayoutEdges(
       },
       toPoint,
       ghost: true,
+      ...frameEndOf(edge.from, toId),
     });
   }
 
   // Ghost user edges
   for (const edge of viewSlice.ghostUserEdges) {
-    const containerId = viewSlice.containerNode ? viewSlice.containerNode.id : "";
-    const from = remapGhostEndpoint(edge.from);
-    const to = remapGhostEndpoint(edge.to);
+    const from = endId(edge.from);
+    const to = endId(edge.to);
     const mainContainer = containers.find((c) => !c.ghost && c.ghostBand === undefined);
     const toUser = from === containerId;
     const ghostNode = layoutNodes.get(toUser ? to : from);
@@ -162,6 +183,7 @@ export function computeLayoutEdges(
       fromPoint: toUser ? atContainer : atUser,
       toPoint: toUser ? atUser : atContainer,
       ghost: true,
+      ...frameEndOf(from, to),
     });
   }
 
@@ -170,8 +192,8 @@ export function computeLayoutEdges(
   pushGhostEdges(viewSlice.ghostDomainEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
   // Ghost entity edges (entity view). Endpoints are pre-normalized in
-  // extractEntityView: the foreign endpoint is the qualified `DomainId.EntityId`
-  // key (matching the ghost node), the local endpoint is the bare entity id.
+  // extractEntityView: the foreign endpoint is the ghost's key
+  // (`DomainId.EntityId`, or more of the path), the local endpoint is the bare entity id.
   pushGhostEdges(viewSlice.ghostEntityEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
   return layoutEdges;
@@ -505,8 +527,29 @@ export function runRoutingChain(
     // this edge terminates on, plus the frames it does not belong to, which is
     // exactly what the shared index answers.
     seatPortsOnOutline(nodes, canvas, ports, obstaclesFor);
+    clearBulges(nodes, canvas, ports, obstaclesFor);
   }
   routeBandEdges(nodes, edges, groupFrames, opts, limits, grouped);
+}
+
+/**
+ * Draws the loops of a canvas (#4098), after everything else on it is placed and
+ * routed. Shared by both pipelines (TPL-219).
+ *
+ * Returns the boxes of the labels on a canvas with a loop, for the canvas to be
+ * sized by: a loop's label is centred on a corner of its card, so beside the
+ * outermost card a long one would be cut off.
+ */
+export function drawLoops(
+  nodes: Map<string, LayoutNode>,
+  edges: LayoutEdge[],
+  containers: ContainerRect[],
+  options: LayoutOptions,
+  expandedFrames?: ReadonlyMap<string, ContainerRect>,
+): Rect[] {
+  if (!edges.some(isSelfLoop)) return [];
+  routeCanvasLoops(nodes, edges, containers, portResolver(options), expandedFrames);
+  return finalLabelBoxes(nodes, edges, containers, options);
 }
 
 /**

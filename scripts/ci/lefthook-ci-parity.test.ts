@@ -136,7 +136,7 @@ const PARITY: Record<string, Parity> = {
   "pre-push skill-cli-refs": { mirror: "scripts/lint/skill-cli-refs.test.ts" },
   "pre-push skill-diagnostic-codes": { mirror: "scripts/lint/skill-diagnostic-codes.test.ts" },
   "pre-push diagnostic-ids-history": {},
-  "pre-push skill-reference-bundle-sync": {},
+  "pre-push cli-reference-links": { mirror: "scripts/lint/cli-reference-links.test.ts" },
   "pre-push builtin-icons-check": { mirror: "scripts/icons/gen-builtin-icons.test.ts" },
   "pre-push examples-generated-check": {
     mirror: "scripts/examples/gen-builtin-examples.test.ts",

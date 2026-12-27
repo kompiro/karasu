@@ -45,7 +45,9 @@ npx karasu skill install reverse-architecture --dir .agents/skills
 ```
 
 skill は構文リファレンス、[記法クックブック](notation-cookbook.ja.md)、タグ・アノテーション
-リファレンス、診断リファレンスの写しを同梱しているので、どのリポジトリでも動きます。
+リファレンス、診断リファレンスを CLI の
+[`karasu reference`](../tools/cli.ja.md#karasu-reference-この版の資料を出す) から読むので、
+どのリポジトリでも動きます。
 最初に CLI の版を skill が想定する版と比べ、CLI のほうが古ければ更新を求めます。
 インストールのオプションは [`karasu skill`](../tools/cli.ja.md#karasu-skill-agent-skill-を入れる)
 を参照してください。

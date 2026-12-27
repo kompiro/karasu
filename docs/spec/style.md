@@ -430,12 +430,22 @@ On nodes, `border-style` is the only line-style property —
 | Keyword | Shape | Typical use |
 |---------|-------|-------------|
 | `box` | Rounded rectangle | service, domain (default) |
-| `user` | Person icon (head + body) | user |
-| `cylinder` | Cylinder | databases |
-| `queue` | Horizontal cylinder | queues |
+| `user` | Card with a person on top | user |
+| `cylinder` | Card with a cylinder on top | databases |
+| `queue` | Card with a horizontal cylinder on top | queues |
 | `hexagon` | Hexagon | microservices |
-| `cloud` | Cloud | external cloud services |
+| `cloud` | Card with a cloud on top | external cloud services |
 <!-- /gen:reference:shapes -->
+
+`user`, `cylinder`, `queue` and `cloud` are drawn the same way: a rounded card
+with a small pictogram in a circle (the medallion) on the middle of its top
+edge. The pictogram keeps its size and proportions however wide the card is
+(it shrinks as a whole on a card shorter than about 72px), and it is drawn in the
+node's `color`; the card and the medallion take `background-color` and
+`border-*`, except that the corner radius is fixed. These shapes look the same in
+every view that draws them. In the system view and its drill-down views, an edge
+that arrives at or near the middle of the top ends on the medallion, any other
+one on the card's border.
 
 Custom shapes — an SVG icon, named by `url(...)`:
 
@@ -524,8 +534,16 @@ What is drawn on that card depends on what the icon declares.
 
 An icon carrying text slots (`krs-label` / `krs-description`) is a **card
 design**: its body is a card of its own, with its own place for a label and a
-description. In **icon mode** the node is drawn on exactly that card, so the
-body is used whole and its slots carry the node's text. In **shape mode** the
+description. In **icon mode** the body is used whole and its slots carry the
+node's text. It is drawn 160 px wide from the card's top-left corner with
+its `viewBox` ratio kept, never stretched to the card, so the pictogram and the
+label look the same on a short card (no description) as on a tall one. Every
+built-in icon is 160 wide, so it is drawn at its native size. The card's
+height does not follow the drawing. What a custom design paints below the card
+shows outside the frame, and is cut off at the edge of the diagram, so it keeps
+its drawing near the top and puts its slots where the built-in ones are: at
+160 px wide, the label at (30, 19) and the description at (8, 44), both with
+`text-anchor="start"`. Text placed there fits every card. In **shape mode** the
 card is measured from the node's own text instead, so only the icon's
 pictogram (`<g class="krs-pictogram">`) is taken: it is drawn at its native
 size in the card's top-left padding corner, and the text is the same stack
@@ -536,13 +554,19 @@ An icon with **no text slots** is a standalone drawing, and the node's text is
 drawn over it in the usual stack in either mode. Where the drawing sits differs:
 in **shape mode** it is fitted inside the card, keeps its `viewBox` ratio (never
 stretched to a card measured from the text) and is centred in the leftover
-space; in **icon mode** it fills the fixed card it is drawn on, which is the
-card the mode sizes every node to.
+space; in **icon mode** it fills the node's card.
+
+In icon mode a label has a fixed place on the card, and a longer one is cut with
+"…". It also stays clear of the annotation chip and the buttons in the card's
+top-right corner: when the two do not fit in one row, the chip drops its `badge-label` and
+keeps its `badge-icon`, and the label is cut only if that is not enough. A chip
+with no `badge-icon` keeps its `badge-label`. A custom design that puts its label
+slot under that corner is drawn as it is.
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)
-> — the card frame stays on the node's box, so edges and chrome attach to what
-> is drawn while the body is fitted inside it.
+> — the card frame stays on the node's box, and edges and chrome attach to that
+> frame, whatever size the icon on it is drawn at.
 > [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md)
 > — both display modes are checked on every drawing surface; the frame is
 > painted in both, and the modes differ in the card's size and in whether the
@@ -839,7 +863,12 @@ The renderer keeps the historical "longest-segment midpoint" heuristic
 when the value is the default (`0.5`) and `label-offset` is `0`, so
 existing diagrams stay byte-stable. As soon as the author sets either
 property, the anchor is computed by walking the edge polyline and
-landing at `position × totalLength`.
+landing at `position × totalLength`. In every view that draws edges between
+cards, an edge from a card to itself is the exception while its position is
+`0.5`: it is named beside the horizontal run of its loop, outside it, and
+`label-offset` alone moves the label from there. Any other `label-position`
+is walked along the loop in the same way. On a loop around a bottom corner of
+the card the label is under the line instead of above it, at every position.
 
 An invalid value (an unknown keyword, a number outside `[0, 1]`) is reported
 and dropped, as every invalid value is: the label is drawn where it would be

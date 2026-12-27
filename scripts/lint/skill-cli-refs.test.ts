@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  badReferences,
   check,
   CLI_INDEX,
   codeText,
@@ -89,6 +90,59 @@ describe("referencedFlags", () => {
   });
 });
 
+describe("badReferences (#3015)", () => {
+  it("passes the topics the CLI prints and the docs saved from them", () => {
+    const md = [
+      "```bash",
+      'karasu reference syntax > "$ref/syntax.md"',
+      "```",
+      "Read `<reference>/syntax.md` and `<reference>/style.md`; run `karasu reference` for the list.",
+    ].join("\n");
+    expect(badReferences(md)).toEqual([]);
+  });
+
+  it("reports an unknown topic, an unknown saved doc, and the retired bundled path", () => {
+    const md =
+      "`karasu reference cookbook`, `<reference>/tags.md`, `reference/syntax.md`, `docs/reference/x.md`";
+    expect(badReferences(md)).toEqual(["cookbook", "<reference>/tags.md", "reference/syntax.md"]);
+  });
+
+  it("reads the whole topic argument, not the known name it starts with", () => {
+    const md =
+      "`karasu reference syntax2`, `karasu reference syntax_typo`, `karasu reference syntax`";
+    expect(badReferences(md)).toEqual(["syntax2", "syntax_typo"]);
+    expect(badReferences("`karasu reference \"cookbook\"`, `karasu reference syntax'2'`")).toEqual([
+      "cookbook",
+      "syntax'2'",
+    ]);
+    expect(badReferences("`karasu reference \"syntax\"`, `karasu reference 'style'`")).toEqual([]);
+  });
+
+  it("reads no topic from a placeholder, an option, a comment or a shell variable", () => {
+    const md = [
+      "`karasu reference [topic]`, `karasu reference <topic>`, `karasu reference --help`",
+      "```bash",
+      "karasu reference # list the topics",
+      'karasu reference "$t" > "$ref/$t.md"',
+      "```",
+    ].join("\n");
+    expect(badReferences(md)).toEqual([]);
+  });
+
+  it.each([
+    ["a link", "See [the syntax](reference/syntax.md).", "reference/syntax.md"],
+    ["a ./ link", "See [the syntax](./reference/syntax.md).", "./reference/syntax.md"],
+    ["prose", "Read reference/style.md first.", "reference/style.md"],
+    [
+      "a path from the root",
+      "`packages/skills/skills/karasu-author/reference/syntax.md`",
+      "skills/karasu-author/reference/syntax.md",
+    ],
+  ])("reports a retired path written as %s", (_, md, path) => {
+    expect(badReferences(md)).toEqual([path]);
+  });
+});
+
 describe("the real skills are in sync with the CLI registry", () => {
   it("references no unknown command", () => {
     expect(check(REPO_ROOT)).toEqual([]);
@@ -111,6 +165,17 @@ describe("check (synthetic fixture)", () => {
   it("flags a reference to an unregistered command", () => {
     writeFixture("Validate with `karasu lint-style frag.krs` before returning.");
     expect(check(root)).toEqual([{ file: ".claude/skills/demo/SKILL.md", command: "lint-style" }]);
+  });
+
+  it("reports a doc path the skill no longer carries", () => {
+    writeFixture("Follow `reference/syntax.md`.");
+    expect(check(root)).toEqual([
+      {
+        file: ".claude/skills/demo/SKILL.md",
+        command: "reference",
+        reference: "reference/syntax.md",
+      },
+    ]);
   });
 
   it("passes when every referenced command is registered", () => {

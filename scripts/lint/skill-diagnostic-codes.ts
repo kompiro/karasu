@@ -25,8 +25,7 @@ import { DIAGNOSTIC_IDS } from "../../packages/core/src/types/diagnostic-ids.ts"
 // What it cannot see: a new stop condition that matches a message's text
 // instead of a code. That is held by review (the skill's reached state).
 //
-// Only SKILL.md is read. The bundled reference/ files are copies of the spec,
-// which names IDs on purpose.
+// Only SKILL.md is read: it is the only Markdown a skill has (#3015).
 //
 // WHERE IT RUNS: lefthook pre-push; reference-docs-check.yml (a PR that edits
 // only a SKILL.md skips ci.yml); and the vitest mirror under ci.yml, which

@@ -167,6 +167,107 @@ describe("ghost band on the entity view (#2823)", () => {
     expect(frameHolding("TwoWay.Out")).toBe(frameHolding("TwoWay.Tie"));
   });
 
+  // The service in front of the domain makes the line longer than the card (#3490).
+  // The widths are those Chromium draws, measured once, and not the estimate the
+  // band reserves by, which a test could not find too short (TPL-4087).
+  it("keeps the lines under neighbouring cards apart, centred under their cards", () => {
+    const { result } = layoutOf(
+      `
+system Shop {
+  service Sales { domain Ordering { entity Order {
+    Order -> Shop.Web.Account.User
+    Order -> Shop.Back.Account.User
+  } } }
+  service Web { label "Customer facing web storefront"
+    domain Account { label "Account and membership" entity User {} } }
+  service Back { label "Back office operations service"
+    domain Account { label "Account and membership" entity User {} } }
+}
+`,
+      (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
+    );
+    const drawn: Record<string, number> = {
+      "Customer facing web storefront › Account and membership": 275,
+      "Back office operations service › Account and membership": 268,
+    };
+    const lines = [...result.nodes.values()]
+      .filter((n) => n.subLabel !== undefined)
+      .map((n) => {
+        const width = drawn[n.subLabel!];
+        expect(width).toBeGreaterThan(n.width);
+        return { left: n.x + n.width / 2 - width / 2, right: n.x + n.width / 2 + width / 2 };
+      })
+      .sort((a, b) => a.left - b.left);
+    expect(lines).toHaveLength(2);
+    expect(lines[0].right).toBeLessThan(lines[1].left);
+    const [outermost] = result.containers;
+    expect(lines[0].left).toBeGreaterThan(outermost.x);
+    expect(lines[1].right).toBeLessThan(outermost.x + outermost.width);
+  });
+
+  // Titles drawn at 12px bold, as Chromium measures them. The Japanese ones are
+  // 493px at full size, and 541px with IPAGothic in a diagram zoomed out to 0.46,
+  // where each glyph is rounded up to a whole pixel of the screen.
+  it.each([
+    {
+      web: "Customer facing web storefront and mobile",
+      back: "Back office operations and support service",
+      account: "Account and membership management",
+      drawn: [574, 568],
+    },
+    {
+      web: "CustomerFacingWebStorefrontService",
+      back: "BackOfficeOperationsSupportService",
+      account: "AccountAndMembershipManagement",
+      drawn: [525, 516],
+    },
+    {
+      web: "お客様向けのウェブストアとモバイルアプリ",
+      back: "バックオフィスの業務とサポートのサービス",
+      account: "アカウントと会員情報とお知らせ設定の管理",
+      drawn: [541, 541],
+    },
+  ])("makes a frame as wide as its title, with its cards in the middle ($web)", (labels) => {
+    const { web, back, account, drawn } = labels;
+    const entities = "entity User {} entity Address {}";
+    const { result } = layoutOf(
+      `
+system Shop {
+  service Sales { domain Ordering { entity Order {
+    Order -> Shop.Web.Account.User
+    Order -> Shop.Web.Account.Address
+    Order -> Shop.Back.Account.User
+    Order -> Shop.Back.Account.Address
+  } } }
+  service Web { label "${web}"
+    domain Account { label "${account}" ${entities} } }
+  service Back { label "${back}"
+    domain Account { label "${account}" ${entities} } }
+}
+`,
+      (systems) => extractEntityView(systems, ["Shop", "Sales", "Ordering"]),
+    );
+    const frames = result.containers.filter((c) => c.ghostBand !== undefined);
+    expect(frames).toHaveLength(2);
+    for (const [i, name] of [web, back].entries()) {
+      const frame = frames.find((f) => f.label === `${name} › ${account}`)!;
+      // The title starts 12px inside the frame.
+      expect(frame.width).toBeGreaterThan(12 + drawn[i]);
+      const cards = [...result.nodes.values()].filter(
+        (n) =>
+          n.ghost &&
+          n.x >= frame.x &&
+          n.x < frame.x + frame.width &&
+          n.y > frame.y &&
+          n.y < frame.y + frame.height,
+      );
+      expect(cards).toHaveLength(2);
+      const left = Math.min(...cards.map((c) => c.x)) - frame.x;
+      const right = frame.x + frame.width - Math.max(...cards.map((c) => c.x + c.width));
+      expect(left).toBeCloseTo(right);
+    }
+  });
+
   it("leaves a ghost alone on its (domain × side) as a sub-labelled card", () => {
     for (const key of ["TwoWay.In", "Lone.Up", "Lone.Down"]) {
       expect(frameHolding(key)).toBeUndefined();

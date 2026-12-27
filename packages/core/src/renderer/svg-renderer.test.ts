@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { cardLinkKey } from "./node-card.js";
 import { render, renderFromLayout } from "./svg-renderer.js";
 import type {
   HopMark,
@@ -714,8 +715,9 @@ system Test {
       undefined,
       "icon",
     );
-    // viewBox 160×100 into 160×56 node → scale(1, 0.56)
-    expect(svg).toContain("scale(1, 0.56)");
+    expect(svg).toMatch(/<rect[^>]*width="160"[^>]*height="56"/);
+    // The 160×100 card design keeps its native size on the shorter card (#4358)
+    expect(svg).toContain("scale(1, 1)");
   });
 
   it("truncates long label in icon mode", () => {
@@ -1750,5 +1752,17 @@ describe("crossing marks follow their edges' dim (#3157)", () => {
     expect(marks.map((m) => m !== null)).toEqual([true, true, true]);
     expect(svg).not.toContain('<g opacity="0.28">');
     expect(svg).not.toContain("data-diff-state");
+  });
+});
+
+describe("render with level links", () => {
+  it("returns a drawing that declares the prefix its links use (#4286)", () => {
+    const { systems } = Parser.parse("system Shop { service Orders {} }").value;
+    const slice = extractView(systems, []);
+    const links = new Map([[cardLinkKey(["Shop", "Orders"]), "system-Shop-Orders"]]);
+    const styles = resolveStyles(systems, [getBuiltinStyleSheet()]);
+    const svg = render(slice, styles, undefined, undefined, undefined, links);
+    expect(svg).toContain('xlink:href="#system-Shop-Orders"');
+    expect(svg).toMatch(/^<svg [^>]*xmlns:xlink="/);
   });
 });

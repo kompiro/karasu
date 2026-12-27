@@ -6,7 +6,7 @@ name: Reference docs check
 # diagram drift guard (`gen-guide-diagrams.ts --check`, Issue #1574) plus the
 # roadmap ledger guard (`roadmap-issue-state.ts`, Issue #2245) plus the
 # embedded-snippet parse guard (`krs-fences.ts`, Issue #2415) plus the skill
-# guards (`skill-reference-bundle-sync.ts`, `skill-cli-refs.ts`,
+# guards (`skill-cli-refs.ts`,
 # `skill-diagnostic-codes.ts`) plus the
 # docs/process.md index guard (`process-index.ts`, Issue #3337) plus the review
 # principles guard (`scripts/review/principles.test.ts`, Issue #3896) and the ADR
@@ -62,7 +62,7 @@ on:
       - "packages/docs-site/**"
       - "scripts/lint/docs-site-ci-paths-sync.ts"
       - "packages/skills/**"
-      - "scripts/lint/skill-reference-bundle-sync.ts"
+      - "scripts/lint/cli-reference-links.ts"
       - "docs/process.md"
       - "docs/process/**"
       - "scripts/lint/process-index.ts"
@@ -98,7 +98,7 @@ on:
       - "packages/docs-site/**"
       - "scripts/lint/docs-site-ci-paths-sync.ts"
       - "packages/skills/**"
-      - "scripts/lint/skill-reference-bundle-sync.ts"
+      - "scripts/lint/cli-reference-links.ts"
       - "docs/process.md"
       - "docs/process/**"
       - "scripts/lint/process-index.ts"
@@ -152,12 +152,11 @@ jobs:
       - name: Embedded krs snippets parse
         run: pnpm run lint:krs-fences
 
-      # The reverse-architecture skill bundles byte-identical copies of the
-      # specs it teaches (Issue #2574). This workflow is the one that still
-      # runs on a docs-only PR — ci.yml's `paths-ignore: docs/**` skips exactly
-      # the PR that edits a source and leaves its copy behind.
-      - name: Skill reference bundle in sync
-        run: pnpm run lint:skill-reference-bundle-sync
+      # `karasu reference` prints copies of the specs with their links rewritten
+      # (Issue #3015). A docs-only PR can rename a source or a linked file, and
+      # ci.yml's `paths-ignore: docs/**` skips exactly that PR.
+      - name: CLI reference docs build with links that resolve
+        run: pnpm run lint:cli-reference-links
 
       # Every `karasu <cmd>` a skill prescribes must be a registered command
       # (Issue #2093). `ci.yml` runs the vitest mirror, but its `paths-ignore:
