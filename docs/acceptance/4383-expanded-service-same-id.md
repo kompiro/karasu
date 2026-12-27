@@ -86,11 +86,13 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
-- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが消えたら、同じ id の別のノードには移らずに閉じる
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。別の system に同じ id のカードがあっても、パネルのボタンが出る。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when the system is renamed or wrapped around it (#4383)`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `follows its node through a rename of the system that %s (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `offers Relations for a card with the id of one in another system (#4383)`
   >

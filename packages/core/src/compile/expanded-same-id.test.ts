@@ -222,11 +222,11 @@ system Admin { service X { X -> Shop.Api "calls" } }`.replace("{ X ->", "{\n X -
         expandedContainers: new Set(["Shop"]),
       },
     );
-    const end = /data-edge-to="([^"]*)"/.exec(groupOf(svg, 'data-edge-label="calls"'))?.[1];
-    const key = /data-node-key="([^"]*)"/.exec(svg)?.[1];
-    expect(end).toBeDefined();
-    expect(key).toBeDefined();
-    expect(key).not.toBe(end);
+    // The domain has the key `Shop/Api`; `Shop.Api` is the path of the service.
+    expect(svg).toContain('data-node-key="Shop/Api" data-node-path="Shop.Shop.Api"');
+    const edge = groupOf(svg, 'data-edge-label="calls"');
+    expect(edge).toContain('data-edge-to="Shop.Api"');
+    expect(edge).not.toContain("data-edge-to-key");
   });
 });
 

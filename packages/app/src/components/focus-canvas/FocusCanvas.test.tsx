@@ -653,6 +653,53 @@ system Admin {
     }
   });
 
+  it.each([
+    ["keeps the user with its id", "user Common {}"],
+    ["removes the user with its id", ""],
+  ])("follows its node through a rename of the system that %s (#4383)", async (_, user) => {
+    const drawn = (system: string, first: string) => {
+      const result = compile(
+        `system ${system} {
+  ${first}
+  service B { domain Common { Common -> B1 "inB" } domain B1 {} }
+}`,
+        { diagramType: "system", expandedContainers: new Set(["B"]) },
+      );
+      if (result.diagramType !== "system") throw new Error("not a system diagram");
+      return result;
+    };
+    const element = ({ svg, nodeMetadata, nodeMetadataByPath }: ReturnType<typeof drawn>) => (
+      <PreviewPane
+        svg={svg}
+        diagnostics={[]}
+        nodeMetadata={nodeMetadata}
+        nodeMetadataByPath={nodeMetadataByPath}
+      />
+    );
+    const card = (root: HTMLElement) =>
+      root.querySelector('.preview-container svg [data-node-path="Shop.B.Common"] rect')!;
+    const lanes = (root: HTMLElement) =>
+      [...root.querySelectorAll(".focus-canvas__lane")].map(laneText);
+    const was = element(drawn("Shop", "user Common {}"));
+    const now = element(drawn("Store", user));
+
+    const { container: root, rerender } = render(was);
+    fireEvent.mouseOver(card(root));
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    rerender(now);
+    expect(lanes(root)).toEqual(["inB"]);
+    cleanup();
+
+    const panel = render(was);
+    click(panel.container, card(panel.container));
+    const before = panel.container.querySelector(".node-detail-panel")!.textContent;
+    panel.rerender(now);
+    // The panel still describes the domain, not the user with its id.
+    expect(panel.container.querySelector(".node-detail-panel")!.textContent).toBe(before);
+    await userEvent.setup().click(relationsButton(panel.container)!);
+    expect(lanes(panel.container)).toEqual(["inB"]);
+  });
+
   const service = (id: string, common: boolean) =>
     `service ${id} {
   domain Of${id} {}
@@ -714,7 +761,7 @@ system Admin {
     click(panel.container, card(panel.container));
     expect(relationsButton(panel.container)).toBeDefined();
     panel.rerender(withPanel(svgOf(now)));
-    expect(relationsButton(panel.container)).toBeUndefined();
+    expect(panel.container.querySelector(".node-detail-panel")).toBeNull();
   });
 
   it("offers Relations in the node detail panel, which a tap opens", async () => {

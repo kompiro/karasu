@@ -20,13 +20,13 @@ import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
-import type { DetailPanelState } from "./detail-panel-state.js";
+import { panelNodeOn, type DetailPanelState } from "./detail-panel-state.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
-import { readFocusSource, relationsCount } from "./focus-canvas/build.js";
+import { readFocusSource } from "./focus-canvas/build.js";
 import type { Focus } from "./focus-canvas/focus-types.js";
-import { cardKeyAt, useFocusTrail } from "./focus-canvas/use-focus-trail.js";
+import { useFocusTrail } from "./focus-canvas/use-focus-trail.js";
 import { useCommand } from "../keyboard/use-command.js";
 import {
   attachNodeFocus,
@@ -636,22 +636,16 @@ export function PreviewPane({
   // The node panel's Relations button (#3057): the touch route to the focus
   // canvas. Counted the way the pill counts, so the number equals the lanes.
   const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
-  const panelRelations = useMemo(() => {
-    if (nodePanel === null) return undefined;
-    const source = readFocusSource(svg);
-    const id = cardKeyAt(source, nodePanel.nodePath, nodePanel.nodeId, nodePanel.drawnPaths);
-    if (id === null) return undefined;
-    return {
-      count: relationsCount(source, id),
-      onOpen: () => void openFocus({ kind: "node", id }),
-    };
-  }, [nodePanel, svg, openFocus]);
-
+  const panelNode = useMemo(
+    () => (nodePanel === null ? null : panelNodeOn(svg, nodePanel)),
+    [nodePanel, svg],
+  );
+  const panelPath = panelNode?.nodePath ?? null;
+  const panelCard = panelNode?.card;
   const nodePanelMetadata =
-    detailPanel?.kind === "node"
-      ? ((detailPanel.nodePath !== null
-          ? nodeMetadataByPath.get(detailPanel.nodePath)
-          : undefined) ?? nodeMetadata.get(detailPanel.nodeId))
+    nodePanel !== null && panelNode !== null
+      ? ((panelPath !== null ? nodeMetadataByPath.get(panelPath) : undefined) ??
+        nodeMetadata.get(nodePanel.nodeId))
       : undefined;
 
   return (
@@ -697,28 +691,30 @@ export function PreviewPane({
             onClose={() => setEdgeMenu(null)}
           />
         )}
-        {detailPanel?.kind === "node" && nodePanelMetadata && (
+        {nodePanel && nodePanelMetadata && (
           <NodeDetailPanel
-            nodeId={detailPanel.nodeId}
+            nodeId={nodePanel.nodeId}
             metadata={nodePanelMetadata}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
+            anchorX={nodePanel.anchorX}
+            anchorY={nodePanel.anchorY}
             onClose={() => setDetailPanel(null)}
             onNavigateToDeploy={onDeployButtonClick}
             onNavigateToOrg={onTeamButtonClick}
             onJumpToEditor={
-              onJumpToEditor
-                ? () => onJumpToEditor(detailPanel.nodeId, detailPanel.nodePath)
-                : undefined
+              onJumpToEditor ? () => onJumpToEditor(nodePanel.nodeId, panelPath) : undefined
             }
             annotationDiff={
               (
-                (detailPanel.nodePath !== null
-                  ? nodeDiffByPath?.get(detailPanel.nodePath)
-                  : undefined) ?? nodeDiff?.get(detailPanel.nodeId)
+                (panelPath !== null ? nodeDiffByPath?.get(panelPath) : undefined) ??
+                nodeDiff?.get(nodePanel.nodeId)
               )?.changes?.annotations
             }
-            relations={panelRelations}
+            relations={
+              panelCard && {
+                count: panelCard.relations,
+                onOpen: () => void openFocus({ kind: "node", id: panelCard.key }),
+              }
+            }
           />
         )}
         {detailPanel?.kind === "edge" && (

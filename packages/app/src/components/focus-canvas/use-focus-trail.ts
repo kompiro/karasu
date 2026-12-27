@@ -26,24 +26,27 @@ function sameBelowSystem(a: string, b: string): boolean {
 }
 
 /**
- * The key on this diagram of the card that was at `path`, with the key `key`, among the
- * cards `drawn`; null when it is gone. A key holds for one diagram only: a domain of an
- * expanded service has its id or a longer key, by what else is drawn (#4383).
+ * The path and the key on this diagram of the card that was at `path`, among the cards
+ * `drawn`; null when it is gone. A card with no path is known by its `key` alone. The old key says
+ * nothing about the others: a domain of an expanded service has its id or a longer key,
+ * by what else is drawn (#4383).
  *
- * A path can change with its system, renamed or wrapped around the nodes. The card with
- * the key is then the same one, unless it was drawn beside the old one already.
+ * A path can change with its system, renamed or wrapped around the nodes. The card is
+ * then the only new one with the same path below the system.
  */
-export function cardKeyAt(
+export function cardAt(
   source: FocusSource,
   path: string | null | undefined,
   key: string,
   drawn: DrawnPaths,
-): string | null {
-  if (!path) return key;
+): { path: string | null; key: string } | null {
+  if (!path) return { path: null, key };
   const found = source.keyOfPath.get(path);
-  if (found !== undefined) return found;
-  const now = source.cards.get(key)?.path;
-  return now && !drawn.has(now) && sameBelowSystem(path, now) ? key : null;
+  if (found !== undefined) return { path, key: found };
+  const moved = [...source.keyOfPath].filter(
+    ([now]) => !drawn.has(now) && sameBelowSystem(path, now),
+  );
+  return moved.length === 1 ? { path: moved[0][0], key: moved[0][1] } : null;
 }
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
@@ -59,7 +62,7 @@ function visitOf(source: FocusSource, focus: Focus): Visit {
 
 /** What `visit` is about, by the keys of this diagram; null when a card of it is gone. */
 function focusOn(source: FocusSource, { focus, paths, drawn }: Visit): Focus | null {
-  const now = (key: string) => cardKeyAt(source, paths.get(key), key, drawn);
+  const now = (key: string) => cardAt(source, paths.get(key), key, drawn)?.key ?? null;
   if (focus.kind === "node") {
     const id = now(focus.id);
     return id === null ? null : { kind: "node", id };
