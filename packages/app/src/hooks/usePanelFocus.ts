@@ -32,17 +32,10 @@ export function usePanelFocus(
     panel.focus();
     return () => {
       if (!panel.contains(document.activeElement)) return;
-      const goBack = () => {
-        const { returnTo } = focus;
-        const isPlace =
-          returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected;
-        (isPlace ? returnTo : nextPlace())?.focus();
-      };
-      goBack();
-      // What closes the panel can take that place away too, as a move to another view does.
-      queueMicrotask(() => {
-        if (document.activeElement === document.body) goBack();
-      });
+      const { returnTo } = focus;
+      const isPlace =
+        returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected;
+      (isPlace ? returnTo : nextPlace())?.focus();
     };
   }, [ref, focus]);
 }
