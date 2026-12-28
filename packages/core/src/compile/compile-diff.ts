@@ -29,6 +29,7 @@ import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
 import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
+import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";
@@ -66,15 +67,13 @@ async function resolveBeforeAfter(
   afterResolved: ResolvedProject;
   diagnostics: Diagnostic[];
 }> {
-  const [beforeResolved, afterResolved] = await Promise.all([
+  const [before, after] = await Promise.all([
     new ImportResolver(fs).resolve(beforeEntryPath),
     new ImportResolver(fs).resolve(afterEntryPath),
   ]);
-  return {
-    beforeResolved,
-    afterResolved,
-    diagnostics: [...beforeResolved.diagnostics, ...afterResolved.diagnostics],
-  };
+  const [beforeResolved, afterResolved] = alignTopLevelPaths(before, after);
+  const diagnostics = [...before.diagnostics, ...after.diagnostics];
+  return { beforeResolved, afterResolved, diagnostics };
 }
 
 /**

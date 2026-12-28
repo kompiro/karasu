@@ -16,7 +16,10 @@ import type { OutlineNode } from "./OutlineView.js";
 
 /** system / matrix views — the resolved `SystemNode[]` AST. */
 export function toSystemOutline(systems: SystemNode[]): OutlineNode[] {
-  return systems.map(krsNodeToOutline);
+  return systems.map((system: SystemNode & Pick<OutlineNode, "sharedIds">) => ({
+    ...krsNodeToOutline(system),
+    ...(system.sharedIds ? { sharedIds: system.sharedIds } : {}),
+  }));
 }
 
 function krsNodeToOutline(node: KrsNode): OutlineNode {

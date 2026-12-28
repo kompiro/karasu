@@ -47,7 +47,8 @@ karasu の drill と permalink は、ノードを **path** で運ぶ。path を�
 
 path の形には**省略**がある。トップレベル（Unassigned）のノードは system の段を持たず
 （`["Api", "Parked"]`）、カードの `data-node-path` もルートと drill 先のどちらでも擬似 system の
-段を落とす（drill 先のカードは #4357 まで残していた）。省略した path は 2 通り以上に読める。書く側は「system の段が無ければトップレベル」のつもりで
+段を落とす（drill 先のカードは #4357 まで残していた）。例外は、トップレベルのノードが system と同じ id を持つとき
+だけで、省くと 2 つのノードが 1 つの path になるので段を残す（`__unassigned__.Web`、`rootPrefixOf`）。省略した path は 2 通り以上に読める。書く側は「system の段が無ければトップレベル」のつもりで
 書いても、読む側が「先頭の id を子に持つ最初の system」と読めば、別のノードに着く。
 
 判定条件は 1 つ。**書く側が出す path を、読む側に通して、書いたノードに戻るか。**
@@ -88,7 +89,10 @@ path を書く処理か読む処理を作る / 触るとき:
   まずトップレベルとして歩き、歩けなければ実 system で歩く。app のパンくずは
   core の `resolveContainerChain` を呼ぶ
 - **比べる側は省略をそろえてから比べる**（#2933）。静的バンドルの canonical 判定は
-  `withoutUnassignedSegment` で擬似 system の段を外し、`nodePathIndex` の形と比べる
+  walk の path を `modelPathAmong` で `nodePathIndex` の形にしてから比べる
+- **省略すると 2 つのノードが同じ path になるときは、省略しない**（#4357）。ノードを区別する path は
+  `modelPathIn`、作者が書く参照と照らす path は `withoutUnassignedSegment` と、用途で関数を分ける。
+  比較では片側にだけ同じ id の system があるので、両側の id を合わせて判定する（`alignTopLevelPaths`）
 
 ## 関連テスト
 
@@ -99,6 +103,8 @@ path を書く処理か読む処理を作る / 触るとき:
   描かれる round-trip）
 - `packages/core/src/compile/top-level-canvas-scope.test.ts`（トップレベルのノードのページを、system の中に
   置いた同じノードのページと SVG ごと比べる。カードのパスが索引の形とずれると落ちる — #4357）
+- `packages/core/src/compile/top-level-system-id.test.ts`（system と同じ id のトップレベルのノードについて、両方の
+  ページを、片方だけのモデルのページと SVG ごと比べる。click・permalink・書き出し・比較も見る — #4357）
 - `packages/core/src/view/top-level-same-id-path.test.ts` › resolveContainerChain: a path with
   no system segment (#3113)（候補の順、system id で始まる path が変わらないこと、entity ビュー、
   擬似 system を持たない呼び出し）

@@ -2,8 +2,9 @@ import {
   closestPaths,
   nodePathRefId,
   parseNodePathRefId,
-  withoutUnassignedSegment,
+  modelPathAmong,
   type DeclaredPath,
+  type SystemOfPath,
 } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import type { DeclaredAt } from "../viewer/vscode/protocol.js";
@@ -16,13 +17,13 @@ import type { DeclaredAt } from "../viewer/vscode/protocol.js";
  * goes through this module.
  */
 
-/** A path as `nodePathRefId` text, in the one spelling a top-level node has in the model. */
-export function modelPathRef(path: readonly string[]): string {
-  return nodePathRefId(withoutUnassignedSegment(path));
+/**
+ * The path of an Outline row as `nodePathRefId` text, in the one spelling its node
+ * has on a card and in the model's indexes. `roots` are the Outline's top rows.
+ */
+export function modelPathRef(path: readonly string[], roots: readonly SystemOfPath[]): string {
+  return nodePathRefId(modelPathAmong(roots, path));
 }
-
-const segmentsOf = (ref: string): readonly string[] =>
-  withoutUnassignedSegment(parseNodePathRefId(ref));
 
 /** The path a card says it stands for, as it is written on it. */
 function cardPathOf(card: Element): string | null {
@@ -31,7 +32,7 @@ function cardPathOf(card: Element): string | null {
 
 /** The id of a card's node. The card's own may be a key, as a ghost's is (#4038, #4345). */
 export function ownIdOf(cardId: string, nodePath: string | null): string {
-  return (nodePath === null ? undefined : segmentsOf(nodePath).at(-1)) ?? cardId;
+  return (nodePath === null ? undefined : parseNodePathRefId(nodePath).at(-1)) ?? cardId;
 }
 
 /** Whether a card at `card` can stand for a `resource` at `node`, whose usecase it leaves out. */
@@ -74,12 +75,12 @@ export function findNodeCards(
 ): readonly Element[] {
   const ofId = `[${attribute}="${CSS.escape(nodeId)}"]`;
   if (nodePath === null) return [...root.querySelectorAll(ofId)].slice(0, 1);
-  const node = segmentsOf(nodePath);
+  const node = parseNodePathRefId(nodePath);
   const ref = nodePathRefId(node);
   // Every ghost too: its id may be a key (#4038), which only its path sees through.
   const cards = [...root.querySelectorAll(`${ofId}, [data-source-node-path]`)].flatMap((card) => {
     const path = cardPathOf(card);
-    return path === null ? [] : [{ card, path: segmentsOf(path) }];
+    return path === null ? [] : [{ card, path: parseNodePathRefId(path) }];
   });
   const own = cards.filter(({ path }) => nodePathRefId(path) === ref);
   if (own.length > 0) return own.map(({ card }) => card);
@@ -132,7 +133,7 @@ export function declaredPathOfCard(
     return nodePath ? { tree: "org", segments: parseNodePathRefId(nodePath) } : undefined;
   }
   if (!nodePath) return undefined;
-  const card = segmentsOf(nodePath);
+  const card = parseNodePathRefId(nodePath);
   if (modelPaths.has(nodePathRefId(card))) return { tree: "model", segments: card };
   for (const ref of modelPaths.keys()) {
     const node = parseNodePathRefId(ref);

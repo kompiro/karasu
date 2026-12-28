@@ -1,4 +1,4 @@
-import { withoutUnassignedSegment } from "@karasu-tools/core";
+import { modelPathAmong } from "@karasu-tools/core";
 import { useCommand } from "../keyboard/use-command.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
@@ -35,9 +35,13 @@ function rowsOf(
  * level above its row, and a user's outside an opened service below it. A
  * top-level row (a system) comes last, as it has no card to light.
  */
-function rowOnScreen(rows: string[][], viewPath: readonly string[]): string[] | undefined {
+function rowOnScreen(
+  nodes: readonly OutlineNode[],
+  rows: string[][],
+  viewPath: readonly string[],
+): string[] | undefined {
   const shared = (row: readonly string[]) => {
-    const path = withoutUnassignedSegment(row);
+    const path = modelPathAmong(nodes, row);
     const end = viewPath.findIndex((segment, i) => segment !== path[i]);
     return end === -1 ? viewPath.length : end;
   };
@@ -74,8 +78,10 @@ export function useDrillIntoHighlight({
       const rows = rowsOf(nodes, highlightedNodeId);
       const ancestors =
         highlightedNodePath === null
-          ? rowOnScreen(rows, viewPath)
-          : rows.find((row) => modelPathRef([...row, highlightedNodeId]) === highlightedNodePath);
+          ? rowOnScreen(nodes, rows, viewPath)
+          : rows.find(
+              (row) => modelPathRef([...row, highlightedNodeId], nodes) === highlightedNodePath,
+            );
       if (ancestors) onActivateNode(highlightedNodeId, ancestors);
     },
   });

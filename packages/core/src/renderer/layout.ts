@@ -3,7 +3,7 @@ import type { KrsNode } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import type { ViewSlice } from "../view/view-slice.js";
-import { canvasScopeOf } from "../view/unassigned-system.js";
+import { canvasScopeOf, cardPathIn } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -240,7 +240,7 @@ function layoutInner(
   }
   const canvasPathOf = (nid: string): string[] => {
     const expandedParent = expandedParentOf.get(nid);
-    return expandedParent !== undefined ? [...scopePath, expandedParent, nid] : [...scopePath, nid];
+    return cardPathIn(viewSlice, expandedParent !== undefined ? [expandedParent, nid] : [nid]);
   };
   const canvasHints = canvasLayoutHints(options, viewSlice.childNodes, canvasPathOf);
   // ownerIndex is keyed by full path (#2548): a real canvas node's path is

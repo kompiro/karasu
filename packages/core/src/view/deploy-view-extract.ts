@@ -15,7 +15,7 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { withoutUnassignedSegment, withUnassignedSystem } from "./unassigned-system.js";
+import { modelPathIn, withUnassignedSystem } from "./unassigned-system.js";
 import { isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
@@ -139,14 +139,19 @@ export function extractDeployView(
   // The nodes a `realizes` ref can name at container granularity: system-level
   // children, keyed by full path. Two systems' same-named services are two
   // nodes here, which is what lets a qualified ref pick one of them.
-  const candidates: { path: NodeIdPath; label: string }[] = [];
+  const candidates: { path: NodeIdPath; modelPath: NodeIdPath; label: string }[] = [];
   const labelByBareId = new Map<string, string>();
   // How many of them answer to each bare id — what decides whether a bare id
   // can be handed to a consumer that matches nodes by it (see `nodeId`).
   const candidatesByBareId = new Map<string, number>();
   for (const system of systems) {
     for (const child of system.children) {
-      candidates.push({ path: [system.id, child.id], label: child.label ?? child.id });
+      const path = [system.id, child.id];
+      candidates.push({
+        path,
+        modelPath: modelPathIn(system, path),
+        label: child.label ?? child.id,
+      });
       labelByBareId.set(child.id, child.label ?? child.id);
       candidatesByBareId.set(child.id, (candidatesByBareId.get(child.id) ?? 0) + 1);
     }
@@ -158,6 +163,8 @@ export function extractDeployView(
     bareId: string;
     /** Full path of the node the ref resolved to, when it named exactly one. */
     path?: NodeIdPath;
+    /** The same as the indexes spell it. */
+    modelPath?: NodeIdPath;
     label?: string;
     units: DeployNode[];
   }
@@ -187,7 +194,9 @@ export function extractDeployView(
         if (!group) {
           group = {
             bareId,
-            ...(resolved ? { path: resolved.path, label: resolved.label } : {}),
+            ...(resolved
+              ? { path: resolved.path, modelPath: resolved.modelPath, label: resolved.label }
+              : {}),
             units: [],
           };
           groupedByRealizes.set(key, group);
@@ -265,7 +274,7 @@ export function extractDeployView(
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
-      ...(group.path ? { nodePath: withoutUnassignedSegment(group.path) } : {}),
+      ...(group.modelPath ? { nodePath: group.modelPath } : {}),
       serviceLabel: group.label ?? labelByBareId.get(group.bareId) ?? group.bareId,
       units: group.units,
       ...(isJobOnly ? { kindBand: "job" as const } : {}),

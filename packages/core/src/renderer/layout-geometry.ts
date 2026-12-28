@@ -4,7 +4,7 @@
  * nesting, and the empty-canvas container fallback.
  */
 import type { ViewSlice } from "../view/view-slice.js";
-import { canvasScopeOf, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { canvasScopeOf, chainPathOf } from "../view/unassigned-system.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, DisplayMode, Rect } from "./layout-types.js";
 import {
   CANVAS_LABEL_MARGIN,
@@ -231,7 +231,7 @@ export function buildContainersForEmpty(viewSlice: ViewSlice): ContainerRect[] {
       width: inner ? inner.width + GHOST_MARGIN * 2 : minW + GHOST_MARGIN * 2,
       height: inner ? inner.height + GHOST_MARGIN * 2 : minH + GHOST_MARGIN * 2,
       ghost: true,
-      path: withoutUnassignedSegment(viewSlice.ancestorChain.slice(0, i + 1).map((n) => n.id)),
+      path: chainPathOf(viewSlice.ancestorChain.slice(0, i + 1)),
     });
   }
 
@@ -331,7 +331,7 @@ export function nestContainers(
       width: gw,
       height: gh,
       ghost: true,
-      path: withoutUnassignedSegment(viewSlice.ancestorChain.slice(0, i + 1).map((n) => n.id)),
+      path: chainPathOf(viewSlice.ancestorChain.slice(0, i + 1)),
     });
   }
 

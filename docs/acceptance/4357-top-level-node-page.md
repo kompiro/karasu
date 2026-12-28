@@ -34,6 +34,30 @@
 
   > ✅ Automated — `packages/core/src/compile/top-level-canvas-scope.test.ts` › the page of a node outside any system (#4357) › gives the details of a card its team, by the path on the card ／ `packages/core/src/compile/top-level-same-id-drill.test.ts` › a top-level node sharing its id with a system's child (#3113) › opens $card's children from its card on [$canvas]
 
+### AC-3: `system` と同じ id のノードと混ざらない
+
+`system Web` と、`system` の外の `service Web` が 1 つのモデルにあるとき。
+
+- [x] AT-G: それぞれのページが、相手のいないモデルのページと一致する（枠・facet の輪・スタイル・`column`）
+
+  > ✅ Automated — `packages/core/src/compile/top-level-system-id.test.ts` › a node outside any system that has the id of a system (#4357) › draws the page of each as if it were alone: %s
+
+- [x] AT-H: 書き出しでも、カードは自分の facet の輪だけを持ち、`service Web` のカードは自分のページへつながる
+
+  > ✅ Automated — `packages/core/src/compile/top-level-system-id.test.ts` › a node outside any system that has the id of a system (#4357) › rings each card by its own facet in %s ／ … › links the card of the service, and no other, to the service's level
+
+- [x] AT-I: アプリで `service Web` のカードをクリックすると、`system Web` ではなく `service Web` のページが開く。そこで再読み込みしても同じページに着く
+
+  > ✅ Automated — `packages/e2e/tests/at-3113-top-level-same-id-drill.spec.ts` › AT-4357 clicking a top-level service opens it, not the system of its id
+
+- [x] AT-J: `owns Web.A` は末尾一致の仕様どおり、両方の `A` の担当になり、`owns-target-ambiguous` が出る
+
+  > ✅ Automated — `packages/core/src/compile/top-level-system-id.test.ts` › a node outside any system that has the id of a system (#4357) › gives both nodes the team that owns a path they share, and warns
+
+- [x] AT-K: 比較で `system Web` が片側にしかなくても、`service Web` は両側で同じノードとして対応する
+
+  > ✅ Automated — `packages/core/src/compile/top-level-system-id.test.ts` › a node outside any system that has the id of a system (#4357) › in a compare › pairs the service with itself where the system was %s
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。

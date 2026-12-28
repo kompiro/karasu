@@ -269,6 +269,24 @@ describe("modelPathOfDeclaration", () => {
     expect(at("Shop", "Api")).toBe("Main.Api");
   });
 
+  // #4357: a system in another file has the id of this file's service, which this
+  // file cannot see, so the path it sends reads like the system's child.
+  it("finds a top-level node's child by its file where a system has the node's id", () => {
+    const shared = new Map([
+      ["Web.A", "/index.krs"],
+      ["__unassigned__.Web.A", "/web.krs"],
+    ]);
+    const at = (filePath: string, ...segments: string[]) =>
+      modelPathOfDeclaration(
+        { filePath, path: { tree: "model", segments } },
+        shared,
+        orgs,
+        new Set(["Web"]),
+      );
+    expect(at("/web.krs", "Web", "A")).toBe("__unassigned__.Web.A");
+    expect(at("/index.krs", "Web", "A")).toBe("Web.A");
+  });
+
   it("looks a team up in the org tree only", () => {
     const team = (...segments: string[]) =>
       modelPathOfDeclaration(

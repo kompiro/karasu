@@ -1,6 +1,6 @@
 import type { KrsNode } from "../types/ast.js";
 import { nodeId } from "./anchored-edges.js";
-import { isUnassignedSystem } from "./unassigned-system.js";
+import { isUnassignedSystem, type SystemOfPath } from "./unassigned-system.js";
 import type { ViewPath } from "./view-slice.js";
 
 /** A {@link ViewPath} resolved to its nodes; see {@link resolveContainerChain}. */
@@ -53,7 +53,10 @@ export function resolveContainerChain(
     return orphan ? walkContainerChain([named[0], orphan], path, 2, 1) : null;
   }
 
-  const unassigned = systems.find(isUnassignedSystem);
+  const unassigned: (SystemOfPath & KrsNode) | undefined = systems.find(isUnassignedSystem);
+  // Past the check above, an id shared with a system is one of a compare's other
+  // side, and the path names that system, which is not here (#4357).
+  if (unassigned?.sharedIds?.has(path[0])) return null;
   if (unassigned) {
     const resolved = walkContainerChain([unassigned], path, 0);
     if (resolved) return resolved;

@@ -50,11 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import {
-  canvasScopeOf,
-  withoutUnassignedSegment,
-  withUnassignedSystem,
-} from "../view/unassigned-system.js";
+import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -418,8 +414,6 @@ function buildNodeMetadata(
 
   // ownerIndex is keyed by full path (#2548); each add-site below passes the
   // node's path prefix (canvas scope, owning system, or ghost system).
-  const canvasScope = canvasScopeOf(viewSlice);
-
   function addNode(node: KrsNode, pathPrefix: readonly string[]): void {
     const id = node.id;
     const description = node.properties.description;
@@ -478,20 +472,21 @@ function buildNodeMetadata(
           (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
         ),
       );
-      const scope = owningSystem === undefined ? canvasScope : [owningSystem.id];
-      expandedPrefixOf.set(memberId, withoutUnassignedSegment([...scope, frame.containerId]));
+      expandedPrefixOf.set(
+        memberId,
+        owningSystem === undefined
+          ? cardPathIn(viewSlice, [frame.containerId])
+          : modelPathIn(owningSystem, [owningSystem.id, frame.containerId]),
+      );
     }
   }
   for (const node of viewSlice.childNodes) {
-    addNode(node, expandedPrefixOf.get(node.id) ?? canvasScope);
+    addNode(node, expandedPrefixOf.get(node.id) ?? cardPathIn(viewSlice, [node.id]).slice(0, -1));
   }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
   for (const sys of viewSlice.systems) {
-    // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
-    // whose full paths carry no system prefix.
-    const prefix = sys.id === "__unassigned__" ? [] : [sys.id];
     for (const child of sys.children) {
-      addNode(child, prefix);
+      addNode(child, modelPathIn(sys, [sys.id, child.id]).slice(0, -1));
     }
   }
   // Service view: add the users and the visible services of ghost systems, both

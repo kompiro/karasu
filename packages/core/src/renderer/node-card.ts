@@ -1,6 +1,5 @@
 import { SUB_LABEL_FONT_RATIO, subLabelText } from "./rendering-constants.js";
 import type { ResolvedBoundaryFrames, ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
-import { withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
 import { renderShape } from "./shapes.js";
@@ -28,14 +27,12 @@ import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title
 import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
 /**
- * The `childLevelLinks` key of a logical-view card: its node path, without the
- * synthetic Unassigned system segment (a card's path never has it, the walk of
- * the levels does, so both sides of the lookup normalize the same way). Keyed by path,
- * not bare id, because two cards on the multi-system root can share an id and
+ * The `childLevelLinks` key of a logical-view card: its node path, in the
+ * form of the indexes (`modelPathIn`). Keyed by path, not bare id, because two cards on the multi-system root can share an id and
  * only one of them owns the level its anchor names (#2933).
  */
 export function cardLinkKey(path: readonly string[]): string {
-  return nodePathRefId(withoutUnassignedSegment(path));
+  return nodePathRefId(path);
 }
 
 export function renderNode(

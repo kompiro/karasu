@@ -20,6 +20,8 @@ export interface OutlineNode {
    * Optional — AST shapes without tags (deploy / org nodes) omit it.
    */
   tags?: string[];
+  /** On the "Unassigned" row: its children that have the id of a system (`modelPathAmong`). */
+  sharedIds?: ReadonlySet<string>;
   children: OutlineNode[];
 }
 
@@ -87,6 +89,7 @@ export function OutlineView({
           nodes.map((node) => (
             <OutlineItem
               key={node.id}
+              roots={nodes}
               node={node}
               ancestors={[]}
               depth={0}
@@ -103,6 +106,8 @@ export function OutlineView({
 }
 
 interface OutlineItemProps {
+  /** The top rows of the tree, which say how a path is spelled. */
+  roots: readonly OutlineNode[];
   node: OutlineNode;
   /** Ancestor node ids (root first, parent last) — excludes this node. */
   ancestors: string[];
@@ -114,6 +119,7 @@ interface OutlineItemProps {
 }
 
 function OutlineItem({
+  roots,
   node,
   ancestors,
   depth,
@@ -124,7 +130,8 @@ function OutlineItem({
 }: OutlineItemProps) {
   const selected =
     node.id === highlightedNodeId &&
-    (highlightedNodePath === null || modelPathRef([...ancestors, node.id]) === highlightedNodePath);
+    (highlightedNodePath === null ||
+      modelPathRef([...ancestors, node.id], roots) === highlightedNodePath);
   const label = node.label ?? node.id;
   // Enter opens and Space selects, as in the WAI-ARIA tree pattern (#3082).
   // Space is the button's own click. A held Enter opens once.
@@ -170,6 +177,7 @@ function OutlineItem({
         return (
           <OutlineItem
             key={[...childAncestors, child.id].join("/")}
+            roots={roots}
             node={child}
             ancestors={childAncestors}
             depth={depth + 1}

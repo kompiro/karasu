@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { canvasScopeOf, UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { cardPathIn, modelPathIn } from "../view/unassigned-system.js";
 import {
   systemFrameKey,
   type DomainEdgeDetail,
@@ -101,26 +101,25 @@ function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] |
  * is left out of every scope: its children are top-level nodes (#4357).
  */
 function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
-  const scope = canvasScopeOf(slice);
   const expandedParentOf = new Map<string, string>();
   for (const frame of slice.expandedFrames) {
     for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
   }
   return (id) => {
     const parent = expandedParentOf.get(id);
-    return parent !== undefined ? [...scope, parent, id] : [...scope, id];
+    return cardPathIn(slice, parent !== undefined ? [parent, id] : [id]);
   };
 }
 
 /**
  * The full path the layout stamps on a card of a non-primary system frame on
- * the multi-system root: the system plus the child id, or the id alone in the
- * "Unassigned" pseudo-system (its children are top-level nodes). The same rule
+ * the multi-system root: the system plus the child id, in the form of the
+ * indexes (`modelPathIn`). The same rule
  * as `layoutMultipleSystems`' `framePathOf`; in-place expansion is primary-only,
  * so no expanded service sits in between.
  */
-function frameCardPathOf(systemId: string): (id: string) => string[] {
-  return systemId === UNASSIGNED_SYSTEM_ID ? (id) => [id] : (id) => [systemId, id];
+function frameCardPathOf(system: KrsNode): (id: string) => string[] {
+  return (id) => modelPathIn(system, [system.id, id]);
 }
 
 function diffNodeArray(
@@ -498,7 +497,7 @@ export function diffSystemViewSlices(
   // by after's (empty) container like any other card.
   const primaryPathOf =
     primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary.id)
+      ? frameCardPathOf(primary)
       : canvasCardPathOf(after);
   const childNodes = diffNodeArray(
     beforePrimaryChildren,
@@ -513,7 +512,7 @@ export function diffSystemViewSlices(
     const children = diffNodeArray(
       beforeSystems.get(key)?.children ?? [],
       afterSystems.get(key)?.children ?? [],
-      recordCard(frameCardPathOf(sys.id)),
+      recordCard(frameCardPathOf(sys)),
     );
     return { ...sys, children };
   });

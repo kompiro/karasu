@@ -1,4 +1,5 @@
 import type { KrsFile, KrsNode, OrgNode } from "../types/ast.js";
+import { rootPrefixIn } from "./unassigned-system.js";
 import { findOrgNode } from "./org-view-extract.js";
 
 /**
@@ -50,7 +51,8 @@ function sharedSuffixLength(a: readonly string[], b: readonly string[]): number 
 
 /**
  * Every logical node of the file with its full path, parents first. A
- * top-level node's path starts with its own id.
+ * top-level node's path starts with its own id, after the prefix of a node that
+ * has the id of a system (`rootPrefixOf`).
  */
 export function* walkModelNodes(
   krsFile: KrsFile,
@@ -75,7 +77,8 @@ export function* walkModelNodes(
     ...krsFile.queues,
     ...krsFile.storages,
   ];
-  for (const root of roots) yield* walk(root, []);
+  const prefixOf = rootPrefixIn(krsFile);
+  for (const root of roots) yield* walk(root, prefixOf(root));
 }
 
 /**

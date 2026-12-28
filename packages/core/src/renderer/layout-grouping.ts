@@ -6,6 +6,7 @@
  */
 import { scopedBoundaryGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
+import { withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { boundaryScopeKey } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collapseGroups } from "./group-collapse.js";
@@ -46,7 +47,9 @@ function projectPathIndexOntoCanvas<V>(
 ): Map<string, V> {
   const out = new Map<string, V>();
   for (const [pathKey, value] of index) {
-    const segments = parseNodePathRefId(pathKey);
+    const path = parseNodePathRefId(pathKey);
+    // The "Unassigned" frame has no scope, also for a card whose path names it (#4357).
+    const segments = scopePath.length === 0 ? withoutUnassignedSegment(path) : path;
     if (segments.length !== scopePath.length + 1) continue;
     if (!scopePath.every((id, i) => segments[i] === id)) continue;
     out.set(segments[scopePath.length], value);

@@ -680,6 +680,12 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "wraps top-level orphans in a pseudo-system; the nodes and edges inside are the authored ones",
   withoutUnassignedSegment: "strips the pseudo-system's id from a path",
   canvasScopeOf: "spells the path of the node a canvas shows",
+  cardPathIn: "spells the path of a card on a canvas",
+  chainPathOf: "spells the path of the last node of a chain",
+  modelPathIn: "spells the path a walk reached a node by",
+  modelPathAmong: "spells the path a walk reached a node by",
+  rootPrefixOf: "says what the paths below a top-level block start with",
+  rootPrefixIn: "says what the paths below a top-level block start with",
   // declared-node.ts
   closestPaths: "picks among paths; builds no node or edge",
   walkModelNodes: "lists the authored nodes with their paths",

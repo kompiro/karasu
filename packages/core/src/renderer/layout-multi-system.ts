@@ -6,6 +6,7 @@
  */
 import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
+import { modelPathIn } from "../view/unassigned-system.js";
 import { collapseCategories } from "./category-collapse.js";
 import type { GroupBand } from "./group-layout.js";
 import { groupLabelsFor } from "./group-labels.js";
@@ -220,9 +221,7 @@ export function layoutMultipleSystems(
     let groupRemap: (id: string) => string = (id) => id;
     // Each system frame is its own canvas, so a scoped boundary declared in
     // `system X { … }` applies inside X's frame and nowhere else (#2036).
-    // The synthesized "Unassigned" pseudo-system holds top-level orphans
-    // whose full paths carry no system prefix, so its frame scope is empty.
-    const frameScope = sys.id === "__unassigned__" ? [] : [sys.id];
+    const frameScope = modelPathIn(sys, [sys.id]);
     // A domain spliced into this frame by in-place expansion (#1921) sits
     // under its expanded service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
     // Expansion is primary-only, so another frame's child that happens to share
@@ -230,8 +229,8 @@ export function layoutMultipleSystems(
     const framePathOf = (nid: string): string[] => {
       const expandedParent = si === 0 ? expandedParentOf.get(nid) : undefined;
       return expandedParent !== undefined
-        ? [...frameScope, expandedParent, nid]
-        : [...frameScope, nid];
+        ? modelPathIn(sys, [sys.id, expandedParent, nid])
+        : modelPathIn(sys, [sys.id, nid]);
     };
     const frameHints = canvasLayoutHints(options, systemNodes, framePathOf);
     // Path-keyed owner lookups for this frame's real nodes (#2548), same
