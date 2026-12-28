@@ -54,11 +54,7 @@ export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): stri
   const moved = [...now.paths].filter(
     (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
   );
-  // Renamed rather than unwrapped, when it can be either.
-  const depth = segmentsOf(path).length;
-  const renamed = moved.filter((p) => segmentsOf(p).length === depth);
-  const [first, ...others] = renamed.length > 0 ? renamed : moved;
-  return first === undefined || others.length > 0 ? null : first;
+  return moved.length === 1 ? moved[0] : null;
 }
 
 const hasLineOut = (source: FocusSource, key: string) => source.edges.some((e) => e.from === key);

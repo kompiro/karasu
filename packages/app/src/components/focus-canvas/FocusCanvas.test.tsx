@@ -979,6 +979,16 @@ service W { W -> B "w" }`;
       expect(title(root)).toBe("inside");
     });
 
+    it("closes when one system is renamed and another taken away, and either node may be its own", () => {
+      const nodes = (label: string) => `service Api { label "${label}" }`;
+      const { container: root, rerender } = render(
+        previewOf(`system New { ${nodes("one")} }\nsystem New2 { ${nodes("two")} }`),
+      );
+      openPanel(root, "New2.Api");
+      rerender(previewOf(`system T { ${nodes("one")} }\n${nodes("two")}`));
+      expect(panel(root)).toBeNull();
+    });
+
     it("closes when its system goes and one that was there gets its id", () => {
       const ops = `system Admin { service Ops {} }`;
       const { container: root, rerender } = render(previewOf(`${shop("Shop")}\n${ops}`));
