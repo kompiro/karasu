@@ -10,7 +10,7 @@ import type {
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { jumpTargetOf, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
-import { readerFocus } from "../keyboard/palette-origin.js";
+import { keyFocus, readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
@@ -699,12 +699,7 @@ export function PreviewPane({
               panelCard
                 ? {
                     count: panelCard.relations,
-                    // Pressed with a key, the button has the focus to give back, and
-                    // goes away with the panel.
-                    onOpen: () => {
-                      const button = document.querySelector(":focus-visible");
-                      openFocus({ kind: "node", id: panelCard.key }, button);
-                    },
+                    onOpen: () => void openFocus({ kind: "node", id: panelCard.key }, keyFocus()),
                   }
                 : undefined
             }

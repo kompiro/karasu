@@ -14,3 +14,11 @@ export function runFromPalette(from: Element | null, run: () => void): void {
 export function readerFocus(): Element | null {
   return origin ?? document.activeElement;
 }
+
+/**
+ * The control the reader has just pressed with a key; `null` after a press of the pointer.
+ * An overlay that takes the control away has a place to give focus back to then.
+ */
+export function keyFocus(): Element | null {
+  return document.querySelector(":focus-visible");
+}

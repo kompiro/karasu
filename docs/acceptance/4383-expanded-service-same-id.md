@@ -149,6 +149,8 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `opens nothing for a highlighted node with no card, though another card has its id (#4383)`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps focus in the canvas when an edit takes the Back button away (#4383)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-4383-back-button-goes-away.spec.ts` › `the canvas keeps the focus when an edit takes the Back button away (AT-L)`
 
 - [x] AT-M: 2 つの system に同じ id の service があるとき、Relations とカードへのホバーは、そのカードの線だけを扱う（#4411）。system をまたぐ線は、両端のカードの線として扱う
 
