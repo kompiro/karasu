@@ -242,6 +242,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
 - [ADR-4257](4257-core-stays-typescript-after-rust-spike.md) — core は TypeScript のままにし、Rust / wasm への移植は spike の記録として残す
 - [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
+- [ADR-4331](4331-hosted-mcp-server.md) — Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモデルを保存もログ出力もしない
 - [ADR-4384](4384-dependabot-triage-2026-12-25.md) — Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
