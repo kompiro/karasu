@@ -338,7 +338,7 @@ describe("cyclic-dependency names the rest of its group (#4389)", () => {
       "Circular dependency detected: A → C → A (B, D, E, F, G and 2 more are in the same group of cycles)",
       "循環依存を検出しました: A → C → A（B、D、E、F、G、ほか 2 個も同じ循環のかたまりに入っています）",
     ],
-  ])("%j", (alsoInCycle, en, ja) => {
+  ])("names up to five other nodes and counts the rest: %j", (alsoInCycle, en, ja) => {
     expect(render(alsoInCycle, "en")).toBe(en);
     expect(render(alsoInCycle, "ja")).toBe(ja);
   });

@@ -85,7 +85,8 @@ export function findCyclicDependencies(
       if (reported.has(component[from])) continue;
       reported.add(component[from]);
 
-      // The first edge written in the component, and the shortest way back.
+      // The first edge written between two nodes of the component, and the
+      // shortest way back.
       const cycle = [hop, ...shortestPath(out, component, to, from)];
       const cyclePath = [ids[from], ...cycle.map((h) => ids[h.to])];
       const onPath = new Set(cyclePath);

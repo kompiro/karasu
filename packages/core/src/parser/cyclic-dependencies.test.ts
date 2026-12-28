@@ -72,7 +72,7 @@ describe("every edge on a cycle is found, whatever the order of the lines (#4389
   ];
 
   it.each(permutations(DETOUR).map((pairs) => [pairs.map((p) => p.join("->")).join(" "), pairs]))(
-    "%s",
+    "marks all four edges with one warning: %s",
     (_name, pairs) => {
       const { marked, cycles } = cyclesOf(systemOf(pairs as Pair[]));
       expect(marked.sort()).toEqual(["A->B", "A->C", "B->C", "C->A"]);
@@ -115,8 +115,8 @@ describe("every edge on a cycle is found, whatever the order of the lines (#4389
         grouped.map((c) => [...c.cyclePath.slice(1), ...c.alsoInCycle].sort().join()).sort(),
         `seed ${seed}`,
       ).toEqual([...groups].sort());
-      // The path starts with the first edge written in the group, and no way
-      // back is shorter.
+      // The path starts with the first edge written between two nodes of the
+      // group, and no way back is shorter.
       const stepsBack = (from: string, to: string): number => {
         let steps = 0;
         for (let at = new Set([from]); !at.has(to); steps++) {
@@ -192,6 +192,19 @@ describe("the warning of a group of cycles (#4389)", () => {
     expect(cycles.map((c) => c.cyclePath)).toEqual([
       ["A", "B", "A"],
       ["A", "A"],
+    ]);
+
+    // Written first, it still does not become the cycle that the group shows.
+    const selfFirst = cyclesOf(
+      systemOf([
+        ["A", "A"],
+        ["A", "B"],
+        ["B", "A"],
+      ]),
+    );
+    expect(selfFirst.cycles.map((c) => c.cyclePath)).toEqual([
+      ["A", "A"],
+      ["A", "B", "A"],
     ]);
   });
 

@@ -262,7 +262,7 @@ export interface WarningParamsByKind {
     candidates: Array<{ kind: string; path: string }>;
   };
   "cyclic-dependency": {
-    /** a shortest cycle through the first edge written in the group, its start repeated at the end */
+    /** a shortest cycle through the first edge written between two nodes of the group, its start repeated at the end */
     cyclePath: string[];
     /** the other nodes that can reach `cyclePath` and be reached from it */
     alsoInCycle: string[];
