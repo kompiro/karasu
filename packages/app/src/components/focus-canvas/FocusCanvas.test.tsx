@@ -921,6 +921,43 @@ service W { W -> B "w" }`;
       expect(canvas(second.container)).toBeNull();
     });
 
+    it.each([
+      ["another domain is added", (body: string) => `service Top {${body}\n domain In3 {} }`],
+      ["a system is put around it", (body: string) => `system Shop { service Top {${body} } }`],
+    ])("stays open on the level of a service outside a system when %s", async (_, edit) => {
+      const body = `
+  domain In { label "inside" In -> In2 "goes" }
+  domain In2 {}`;
+      const level = (model: string) => {
+        const result = compile(model, {
+          diagramType: "system",
+          viewPath: ["Top"],
+          interactive: true,
+          nodeControls: true,
+        });
+        if (result.diagramType !== "system") throw new Error("not a system diagram");
+        return (
+          <PreviewPane
+            svg={result.svg}
+            diagnostics={[]}
+            viewPath={["Top"]}
+            diagramKey="Top"
+            nodeMetadata={result.nodeMetadata}
+            nodeMetadataByPath={result.nodeMetadataByPath}
+            systemIds={new Set(result.systems.map(({ id }) => id))}
+          />
+        );
+      };
+      const { container: root, rerender } = render(level(`service Top {${body} }`));
+      openPanel(root, "__unassigned__.Top.In");
+      rerender(level(edit(body)));
+      expect(panel(root)?.textContent).toContain("inside");
+      await userEvent.setup().click(relationsButton(root)!);
+      expect(title(root)).toBe("inside");
+      rerender(level(`service Top {${body} }`));
+      expect(title(root)).toBe("inside");
+    });
+
     it("closes when its system goes and one that was there gets its id", () => {
       const ops = `system Admin { service Ops {} }`;
       const { container: root, rerender } = render(previewOf(`${shop("Shop")}\n${ops}`));

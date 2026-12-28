@@ -90,9 +90,13 @@ export function useDetailPanel({
   const focusRequests = useRef(0);
   const drawn = useMemo(
     () => ({
-      // A top-level node is also there under the pseudo-system that holds it on the root.
+      // As the cards spell them. The root has a top-level node under the pseudo-system that
+      // holds it too, and its card does not have that path; a level below one has only that.
       paths: new Set(
-        [...nodeMetadataByPath.keys()].map((p) => modelPathRef(parseNodePathRefId(p))),
+        [...nodeMetadataByPath.keys()].filter((path) => {
+          const own = modelPathRef(parseNodePathRefId(path));
+          return own === path || !nodeMetadataByPath.has(own);
+        }),
       ),
       systems,
     }),

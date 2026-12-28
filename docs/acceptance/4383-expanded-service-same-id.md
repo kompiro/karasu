@@ -90,7 +90,7 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
-- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても開いたままで、同時に同じ id の user が消えても見ているノードを追う。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。1 回の描き直しで、別の system に同じ id のノードが増えたときも閉じる（#4414）。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
+- [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても、どの system にもない service の階層で別のノードを足しても開いたままで、同時に同じ id の user が消えても見ているノードを追う。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。1 回の描き直しで、別の system に同じ id のノードが増えたときも閉じる（#4414）。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays on its node when a new card takes the node's key (#4383)`
   >
@@ -115,6 +115,8 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when its node goes and another system, which %s, gets its id`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when its system goes and one that was there gets its id`
+  >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays open on the level of a service outside a system when %s`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not move from a removed node to %s (#4383)`
   >

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { parseNodePathRefId } from "@karasu-tools/core";
+import { parseNodePathRefId, withoutUnassignedSegment } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
 
@@ -19,6 +19,9 @@ interface Visit {
   drawn: DrawnNodes;
 }
 
+/** The segments of a card's path, without the pseudo-system a top-level node may be under. */
+const segmentsOf = (path: string) => withoutUnassignedSegment(parseNodePathRefId(path));
+
 /**
  * Whether the path `a` became the path `b` with its system: one renamed, put around the
  * nodes or taken away, with the rest of the path the same. The system of `a` is then gone
@@ -26,7 +29,7 @@ interface Visit {
  * no such segment: what is in another service is another node.
  */
 function movedWithSystem(a: string, before: DrawnNodes, b: string, now: DrawnNodes): boolean {
-  const [pathA, pathB] = [a, b].map((path) => parseNodePathRefId(path));
+  const [pathA, pathB] = [a, b].map(segmentsOf);
   const inSystemA = before.systems.has(pathA[0]);
   const inSystemB = now.systems.has(pathB[0]);
   if (!inSystemA && !inSystemB) return false;
@@ -52,8 +55,8 @@ export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): stri
     (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
   );
   // Renamed rather than unwrapped, when it can be either.
-  const depth = parseNodePathRefId(path).length;
-  const renamed = moved.filter((p) => parseNodePathRefId(p).length === depth);
+  const depth = segmentsOf(path).length;
+  const renamed = moved.filter((p) => segmentsOf(p).length === depth);
   const [first, ...others] = renamed.length > 0 ? renamed : moved;
   return first === undefined || others.length > 0 ? null : first;
 }
