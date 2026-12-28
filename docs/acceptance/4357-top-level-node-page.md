@@ -58,6 +58,10 @@
 
   > ✅ Automated — `packages/core/src/compile/top-level-system-id.test.ts` › a node outside any system that has the id of a system (#4357) › in a compare › pairs the service with itself where the system was %s
 
+- [x] AT-L: `service Web` のページを開いたまま、`system Web` を書き足すか、`system Web` のあるファイルとの比較を始めても、`service Web` のページが開いたままになる
+
+  > ✅ Automated — `packages/app/src/hooks/useAppViews.test.tsx` › useAppViews: a system takes the id of the open top-level node › stays on the node when …
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。

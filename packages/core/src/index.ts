@@ -172,7 +172,12 @@ export {
 export { Parser } from "./parser/parser.js";
 export { isSafeLinkUrl } from "./parser/link-url.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
-export { modelPathAmong, rootPrefixIn, type SystemOfPath } from "./view/unassigned-system.js";
+export {
+  modelPathAmong,
+  rootPrefixIn,
+  UNASSIGNED_SYSTEM_ID,
+  type SystemOfPath,
+} from "./view/unassigned-system.js";
 export { closestPaths, findDeclaredNode, type DeclaredPath } from "./view/declared-node.js";
 export { ghostKeyName } from "./view/ghost-key.js";
 export { teamKey } from "./types/group-key.js";

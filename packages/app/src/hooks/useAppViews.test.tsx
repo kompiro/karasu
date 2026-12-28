@@ -693,3 +693,78 @@ describe("useAppViews: settledEntryPath", () => {
     });
   });
 });
+
+// #4357: the page of a top-level `Web` was opened as `["Web"]`, which names the
+// system of that id as soon as the model has one.
+describe("useAppViews: a system takes the id of the open top-level node", () => {
+  const SERVICE = `service Web { domain A { label "Mine" } }`;
+  const SYSTEM = `system Web { service S { label "Theirs" } }`;
+
+  function open(fs: InMemoryFileSystemProvider) {
+    return renderHook(
+      ({ compareSource }: { compareSource: CompareSource | null }) => {
+        const [state, dispatch] = useReducer(appReducer, {
+          ...initialState,
+          currentFilePath: ENTRY,
+        });
+        const views = useAppViews({
+          ...state,
+          entryPath: ENTRY,
+          fs,
+          theme: "dark",
+          dispatch,
+          isOrgTreeViewOpen: false,
+          isTeamDependenciesOpen: false,
+          setIsOrgTreeViewOpen: () => {},
+          isEntityViewOpen: false,
+          setIsEntityViewOpen: () => {},
+          compareSource,
+          projectRoot: PROJECT_ROOT,
+        });
+        return { state, views, dispatch };
+      },
+      { initialProps: { compareSource: null as CompareSource | null } },
+    );
+  }
+
+  const openThePage = async (result: ReturnType<typeof open>["result"]) => {
+    act(() => {
+      result.current.views.navigateViewPath(["Web"]);
+      result.current.dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId: "A", nodePath: "Web.A" });
+    });
+    await waitFor(() => expect(result.current.views.system.svg).toContain("Mine"));
+  };
+
+  const expectOnTheNode = async (result: ReturnType<typeof open>["result"]) => {
+    await waitFor(() => {
+      expect(result.current.state.viewPath).toEqual(["__unassigned__", "Web"]);
+      expect(result.current.views.system.svg).toContain('data-node-path="__unassigned__.Web.A"');
+    });
+    expect(result.current.views.system.svg).toContain("Mine");
+    expect(result.current.views.system.svg).not.toContain("Theirs");
+    expect(result.current.state.highlightedNodePath).toBe("__unassigned__.Web.A");
+  };
+
+  it("stays on the node when a compare with a project that has the system starts", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${SERVICE}`);
+    const { result, rerender } = open(fs);
+    await openThePage(result);
+    expect(result.current.state.viewPath).toEqual(["Web"]);
+
+    rerender({ compareSource: { kind: "file", path: COMPARE_FILE } });
+    await expectOnTheNode(result);
+  });
+
+  it("stays on the node when an edit adds the system", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    const { result } = open(fs);
+    await openThePage(result);
+
+    await fs.writeFile(ENTRY, `${SYSTEM}\n${SERVICE}`);
+    act(() => result.current.views.recompile());
+    await expectOnTheNode(result);
+  });
+});
