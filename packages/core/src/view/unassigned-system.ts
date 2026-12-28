@@ -8,10 +8,10 @@ export const UNASSIGNED_SYSTEM_ID = "__unassigned__";
 export interface SystemOfPath {
   readonly id: string;
   /**
-   * On the pseudo-system only: its children that have the id of a system, whose
-   * paths keep the pseudo-system's segment ({@link rootPrefixOf}).
+   * On the pseudo-system only: the ids of the systems. The path of a child with one
+   * of them keeps the pseudo-system's segment ({@link rootPrefixOf}).
    */
-  readonly sharedIds?: ReadonlySet<string>;
+  readonly systemIds?: ReadonlySet<string>;
 }
 
 /** The part of a file that says which systems it has. */
@@ -36,7 +36,9 @@ const UNASSIGNED_SYSTEM_LABEL = "Unassigned";
  * The synthetic node is what makes the renderer draw a dedicated frame labeled
  * "Unassigned" instead of merging orphans into a real system's area.
  */
-export function synthesizeUnassignedSystem(krsFile: KrsFile): (SystemNode & SystemOfPath) | null {
+export function synthesizeUnassignedSystem(
+  krsFile: KrsFile & SystemsOfFile,
+): (SystemNode & SystemOfPath) | null {
   const services = krsFile.services ?? [];
   const databases = krsFile.databases ?? [];
   const queues = krsFile.queues ?? [];
@@ -50,9 +52,6 @@ export function synthesizeUnassignedSystem(krsFile: KrsFile): (SystemNode & Syst
     end: { line: 0, column: 0, offset: 0 },
   };
 
-  const prefixOf = rootPrefixIn(krsFile);
-  const sharedIds = new Set(children.filter((c) => prefixOf(c).length > 0).map((c) => c.id));
-
   return {
     kind: "system",
     id: UNASSIGNED_SYSTEM_ID,
@@ -63,7 +62,8 @@ export function synthesizeUnassignedSystem(krsFile: KrsFile): (SystemNode & Syst
     annotations: [],
     properties: { links: [] },
     loc: zeroLoc,
-    ...(sharedIds.size > 0 ? { sharedIds } : {}),
+    // All of them, as a compare puts a child of the other side in here too.
+    systemIds: new Set([...krsFile.systems.map((s) => s.id), ...(krsFile.otherSystemIds ?? [])]),
   };
 }
 
@@ -96,7 +96,7 @@ export function rootPrefixIn(file: SystemsOfFile): (root: KrsNode) => readonly s
  * pseudo-system out, unless a system has the node's id ({@link rootPrefixOf}).
  */
 export function modelPathIn<P extends readonly string[]>(system: SystemOfPath, path: P): P {
-  if (path.length > 1 && system.sharedIds?.has(path[1])) return path;
+  if (path.length > 1 && system.systemIds?.has(path[1])) return path;
   return withoutUnassignedSegment(path);
 }
 

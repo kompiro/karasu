@@ -966,4 +966,24 @@ organization Acme {
     }
     vi.useRealTimers();
   });
+
+  // The cards of a compare tell a top-level node from a system of either side, so
+  // the maps the details, the Outline and the jumps read must spell it alike.
+  it("keys the model as the cards of a compare whose other side has a system of the id (#4357)", async () => {
+    vi.useFakeTimers();
+    const service = `service Web { domain A { description "dom" } }`;
+    const fs = makeFs(service);
+    await fs.writeFile("/project/before.krs", `system Web { service A {} }\n${service}`);
+    const { result } = renderHook(() =>
+      useSystemView(ENTRY, fs, ["__unassigned__", "Web"], "shape", "/project/before.krs"),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(300));
+
+    const { svg, nodeMetadataByPath, nodeFileIndexByPath, systems } = result.current;
+    expect(svg).toContain('data-node-path="__unassigned__.Web.A"');
+    expect(nodeMetadataByPath.get("__unassigned__.Web.A")?.description).toBe("dom");
+    expect(nodeFileIndexByPath.has("__unassigned__.Web.A")).toBe(true);
+    expect(core.modelPathAmong(systems, ["__unassigned__", "Web", "A"])).toHaveLength(3);
+    vi.useRealTimers();
+  });
 });

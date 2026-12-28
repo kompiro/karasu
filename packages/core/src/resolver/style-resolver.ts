@@ -178,7 +178,7 @@ export function resolveStyles(
   // always win, and a child with its own annotations becomes the new propagation
   // root for its own subtree.
   // The system the walk is in, whose top-level nodes have a path of their own form.
-  let owningSystem: KrsNode | undefined;
+  let owningSystem: Pick<KrsNode, "id"> = { id: "" };
   function processNodes(
     nodes: KrsNode[],
     parentAnnotations: string[],
@@ -186,7 +186,7 @@ export function resolveStyles(
   ): void {
     for (const node of nodes) {
       const path = [...prefix, node.id];
-      const pathKey = nodePathRefId(owningSystem ? modelPathIn(owningSystem, path) : path);
+      const pathKey = nodePathRefId(node === owningSystem ? path : modelPathIn(owningSystem, path));
       // Inject inferred tag for dot-notation resource nodes with no explicit tags.
       let resolvedNode = node;
       if (
@@ -244,7 +244,7 @@ export function resolveStyles(
   }
 
   if (extraNodes) {
-    owningSystem = undefined;
+    owningSystem = { id: "" };
     processNodes(extraNodes, [], []);
   }
 

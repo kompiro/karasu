@@ -76,6 +76,7 @@ export type {
   CompileResult,
 } from "./compile-types.js";
 import type { NodeMetadata, CompileOptions, CompileResult } from "./compile-types.js";
+import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
 // ---------------------------------------------------------------------------
@@ -350,6 +351,13 @@ async function _compileProjectCore(
   const resolver = new ImportResolver(fs);
   const resolved = await resolver.resolve(entryPath);
   const diagnostics = [...resolved.diagnostics];
+  const { comparedWith } = opts;
+  const krsFile = comparedWith
+    ? alignTopLevelPaths(
+        await new ImportResolver(comparedWith.fs).resolve(comparedWith.entryPath),
+        resolved,
+      )[1].krsFile
+    : resolved.krsFile;
 
   // Build sheets for conflict analysis: [builtin(theme), ...userSheets]
   // Icon theme is intentionally excluded from analysis to avoid false style-conflict warnings.
@@ -361,10 +369,7 @@ async function _compileProjectCore(
   // its output joins the existing `warnings` channel (not `diagnostics`)
   // and shows up in the App's DiagnosticsPanel.
 
-  return _compileFromPreparedInput(
-    { krsFile: resolved.krsFile, diagnostics, sheets, fileIndexes: resolved.krsFile },
-    opts,
-  );
+  return _compileFromPreparedInput({ krsFile, diagnostics, sheets, fileIndexes: krsFile }, opts);
 }
 
 // ---------------------------------------------------------------------------

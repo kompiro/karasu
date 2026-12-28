@@ -531,8 +531,9 @@ export function buildNodePathIndex(
   for (const service of file.services) {
     walk(service, [...prefixOf(service)], []);
   }
+  // The "Unassigned" frame holds no client, so a client has no page to open there.
   for (const client of file.clients) {
-    walk(client, [...prefixOf(client)], []);
+    walk(client, [], []);
   }
   // Record top-level infra blocks (database/queue/storage) and their
   // sub-resources. Always after the logical passes, so a cross-layer tie

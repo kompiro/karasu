@@ -91,7 +91,7 @@ describe("OutlineView", () => {
         node("system", "Web", [node("service", "A")]),
         {
           ...node("system", "__unassigned__", [node("service", "Web", [node("domain", "A")])]),
-          sharedIds: new Set(["Web"]),
+          systemIds: new Set(["Web"]),
         },
       ],
       highlightedNodeId: "A",

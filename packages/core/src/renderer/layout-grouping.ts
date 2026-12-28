@@ -6,7 +6,7 @@
  */
 import { scopedBoundaryGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
-import { withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { boundaryScopeKey } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collapseGroups } from "./group-collapse.js";
@@ -134,9 +134,12 @@ function placementMembership(
   if (membership === undefined || nodeDiffState === undefined) return membership;
   // The card's own state first (#3126): on the multi-system root two frames may
   // each hold a card of this id, and the bare entry answers for only one of them.
+  // The "Unassigned" frame has no scope, also for a card whose path names it (#4357).
+  const scopes = scopePath.length === 0 ? [scopePath, [UNASSIGNED_SYSTEM_ID]] : [scopePath];
   const stateOf = (nodeId: string): string | undefined =>
-    nodeDiffMetaByPath?.get(nodePathRefId([...scopePath, nodeId]))?.state ??
-    nodeDiffState.get(nodeId);
+    scopes
+      .map((scope) => nodeDiffMetaByPath?.get(nodePathRefId([...scope, nodeId]))?.state)
+      .find((state) => state !== undefined) ?? nodeDiffState.get(nodeId);
   let reduced: Map<string, string[]> | undefined;
   for (const [nodeId, groupIds] of membership) {
     if (groupIds.length < 2 || stateOf(nodeId) !== "removed") continue;

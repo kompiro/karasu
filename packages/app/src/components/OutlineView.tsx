@@ -20,8 +20,8 @@ export interface OutlineNode {
    * Optional — AST shapes without tags (deploy / org nodes) omit it.
    */
   tags?: string[];
-  /** On the "Unassigned" row: its children that have the id of a system (`modelPathAmong`). */
-  sharedIds?: ReadonlySet<string>;
+  /** On the "Unassigned" row: the ids of the systems (`modelPathAmong`). */
+  systemIds?: ReadonlySet<string>;
   children: OutlineNode[];
 }
 

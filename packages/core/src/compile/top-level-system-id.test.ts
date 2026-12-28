@@ -3,6 +3,7 @@ import {
   buildAllLayersSvg,
   buildDrillDownSvg,
   compile,
+  compileProject,
   compileSystemDiff,
   InMemoryFileSystemProvider,
   Parser,
@@ -179,5 +180,77 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
         "__unassigned__.Web": "unchanged",
       });
     });
+
+    // The service is gone and the system stays or comes in its place: the frame it
+    // is drawn in is the after side's, which has no child of the id.
+    it("keeps the facets of a removed service where a system took its id", async () => {
+      const peer = `system Other { service Oth {} }\nservice Peer {}`;
+      const { svg } = await compare(
+        `${HEAD}\n${peer}\nservice Web { facets pci }`,
+        `${HEAD}\n${peer}\nsystem Web { service A { facets pii } }`,
+        [],
+      );
+      const card = /<g [^>]*data-node-path="__unassigned__\.Web"[^>]*>/.exec(svg)?.[0];
+      expect(card).toContain('data-diff-state="removed"');
+      expect(card).toContain('data-facet-member="pci"');
+    });
+
+    // A removed card decides no frame but its own (#2176), also where the system of
+    // its id is unchanged.
+    it("lets a removed service place no boundary but its first", async () => {
+      const model = (web: string, id: string) => `system ${id} { service A {} }
+${web}
+service P {}
+service Q {}
+boundary One { label "One" contains P contains Q ${web ? "contains __ID__" : ""} }
+boundary Two { label "Two" ${web ? "contains __ID__" : ""} }`;
+      const drawn = async (id: string, system: string) => {
+        const web = `service ${id} {}`;
+        const { svg } = await compare(
+          model(web, system).replaceAll("__ID__", id),
+          model("", system),
+          [],
+        );
+        return [...svg.matchAll(/data-container-id="(__group_[^"]*)"/g)].map((m) => m[1]);
+      };
+      expect(await drawn("Web", "Web")).toEqual(await drawn("Web", "Other"));
+    });
+
+    it("compiles the project with the paths of the compare on screen", async () => {
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("/before.krs", BOTH);
+      await fs.writeFile("/after.krs", `${HEAD}\n${SERVICE}`);
+      const project = await compileProject("/after.krs", fs, {
+        diagramType: "system",
+        viewPath: TOP,
+        comparedWith: { entryPath: "/before.krs", fs },
+      });
+      if (project.diagramType !== "system") throw new Error("expected the system view");
+      const { svg } = await compare(BOTH, `${HEAD}\n${SERVICE}`, TOP);
+      const cards = cardPaths(svg);
+      expect(cards).toContain("__unassigned__.Web.A");
+      expect([...project.nodeMetadataByPath.keys()]).toEqual(expect.arrayContaining(cards));
+      expect([...project.nodeFileIndexByPath.keys()]).toEqual(expect.arrayContaining(cards));
+    });
+  });
+
+  it("leaves the anchor of a client with the system's page", () => {
+    const { nodePathIndex } = Parser.parse(
+      `system Web { service A {} }\nclient Web [web] {}`,
+    ).value;
+    expect(nodePathIndex.get("Web")).toEqual(["Web"]);
+  });
+});
+
+describe("the frame around the nodes outside any system", () => {
+  it("takes the style a sheet gives a system", () => {
+    const styled = compile("service Top { domain A {} }", {
+      diagramType: "system",
+      viewPath: [],
+      styleSource: "system { border-color: #ff0000; color: #00ff00; }",
+    }).svg;
+    expect(styled).toMatch(
+      /data-container-id="__unassigned__"[^]*?stroke="#ff0000"[^]*?fill="#00ff00"/,
+    );
   });
 });

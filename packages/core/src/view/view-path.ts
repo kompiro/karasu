@@ -56,7 +56,7 @@ export function resolveContainerChain(
   const unassigned: (SystemOfPath & KrsNode) | undefined = systems.find(isUnassignedSystem);
   // Past the check above, an id shared with a system is one of a compare's other
   // side, and the path names that system, which is not here (#4357).
-  if (unassigned?.sharedIds?.has(path[0])) return null;
+  if (unassigned?.systemIds?.has(path[0])) return null;
   if (unassigned) {
     const resolved = walkContainerChain([unassigned], path, 0);
     if (resolved) return resolved;
