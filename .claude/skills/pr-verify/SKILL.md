@@ -353,8 +353,10 @@ C=$(gh api --paginate 'repos/kompiro/karasu/issues/4003/comments?per_page=100' \
 | 省く理由を書く | `skip` | 同じ |
 | Issue にする | `issue #<番号>` | このセッションが英語で Issue を起こす。PR の差分は変えない（継続） |
 
-変更は、6b の答えなら 6b の手順で、6c の答えなら「kompiro が NO と言ったとき」の手順で、`Decisions by kompiro` のコメントに
-残して差し戻す。チャットで求められたら、先に `$S/gate.sh <pr>` を実行し直す。
+`issue` は Issue を起こして `Asked:` を書き換えるだけで、`[change]` を付けず、差し戻さない。
+
+変更（`fix`・`item`・`skip`）は、6b の答えなら 6b の手順で、6c の答えなら「kompiro が NO と言ったとき」の手順で、
+`Decisions by kompiro` のコメントに残して差し戻す。チャットで求められたら、先に `$S/gate.sh <pr>` を実行し直す。
 
 - `proceed` か `wait` で、`headSha` が手順 1 で控えたものと同じ: 「kompiro が NO と言ったとき」の手順に従う
 - それ以外: 答えを `Decisions by kompiro` のコメントに残し、6b の 3 と同じに分ける（マージ済みなら追いかけの PR の依頼文を
@@ -370,6 +372,8 @@ gh api repos/kompiro/karasu/issues/comments/<控えた id> --jq .body > "$OUT/fe
 # その行の Asked: を書き換えてから
 gh api -X PATCH repos/kompiro/karasu/issues/comments/<控えた id> -F body=@"$OUT/error-states.md" --jq .html_url
 ```
+
+更新できなければ、この実行を終える前にもう一度試し、それでもできなければ、書き換えた本文とコメントの URL を kompiro に渡す。
 
 試行の報告が出るまで、手順 4b の挙げ方と区分は変えない。変えないと使えない問題を直したら、日付と中身を #4003 にコメントする。
 
