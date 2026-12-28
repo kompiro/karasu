@@ -115,6 +115,21 @@ describe("every edge on a cycle is found, whatever the order of the lines (#4389
         grouped.map((c) => [...c.cyclePath.slice(1), ...c.alsoInCycle].sort().join()).sort(),
         `seed ${seed}`,
       ).toEqual([...groups].sort());
+      // The path starts with the first edge written in the group, and no way
+      // back is shorter.
+      const stepsBack = (from: string, to: string): number => {
+        let steps = 0;
+        for (let at = new Set([from]); !at.has(to); steps++) {
+          at = new Set(pairs.filter(([a]) => at.has(a)).map(([, b]) => b));
+        }
+        return steps;
+      };
+      for (const { cyclePath } of grouped) {
+        const [from, to] = cyclePath;
+        const first = onCycle.find(([a, b]) => a !== b && groupOf(a) === groupOf(from));
+        expect([from, to], `seed ${seed}`).toEqual(first);
+        expect(cyclePath.length - 2, `seed ${seed}`).toBe(stepsBack(to, from));
+      }
       // Each step of the path is an edge.
       const written = new Set(pairs.map((p) => p.join("->")));
       for (const { cyclePath } of cycles) {
@@ -133,13 +148,14 @@ describe("the warning of a group of cycles (#4389)", () => {
     expect(
       cyclesOf(
         systemOf([
-          ["A", "C"],
           ["A", "B"],
           ["B", "C"],
-          ["C", "A"],
+          ["C", "D"],
+          ["D", "A"],
+          ["B", "A"],
         ]),
       ).cycles,
-    ).toEqual([{ cyclePath: ["A", "C", "A"], alsoInCycle: ["B"], line: 8 }]);
+    ).toEqual([{ cyclePath: ["A", "B", "A"], alsoInCycle: ["C", "D"], line: 10 }]);
   });
 
   it("two services that call each other are reported as before", () => {
@@ -225,6 +241,18 @@ describe("findCyclicDependencies (#2791)", () => {
     const file = Parser.parse(`${src}}\n`).value;
     expect(file.systems[0].edges.every((e) => e.cyclic === true)).toBe(true);
     expect(findCyclicDependencies(file).warnings).toHaveLength(1);
+  });
+
+  it("a model where every service calls every other is one group", () => {
+    const n = 120;
+    const ids = Array.from({ length: n }, (_, i) => `s${i}`);
+    const { marked, cycles } = cyclesOf(
+      systemOf(ids.flatMap((a) => ids.filter((b) => b !== a).map((b): Pair => [a, b]))),
+    );
+    expect(marked).toHaveLength(n * (n - 1));
+    expect(cycles).toHaveLength(1);
+    expect(cycles[0].cyclePath).toEqual(["s0", "s1", "s0"]);
+    expect(cycles[0].alsoInCycle).toHaveLength(n - 2);
   });
 
   it("parse stays quick for a service with thousands of domains that call each other (#3655)", () => {

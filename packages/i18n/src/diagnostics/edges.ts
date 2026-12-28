@@ -266,8 +266,8 @@ export const edgesWarnings = {
       }),
     ],
   }),
-  // The rest of the group is in the message and not in `details`, which neither
-  // the editors nor `karasu check` show.
+  // The rest of the group is in the message and not in `details`, which VS Code
+  // and the text output of `karasu check` do not show.
   "cyclic-dependency": ({ cyclePath, alsoInCycle }, t) => ({
     message: t("warning.cyclicDependency.message", {
       path: cyclePath.join(" → "),

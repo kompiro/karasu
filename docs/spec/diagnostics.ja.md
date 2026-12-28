@@ -211,7 +211,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | `legend-not-top-level` | KRS011 | error | `legend` ブロックがトップレベル以外で宣言されている。 |
 | `top-level-declaration` | KRS012 | error | `user` またはエッジが `system` ブロック内ではなくトップレベルで宣言されている。 |
 | `system-property-conflict` | KRS013 | warning | merge された import 間で `system`・`deploy`・`organization` の `label` / `description` が衝突する。 |
-| `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。1 つのブロックに書いたエッジをまとめて探す。それぞれの node の中に書くなど、複数のブロックに分けて書いた循環は見つからない（[#4404](https://github.com/kompiro/karasu/issues/4404)）。entity の関連は対象外。sync edge をたどって互いに行き来できる node を 1 つのかたまりとし、行の順によらず、かたまり 1 つに 1 件の警告を出す。警告は、かたまりの中で最初に書かれたエッジを通る最短の循環（`params.cyclePath`）を示し、かたまりのほかの node（`params.alsoInCycle`）の名前を添える（メッセージに出すのは 5 個までで、残りは個数）。示された循環を切っても、かたまりに別の循環が残っていれば警告は残る。自分自身へのエッジは、別に 1 件の警告になる。 |
+| `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。1 つの node のブロックに書いたエッジをまとめて探す。`system` も同じで、import で届いた再オープンのエッジも合わせて探す。それぞれの node の中に書くなど、別々の node のブロックに分けて書いた循環は見つからない（[#4404](https://github.com/kompiro/karasu/issues/4404)）。entity の関連は対象外。sync edge をたどって互いに行き来できる node を 1 つのかたまりとし、行の順によらず、かたまり 1 つに 1 件の警告を出す。警告は、かたまりの中で最初に書かれたエッジを通る最短の循環（`params.cyclePath`）を示し、かたまりのほかの node（`params.alsoInCycle`）の名前を添える（メッセージに出すのは 5 個までで、残りは個数）。示された循環を切っても、かたまりに別の循環が残っていれば警告は残る。自分自身へのエッジは、別に 1 件の警告になる。 |
 
 > Related TPLs: [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md)（同じ意味を 2 通りで書けるようにしたら、両形が同一 AST に落ちること・二重記述に専用の診断があることを同じ PR で固定する。`duplicate-edge-label` はその診断側）。
 
