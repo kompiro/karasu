@@ -1284,6 +1284,28 @@ system Admin {
       expect(panelText(root)).toBeUndefined();
     });
 
+    it("keeps Relations on its node, not on the removed one at its old path, when a system is put around it", async () => {
+      const nodes = (label: string) => `service Api { label "${label}" }
+service Web { Web -> Api "s" }`;
+      const compared = (after: string) => comparedPane(nodes("Old"), after);
+      const { container: root, rerender } = render(await compared(nodes("New")));
+      click(root, root.querySelector('.preview-container svg [data-node-path="Api"] rect')!);
+      await userEvent.setup().click(relationsButton(root)!);
+      expect(title(root)).toBe("New");
+      for (const id of ["Shop", "Store"]) {
+        rerender(await compared(`system ${id} { ${nodes("New")} }`));
+        expect(root.querySelector('[data-node-path="Api"][data-diff-state="removed"]')).not.toBe(
+          null,
+        );
+        expect(title(root)).toBe("New");
+      }
+      rerender(await compared(nodes("New")));
+      expect(title(root)).toBe("New");
+      // Gone from the model, it is still drawn as removed.
+      rerender(await compared("service Web {}"));
+      expect(title(root)).toBe("Old");
+    });
+
     it("offers Relations for a card with the id of a removed one in another system", async () => {
       const admin = `system Admin { service Api {} service Ops { Ops -> Api "a" } }`;
       const model = (api: string) => `system Shop { ${api} service Web {} }\n${admin}`;

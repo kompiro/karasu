@@ -116,6 +116,8 @@ type: product
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `closes when its system goes and one that was there gets its id`
   >
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps Relations on its node, not on the removed one at its old path, when a system is put around it`
+  >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `stays open on the level of a service outside a system when %s`
   >
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `does not move from a removed node to %s (#4383)`

@@ -89,8 +89,15 @@ export function cardAt(now: FocusSource, path: string, was: CardOn): string | nu
 
 const keysOf = (focus: Focus) => (focus.kind === "node" ? [focus.id] : [focus.from, focus.to]);
 
+const isRemoved = (source: FocusSource, key: string) => source.cards.get(key)?.removed === true;
+
+/** The nodes of the model on the diagram: not one that a compare draws as removed. */
 const nodesOf = (source: FocusSource, systems: ReadonlySet<string>): DrawnNodes => ({
-  paths: new Set(source.keysOfPath.keys()),
+  paths: new Set(
+    [...source.keysOfPath]
+      .filter(([, keys]) => keys.some((key) => !isRemoved(source, key)))
+      .map(([path]) => path),
+  ),
   systems,
 });
 
@@ -112,8 +119,9 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     const path = visit.paths.get(key);
     // A card with no path is known by its key alone.
     if (!path) return key;
-    const moved = pathNow(path, drawn, visit.drawn);
-    return moved === null ? null : cardAt(source, moved, { source: visit.source, path, key });
+    const moved = isRemoved(visit.source, key) ? null : pathNow(path, drawn, visit.drawn);
+    // One that is gone from the model may still be drawn as removed, and cardAt finds it.
+    return cardAt(source, moved ?? path, { source: visit.source, path, key });
   };
   if (focus.kind === "node") {
     const id = now(focus.id);
