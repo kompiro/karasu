@@ -183,11 +183,14 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
 
     // The service is gone and the system stays or comes in its place: the frame it
     // is drawn in is the after side's, which has no child of the id.
-    it("keeps the facets of a removed service where a system took its id", async () => {
+    it.each([
+      ["took its id", "", "system Web { service A { facets pii } }"],
+      ["of its id is removed too", "system Web { service A {} }", ""],
+    ])("keeps the facets of a removed service where a system %s", async (_, before, after) => {
       const peer = `system Other { service Oth {} }\nservice Peer {}`;
       const { svg } = await compare(
-        `${HEAD}\n${peer}\nservice Web { facets pci }`,
-        `${HEAD}\n${peer}\nsystem Web { service A { facets pii } }`,
+        `${HEAD}\n${before}\n${peer}\nservice Web { facets pci }`,
+        `${HEAD}\n${peer}\n${after}`,
         [],
       );
       const card = /<g [^>]*data-node-path="__unassigned__\.Web"[^>]*>/.exec(svg)?.[0];

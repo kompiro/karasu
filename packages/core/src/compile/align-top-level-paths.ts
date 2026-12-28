@@ -10,7 +10,8 @@ import type { SystemsOfFile } from "../view/unassigned-system.js";
  * one side of a compare may not have: `service Web` is `Web` before `system Web` is
  * added, and `__unassigned__.Web` after. Every reader of the two sides pairs nodes
  * by path, so the side without the system takes the longer form too. A side that has
- * no such node keeps its file as it is.
+ * no such node keeps its indexes, and learns the ids all the same: the canvas of a
+ * compare is its own, and draws the cards that the other side lost.
  */
 export function alignTopLevelPaths<T extends { krsFile: KrsFile }>(before: T, after: T): [T, T] {
   return [
@@ -38,7 +39,7 @@ function alignedTo(file: KrsFile, other: KrsFile): KrsFile {
       .filter((node) => prefixOf(node).length > 0 && otherSystemIds.has(node.id))
       .map((node) => node.id),
   );
-  if (shared.size === 0) return file;
+  if (shared.size === 0) return aligned;
 
   const respell = (path: readonly string[]): string[] =>
     shared.has(path[0]) ? [UNASSIGNED_SYSTEM_ID, ...path] : [...path];
