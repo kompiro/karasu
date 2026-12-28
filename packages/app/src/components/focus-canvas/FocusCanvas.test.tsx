@@ -704,6 +704,27 @@ system Admin {
     }
   });
 
+  it("gives focus to the Outline after Relations was opened with a key from a clicked panel", async () => {
+    const details = paneWithDetails(`service Order {}
+service Web { Web -> Order "buys" }`);
+    const { container: root } = render(
+      <>
+        <button type="button" className="outline-item" aria-current="true">
+          Order
+        </button>
+        {details}
+      </>,
+    );
+    const user = userEvent.setup();
+    click(root, root.querySelector('.preview-container svg [data-node-path="Order"] rect')!);
+    (relationsButton(root) as HTMLElement).focus();
+    await user.keyboard("{Enter}");
+    expect(canvas(root)).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(canvas(root)).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector(".outline-item"));
+  });
+
   it("shows a line between two systems in the Relations of both its cards", async () => {
     const model = `system Shop {
   service Web { Web -> Admin.Api "calls" }

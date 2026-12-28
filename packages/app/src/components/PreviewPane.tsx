@@ -699,7 +699,12 @@ export function PreviewPane({
               panelCard
                 ? {
                     count: panelCard.relations,
-                    onOpen: () => void openFocus({ kind: "node", id: panelCard.key }),
+                    // Pressed with a key, the button has the focus to give back, and
+                    // goes away with the panel.
+                    onOpen: () => {
+                      const button = document.querySelector(":focus-visible");
+                      openFocus({ kind: "node", id: panelCard.key }, button);
+                    },
                   }
                 : undefined
             }
