@@ -262,9 +262,9 @@ export interface WarningParamsByKind {
     candidates: Array<{ kind: string; path: string }>;
   };
   "cyclic-dependency": {
-    /** a shortest cycle through the first edge written between two nodes of the group, its start repeated at the end */
+    /** a shortest cycle through the first edge written between two nodes of the group, its start repeated at the end; `[A, A]` for an edge from `A` to itself */
     cyclePath: string[];
-    /** the other nodes that can reach `cyclePath` and be reached from it */
+    /** the other nodes that can reach `cyclePath` and be reached from it; always empty for an edge from a node to itself */
     alsoInCycle: string[];
   };
   "delivers-target-not-client": { serviceId: string; targetId: string };
