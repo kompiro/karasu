@@ -215,8 +215,8 @@ karasu **automatically detects cyclic dependencies, considering only sync edges*
 Async edges are excluded because an async dependency represents "intentional loose coupling" — a relationship where a cyclic communication does not directly cause startup-ordering or call-chain problems.
 Sync cycles, on the other hand, lead to real failures, so they are worth catching statically and warning about.
 
-When the cycle is between the services of a system, or its other direct children, its edges receive a `[cyclic]` tag and are rendered in red.
-A cycle between the domains of one service is only reported as a warning. Those domains usually run together, so startup order and call chains suffer less, and they can be so entangled that red on nearly every line would point at nothing.
+When the cycle is between the services of a system, or its other direct children, its edges receive a `[cyclic]` tag and are rendered in red in the system view and the deploy view (not in diff views).
+A cycle between the domains of one service is only reported as a warning, and the service's own view draws its edges like any other. Those domains usually run together, so startup order and call chains suffer less, and they can be so entangled that red on nearly every line would point at nothing.
 Precisely because karasu stays in a **slowly-changing structural context**, the results of such static checks are meaningful — this is not the kind of check whose warnings wobble every time the implementation changes.
 
 Reference: ADR-287.

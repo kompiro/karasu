@@ -79,7 +79,7 @@ system Shop {
 }
 ```
 
-- [x] エッジを起点の node の中に書いても（`service A { -> B }` と `service B { -> A }`）、外に並べても、混ぜても、同じエッジが `cyclic` マークされ、警告は 1 件になる（[#4404](https://github.com/kompiro/karasu/issues/4404)）
+- [x] エッジを起点の node の中に書いても（`service A { -> B }` と `service B { -> A }`）、外に並べても、混ぜても、同じエッジが `cyclic` マークされ、その service の循環の警告は 1 件になる（[#4404](https://github.com/kompiro/karasu/issues/4404)）
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies.test.ts` › `services: the edges of %j inside, the others beside`
 
 - [x] service の中の domain の間の循環は、警告は出るが `cyclic` マークされない（自分自身へのエッジも同じ）
