@@ -223,8 +223,9 @@ the source wins — follow the link.
 - **Domain dispersal** — the same domain id appearing under multiple services in
   one system; surfaced as `info`, not an error.
   [Concepts](../concepts.md#domain-dispersal-detection)
-- **Cyclic dependency** — a cycle of sync (`->`) edges; detected statically,
-  tagged `[cyclic]`, and rendered in red. Async edges are excluded as
+- **Cyclic dependency** — a cycle of sync (`->`) edges; detected statically
+  and reported as a warning. Between the direct children of a system it is also
+  tagged `[cyclic]` and rendered in red. Async edges are excluded as
   intentional loose coupling.
   [Concepts](../concepts.md#automatic-checks--cyclic-dependencies)
 
