@@ -2,20 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { compile } from "../compile/compile.js";
 import type { DisplayMode } from "./layout-types.js";
-import {
-  CHAR_WIDTH,
-  DESC_MAX_CONTENT_WIDTH,
-  DESC_MAX_LINES,
-  DESCRIPTION_FONT_RATIO,
-  LINE_HEIGHT,
-  estimateTextWidth,
-} from "./rendering-constants.js";
+import { DESC_MAX_LINES, LINE_HEIGHT } from "./rendering-constants.js";
 
 // A card's description is cut by the lines the card lays out for it and by
 // nothing before that (#3035): a fixed 50-character cap used to run first and
 // left the second line three quarters empty.
-
-const lineWidth = (text: string) => estimateTextWidth(text, CHAR_WIDTH * DESCRIPTION_FONT_RATIO);
 
 interface DrawnCard {
   lines: string[];
@@ -45,19 +36,27 @@ function drawService(description: string, displayMode?: DisplayMode, label = "A"
 }
 
 const WORDS = Array.from({ length: 60 }, (_, i) => `word${i}`).join(" ");
+const SENTENCES = "注文を受け付けて在庫を引き当てる".repeat(12);
 
 describe("a node card's description", () => {
+  // The expected lines are written out, not measured with the estimate that
+  // wrapped them (TPL-4087); at-3035 measures the drawn width in a browser.
   it.each([
-    ["Latin", WORDS],
-    ["CJK", "注文を受け付けて在庫を引き当てる".repeat(12)],
-  ])("fills every line before it is cut (%s)", (_name, text) => {
-    const { lines } = drawService(text);
-    expect(lines).toHaveLength(DESC_MAX_LINES);
-    const last = lines[lines.length - 1];
-    expect(last.endsWith("…")).toBe(true);
-    // Room for the next character (at most one CJK glyph) is all that is left.
-    expect(lineWidth(last)).toBeLessThanOrEqual(DESC_MAX_CONTENT_WIDTH);
-    expect(lineWidth(last)).toBeGreaterThan(DESC_MAX_CONTENT_WIDTH - 2 * CHAR_WIDTH * 1.5);
+    [
+      "Latin",
+      WORDS,
+      ["word0 word1 word2 word3 word4 word5 word6", "word7 word8 word9 word10 word11 word12 wo…"],
+    ],
+    [
+      "CJK",
+      SENTENCES,
+      [
+        "注文を受け付けて在庫を引き当てる注文を受け付",
+        "けて在庫を引き当てる注文を受け付けて在庫を…",
+      ],
+    ],
+  ])("fills every line before it is cut (%s)", (_name, text, lines) => {
+    expect(drawService(text).lines).toEqual(lines);
   });
 
   it("is drawn whole when it is over 50 characters and fits", () => {
@@ -75,10 +74,11 @@ describe("a node card's description", () => {
   });
 
   it("fills the three lines of an icon-mode card", () => {
-    const { lines } = drawService(WORDS, "icon");
-    const text = lines.join(" ");
-    expect(text.endsWith("…")).toBe(true);
-    expect(text.length).toBeGreaterThan(51);
+    expect(drawService(WORDS, "icon").lines).toEqual([
+      "word0 word1 word2",
+      "word3 word4 word5",
+      "word6 word7 word8 wo…",
+    ]);
   });
 
   it("does not make a card larger however long it is", () => {
