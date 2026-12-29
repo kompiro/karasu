@@ -268,19 +268,15 @@ boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
     expect([...tabbed.cards.values()].filter((c) => c.drill?.tabbed).map((c) => c.id)).toEqual([
       "Ledger",
     ]);
-    const drawings = (["Ledger", "Checkout"] as const).map((id) => {
-      const focus = { kind: "node", id } as const;
-      return {
-        plain: buildFocusCanvas(tabbed, focus),
-        d: buildFocusCanvas(tabbed, focus, { drillLabel }),
-      };
-    });
-    const pair = { kind: "edge", from: "Checkout", to: "Ledger" } as const;
-    drawings.push({
-      plain: buildFocusCanvas(tabbed, pair),
-      d: buildFocusCanvas(tabbed, pair, { drillLabel }),
-    });
-    for (const { d } of drawings) {
+    // The tabbed card in the middle, among the neighbours, and at either end of a pair.
+    const focuses: Focus[] = [
+      { kind: "node", id: "Ledger" },
+      { kind: "node", id: "Checkout" },
+      { kind: "edge", from: "Checkout", to: "Ledger" },
+      { kind: "edge", from: "Ledger", to: "Wallet" },
+    ];
+    for (const focus of focuses) {
+      const d = buildFocusCanvas(tabbed, focus, { drillLabel });
       const { card, button } = boxOf(d, "Ledger");
       expect(button!.y).toBe(card.y + card.height);
       expect(collisions(d)).toEqual([]);
@@ -288,8 +284,16 @@ boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
       expect(d.height - (button!.y + button!.height)).toBeGreaterThanOrEqual(28);
     }
     // Where that card is the tallest thing on the canvas, the canvas grows by the button.
-    const { plain, d } = drawings[2];
-    expect(d.height - plain.height).toBe(20);
+    const lone = {
+      ...tabbed,
+      edges: tabbed.edges.filter((e) => e.from === "Checkout"),
+    };
+    for (const focus of focuses) {
+      const source = focus.kind === "node" ? lone : tabbed;
+      const plain = buildFocusCanvas(source, focus);
+      const d = buildFocusCanvas(source, focus, { drillLabel });
+      expect({ focus, grows: d.height - plain.height }).toEqual({ focus, grows: 20 });
+    }
   });
 
   it("stands across the lower border of a card without a tab, one with a `◇ planned` badge too", () => {

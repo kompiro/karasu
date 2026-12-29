@@ -1767,6 +1767,16 @@ system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
     expect(onDrillDown).not.toHaveBeenCalled();
   });
 
+  it("takes a press while text of the canvas is selected", async () => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));
+    await openPill(root, '[data-node-id="Orders"]');
+    window.getSelection()!.selectAllChildren(root.querySelector(".focus-canvas__label")!);
+    expect(window.getSelection()!.toString()).not.toBe("");
+    await userEvent.setup().click(drillOf(root, "Web"));
+    expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]]]);
+  });
+
   it.each(["{Enter}", " "])("is a stop after its card, and the key %j presses it", async (key) => {
     const onDrillDown = vi.fn<(path: string[]) => void>();
     const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));

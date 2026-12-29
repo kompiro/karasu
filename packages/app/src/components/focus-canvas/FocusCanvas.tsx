@@ -157,6 +157,9 @@ export function FocusCanvas({
     // browser's selection, not a pan. Panning starts from anywhere else.
     if ((e.target as Element).closest(SELECTABLE)) return;
     e.preventDefault(); // no text selection while dragging
+    // Nor does the browser drop an earlier one then, which `onBodyClick` would
+    // take for the end of a selection, and do nothing.
+    window.getSelection()?.removeAllRanges();
     suppressClick.current = false;
     pan.current = {
       x: e.clientX,
