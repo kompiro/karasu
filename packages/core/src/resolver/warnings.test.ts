@@ -583,6 +583,57 @@ database OrderDB { table Orders }
     expect(fanIn[0].params.services).toHaveLength(2);
   });
 
+  describe("a store reached through an entity in a top-level domain (#4334)", () => {
+    const entity = "domain Shared { entity Order { table DB.orders } }\n";
+    const store = "database DB { table orders }\n";
+    const shared = entity + store;
+    const service = (id: string) =>
+      `service ${id} { domain ${id}D { usecase ${id}U { resource Order { operations read } } } }\n`;
+    const fanInOf = (krs: string) =>
+      compile(krs).warnings.filter((w) => w.kind === "shared-infra-fan-in");
+
+    it("warns once when two top-level services do", () => {
+      const fanIn = fanInOf(shared + service("A") + service("B"));
+      expect(fanIn).toHaveLength(1);
+      expect(fanIn[0].params).toEqual({
+        infraId: "DB",
+        infraKind: "database",
+        services: ["A", "B"],
+      });
+    });
+
+    it.each([
+      ["a top-level domain", entity],
+      ["another system", `system Other { ${entity}}\n`],
+    ])("warns once when two services of one system do, with the entity in %s", (_, declared) => {
+      const fanIn = fanInOf(`${declared}system S {\n${service("A")}${service("B")}${store}}\n`);
+      expect(fanIn.map((w) => w.params.services)).toEqual([["A", "B"]]);
+    });
+
+    it("does not warn when only one service does", () => {
+      expect(fanInOf(shared + service("A"))).toHaveLength(0);
+      expect(fanInOf(`${entity}system S {\n${service("A")}${store}}\n`)).toHaveLength(0);
+    });
+
+    it("does not warn when the two services are in different systems", () => {
+      const krs = `${entity}system S {\n${service("A")}${store}}\nsystem T {\n${service("B")}${store}}\n`;
+      expect(fanInOf(krs)).toHaveLength(0);
+    });
+
+    it("does not warn when a second entity of the same id makes the reference ambiguous", () => {
+      const krs = `${shared}system Other { ${entity}}\n${service("A")}${service("B")}`;
+      expect(fanInOf(krs)).toHaveLength(0);
+      const kinds = compile(krs).warnings.map((w) => w.kind);
+      expect(kinds).toContain("entity-anchor-collision");
+      expect(kinds).toContain("unassigned-resource");
+    });
+
+    it("does not count a usecase of the top-level domain, which no service holds", () => {
+      const reader = `domain Reports { usecase Build { resource Order { operations read } } }\n`;
+      expect(fanInOf(shared + service("A") + reader)).toHaveLength(0);
+    });
+  });
+
   it("does not warn across system boundaries (cross-system sharing is intentional)", () => {
     const krs = `
 system A {
