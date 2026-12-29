@@ -56,18 +56,6 @@ Issue の 1 件目にある `A -> X "calls"` は、書かれた場所が誤っ�
 - 同じ edge の入力に、ラベルのほかに何も無ければ、ファイルの edge をそのまま残す。入力の edge が、ファイルの 2 本以上と同じになって、どれを置き換えるか決められなければ断る。逆に、入力の違う 2 本がファイルの同じ 1 本に当たるときは、先に書いたほうで置き換え、後のほうは足す
 - ファイルにだけあるものは、消えずに残る。入力から無くなった子や edge を消すには、`karasu remove` か手作業が要る
 
-### 中身の無いノード
-
-**入力のノードに中身（子・edge・`boundary`）が無ければ、ファイルの中身を残し、入力がノード自身について書いたことだけを反映する。** `service` についての kompiro の指示（[#4433](https://github.com/kompiro/karasu/pull/4433#issuecomment-8184056249)）による。S3 も、中身の無い `service` は「ほかで定義されている」という意味に読み、中身のあるほうを残す。
-
-`translate --from wrangler` は、Worker をラベルだけの `service` として出す。丸ごと置き換えると、出力をもう一度反映するだけで、その `service` に手で足した domain がすべて消える。
-
-- **ノード自身のことの混ぜ方**は `system` と同じにする。値を 1 つ持つもの（`label`・`description`・`role`）は、入力にあれば入力の値にし、無ければファイルの値を残す。並びを持つもの（タグ・アノテーション・`facets`・`link`・`handles`・`delivers`、`client` の `resource` と `capability`）は 1 つにまとめる。S3 はタグなどをどちらか一方から採るが、ここでは入力もファイルも消さない
-- **トップレベルにも当てる。** 入力の `service` がトップレベルでも、ファイルの `service` が `system` の中でも同じである
-- **`service` だけでなく、`client`・`domain`・`user`・infra にも当てる。** `translate --from wrangler` は `database CACHE [cache] {}` や `queue Q {}` も空で出すので、手で足した table が同じように消えるからである。`deploy`・`organization`・`boundary`・`facet` には当てず、丸ごと置き換える
-- 種類が違うノードには当てず、丸ごと置き換える
-- 中身を空にするには、`apply` でなく `karasu remove` か手作業を使う
-
 例:
 
 ```krs fragment
@@ -94,6 +82,19 @@ system S {
   C -> A "calls"
 }
 ```
+
+### 中身の無いノード
+
+**入力のノードに中身（子・edge・`boundary`）が無ければ、ファイルの中身を残し、入力がノード自身について書いたことだけを反映する。** `service` についての kompiro の指示（[#4433](https://github.com/kompiro/karasu/pull/4433#issuecomment-8184056249)）による。S3 も、中身の無い `service` は「ほかで定義されている」という意味に読み、中身のあるほうを残す。
+
+`translate --from wrangler` は、Worker をラベルだけの `service` として出す。丸ごと置き換えると、出力をもう一度反映するだけで、その `service` に手で足した domain がすべて消える。
+
+- **ノード自身のことの混ぜ方**は `system` と同じにする。値を 1 つ持つもの（`label`・`description`・`role`）は、入力にあれば入力の値にし、無ければファイルの値を残す。並びを持つもの（タグ・アノテーション・`facets`・`link`・`handles`・`delivers`、`client` の `resource` と `capability`）は 1 つにまとめる。`capability` は名前で、`resource` は id（無ければ種類と名前）で同じものかを決め、同じなら入力のものにする。S3 では、中身のある側の `label` と `description` が優先され、タグとアノテーションはどちらか一方から採る。ここでは `label` などは入力を優先し、並びは入力もファイルも残す
+- **トップレベルにも当てる。** 入力の `service` がトップレベルでも、ファイルの `service` が `system` の中でも同じである
+- **`service` だけでなく、`client`・`domain`・`user`・infra にも当てる。** `translate --from wrangler` は `database CACHE [cache] {}` や `queue Q {}` も空で出すので、手で足した table が同じように消えるからである。`deploy`・`organization`・`boundary`・`facet` には当てず、丸ごと置き換える
+- ファイルの側にも中身が無いときも、同じに混ぜる。手で足したタグや `link` を残すためである。そのかわり、入力から無くなったタグも残る（binding を KV から Vectorize に移すと `[cache]` と `[index]` の両方が付く）。古いほうは手で消す
+- 種類が違うノードには当てず、丸ごと置き換える
+- 中身を空にするには、`apply` でなく `karasu remove` か手作業を使う
 
 ### 採らなかった案
 
@@ -125,7 +126,7 @@ system S {
 
 いまは、入力にトップレベルの infra が 1 つでもあると、入力を丸ごと末尾に足す。`translate --from db` の `database` と `domain` が同じ id を持ち、id だけでは区別できなかったためである。このため、同じ出力を 2 回反映すると同じ `database` が 2 つになり、一緒に渡した `service` も重複する。
 
-種類も見るようになれば、この例外は要らない。infra も同じ規則にし、2 回反映しても 1 つのままにする。AT-0060-17 は「2 つになる」ことを固定しているので、「1 つのまま」に書き換える。ファイルの `database` に手で足した table は、`service` に手で足した usecase と同じく、置き換えで消える。
+種類も見るようになれば、この例外は要らない。infra も同じ規則にし、2 回反映しても 1 つのままにする。AT-0060-17 は「2 つになる」ことを固定しているので、「1 つのまま」に書き換える。入力の `database` に中身があれば、ファイルの `database` に手で足した table は、`service` に手で足した usecase と同じく、置き換えで消える。
 
 **kompiro の決定（2026-12-29）: 置き換える。** Issue の範囲は広がるが、infra のある入力を丸ごと末尾に足すいまの動きは残さない。
 
@@ -153,7 +154,7 @@ system S {
 
 ## 実装の指針
 
-1. `packages/core/src/patch/` に、ファイルと入力の文字列を受け、書き換えた文字列と断ったブロックを返す関数を足す。置き換える範囲をすべて集め、最後に 1 回で当てる。ノードとブロックの範囲は AST の `loc` と `declarationEnd` から取る。`system` の `label`・`description`・タグ・アノテーション・`facets` と、`@import` は AST が位置を持たず、edge の `loc` は相手の id で終わる。これらはトークンをたどって範囲を求める関数を `declaration-end.ts` に足す
+1. `packages/core/src/patch/` に、ファイルと入力の文字列を受け、書き換えた文字列と断ったブロックを返す関数を足す。置き換える範囲をすべて集め、最後に 1 回で当てる。ノードとブロックの範囲は AST の `loc` と `declarationEnd` から取る。`system` とその中のノードの `label`・`description`・`role`・タグ・アノテーション・`facets`・`handles`・`delivers` と、`@import` は AST が位置を持たず、edge の `loc` は相手の id で終わる。これらはトークンをたどって範囲を求める関数を `declaration-end.ts` に足す
 2. 反映する対象の一覧は、`KrsFile` のブロックの配列を鍵にした表にする。配列が増えたら、表に行を足すまで型検査が落ちるようにする。`system` の中の項目も `SystemNode` の欄から同じ形で作る
 3. `packages/cli/src/apply.ts` は、読み書き、反映の前後の検査、終了コードを持つ。検査は、対象のファイルだけを書き換え後の文字列に差し替えたファイルシステムで `check` と同じコンパイルを走らせ、前後の error を 1 件ずつ突き合わせる。診断コード、パラメータ、指している宣言の場所（ファイルと、id をつないだパス）が同じなら同じ error とみなし（行はずれるので見ない。`duplicate-node-id-parent` のように、パラメータが id しか持たない診断があるので、場所も要る。宣言の中の edge などを指す error は囲んでいる宣言のパスを使い、トップレベルを指すか位置の無い error はファイルだけを使う）、相手の無い error が後に残れば新しい error とする。同じ error が 1 件から 2 件に増えたときも、増えた 1 件は新しい
 4. テスト:
