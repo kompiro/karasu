@@ -142,7 +142,7 @@ karasu のセキュリティの境界なので、ほかより丁寧に見た。
   `DOMPurify.sanitize(raw)` を呼ぶだけなので、既知の穴を塞ぐための更新ではない
 - 挙動が変わると書かれた 3 つ（`ADD_TAGS`・`ADD_ATTR` に渡す関数、`TRUSTED_TYPES_POLICY`、`<selectedcontent>`）も使わない
 - `docs/spec` と `docs/guide` の Markdown を HTML にしたもの 33 本と、攻撃によく使う文字列など 9 個を、jsdom の上で両方の版に通した。42 件すべてで
-  出力が同じで、`onerror`・`javascript:`・`<script>`・`srcdoc` は取り除かれた
+  出力が同じで、`onerror`・`javascript` スキームの URL・`<script>`・`srcdoc` は取り除かれた
 
 provenance は無いが、前の版と同じで、publisher（`cure53`）も同じ。`pnpm-workspace.yaml` の override（`^3.5.0`）はそのままでよい。
 `monaco-editor` が使う版も一緒に 3.5.2 になる。
