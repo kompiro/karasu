@@ -245,8 +245,8 @@ organization C { team T { label "A.X" owns R } }`;
   });
 });
 
-// #4441: a path does not tell `system Web` from a top-level `service Web` (TPL-1352).
-describe("team dependencies between a system and a top-level node of its id", () => {
+// A path does not tell `system Web` from a top-level `service Web` (TPL-1352).
+describe("team dependencies between a system and a top-level node of its id (#4441)", () => {
   const TEAMS = `organization O { team T { owns Web } team U { owns Shop } team V { owns Solo } }`;
 
   /** The report of the model, and of the same model whose system has an id of its own. */

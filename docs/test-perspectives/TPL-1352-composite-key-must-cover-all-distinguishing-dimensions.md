@@ -291,6 +291,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/diff/deploy-unit-card-diff.test.ts` — "the deploy compare view gives each card of a unit its own state (#4355)"
 - `packages/core/src/diff/deploy-container-pairing.test.ts` — "the deploy compare view pairs containers by the node they realize (#4370)"
 - `packages/core/src/renderer/facet-overlay.test.ts` — "reads an edge between two systems through its own cards, not a same-named one (#4139)"
+- `packages/core/src/view/team-dependency-same-id.test.ts` — "team dependencies between a system and a top-level node of its id (#4441)"
 
 ## 派生元 spec
 
