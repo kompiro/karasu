@@ -53,3 +53,4 @@ karasu の描画は、ブラウザに測らせずに文字幅を見積もって�
 
 - `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone`: 日本語と英語の長いラベルの各行が、描かれた幅で 300 px 以下で、どのカードとも重ならない。修正前のツリーでは日本語の行が 306 px になって落ちる
 - `packages/app/src/components/focus-canvas/label.test.ts` › `wrapLabel`: CJK 文字は 1 行に 25 文字、Latin 文字は 41 文字、絵文字と記号は 20 文字
+- `packages/e2e/tests/at-3035-description-fills-card.spec.ts`: カードの長い description の各行を、日本語と英語で、ブラウザが描いた幅で測る

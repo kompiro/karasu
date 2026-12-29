@@ -77,6 +77,7 @@ scope:
   `a card-design icon draws the card's own text (#2803)` の describe が、シートの有無で
   メタグリフ数・チップ・description の行数・テキストの y が一致することを描画出力から測る
 - `packages/core/src/renderer/shape-content-inset.test.ts` — 測定と描画が同じ inset を読むこと
+- `packages/core/src/renderer/description-fills-card.test.ts` — description の行が増えたカードが、その行の分だけ高くなること
 
 ## 派生元 spec
 
