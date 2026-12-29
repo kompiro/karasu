@@ -986,4 +986,23 @@ organization Acme {
     expect(core.modelPathAmong(systems, ["__unassigned__", "Web", "A"])).toHaveLength(3);
     vi.useRealTimers();
   });
+
+  it("names the level of the svg, also where two levels draw the same, and keeps it when a compile throws (#3083)", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs("system S { service A {} service B {} }");
+    const { result, rerender } = renderHook(({ id }) => useSystemView(ENTRY, fs, ["S", id]), {
+      initialProps: { id: "A" },
+    });
+    const settle = async (id: string) => {
+      rerender({ id });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      return result.current.svgViewPath;
+    };
+    expect(await settle("A")).toEqual(["S", "A"]);
+    expect(await settle("B")).toEqual(["S", "B"]);
+    const spy = vi.spyOn(core, "compileProject").mockRejectedValueOnce(new Error("crash"));
+    expect(await settle("A")).toEqual(["S", "B"]);
+    spy.mockRestore();
+    vi.useRealTimers();
+  });
 });

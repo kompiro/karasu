@@ -1,5 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
+import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
@@ -46,6 +47,7 @@ export function PreviewColumn() {
     orgView,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     deployBlocks,
     selectedDeployBlockId,
     onDeployBlockChange,
@@ -152,6 +154,8 @@ export function PreviewColumn() {
     viewPath,
   ]);
   const onDrillDown = view.onBreadcrumbNavigate;
+  const { systems } = systemView;
+  const systemIds = useMemo(() => new Set(systems.map(({ id }) => id)), [systems]);
 
   const exportFilename = buildSvgExportFilename(activeView, {
     breadcrumbItems: view.breadcrumbItems,
@@ -193,6 +197,7 @@ export function PreviewColumn() {
   // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
+  useEndUnanswerable(detailsRequest, !showSubMode && !showAllLayersIframe);
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
@@ -464,6 +469,9 @@ export function PreviewColumn() {
           viewPath={viewPath}
           nodeMetadata={nodeMetadata}
           nodeMetadataByPath={nodeMetadataByPath}
+          systemIds={systemIds}
+          detailsRequest={detailsRequest}
+          svgViewPath={view.svgViewPath}
           onDrillDown={onDrillDown}
           onContainerClick={view.onContainerClick}
           onDeployButtonClick={view.onDeployButtonClick}

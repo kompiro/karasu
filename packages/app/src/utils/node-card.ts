@@ -26,8 +26,17 @@ export function modelPathRef(path: readonly string[], roots: readonly SystemOfPa
 }
 
 /** The path a card says it stands for, as it is written on it. */
-function cardPathOf(card: Element): string | null {
+export function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
+}
+
+/** Whether the path a card carries is the node's own, not one it is only drawn for. */
+export function isCardOf(card: Element, nodePath: string): boolean {
+  const path = cardPathOf(card);
+  return (
+    path !== null &&
+    nodePathRefId(parseNodePathRefId(path)) === nodePathRefId(parseNodePathRefId(nodePath))
+  );
 }
 
 /** The id of a card's node. The card's own may be a key, as a ghost's is (#4038, #4345). */

@@ -21,6 +21,7 @@ flowchart TD
     ADR_2249["ADR-2249<br/>permalink 面と karasu-nest の境界 — 解決は本体、生成は nest、合..."]
     ADR_2259["ADR-2259<br/>repo-backed permalink の payload 上限 — degrade せず..."]
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
+    ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
@@ -28,6 +29,7 @@ flowchart TD
   ADR_211["ADR-211<br/>[parser] `compile()` API 統一 — Discriminated Union による戻り値型"]
   ADR_412["ADR-412<br/>[parser] トップレベル service の Named Import — スタブ補完 + エッジ参照によ..."]
   ADR_2714["ADR-2714<br/>[renderer] deploy コンテナの id を injective に畳み、ノードとの突き合わせは別の i..."]
+  ADR_2917["ADR-2917<br/>[renderer] 複数 system のルートビューは同名ノードを両方描き、要素の id は bare id の..."]
   ADR_2996["ADR-2996<br/>[vscode] VS Code 拡張の preview は app の viewer を webview で動..."]
   ADR_9007["ADR-9007<br/>[renderer] インタラクティブ SVG レンダリングと NodeDetailPanel"]
   ADR_177 --> ADR_9007
@@ -42,6 +44,9 @@ flowchart TD
   ADR_429 --> ADR_211
   ADR_1828 --> ADR_1827
   ADR_2818 --> ADR_2714
+  ADR_2935 --> ADR_2917
+  ADR_2935 --> ADR_2818
+  ADR_2917 --> ADR_2714
 
   classDef accepted fill:#d4edda,stroke:#28a745,color:#155724
   classDef proposed fill:#fff3cd,stroke:#ffc107,color:#856404
@@ -64,12 +69,14 @@ flowchart TD
   class ADR_2249 accepted
   class ADR_2259 accepted
   class ADR_2818 accepted
+  class ADR_2935 accepted
   class ADR_3113 accepted
   class ADR_4138 accepted
   class ADR_4241 accepted
   class ADR_211 ghost
   class ADR_412 ghost
   class ADR_2714 ghost
+  class ADR_2917 ghost
   class ADR_2996 ghost
   class ADR_9007 ghost
 ```

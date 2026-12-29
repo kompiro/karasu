@@ -141,7 +141,14 @@ function collectInfraInScope(nodes: KrsNode[]): InfraInScope {
  */
 function detectSharedInfraFanIn(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
-  const targets = physicalTargetsOf(file); // one model-wide index for every scope
+  // A bare `resource Order` backed by `entity Order { table OrderDB.orders }` counts
+  // like `resource OrderDB.orders`. An entity id names one entity in the whole model,
+  // so this is built from every root and not per scope: the entity may sit in a
+  // top-level domain, or in another system than the service (#4334, TPL-1720).
+  const resolver = buildEntityResolver(
+    [...file.systems, ...file.services, ...file.domains],
+    physicalTargetsOf(file),
+  );
   // Each system is an organizational boundary; cross-system sharing of a store
   // is intentional and not surfaced. Top-level services form their own scope.
   function detectInScope(nodes: KrsNode[]): void {
@@ -149,10 +156,6 @@ function detectSharedInfraFanIn(file: KrsFile): Warning[] {
     // (see collectInfraInScope for the rationale).
     const infraInScope = collectInfraInScope(nodes);
     const infraToServices = new Map<string, Set<string>>();
-
-    // A bare `resource Order` backed by `entity Order { table OrderDB.orders }` counts
-    // like `resource OrderDB.orders`; dotted targets come from the model index (TPL-1720).
-    const resolver = buildEntityResolver(nodes, targets);
 
     function collectRefs(node: KrsNode, parentServiceId?: string): void {
       if (node.kind === "service") {
@@ -237,9 +240,10 @@ function detectSharedInfraFanIn(file: KrsFile): Warning[] {
  * Paired with but **orthogonal** to `shared-infra-fan-in`: that keys on how
  * many services share a store; this keys on crossing an ownership boundary. The
  * two fire independently on the same store — no double counting, no mutual
- * suppression. The resource→store resolution reuses `buildEntityResolver`, kept
- * in sync with `deriveInfraEdges` / `detectSharedInfraFanIn` /
- * `detectUnassignedResources` (TPL-1720).
+ * suppression. The resource→store resolution reuses `buildEntityResolver`, as
+ * `deriveInfraEdges` / `detectSharedInfraFanIn` / `detectUnassignedResources` do
+ * (TPL-1720). They look an entity up in the whole model; this one looks only in
+ * the scope whose ownership it compares.
  * See ADR-1819 (docs/adr/1819-domain-store-ownership-diagnostic.md).
  */
 function detectCrossDomainStoreAccess(file: KrsFile): Warning[] {

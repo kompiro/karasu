@@ -133,7 +133,12 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
   });
 
   describe("in a compare", () => {
-    const compare = async (before: string, after: string, viewPath: string[]) => {
+    const compare = async (
+      before: string,
+      after: string,
+      viewPath: string[],
+      expanded: string[] = [],
+    ) => {
       const fs = new InMemoryFileSystemProvider();
       await fs.writeFile("/before.krs", before);
       await fs.writeFile("/after.krs", after);
@@ -144,6 +149,7 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
         viewPath,
         groupBy: "boundary",
         selectedFacets: ["pii", "pci"],
+        expandedContainers: new Set(expanded),
       });
     };
     const states = (svg: string) =>
@@ -196,6 +202,24 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
       const card = /<g [^>]*data-node-path="__unassigned__\.Web"[^>]*>/.exec(svg)?.[0];
       expect(card).toContain('data-diff-state="removed"');
       expect(card).toContain('data-facet-member="pci"');
+    });
+
+    // Expanded in place, a domain is a card of the root view (#4383).
+    it("spells a domain of the expanded service as on its page", async () => {
+      const service = `service Web { domain A { facets pii } }`;
+      const after = `${HEAD}\n${service}`;
+      const before = `${after}\nsystem Web { service A { facets pci } }`;
+      const { svg } = await compare(before, after, [], ["Web"]);
+      expect(states(svg)).toMatchObject({
+        "__unassigned__.Web.A": "unchanged",
+        "Web.A": "removed",
+      });
+      const facetOf = (path: string) =>
+        new RegExp(`<g [^>]*data-node-path="${path}"[^>]*data-facet-member="([^"]*)"`).exec(
+          svg,
+        )?.[1];
+      expect(facetOf("__unassigned__\\.Web\\.A")).toBe("pii");
+      expect(facetOf("Web\\.A")).toBe("pci");
     });
 
     // A removed card decides no frame but its own (#2176), also where the system of

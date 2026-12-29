@@ -21,7 +21,7 @@
  * theirs.
  */
 
-import { CARD_EDGE, edgesAtCard } from "./edge-selectors.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf, edgesAtCard } from "./edge-selectors.js";
 import { movedPastClick, type Point } from "../../utils/pane-transform.js";
 
 export interface NodeFocusOptions {
@@ -128,14 +128,12 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
    */
   const countEdges = (id: string): number => {
     const cards = new Set(
-      [...container.querySelectorAll(`${scope} [data-node-id]`)].map((c) =>
-        c.getAttribute("data-node-id"),
-      ),
+      [...container.querySelectorAll(`${scope} [data-node-id]`)].map(cardKeyOf),
     );
     let n = 0;
     for (const g of container.querySelectorAll(`${scope} ${CARD_EDGE}`)) {
-      const from = g.getAttribute("data-edge-from");
-      const to = g.getAttribute("data-edge-to");
+      const from = edgeEndOf(g, "from");
+      const to = edgeEndOf(g, "to");
       if (from === to || !cards.has(from) || !cards.has(to)) continue;
       if (from === id || to === id) n++;
     }
@@ -163,7 +161,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       return;
     }
     const card = target.closest(`${scope} [data-node-id]`);
-    const id = card?.getAttribute("data-node-id") ?? null;
+    const id = card && cardKeyOf(card);
     if (!card || !id) {
       clear();
       return;

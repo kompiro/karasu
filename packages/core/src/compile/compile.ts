@@ -469,24 +469,22 @@ function buildNodeMetadata(
   // same path the layout stamps on its card (#2917). On the multi-system root
   // the canvas scope is empty, so the owning system is found from the frame's
   // service (a member is spliced only from the system that declares it).
-  const expandedPrefixOf = new Map<string, readonly string[]>();
-  for (const frame of viewSlice.expandedFrames) {
-    for (const memberId of frame.memberIds) {
-      const owningSystem = viewSlice.systems.find((s) =>
-        s.children.some(
-          (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
-        ),
-      );
-      expandedPrefixOf.set(
-        memberId,
-        owningSystem === undefined
-          ? cardPathIn(viewSlice, [frame.containerId])
-          : modelPathIn(owningSystem, [owningSystem.id, frame.containerId]),
-      );
-    }
-  }
   for (const node of viewSlice.childNodes) {
-    addNode(node, expandedPrefixOf.get(node.id) ?? cardPathIn(viewSlice, [node.id]).slice(0, -1));
+    const spliced = viewSlice.splicedCards?.get(node.id);
+    if (spliced === undefined) {
+      addNode(node, cardPathIn(viewSlice, [node.id]).slice(0, -1));
+      continue;
+    }
+    const { serviceId, domainId } = spliced;
+    const owningSystem = viewSlice.systems.find((s) =>
+      s.children.some((c) => c.id === serviceId && c.children.some((d) => d.id === domainId)),
+    );
+    const prefix =
+      owningSystem === undefined
+        ? cardPathIn(viewSlice, [serviceId])
+        : modelPathIn(owningSystem, [owningSystem.id, serviceId]);
+    // Its card's id may be a key (#4383); the metadata names the domain.
+    addNode({ ...node, id: domainId }, prefix);
   }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
   for (const sys of viewSlice.systems) {

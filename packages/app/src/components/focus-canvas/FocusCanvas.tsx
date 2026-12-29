@@ -11,7 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
-import { buildFocusCanvas, type Focus, type FocusSource } from "./build.js";
+import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
+import { buildFocusCanvas } from "./build.js";
+import type { Focus, FocusSource } from "./focus-types.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
 const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
@@ -21,18 +23,21 @@ const CLICK_THRESHOLD = 3;
 
 export interface FocusCanvasProps {
   source: FocusSource;
-  /** What the canvas has shown, oldest first. The last entry is on screen. */
-  trail: readonly Focus[];
+  /** Changes when the canvas opens and with each move or Back, and not when an edit redraws the canvas. */
+  step: number;
+  /** Whether there is a canvas for Back to show. */
+  canGoBack: boolean;
+  /** What the canvas shows, by the card keys of `source`. */
+  focus: Focus;
   /** Show `focus` next, keeping the trail for Back. */
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
   /**
-   * Where keyboard focus goes on close when the element that had it at open
-   * time is gone. Opened from the command palette, that element was the
-   * palette's own input; the place the reader came from is the caller's to say.
+   * Where the reader was, when a command of the palette opened the canvas: what
+   * has focus at mount is the palette's own input then.
    */
-  returnFocus?: () => HTMLElement | null;
+  from?: Element | null;
 }
 
 // A press on the overlay is not a press on the diagram under it: it must not
@@ -47,11 +52,13 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  */
 export function FocusCanvas({
   source,
-  trail,
+  step,
+  canGoBack,
+  focus,
   onNavigate,
   onBack,
   onClose,
-  returnFocus,
+  from = null,
 }: FocusCanvasProps) {
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -69,24 +76,34 @@ export function FocusCanvas({
   // Keyboard focus (#3057): the canvas takes it when it opens and after every
   // move (a card or lane that was pressed is gone with the drawing it was in),
   // and hands it back to whatever had it before when the canvas closes.
-  const returnFocusRef = useRef(returnFocus);
+  const openedFrom = useRef(from);
   useEffect(() => {
-    returnFocusRef.current = returnFocus;
-  });
-  useEffect(() => {
-    const before = document.activeElement;
+    const origin = openedFrom.current;
+    const place = returnPlaceOf(origin ?? document.activeElement);
+    const canvas = panelRef.current;
+    if (canvas) keepReturnPlace(canvas, place);
     return () => {
-      const target =
-        before instanceof HTMLElement && before.isConnected ? before : returnFocusRef.current?.();
-      target?.focus();
+      // Focus that has gone elsewhere (to the editor, or to a detail panel the
+      // keyboard opened over this canvas, #3083) stays there.
+      const now = document.activeElement;
+      if (now && now !== document.body && !canvas?.contains(now)) return;
+      // Opened with the pointer, nothing may have had focus: none is given then.
+      if (origin || (place && place !== document.body)) returnFocusTo(place);
     };
   }, []);
   useEffect(() => {
     focusPanel();
-    // `trail` is a trigger, not a value this body reads: each move replaces
+    // `step` is a trigger, not a value this body reads: each move replaces
     // the drawing, and the control that had focus with it.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [trail, focusPanel]);
+  }, [step, focusPanel]);
+  // An edit can take the earlier canvases away, and the Back button with them.
+  const focusOnBack = useRef(false);
+  useEffect(() => {
+    if (canGoBack || !focusOnBack.current) return;
+    focusOnBack.current = false;
+    if (document.activeElement === document.body) focusPanel();
+  }, [canGoBack, focusPanel]);
   // Drag to move the view, as on the main canvas: a press anywhere in the
   // canvas starts a pan, and one that moved past the threshold is not a click
   // on whatever card or line it ended over.
@@ -146,7 +163,6 @@ export function FocusCanvas({
     };
     setPanning(true);
   };
-  const focus = trail[trail.length - 1];
 
   // One layout at its natural size, whatever the pane's width: the panel
   // scrolls instead of the picture rearranging.
@@ -265,8 +281,18 @@ export function FocusCanvas({
         data-focus={focus.kind}
       >
         <div className="focus-canvas__bar">
-          {trail.length > 1 && (
-            <Button className="focus-canvas__back" onClick={onBack}>
+          {canGoBack && (
+            <Button
+              className="focus-canvas__back"
+              onClick={onBack}
+              onFocus={() => {
+                focusOnBack.current = true;
+              }}
+              onBlur={(e) => {
+                // As in the drawing below: a removed button blurs toward nothing.
+                if (e.relatedTarget) focusOnBack.current = false;
+              }}
+            >
               {t("focusCanvas.back")}
             </Button>
           )}

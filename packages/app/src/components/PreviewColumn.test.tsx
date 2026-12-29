@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import type { Diagnostic, Warning } from "@karasu-tools/core";
+import { compile, type Diagnostic, type Warning } from "@karasu-tools/core";
 import { PreviewColumn, GROUP_BY_AXES } from "./PreviewColumn.js";
 import { PreviewProvider, type PreviewContextValue } from "../state/preview-context.js";
 import { LocaleProvider } from "../i18n/index.js";
@@ -1891,5 +1891,30 @@ describe("app signals", () => {
     );
     expect(getAppSignals().showing.has("team-dependencies")).toBe(false);
     unmount();
+  });
+
+  it("keeps the details of a node open when its system is renamed (#4383)", () => {
+    const valueOf = (id: string) => {
+      const result = compile(`system ${id} { service Api { description "Answers" } }`);
+      if (result.diagramType !== "system") throw new Error("expected the system view");
+      const { svg, systems, nodeMetadata, nodeMetadataByPath } = result;
+      const base = makeProps({ nodeMetadata, nodeMetadataByPath });
+      return { ...base, systemView: { ...base.systemView, svg, systems } };
+    };
+    const { container, rerender } = renderPreview(valueOf("Shop"));
+    const pane = container.querySelector(".preview-container")!;
+    fireEvent.mouseDown(pane, { button: 0, clientX: 10, clientY: 10 });
+    const at = { button: 0, clientX: 10, clientY: 10 };
+    fireEvent.mouseUp(container.querySelector('[data-node-path="Shop.Api"] rect')!, at);
+    expect(container.querySelector(".node-detail-panel")?.textContent).toContain("Answers");
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <PreviewProvider value={valueOf("Store")}>
+          <PreviewColumn />
+        </PreviewProvider>
+      </LocaleProvider>,
+    );
+    expect(container.querySelector('[data-node-path="Store.Api"]')).not.toBeNull();
+    expect(container.querySelector(".node-detail-panel")?.textContent).toContain("Answers");
   });
 });

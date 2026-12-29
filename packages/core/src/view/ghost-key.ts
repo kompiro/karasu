@@ -28,6 +28,21 @@ export function freeGhostKey(path: NodeIdPath, depth: number, taken: Set<string>
 }
 
 /**
+ * A free key for the card of the node `id` in `parent`, where another card or a frame has
+ * its id. The key is added to `taken`.
+ *
+ * It is spelled with a slash. The spelling with a dot is in use for other things on the
+ * canvas: `Shop.Api` is the end of an edge from another system, and `Orders.Buyer` the
+ * label key of a table.
+ */
+export function freeCardKey(parent: NodeIdPath, id: string, taken: Set<string>): string {
+  let key = `${nodePathRefId(parent)}/${nodePathRefId([id])}`;
+  while (taken.has(key)) key = `/${key}`;
+  taken.add(key);
+  return key;
+}
+
+/**
  * An end of a drawn edge as the model names it, for a reader. The key of a ghost may
  * go on into the system that holds the top-level nodes ({@link freeGhostKey}): that
  * part keeps two cards apart and names nothing (#4347).
@@ -49,9 +64,20 @@ export interface GhostKeys {
   readonly taken: Set<string>;
   /** The key of each user, by its path and its place among the users of that path. */
   readonly users: Map<string, string>;
+  /** The key of each domain of a service expanded in place, by its path (#4383). */
+  readonly domains: Map<string, string>;
+  /**
+   * In a compare, the services either side can expand in place. The other side may
+   * have the service with no domain left: it is expanded there too, so the canvas has
+   * its frame alone and not a card beside the frame (#4383).
+   */
+  readonly expandable: ReadonlySet<string>;
 }
 
 /** Keys for one canvas, on which cards with `cardIds` are drawn too. */
-export function createGhostKeys(cardIds: Iterable<string> = []): GhostKeys {
-  return { taken: new Set(cardIds), users: new Map() };
+export function createGhostKeys(
+  cardIds: Iterable<string> = [],
+  expandable: ReadonlySet<string> = new Set(),
+): GhostKeys {
+  return { taken: new Set(cardIds), users: new Map(), domains: new Map(), expandable };
 }

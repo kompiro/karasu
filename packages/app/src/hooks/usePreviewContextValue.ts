@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 import type { Diagnostic, EdgeDirection, NodeMetadata } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import type { PreviewContextValue } from "../state/preview-context.js";
@@ -19,6 +20,7 @@ interface UsePreviewContextValueArgs {
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917); empty on the deploy view. */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  detailsRequest: NodeDetailsRequest | null;
 
   // Sliced from the `useAppViews` bundle types (#2015 point 8) instead of
   // re-listing each field's type by hand — the field names/types stay the
@@ -26,6 +28,7 @@ interface UsePreviewContextValueArgs {
   system: Pick<
     SystemViewBundle,
     | "svg"
+    | "svgViewPath"
     | "diagnostics"
     | "warnings"
     | "settledEntryPath"
@@ -130,6 +133,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     system,
     deploy,
     org,
@@ -176,6 +180,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       onActiveViewChange: navigateActiveView,
       systemView: {
         svg: system.svg,
+        svgViewPath: system.svgViewPath,
         diagnostics: system.diagnostics,
         viewPath,
         breadcrumbItems,
@@ -234,6 +239,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       },
       nodeMetadata,
       nodeMetadataByPath,
+      detailsRequest,
       deployBlocks: deploy.deployBlocks,
       selectedDeployBlockId,
       onDeployBlockChange: nav.handleDeployBlockChange,
@@ -278,6 +284,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       navigateViewPath,
       system.hasDeployDiagram,
       system.svg,
+      system.svgViewPath,
       system.diagnostics,
       system.warnings,
       system.settledEntryPath,
@@ -324,6 +331,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       highlightedNodePath,
       nodeMetadata,
       nodeMetadataByPath,
+      detailsRequest,
       selectedDeployBlockId,
       nav,
       isAllLayersOpen,

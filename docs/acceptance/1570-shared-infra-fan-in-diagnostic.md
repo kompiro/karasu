@@ -42,6 +42,10 @@
 
   > ✅ Automated — `warnings.test.ts` › `detects fan-in for a top-level (system-less) store shared by top-level services`
 
+- [x] 2 つの service が、トップレベル domain の `entity` を通して同じ store を参照する場合も 1 件検出する。service がトップレベルにあっても 1 つの system の中にあっても同じで、service が 1 つか、別々の system にあるときは検出しない（#4334）
+
+  > ✅ Automated — `warnings.test.ts` › `a store reached through an entity in a top-level domain (#4334)`
+
 - [x] severity register は `info`（`Record<WarningKind, WarningSeverity>` のフェンスで kind 追加時に明示を強制）
 
   > ✅ Automated — `warnings.test.ts` › `EXPECTED_SEVERITY`

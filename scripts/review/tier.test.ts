@@ -2039,6 +2039,56 @@ describe("backingDesignDoc (#3542)", () => {
     expect(b.state === "none" && b.reason).toContain(reason);
   });
 
+  describe("a PR that says Refs (#3819)", () => {
+    const refs = (issue: number, ...docs: string[]) => [{ issue, docs }];
+
+    it("backs a PR whose Refs line names the Design Doc that links the Issue", () => {
+      const backed = { state: "backed", path: DOC, blob: BLOB };
+      expect(back({ closes: [], refs: refs(3542, DOC) })).toEqual(backed);
+      // A slice closes its own Issue, which no Design Doc links.
+      expect(back({ closes: [7], refs: refs(3542, DOC) })).toEqual(backed);
+    });
+
+    it("reads Closes first: a Refs line neither replaces nor doubles its Design Doc", () => {
+      expect(back({ refs: refs(1, "docs/design/other.md") })).toMatchObject({ path: DOC });
+    });
+
+    it.each([
+      ["the line names no Design Doc, and says what to add", refs(3542), `${DOC} links #3542, but`],
+      [
+        "it names a doc that links another Issue",
+        refs(3542, "docs/design/other.md"),
+        "names that path",
+      ],
+      ["no Design Doc links the Issue", refs(7, DOC), "Issue of a Refs line"],
+      ["it names the template", refs(3542, "docs/design/TEMPLATE.md"), "names that path"],
+      [
+        "two lines name two Design Docs",
+        [...refs(3542, DOC), ...refs(1, "docs/design/other.md")],
+        "more than one",
+      ],
+    ])("gives no backing when %s", (_, lines, reason) => {
+      const b = back({ closes: [], refs: lines });
+      expect(b.state === "none" && b.reason).toContain(reason);
+    });
+
+    it("gives no backing when a second Design Doc links the Issue, though one is named", () => {
+      const two = docFacts({
+        docsAtMergeBase: () => [
+          { path: DOC, text: designDoc(issueLink(3542)) },
+          { path: "docs/design/second.md", text: designDoc(issueLink(3542)) },
+        ],
+      });
+      const b = back({ closes: [], refs: refs(3542, DOC), facts: two });
+      expect(b.state === "none" && b.reason).toContain("more than one");
+    });
+
+    it("keeps the other conditions: a PR that changes the Design Doc has no backing", () => {
+      const b = back({ closes: [], refs: refs(3542, DOC), changed: [DOC] });
+      expect(b.state === "none" && b.reason).toContain("the PR changes");
+    });
+  });
+
   it("never uses the template, even when it links the Issue", () => {
     const onlyTemplate = docFacts({
       docsAtMergeBase: () => [

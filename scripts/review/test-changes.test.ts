@@ -8,6 +8,7 @@ import {
   isTestSupport,
   maskPathsAndComments,
   reasonLine,
+  refsLines,
   removedInputs,
   titleType,
 } from "./test-changes.ts";
@@ -153,6 +154,93 @@ describe("closedIssueNumbers", () => {
     ["two table cells", `<td>what it closes</td>\n<td>${link(1)}</td>`],
   ])("does not read %s, which closes nothing", (_, html) => {
     expect(closed(html)).toEqual([]);
+  });
+});
+
+describe("refsLines (#3819)", () => {
+  const link = (n: number, text = `#${n}`): string =>
+    `<a class="issue-link js-issue-link" href="https://github.com/kompiro/karasu/issues/${n}">${text}</a>`;
+  const DOC = ["docs", "design", "x.md"].join("/");
+  const code = `<code class="notranslate">${DOC}</code>`;
+  const refs = (html: string) => refsLines(html, "kompiro/karasu");
+
+  it.each([
+    ["a paragraph, the path in code", `<p dir="auto">Refs ${link(1)} (slice A of ${code})</p>`],
+    ["a line after another", `<p dir="auto">Closes ${link(2)}<br>\nRefs ${link(1)} (${code})</p>`],
+    ["a list item", `<ul dir="auto">\n<li>Refs ${link(1)}: ${code}</li>\n</ul>`],
+    [
+      "the path in a link",
+      `<p>Refs ${link(1)}, <a href="https://github.com/kompiro/karasu">${code}</a></p>`,
+    ],
+    ["the repository spelled out", `<p>Refs ${link(1, "kompiro/karasu#1")} ${DOC}</p>`],
+    [
+      "a line after a picture and an unclosed element",
+      `<p><picture><source srcset="a.png"><img src="b.png"></picture><embed></p>\n<p>Refs ${link(1)} ${code}</p>`,
+    ],
+    ["the reference in bold", `<p><strong>Refs ${link(1)}</strong> ${code}</p>`],
+    [
+      "a line after another in one bold run",
+      `<p><strong>Closes ${link(2)}<br>\nRefs ${link(1)} ${code}</strong></p>`,
+    ],
+    [
+      "the path after an emoji",
+      `<p>Refs ${link(1)} <g-emoji alias="tada">🎉</g-emoji> ${code}</p>`,
+    ],
+    ["the keyword in italics", `<p><em>Refs</em> ${link(1)}: <b>${code}</b></p>`],
+    [
+      "a list item after a task",
+      `<ul><li class="task-list-item"><input type="checkbox"> a</li><li>Refs ${link(1)} ${code}</li></ul>`,
+    ],
+    ["the path at the end of a sentence", `<p>Refs ${link(1)}. A step of ${DOC}.</p>`],
+  ])("reads the Issue and the Design Doc of %s", (_, html) => {
+    expect(refs(html)).toEqual([{ issue: 1, docs: [DOC] }]);
+  });
+
+  it.each([
+    ["no path", `<p>Refs ${link(1)} (worked on in the same session)</p>`],
+    ["the path on the next line", `<p>Refs ${link(1)}<br>\n${code}</p>`],
+    ["the path in the next paragraph", `<p>Refs ${link(1)}</p>\n<p>${code}</p>`],
+    ["the path in a code block", `<ul><li>Refs ${link(1)}<pre><code>${DOC}</code></pre></li></ul>`],
+    ["a path that goes on after the file name", `<p>Refs ${link(1)} ${DOC}/notes</p>`],
+    ["a longer file name", `<p>Refs ${link(1)} ${DOC}.bak</p>`],
+    ["the path struck out", `<p>Refs ${link(1)} (<del>${code}</del> no longer)</p>`],
+    ["the path of another repository", `<p>Refs ${link(1)} other/repo/${DOC}</p>`],
+  ])("gives a line with %s no Design Doc", (_, html) => {
+    expect(refs(html)).toEqual([{ issue: 1, docs: [] }]);
+  });
+
+  it("reads each path of a line, whatever the file name's letters", () => {
+    const ja = DOC.replace("x", "設計");
+    expect(refs(`<p>Refs ${link(1)} (${DOC}、${ja}の段)</p>`)).toEqual([
+      { issue: 1, docs: [DOC, ja] },
+    ]);
+  });
+
+  it.each([
+    ["a Related line", `<p>Related: ${link(1)} (${code})</p>`],
+    ["Refs after Related", `<p>Related: Refs ${link(1)} (${code})</p>`],
+    ["Refs inside a sentence", `<p>The next unit (Refs ${link(1)}, ${code}).</p>`],
+    ["Refs in code", `<p><code>Refs #1 ${DOC}</code></p>`],
+    ["the number in code", `<p>Refs <code>#1</code> ${code}</p>`],
+    ["a code block", `<pre class="notranslate">Refs #1 ${DOC}\nRefs #1 ${DOC}</pre>`],
+    ["a quotation", `<blockquote>\n<p>Refs ${link(1)} (${code})</p>\n</blockquote>`],
+    ["a table cell", `<table>\n<tr>\n<td>\nRefs ${link(1)} ${code}</td></tr></table>`],
+    ["a line struck out", `<p><del>old<br>\nRefs ${link(1)} ${code}</del></p>`],
+    ["a second line in code", `<p><code>x<br>Refs #1 ${DOC}</code></p>`],
+    [
+      "an alert",
+      `<div class="markdown-alert"><p class="markdown-alert-title">Note</p><p>Refs ${link(1)} ${code}</p>\n</div>`,
+    ],
+    ["a source newline that is a space on the page", `<p>Related:\nRefs ${link(1)} ${code}</p>`],
+    ["another repository's Issue", `<p>Refs ${link(1, "other/repo#1")} (${code})</p>`],
+    ...["", "Context<br>\n", "<p>Context</p>\n<p>", "Context\n<ul>\n<li>"].map((before) => [
+      `a task-list item, after "${before}"`,
+      `<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" disabled> ${before}Refs ${link(1)} ${code}</li>\n</ul>`,
+    ]),
+    ["Refs in bold inside a sentence", `<p>See <strong>Refs ${link(1)}</strong> ${code}</p>`],
+    ["Refs and the number on two lines", `<p>Refs<br>\n${link(1)} ${code}</p>`],
+  ])("does not read %s", (_, html) => {
+    expect(refs(html)).toEqual([]);
   });
 });
 

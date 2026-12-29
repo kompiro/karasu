@@ -28,6 +28,7 @@ discovered_from:
   - issue: "#4149"
   - issue: "#4237"
   - issue: "#3490"
+  - issue: "#4383"
   - issue: "#4300"
   - issue: "#4345"
   - issue: "#4346"

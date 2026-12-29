@@ -2,8 +2,8 @@ import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
-import type { ViewSlice } from "../view/view-slice.js";
-import { canvasScopeOf, cardPathIn } from "../view/unassigned-system.js";
+import { splicedPath, type ViewSlice } from "../view/view-slice.js";
+import { canvasScopeOf, cardPathIn, isUnassignedSystem } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -197,8 +197,15 @@ function layoutInner(
   const inheritedAnnotations = buildInheritedAnnotations(
     viewSlice.containerNode ? [viewSlice.containerNode] : viewSlice.systems,
   );
-  const effectiveAnnotations = (n: KrsNode): string[] =>
-    n.annotations.length > 0 ? n.annotations : (inheritedAnnotations.get(n.id) ?? n.annotations);
+  const effectiveAnnotations = (n: KrsNode): string[] => {
+    if (n.annotations.length > 0) return n.annotations;
+    // Two expanded services may each hold a domain of one id (#4383).
+    const spliced = viewSlice.splicedCards?.get(n.id);
+    if (spliced) return [...spliced.serviceAnnotations];
+    // A system's own child inherits nothing; a domain elsewhere may have its id.
+    if ((viewSlice.containerNode?.kind ?? "system") === "system") return n.annotations;
+    return inheritedAnnotations.get(n.id) ?? n.annotations;
+  };
   const measureCtx: MeasureContext = {
     displayMode,
     shapeForNode: options.shapeForNode,
@@ -212,8 +219,11 @@ function layoutInner(
   // also handles a lone synthesized "Unassigned" pseudo-system, so it still
   // gets its own labeled frame instead of rendering as a frameless peer list.
   const isUnassignedOnly =
-    viewSlice.systems.length === 1 && viewSlice.systems[0].id === "__unassigned__";
-  if (viewSlice.systems.length > 1 || isUnassignedOnly) {
+    viewSlice.systems.length === 1 && isUnassignedSystem(viewSlice.systems[0]);
+  // A service expanded in place needs its frame, which only the single canvas draws:
+  // without it the edges of the service have no end, and nothing collapses it (#4383).
+  const isExpanded = viewSlice.expandedFrames.length > 0;
+  if (viewSlice.systems.length > 1 || (isUnassignedOnly && !isExpanded)) {
     // Each system stacks its own rows side by side, so there is no canvas-wide
     // row ordinal to reserve channel capacity on: the root view keeps its
     // default gaps (#2608 slice A's stated limit; see the parent's Slice status).
@@ -234,14 +244,8 @@ function layoutInner(
   // A domain spliced onto this canvas by in-place expansion (#1921) sits under
   // its expanded service, not directly under the canvas scope, so its full
   // path carries that service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of viewSlice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
-  const canvasPathOf = (nid: string): string[] => {
-    const expandedParent = expandedParentOf.get(nid);
-    return cardPathIn(viewSlice, expandedParent !== undefined ? [expandedParent, nid] : [nid]);
-  };
+  const canvasPathOf = (nid: string): string[] =>
+    cardPathIn(viewSlice, splicedPath(viewSlice, nid));
   const canvasHints = canvasLayoutHints(options, viewSlice.childNodes, canvasPathOf);
   // ownerIndex is keyed by full path (#2548): a real canvas node's path is
   // the canvas scope plus its id (plus the expanded service for a spliced
@@ -409,7 +413,12 @@ function layoutInner(
       ? (groupId: string) => {
           const frame = viewSlice.expandedFrames.find((f) => f.containerId === groupId);
           return frame
-            ? { label: frame.label, expanded: true, nodeId: frame.containerId }
+            ? {
+                label: frame.label,
+                expanded: true,
+                nodeId: frame.containerId,
+                nodePath: cardPathIn(viewSlice, [frame.containerId]),
+              }
             : undefined;
         }
       : undefined;

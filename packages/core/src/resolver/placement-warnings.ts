@@ -173,11 +173,9 @@ function detectUnassignedClients(file: KrsFile): Warning[] {
  *   considered. Top-level clients/services (file.clients / file.services)
  *   already produce `unassigned-*` warnings; their `handles` declarations
  *   simply have no edges to resolve through.
- * - Memoizes "exposes(node, domain)" inside a single system to keep the
- *   recursion linear in the number of nodes. The recursion is well-founded
- *   because we expand exactly one hop per call (the recursive call resolves
- *   on the *target* side of an edge, and a graph with finite nodes
- *   terminates).
+ * - The nodes that expose a domain are collected from its owners outward, against
+ *   the edges, so a cycle of re-exports ends by itself and the order the edges
+ *   are written in does not matter (#4335).
  * - `delivers` is a service-side property and not an edge, so it does not
  *   participate.
  */
@@ -185,19 +183,17 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
 
   for (const system of file.systems) {
-    // Build node lookup and outgoing-edge index keyed by source id.
+    // Build node lookup and the index of edge sources keyed by target id.
     const nodeById = new Map<string, KrsNode>();
     for (const child of system.children) {
       nodeById.set(child.id, child);
     }
-    const outgoingByFrom = new Map<string, string[]>();
+    const sourcesByTarget = new Map<string, string[]>();
     for (const edge of system.edges) {
-      let list = outgoingByFrom.get(edge.from);
-      if (!list) {
-        list = [];
-        outgoingByFrom.set(edge.from, list);
-      }
-      list.push(childEnd(edge, [system.id]) ?? edge.to);
+      const target = childEnd(edge, [system.id]) ?? edge.to;
+      const sources = sourcesByTarget.get(target);
+      if (sources) sources.push(edge.from);
+      else sourcesByTarget.set(target, [edge.from]);
     }
 
     // A `handles` ref is a node reference path (#2088), and the expose rule is
@@ -212,9 +208,8 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
         if (child.kind === "domain") domainPaths.push([system.id, host.id, child.id]);
       }
     }
-    // Resolution memoized per ref: `exposes` asks for it once per declared
-    // `handles` entry and again at every hop of the recursion, and each answer
-    // is a linear scan of the system's domains. Loop-invariant work, hoisted.
+    // Resolution memoized per ref: the expose rule asks for it at every edge it
+    // follows, and each answer is a linear scan of the system's domains.
     const resolvedByRef = new Map<string, ReadonlySet<string>>();
     const resolvedKeys = (ref: NodeIdPath): ReadonlySet<string> => {
       const key = nodePathIdentityKey(ref);
@@ -235,23 +230,6 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
       return false;
     };
 
-    // Memoization: nodeId -> ref key -> boolean. The key is the injective
-    // encoding, not `nodePathKey`'s dotted join: `handles "a.b"` and
-    // `handles a.b` are different refs that resolve differently, and one
-    // shared key would answer for whichever was written first — the same
-    // declaration-order dependence #2550 took out of the parser (TPL-1352).
-    const memo = new Map<string, Map<string, boolean>>();
-    const setMemo = (nodeId: string, refKey: string, value: boolean): boolean => {
-      let refMap = memo.get(nodeId);
-      if (!refMap) {
-        refMap = new Map();
-        memo.set(nodeId, refMap);
-      }
-      refMap.set(refKey, value);
-      return value;
-    };
-    const inProgress = new Set<string>(); // cycle guard (key: nodeId|refKey)
-
     function ownsDomain(node: KrsNode, ref: NodeIdPath): boolean {
       return node.children.some(
         (c) => c.kind === "domain" && nodePathMatchesSuffix(ref, [system.id, node.id, c.id]),
@@ -265,42 +243,34 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
       return undefined;
     }
 
-    function exposes(nodeId: string, ref: NodeIdPath): boolean {
+    // The ids of the nodes that expose what a ref names. The key is the injective
+    // encoding, not `nodePathKey`'s dotted join: `handles "a.b"` and `handles a.b`
+    // are different refs that resolve differently, and one shared key would answer
+    // for whichever was written first (TPL-1352).
+    const exposersByRef = new Map<string, ReadonlySet<string>>();
+    function exposersOf(ref: NodeIdPath): ReadonlySet<string> {
       const refKey = nodePathIdentityKey(ref);
-      const cached = memo.get(nodeId)?.get(refKey);
-      if (cached !== undefined) return cached;
+      const cached = exposersByRef.get(refKey);
+      if (cached) return cached;
 
-      const node = nodeById.get(nodeId);
-      if (!node) return setMemo(nodeId, refKey, false);
-
-      // Cycle guard — treat in-progress lookups as not-yet-exposed; this
-      // prevents infinite recursion on pathological graphs (e.g. A.handles X
-      // pointing to B.handles X pointing back to A).
-      const key = `${nodeId}|${refKey}`;
-      if (inProgress.has(key)) return setMemo(nodeId, refKey, false);
-      inProgress.add(key);
-
+      const exposers = new Set<string>();
       // Rule 1: own — a direct child domain the ref resolves to.
-      if (ownsDomain(node, ref)) {
-        inProgress.delete(key);
-        return setMemo(nodeId, refKey, true);
+      for (const [id, node] of nodeById) {
+        if (ownsDomain(node, ref)) exposers.add(id);
       }
-
-      // Rule 2: re-export — the node declared a `handles` ref naming the same
-      // target AND an outgoing edge target also exposes it.
-      const handles = declaredHandles(node);
-      if (handles?.some((own) => sameTarget(own.path, ref))) {
-        const targets = outgoingByFrom.get(nodeId) ?? [];
-        for (const target of targets) {
-          if (exposes(target, ref)) {
-            inProgress.delete(key);
-            return setMemo(nodeId, refKey, true);
+      // Rule 2: re-export — a node with an edge to one that exposes the target,
+      // which declares a `handles` ref naming the same target. The loop also
+      // visits the ids added while it runs.
+      for (const id of exposers) {
+        for (const from of sourcesByTarget.get(id) ?? []) {
+          const source = nodeById.get(from);
+          if (source && declaredHandles(source)?.some((own) => sameTarget(own.path, ref))) {
+            exposers.add(from);
           }
         }
       }
-
-      inProgress.delete(key);
-      return setMemo(nodeId, refKey, false);
+      exposersByRef.set(refKey, exposers);
+      return exposers;
     }
 
     // Check every client / service in this system that declares `handles`.
@@ -310,10 +280,7 @@ function detectUnresolvedHandles(file: KrsFile): Warning[] {
       if (!handles || handles.length === 0) continue;
 
       for (const target of handles) {
-        // For the declaring node itself, "exposes" recurses into rule 2 and
-        // walks the outgoing edges. Self-owned domains (rule 1) take
-        // precedence and are also tested there.
-        if (exposes(node.id, target.path)) continue;
+        if (exposersOf(target.path).has(node.id)) continue;
 
         warnings.push({
           kind: "unresolved-handles",

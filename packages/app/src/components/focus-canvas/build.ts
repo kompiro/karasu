@@ -18,7 +18,9 @@
  */
 
 import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
-import { CARD_EDGE } from "./edge-selectors.js";
+import type { Box, CardBox, Focus, FocusCard, FocusEdge, FocusSource } from "./focus-types.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
+import { cardPathOf } from "../../utils/node-card.js";
 import { LABEL_FONT, LABEL_WIDTH, labelTextWidth, wrapLabel } from "./label.js";
 
 const PAD = 28;
@@ -42,46 +44,6 @@ export interface Point {
   x: number;
   y: number;
 }
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** A card's box; `rise` of its height is a medallion standing over its border. */
-type CardBox = Box & { rise?: number };
-
-/** A card of the main canvas, ready to be placed on a focus canvas. */
-interface FocusCard {
-  id: string;
-  /** What the card says first: its label. */
-  name: string;
-  /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
-  markup: string;
-  /** The card's extent in the main canvas: its frame, and any text it draws below the frame. */
-  box: CardBox;
-}
-
-export interface FocusEdge {
-  from: string;
-  to: string;
-  /** The authored label in full, or the drawn text of a synthetic one. Empty when unlabelled. */
-  label: string;
-  stroke: string;
-  dash: string | null;
-  textFill: string;
-}
-
-export interface FocusSource {
-  cards: ReadonlyMap<string, FocusCard>;
-  edges: readonly FocusEdge[];
-  /** The main canvas's background fill. */
-  background: string | null;
-}
-
-export type Focus = { kind: "edge"; from: string; to: string } | { kind: "node"; id: string };
 
 /** One edge as drawn on a focus canvas. */
 interface DrawnLane {
@@ -291,7 +253,12 @@ function cardBox(g: Element): Box | null {
  * Reads the cards and edges of a rendered diagram; other markup is an empty source.
  */
 export function readFocusSource(svgMarkup: string): FocusSource {
-  const empty: FocusSource = { cards: new Map(), edges: [], background: null };
+  const empty: FocusSource = {
+    cards: new Map(),
+    keysOfPath: new Map(),
+    edges: [],
+    background: null,
+  };
   if (!svgMarkup.trimStart().startsWith("<svg")) return empty;
   const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
   const root = doc.documentElement;
@@ -299,17 +266,21 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   const serializer = new XMLSerializer();
 
   const cards = new Map<string, FocusCard>();
+  const keysOfPath = new Map<string, string[]>();
   for (const g of root.querySelectorAll("[data-node-id]")) {
-    const id = g.getAttribute("data-node-id");
-    // A bare id can name two cards on a multi-system root (#2917). Edges name
-    // their ends by the same bare id, so the first card is the one they meet.
-    if (!id || cards.has(id)) continue;
+    const id = cardKeyOf(g);
+    if (!id) continue;
+    const nodePath = cardPathOf(g);
+    keysOfPath.set(nodePath ?? id, [...(keysOfPath.get(nodePath ?? id) ?? []), id]);
+    if (cards.has(id)) continue;
     const box = cardBox(g);
     if (!box || box.width <= 0 || box.height <= 0) continue;
     const copy = g.cloneNode(true) as Element;
     stripIdentity(copy);
     cards.set(id, {
       id,
+      path: nodePath,
+      removed: g.getAttribute("data-diff-state") === "removed",
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
       box: { ...box, rise: medallionRise(g) },
@@ -323,8 +294,8 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";
     const cue = text?.querySelector(".krs-edge__cue")?.textContent?.length ?? 0;
     edges.push({
-      from: g.getAttribute("data-edge-from") ?? "",
-      to: g.getAttribute("data-edge-to") ?? "",
+      from: edgeEndOf(g, "from") ?? "",
+      to: edgeEndOf(g, "to") ?? "",
       // A synthetic label (`W`, `N domain edges`) is not on the group as an attribute
       // (ADR-1554): read what the canvas drew, less a paired half's arrow (#3027).
       label: g.getAttribute("data-edge-label") ?? (text?.textContent ?? "").slice(cue),
@@ -335,7 +306,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   }
 
   const background = root.querySelector(":scope > rect")?.getAttribute("fill") ?? null;
-  return { cards, edges, background };
+  return { cards, keysOfPath, edges, background };
 }
 
 /** Whether `focus` can be drawn from `source`: every card it needs is there. */
@@ -363,10 +334,7 @@ export function edgesOf(
   };
 }
 
-/**
- * How many edges a node's focus canvas draws: the number the `Relations`
- * entries show, so it always equals the lanes that open.
- */
+/** How many edges a node's focus canvas draws: the number the `Relations` entries show. */
 export function relationsCount(source: FocusSource, id: string): number {
   const { incoming, outgoing } = edgesOf(source, id);
   return incoming.length + outgoing.length;
