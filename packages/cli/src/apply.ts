@@ -18,7 +18,7 @@ import { readStdin } from "./stdin.js";
  * with 1:
  *
  * - Nothing is written when a bracket, a comment or a string of the file or of
- *   stdin is not closed, when stdin has an error, or when the result has one the file did not have.
+ *   stdin is not closed, when stdin has a parse error, or when the result has one the file did not have.
  * - A block with no one place in the file is left out; the others are written.
  */
 export async function apply(targetFile: string): Promise<void> {
