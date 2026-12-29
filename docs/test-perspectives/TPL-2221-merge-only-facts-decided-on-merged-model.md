@@ -67,6 +67,8 @@ scope:
 
 ## 関連テスト
 
+- `packages/core/src/parser/cyclic-dependencies.test.ts` — 「a cycle split across files is marked on the merged model」と、
+  エッジを node の中に書いて 2 つのファイルに分けた循環（#4404）
 - `packages/core/src/fs/import-resolver.test.ts` §「cross-file multi-membership is reported on
   the merged model (#2221)」— cross-file で **1 件**、単一ファイルで **1 件**（二重報告なし）、
   ファイルの分け方を変えても答えが同じであること、単一ファイル `compile()` 経路で従来どおり出ること、
