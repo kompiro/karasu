@@ -27,8 +27,8 @@ assumptions:
 - **関連**:
   - Issue [#4404](https://github.com/kompiro/karasu/issues/4404)
   - Design Doc PR: [#4409](https://github.com/kompiro/karasu/pull/4409)、実装 PR: [#4440](https://github.com/kompiro/karasu/pull/4440)（[kompiro の確認](https://github.com/kompiro/karasu/pull/4440#issuecomment-8190675596)）
-  - [ADR-2791](2791-cyclic-flag-at-model-construction.md)。**accepted のまま、決定 2 のうち「スコープごと（system の edge、その下の各 node の edge）に独立して」探すことと、決定 3 のうち「集合に入る edge」のすべてに印を付けることを、本 ADR が置き換える**。ほかの決定は変えない
-  - [ADR-4389](4389-cyclic-edges-by-component.md)。循環の見つけ方と警告の件数はそのまま使う。**「探す範囲と対象は変えない」のうち、edge の並びごとに独立して探すことを、本 ADR が置き換える**
+  - [ADR-2791](2791-cyclic-flag-at-model-construction.md)。**accepted のまま、決定 1 のうち、返す集合を「循環に入る edge」のすべてとすることと、決定 2 のうち、スコープを edge の並びとすること（「スコープごとに独立して」と「スコープをまたぐ循環は検出しない」）を、本 ADR が置き換える**。集合は赤く描く edge だけになり、スコープは同じ親の子どうしになる。ほかの決定は変えない
+  - [ADR-4389](4389-cyclic-edges-by-component.md)。循環の見つけ方と警告の件数はそのまま使う。**「探す範囲と対象は変えない」のうち、edge の並びごとに独立して探すことを、本 ADR が置き換える**。system の直接の子より下では印を付けないので、理由にある「赤い線のかたまり 1 つに警告が 1 件で対応する」も、そこでは成り立たない
   - [ADR-3027](3027-mutual-edge-pair-merge.md)（往復の 2 本を 1 本にまとめる）、[ADR-4385](4385-cyclic-edges-routed-like-others.md)（循環に入る線の描き方）。どちらも変えない
   - 関連 TPL: [TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)、[TPL-3027](../test-perspectives/TPL-3027-visual-merge-only-when-indistinguishable.md)、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)
   - AT: [0045-cyclic-dependency-detection.md](../acceptance/0045-cyclic-dependency-detection.md)
@@ -76,5 +76,5 @@ assumptions:
 
 - **`database` の table の間と `storage` の bucket の間の循環も、赤くなくなる。** エラーの無いモデルでも起きる。警告は残る
 - **警告に示す循環は、書き方によって変わることがある。** 印、警告の件数、警告が挙げる node の集まりは同じだが、示す循環は最初に書かれた edge から始まる（ADR-4389）
-- **赤だけでなく、警告も出なくなる循環がある。** 同じ親の子どうしを結ばない edge の循環と、起点になれないブロックに書いた edge の循環（`service C { A -> B  B -> A }` で、`A` と `B` が `C` の隣にあるときなど）。こういうモデルのほとんどには、別のエラーが出る
-- **どの node も宣言していない id の間の循環は、edge を node の外に並べて書いたときだけ、これまでどおり警告が出る。** node の中に書いた edge は、行き先が決まらなければ数えない
+- **赤だけでなく、警告も出なくなる循環がある。** 同じ親の子どうしを結ばない edge の循環と、起点がそのブロック自身でないために `edge-source-mismatch` になる edge が、ブロックの外の node の間に作る循環（`service C { A -> B  B -> A }` で、`A` と `B` が `C` の隣にあるときなど）。こういうモデルのほとんどには、別のエラーか警告が出る
+- **どの node も宣言していない id の間の循環は、これまでどおり警告が出る。** `service N { X -> Y  Y -> X }` のように、別の node のブロックに書いたときも同じ。ただし、起点の node 自身の中に書いた edge は、行き先が決まらなければ数えない
