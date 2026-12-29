@@ -17,6 +17,7 @@ export type TranslateWarningTranslations = {
   ) => string;
   "translateWarning.usecaseIdRenamed.message": (params: Params["usecase-id-renamed"]) => string;
   "translateWarning.tableIdRenamed.message": (params: Params["table-id-renamed"]) => string;
+  "translateWarning.workloadIdRenamed.message": (params: Params["workload-id-renamed"]) => string;
   "translateWarning.bindingIdRenamed.message": (params: Params["binding-id-renamed"]) => string;
   "translateWarning.durableObjectIdRenamed.message": (
     params: Params["durable-object-id-renamed"],
@@ -40,6 +41,8 @@ export const translateWarningEn: TranslateWarningTranslations = {
     `Two usecases map to the id "${id}"; renamed one to "${renamedTo}".`,
   "translateWarning.tableIdRenamed.message": ({ id, renamedTo }) =>
     `Two tables map to the id "${id}"; renamed one to "${renamedTo}".`,
+  "translateWarning.workloadIdRenamed.message": ({ namespace, id, renamedTo }) =>
+    `Two workloads in the namespace "${namespace}" are named "${id}"; renamed one to "${renamedTo}".`,
   "translateWarning.bindingIdRenamed.message": ({ id, renamedTo }) =>
     `Duplicate binding name "${id}"; renamed to "${renamedTo}".`,
   "translateWarning.durableObjectIdRenamed.message": ({ className, id, renamedTo }) =>
@@ -65,6 +68,8 @@ export const translateWarningJa: Partial<TranslateWarningTranslations> = {
     `2 つの usecase の id がどちらも "${id}" になるため、片方を "${renamedTo}" に変えました`,
   "translateWarning.tableIdRenamed.message": ({ id, renamedTo }) =>
     `2 つのテーブルの id がどちらも "${id}" になるため、片方を "${renamedTo}" に変えました`,
+  "translateWarning.workloadIdRenamed.message": ({ namespace, id, renamedTo }) =>
+    `namespace "${namespace}" に "${id}" という名前の workload が 2 つあるため、片方を "${renamedTo}" に変えました`,
   "translateWarning.bindingIdRenamed.message": ({ id, renamedTo }) =>
     `binding 名 "${id}" が重複しているため、"${renamedTo}" に変えました`,
   "translateWarning.durableObjectIdRenamed.message": ({ className, id, renamedTo }) =>

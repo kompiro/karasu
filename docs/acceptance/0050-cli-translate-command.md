@@ -251,6 +251,16 @@ deploy "default" {
 
 ---
 
+### AT-0050-11: Translate k8s workloads that share a name
+
+> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `siblings of the output have different ids (#4432)`
+
+**Input**: a Deployment `api` in the namespace `staging`, and a Deployment and a CronJob `api` in `production`.
+
+**Expected**: one `deploy` per namespace. In `production` the CronJob is written as `job "api2"`, and stderr says that it was renamed. `karasu check` reports no error.
+
+---
+
 ### AT-0050-08: --output flag writes to file
 
 **Command:**
