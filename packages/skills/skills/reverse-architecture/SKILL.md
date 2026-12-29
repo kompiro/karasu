@@ -788,7 +788,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:entity-anchor-collision` | warning, exit 0 | an entity id equal to its domain id, or duplicated across domains |
    | `code:node-id-multiple-locations` | warning, exit 0 | a `service`, `domain` or `client` id used twice; rename unless it is a deliberate migration pair (Phase 1 step 5) |
    | `code:duplicate-boundary-assignment`, `code:duplicate-owner-assignment`, `code:cross-domain-store-access` | info | overlapping membership / a boundary crossing — facts, not repairs |
-   | `code:cyclic-dependency` | warning, exit 0 | may be a real fact (two services that genuinely call each other). Verify in source before "fixing" it |
+   | `code:cyclic-dependency` | warning, exit 0 | may be a real fact (two services, or two domains of one service, that genuinely call each other). Verify in source before "fixing" it |
 
    A warning leaves the exit code at 0, and most of these name a reference the
    merge dropped or an edge no view can draw, so reading them is the only way to

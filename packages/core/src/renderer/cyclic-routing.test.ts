@@ -186,21 +186,19 @@ describe("the edges of a dependency cycle (#4385)", () => {
     expect(stackedPairs(res)).toEqual([]);
   });
 
-  it("go around the cards of a service's own page", () => {
+  it("go around the cards of a service's own page, where they are not marked (#4404)", () => {
     const res = layoutView(
       `system S {
   service V {
-    domain A {}
-    domain B {}
-    domain C {}
-    A -> B
-    B -> C
-    C -> A
+    domain A { -> B }
+    domain B { -> C }
+    domain C { -> A }
   }
 }`,
       ["S", "V"],
     );
-    expect(cyclicOf(res)).toHaveLength(3);
+    expect(res.edges).toHaveLength(3);
+    expect(cyclicOf(res)).toEqual([]);
     expect(totalPenetrations(res)).toBe(0);
     expect(stackedPairs(res)).toEqual([]);
   });
