@@ -11,8 +11,8 @@ scope:
     - app
 assumptions:
   - "grep: packages/core/src/renderer/edge-routing.ts :: krs-edge__hitline"
-  - "grep: packages/app/src/styles/components/preview.css :: \\.krs-edge:hover"
-  - "grep: packages/app/src/styles/components/preview.css :: \\.ghost-edges:has\\(\\.krs-edge:hover\\)"
+  - "grep: packages/app/src/styles/components/edge-hover.css :: \\.krs-edge:hover"
+  - "grep: packages/app/src/styles/components/edge-hover.css :: \\.ghost-edges:has\\(\\.krs-edge:hover\\)"
   - "grep: packages/app/src/components/focus-canvas/node-focus.ts :: EDGE_HOVER_TRIGGER = \"\\.krs-edge\""
   - "file: packages/core/src/renderer/edge-affordance-parity.test.ts"
   - "file: packages/e2e/tests/at-2632-deploy-edge-hover.spec.ts"

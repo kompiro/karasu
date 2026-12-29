@@ -16,7 +16,7 @@
  * their own, outside the edge groups, so a rule on `.krs-edge` leaves them
  * bright. Each mark names its edges in `data-edges` and those edges carry the
  * index in `data-edge-index`, so the rule dims the marks of the dimmed edges
- * too (#3090). The same goes for edge hover (#1186): `preview.css` dims the
+ * too (#3090). The same goes for edge hover (#1186): `edge-hover.css` dims the
  * peer edges with `:hover`, which cannot reach the marks, so this module dims
  * theirs.
  */
@@ -49,7 +49,7 @@ const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
 /**
  * The edges whose hover dims their peers (#1186): every drawn edge, with or
- * without a canonical id (#2632). `preview.css` dims the peer edges on the
+ * without a canonical id (#2632). `edge-hover.css` dims the peer edges on the
  * same selector and this module dims their marks, so changing it means
  * changing both (`edge-hover-trigger.test.ts` reads the stylesheets to hold
  * them together).
@@ -58,7 +58,7 @@ export const EDGE_HOVER_TRIGGER = ".krs-edge";
 
 /** What node focus dims the other edges to. */
 const NODE_FOCUS_DIM = 0.12;
-/** What edge hover dims the other edges to; `preview.css` uses the same value. */
+/** What edge hover dims the other edges to; `edge-hover.css` uses the same value. */
 export const EDGE_HOVER_DIM = 0.25;
 
 /**
@@ -71,6 +71,41 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
   const kept =
     keep.length > 0 ? `:not(:is(${keep.map((i) => `[data-edges~="${quote(i)}"]`).join(",")}))` : "";
   return `${scope} [data-edges]${kept}{opacity:${opacity} !important}`;
+}
+
+/** Marks the layer that hosts the hovered edge in the all-layers document. */
+const HOVERED_LAYER = "data-edge-hover-layer";
+
+/**
+ * Edge hover's half of the crossing marks for the all-layers document, which
+ * stacks one `<svg>` per layer in an outer one. A mark's edge index is unique
+ * within a layer only, so the hovered edge keeps its marks in its own layer,
+ * and every mark of the other layers dims with the edges there (#3253).
+ */
+export function attachEdgeMarkDim(doc: Document): void {
+  const style = doc.createElement("style");
+  doc.head.appendChild(style);
+  let hovered: Element | null = null;
+
+  const focus = (edge: Element | null) => {
+    if (edge === hovered) return;
+    hovered?.closest("svg")?.removeAttribute(HOVERED_LAYER);
+    hovered = edge;
+    if (!edge) {
+      style.textContent = "";
+      return;
+    }
+    edge.closest("svg")?.setAttribute(HOVERED_LAYER, "");
+    const index = edge.getAttribute("data-edge-index");
+    style.textContent =
+      marksDimRule(`svg > svg:not([${HOVERED_LAYER}])`, [], EDGE_HOVER_DIM) +
+      marksDimRule(`svg[${HOVERED_LAYER}]`, index === null ? [] : [index], EDGE_HOVER_DIM);
+  };
+
+  doc.addEventListener("mouseover", (e) =>
+    focus((e.target as Element).closest(EDGE_HOVER_TRIGGER)),
+  );
+  doc.documentElement.addEventListener("mouseleave", () => focus(null));
 }
 
 /**

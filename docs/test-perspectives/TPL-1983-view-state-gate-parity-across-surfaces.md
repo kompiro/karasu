@@ -87,6 +87,8 @@ view-state オプションに適用範囲の制限を導入・変更・撤去す
 - `packages/core/src/compile/facet-overlay-surfaces.test.ts` — facet overlay が live compile・3 つの静的
   bundle・entity view・diff render の全 surface に届くこと（効く側）と、未選択時はどの surface の出力も
   変えないこと（効かない側）を両方 assert する
+- `packages/app/src/components/AllLayersFrame.test.tsx` › `puts the preview's own edge hover rules in with the diagram (#3253)`:
+  通常のプレビューと all-layers の iframe が、エッジの hover の規則を同じファイルから読むこと
 
 ## 派生元 spec
 

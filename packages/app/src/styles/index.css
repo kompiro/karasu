@@ -32,6 +32,7 @@
 @import "./components/navigation.css";
 @import "./components/settings.css";
 @import "./components/preview.css";
+@import "./components/edge-hover.css";
 @import "./components/panels.css";
 @import "./components/dialogs.css";
 @import "./components/diff.css";

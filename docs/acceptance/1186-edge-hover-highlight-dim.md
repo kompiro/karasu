@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-05-09
 - **関連 Issue**: [#1186](https://github.com/kompiro/karasu/issues/1186)
 - **対象ファイル**:
-  - `packages/app/src/styles/components/preview.css`
+  - `packages/app/src/styles/components/edge-hover.css`
   - `packages/e2e/tests/at-1186-edge-hover-highlight-dim.spec.ts`
 - **依存**: ADR-1096（`edge#<canonicalId>` selector / `data-edge-canonical-id` 付与）, ADR-463（Implicit edge detail panel）
 
@@ -23,7 +23,7 @@ type: product
   > ✅ Automated — `packages/e2e/tests/at-1186-edge-hover-highlight-dim.spec.ts` › `the focused edge keeps full opacity while hovered`
 
 - [x] AT-D: hover dim は `:has()` を使った **CSS のみ** で実現される（React state も DOM mutation も伴わない）。SVG の re-inject や useSystemView の debounce と race しない
-  > ✅ Automated — dim は `packages/app/src/styles/components/preview.css` の
+  > ✅ Automated — dim は `packages/app/src/styles/components/edge-hover.css` の
   > `.preview-container svg:has(.krs-edge:hover) .krs-edge:not(:hover)` 1 ルールで、
   > AT-A / AT-B / AT-C の e2e が state 変更なしにこれを実行している。当時の PR 差分ではなく
   > 現在のツリーで読み直せる形にした（#2648）

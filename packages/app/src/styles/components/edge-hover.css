@@ -1,0 +1,73 @@
+/* edge-hover — the hovered edge's highlight and the dim of its peers
+   Part of karasu app styles — see index.css for load order.
+
+   This file is read twice: `index.css` imports it for the preview, and
+   `AllLayersFrame` writes its text into the all-layers iframe, where the app's
+   stylesheet does not reach (#3253). So keep it to rules that hold in both: no
+   `var()`, which the iframe does not define, and no cue for an action the
+   iframe does not have, such as a menu's cursor.
+
+   Every drawn edge is hoverable (#2632). The renderer adds a wide
+   transparent hit-line behind the visible stroke of every edge, and the
+   hover-tinted stroke keys on `.krs-edge`, so a reader can follow an edge
+   whether or not the author gave it an identity (deploy edges, ghost
+   edges, edges whose id a base collision cleared).
+
+   The stroke rule names `path` beside `line` and `polyline`: an edge that
+   hosts hop marks (#1859 P2c-C) is drawn as a gapped `<path>`. The
+   hit-line itself stays transparent; only its stroke widens the target. */
+.preview-container svg .krs-edge:hover line:not(.krs-edge__hitline),
+.preview-container svg .krs-edge:hover polyline:not(.krs-edge__hitline),
+.preview-container svg .krs-edge:hover path:not(.krs-edge__hitline) {
+  stroke-width: 3;
+  filter: brightness(1.4);
+}
+
+.preview-container svg .krs-edge:hover text {
+  filter: brightness(1.4);
+}
+
+/* Progressive disclosure (#1186): when an edge is hovered, dim the other
+   edges so the focused one stands out. Pure CSS — no React state, no DOM
+   mutation — so it survives SVG re-renders and does not race with
+   useSystemView debouncing (see #1171).
+
+   Any edge triggers it (#2632). It used to be gated to edges with a
+   canonical id, on the reading that an edge without one has no domain
+   meaning; but the edges without one turned out to include every deploy
+   edge, which a reader follows as much as any other.
+
+   `!important` is used on both the focused-edge lift and the peer-dim so
+   the rules win against the diff-mode opacity rules below
+   (`[data-diff-state="unchanged"] { opacity: 0.55 }` and
+   `[data-diff-state="added"|"removed"|"changed"] { opacity: 1 !important }`).
+   Without this, hovering an unchanged edge in diff mode would leave it at
+   0.55 (focused edge fails to stand out), and added/removed/changed peers
+   would resist dimming — the focus effect would only partially work.
+
+   The crossing marks (hops, count chips, trunk bands) sit outside the edge
+   groups, so this rule cannot reach them. `focus-canvas/node-focus.ts` dims
+   them in JS on the same trigger (`EDGE_HOVER_TRIGGER`) and opacity: change
+   the two together (#3090). They fade at the edges' pace. */
+.preview-container svg .krs-edge,
+.preview-container svg [data-edges] {
+  transition: opacity 0.15s ease;
+}
+
+.preview-container svg .krs-edge:hover {
+  opacity: 1 !important;
+}
+
+.preview-container svg:has(.krs-edge:hover) .krs-edge:not(:hover) {
+  opacity: 0.25 !important;
+}
+
+/* A hovered edge inside the muted ghost group cannot lift itself: group
+   opacity composites, so `opacity: 1` on the child still renders at the
+   group's 0.3. That is every edge of the deploy view and the cross-service
+   ghost edges of a drilled-in view. Lift the group while it hosts the
+   hover; the rules above then dim its peers to the same 0.25 as anywhere
+   else (#2632). */
+.preview-container svg .ghost-edges:has(.krs-edge:hover) {
+  opacity: 1;
+}
