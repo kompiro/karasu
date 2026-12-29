@@ -22,6 +22,8 @@ topic: renderer
 scope:
   packages:
     - core
+  paths:
+    - "packages/core/src/renderer/edge-routing-*.ts"
 ---
 
 # TPL-1927: エッジルーティング/レイアウトの可読性を検証するときは、交差数だけでなくノード/フレーム貫通数も測る（貫通は 0 を assert）

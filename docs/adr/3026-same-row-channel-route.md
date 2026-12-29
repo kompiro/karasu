@@ -10,8 +10,8 @@ scope:
   packages:
     - core
 assumptions:
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: trySameRowChannelRoute"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: channelStub"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: trySameRowChannelRoute"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: channelStub"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: settledRoutes"
   - "symbol: packages/core/src/renderer/edge-geometry.ts :: countPolylineCrossings"
   - "symbol: packages/core/src/renderer/edge-routing-lanes.ts :: distributeChannelLanes"

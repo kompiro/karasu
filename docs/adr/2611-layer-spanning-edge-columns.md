@@ -9,9 +9,9 @@ related_to: [ADR-968, ADR-1859, ADR-1737, ADR-2593, ADR-458, ADR-395, ADR-2521, 
 scope:
   packages: [core]
 assumptions:
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: mixedEnd"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: tryCorridorRoute"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: corridorCandidates"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: mixedEnd"
+  - "symbol: packages/core/src/renderer/edge-routing-corridors.ts :: tryCorridorRoute"
+  - "symbol: packages/core/src/renderer/edge-routing-corridors.ts :: corridorCandidates"
   - "symbol: packages/core/src/renderer/layout-reservations.ts :: columnReservations"
   - "symbol: packages/core/src/renderer/layer-layout-logics.ts :: extraGapBeforeCard"
   - "file: docs/acceptance/layer-spanning-edge-columns.md"

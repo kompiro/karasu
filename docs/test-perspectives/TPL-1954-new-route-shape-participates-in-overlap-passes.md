@@ -22,6 +22,8 @@ topic: renderer
 scope:
   packages:
     - core
+  paths:
+    - "packages/core/src/renderer/edge-routing-*.ts"
 ---
 
 # TPL-1954: 新しいエッジ route 形を足したら、既存の overlap 回避パスがその形を素通りしていないか確認する
