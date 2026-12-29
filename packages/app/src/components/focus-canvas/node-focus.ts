@@ -82,8 +82,8 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
  * Every mark dims, and one rule per edge index lifts that edge's own marks. The
  * diagram stacks one `<svg>` per layer in an outer one and an index is unique
  * within a layer only, so a lift stays in the layer of the hovered edge. The
- * layers share the rules: there are as many as the busiest layer has edges with
- * marks, not one per drawn edge.
+ * layers share the rules: there are never more than the largest layer has
+ * edges, however many layers there are.
  */
 export function edgeMarkHoverCss(svg: string): string {
   const indexes = new Set([...svg.matchAll(/ data-edge-index="(\d+)"/g)].map((m) => m[1]));
