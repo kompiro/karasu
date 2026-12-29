@@ -376,6 +376,16 @@ describe("the timing check itself (#4434)", () => {
     expect(verdict()).toContain("grew 16.0x for 4x the size");
   });
 
+  it("keeps measuring a quadratic scan while half its rounds are noisy", () => {
+    replay([5, 80], [5, 80], [10, 80], [10, 80], [5, 80]);
+    expect(verdict()).toContain("grew 16.0x for 4x the size");
+  });
+
+  it("passes a scan too short to time, whatever its ratio", () => {
+    replay([1, 20]);
+    expect(verdict()).toBe("linear");
+  });
+
   it("stops after three rounds when the scan is slow enough to use up the budget", () => {
     replay([400, 6400]);
     expect(verdict()).toMatch(/at 256 KiB: 6400\.0, 6400\.0, 6400\.0$/);
