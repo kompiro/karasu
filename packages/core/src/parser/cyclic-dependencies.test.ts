@@ -445,9 +445,27 @@ describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", ()
     expect(cycles).toHaveLength(1);
   });
 
+  it("an edge rejected for its source closes no cycle outside its block (#4142)", () => {
+    const body = (holder: string) =>
+      `system S {\n service A { -> B }\n service B {}\n ${holder} C { B -> A }\n}`;
+    expect(cyclesOf(body("service"))).toEqual({ marked: [], cycles: [] });
+    // A client has no such rule, and the edge is drawn.
+    expect(cyclesOf(body("client")).marked).toEqual(["A->B", "B->A"]);
+  });
+
+  it("an edge that no view can place closes no cycle between two parents", () => {
+    const src = `system S {
+  queue Q {}
+  database D {
+    table T { T -> Q }
+    Q -> T
+  }
+}`;
+    expect(cyclesOf(src)).toEqual({ marked: [], cycles: [] });
+  });
+
   it("ids that no node declares are still reported", () => {
     expect(cyclesOf("system S {\n  A -> B\n  B -> A\n}").cycles).toHaveLength(1);
-    expect(cyclesOf("system S {\n  service A { -> B }\n  B -> A\n}").cycles).toHaveLength(1);
   });
 
   it("relations between entities stay out, and async edges too", () => {

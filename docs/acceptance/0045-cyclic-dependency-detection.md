@@ -66,6 +66,19 @@ system ECommerce {
 - [x] 警告の文が、示した循環に入らない残りの node の名前を挙げる（5 個まで。残りは個数）
 > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › `names up to five other nodes and counts the rest`
 
+次の 2 項目は、エッジを起点の node の中に書いたモデルを使う:
+
+```krs
+system Shop {
+  service Cart {
+    -> Payment
+    domain Basket { -> Pricing }
+    domain Pricing { -> Basket }
+  }
+  service Payment { -> Cart }
+}
+```
+
 - [x] エッジを起点の node の中に書いても（`service A { -> B }` と `service B { -> A }`）、外に並べても、混ぜても、同じエッジが `cyclic` マークされ、警告は 1 件になる（[#4404](https://github.com/kompiro/karasu/issues/4404)）
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies.test.ts` › `services: the edges of %j inside, the others beside`
 

@@ -266,7 +266,7 @@ When you write domain-to-domain edges (`Ordering -> Catalog`, etc.) inside `doma
 
 ### 4.2 Circular dependencies = discovering the existing system's structural debt
 
-karasu detects circular dependencies over **sync edges (`->`) only**. A cycle between services is tagged `[cyclic]` and drawn in red; one between the domains of a service is reported as a warning only. While reading down an existing system, this becomes a **device for discovering hidden structural debt** — a cycle where "A calls B, and B eventually calls A," hard to notice by following code alone, lights up red on the map. Async (`-->`) is excluded as "intentional loose coupling," so only the sync cycles that truly cause trouble remain.
+karasu detects circular dependencies over **sync edges (`->`) only**. A cycle of edges written from service to service is tagged `[cyclic]` and drawn in red on the system view; one between the domains of a service is reported as a warning only. The implicit edges of 4.1 are not searched, so a cycle that exists only in the domain dependencies of two services gets neither. While reading down an existing system, this becomes a **device for discovering hidden structural debt** — a cycle where "A calls B, and B eventually calls A," hard to notice by following code alone, lights up red on the map. Async (`-->`) is excluded as "intentional loose coupling," so only the sync cycles that truly cause trouble remain.
 
 ### 4.3 Domain dispersal = a cohesion signal
 

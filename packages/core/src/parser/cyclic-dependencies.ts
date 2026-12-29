@@ -1,6 +1,6 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import { ORIGIN_SCOPED_KINDS } from "../resolver/edge-endpoint.js";
 import { childEnd } from "../resolver/edge-target.js";
-import { ORIGIN_SCOPED_KINDS } from "../view/anchored-edges.js";
 import type { Warning } from "../types/warnings.js";
 
 /**
@@ -18,8 +18,9 @@ import type { Warning } from "../types/warnings.js";
  * gets one warning, and so does each edge from a node to itself.
  *
  * Every cycle gets its warning, and only one between the children of a system is
- * drawn as a cycle. Nodes outside every system are not searched. Domains of one service can be so entangled that nearly every
+ * drawn as a cycle. Domains of one service can be so entangled that nearly every
  * line between them is on a cycle, and red would then point at nothing (#4404).
+ * Nodes outside every system are not searched.
  *
  * Pure: it reads the model and returns what it found (#2791). The flag the
  * renderers read is written by `markCyclicEdges`, which only the two places
@@ -157,24 +158,30 @@ function edgesBetweenChildren(block: KrsNode, path: NodeIdPath): Ends[] {
 
 // An edge connects either two children of the block that holds it or the block
 // and what stands beside it, never both, so it is searched once. The settled
-// target says which, however it is spelled (#4054). Without one only the source
-// is known: the holder itself, or some other id.
+// target says which, however it is spelled (#4054).
 
-/** The child of `holder`, at `path`, that `edge` ends on when it connects two of them. */
+/**
+ * The child of `holder`, at `path`, that `edge` ends on when it connects two of
+ * them. A target that settled on no node is compared by its id alone.
+ */
 function endBetweenChildren(edge: KrsEdge, holder: KrsNode, path: NodeIdPath): string | undefined {
   if (edge.kind !== "sync" || startsAtHolder(edge, holder)) return undefined;
   return edge.target ? childEnd(edge, path) : edge.to;
 }
 
-/** The child of `parentPath` that `edge` ends on when it leaves its `holder`, a child there too. */
+/**
+ * The child of `parentPath` that `edge` ends on when it leaves its `holder`, a
+ * child there too. An edge the parser rejected for its source is drawn nowhere
+ * outside its block, so it closes no cycle there either (#4142).
+ */
 function endBesideHolder(
   edge: KrsEdge,
   holder: KrsNode,
   parentPath: NodeIdPath,
 ): string | undefined {
   if (edge.kind !== "sync") return undefined;
-  if (edge.target) return childEnd(edge, parentPath);
-  return startsAtHolder(edge, holder) ? edge.to : undefined;
+  if (ORIGIN_SCOPED_KINDS.has(holder.kind) && edge.from !== holder.id) return undefined;
+  return childEnd(edge, parentPath);
 }
 
 /**
