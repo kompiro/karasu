@@ -1,6 +1,11 @@
 import { useCallback, useMemo, type Dispatch } from "react";
 import type { DisplayMode } from "@karasu-tools/core";
-import { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "@karasu-tools/core";
+import {
+  nodePathMatchesSuffix,
+  nodePathRefId,
+  parseNodePathRefId,
+  UNASSIGNED_SYSTEM_ID,
+} from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 
@@ -10,6 +15,16 @@ import { endDeepLinkRestore } from "../state/deep-link-restore.js";
  */
 export function teamLevelPath(path: readonly string[]): string[] {
   return path.length > 2 ? path.slice(0, -1) : [];
+}
+
+/**
+ * The level that draws the node at `path` as a card of its own: its parent's. A
+ * top-level node's is the root, also when its path starts with the pseudo-system,
+ * which has no level (#4357).
+ */
+function levelOfNode(path: readonly string[]): string[] {
+  const level = path.slice(0, -1);
+  return level.length === 1 && level[0] === UNASSIGNED_SYSTEM_ID ? [] : level;
 }
 
 interface UseCrossNavigationArgs {
@@ -40,6 +55,11 @@ export interface UseCrossNavigationResult {
    * Takes the button's `nodePathRefId` text, the reference as the author wrote it.
    */
   handleOwnedServiceClick: (ref: string) => void;
+  /**
+   * Click a ghost card → open the level that its node is on, with the node
+   * highlighted (#4366). Takes the card's `data-source-node-path`.
+   */
+  handleGhostClick: (sourceNodePath: string) => void;
   handleDisplayModeChange: (mode: DisplayMode) => void;
   handleDeployBlockChange: (id: string) => void;
   clearHighlight: () => void;
@@ -133,6 +153,20 @@ export function useCrossNavigation({
     [dispatch, orgNodePathIndex, nodeFileIndexByPath, navigateViewPath],
   );
 
+  const handleGhostClick = useCallback(
+    (sourceNodePath: string) => {
+      const path = parseNodePathRefId(sourceNodePath);
+      endDeepLinkRestore();
+      navigateViewPath(levelOfNode(path));
+      dispatch({
+        type: "SET_HIGHLIGHTED_NODE",
+        nodeId: path.at(-1) ?? null,
+        nodePath: sourceNodePath,
+      });
+    },
+    [dispatch, navigateViewPath],
+  );
+
   const handleDisplayModeChange = useCallback(
     (mode: DisplayMode) => {
       dispatch({ type: "SET_DISPLAY_MODE", displayMode: mode });
@@ -158,6 +192,7 @@ export function useCrossNavigation({
       handleDeployButtonClick,
       handleTeamButtonClick,
       handleOwnedServiceClick,
+      handleGhostClick,
       handleDisplayModeChange,
       handleDeployBlockChange,
       clearHighlight,
@@ -167,6 +202,7 @@ export function useCrossNavigation({
       handleDeployButtonClick,
       handleTeamButtonClick,
       handleOwnedServiceClick,
+      handleGhostClick,
       handleDisplayModeChange,
       handleDeployBlockChange,
       clearHighlight,

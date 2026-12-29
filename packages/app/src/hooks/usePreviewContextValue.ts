@@ -189,6 +189,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         onBreadcrumbNavigate: navigateViewPath,
         onDeployButtonClick: nav.handleDeployButtonClick,
         onTeamButtonClick: nav.handleTeamButtonClick,
+        onGhostClick: nav.handleGhostClick,
         onCategoryToggle: system.toggleCategory,
         onGroupToggle: system.toggleGroup,
         onExpandToggle: system.toggleExpand,

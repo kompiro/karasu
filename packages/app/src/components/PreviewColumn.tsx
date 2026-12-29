@@ -408,6 +408,11 @@ export function PreviewColumn() {
           svg={entityViewSvg ?? ""}
           diagnostics={entityViewDiagnostics}
           nodeMetadata={NO_NODE_METADATA}
+          onGhostClick={view.onGhostClick}
+          highlightedNodeId={view.highlightedNodeId}
+          highlightAttribute={view.highlightAttribute}
+          highlightedNodePath={view.highlightedNodePath}
+          onClearHighlight={view.onClearHighlight}
         />
       ) : showOrgTreeView ? (
         /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
@@ -476,6 +481,7 @@ export function PreviewColumn() {
           onContainerClick={view.onContainerClick}
           onDeployButtonClick={view.onDeployButtonClick}
           onTeamButtonClick={view.onTeamButtonClick}
+          onGhostClick={view.onGhostClick}
           onCategoryToggle={view.onCategoryToggle}
           onGroupToggle={view.onGroupToggle}
           onExpandToggle={view.onExpandToggle}

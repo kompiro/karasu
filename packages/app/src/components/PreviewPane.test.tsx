@@ -1229,7 +1229,10 @@ describe("a user beside the frame of a service (#4345)", () => {
     `system Shop { ${user} service Sales { domain Bill {} ${domain} } }`;
   const WITH_DOMAIN = model(USER, `domain Order { label "Order domain" }`);
 
-  /** Clicks a card in the view of `Sales`, or in its compare with `before`. */
+  /**
+   * Clicks a card in the view of `Sales`, or in its compare with `before`: the ⓘ of
+   * a ghost, as the card itself opens another level (#4366).
+   */
   async function clickCard(source: string, before?: string, attribute = 'data-node-kind="user"') {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/p/index.krs", source);
@@ -1249,7 +1252,7 @@ describe("a user beside the frame of a service (#4345)", () => {
     const { container, queryByText } = render(
       <PreviewPane
         {...baseProps()}
-        svg={`<div${card[1]}></div>`}
+        svg={`<div${card[1]}><i data-info-button="${card[2]}"></i></div>`}
         viewPath={viewPath}
         nodeMetadata={result.nodeMetadata}
         nodeMetadataByPath={result.nodeMetadataByPath}
@@ -1257,7 +1260,8 @@ describe("a user beside the frame of a service (#4345)", () => {
       />,
     );
     const preview = container.querySelector(".preview-container") as HTMLElement;
-    click(preview, () => container.querySelector("[data-node-id]")!);
+    const target = "[data-source-node-path] [data-info-button], [data-node-path]";
+    click(preview, () => container.querySelector(target)!);
     return { id: card[2], container, queryByText, onJumpToEditor };
   }
 
@@ -1293,7 +1297,7 @@ describe("a ghost card without children (#2935)", () => {
   it.each([
     ["a domain of another service", "Shop.Billing.Invoice", "Billing's text"],
     ["a service of another system", "Mail.Post", "Mail's text"],
-  ])("opens the details of the node it shows: %s", async (_name, path, text) => {
+  ])("opens the details of the node it shows from its ⓘ: %s", async (_name, path, text) => {
     const fs = new InMemoryFileSystemProvider();
     // `Invoice` and `Post` are the ids of other nodes of the model too.
     await fs.writeFile(
@@ -1312,18 +1316,26 @@ system Mail { service Post { description "Mail's text" } }`,
     if (result.diagramType !== "system") throw new Error("expected the system view");
     const cards = [...result.svg.matchAll(/<g( data-node-id="[^>]*)>/g)].map(([, tag]) => tag);
     const card = cards.find((tag) => tag.includes(`data-source-node-path="${path}"`))!;
+    const id = /data-node-id="([^"]*)"/.exec(card)![1];
+    const onGhostClick = vi.fn<(path: string) => void>();
     const { container, queryByText } = render(
       <PreviewPane
         {...baseProps()}
-        svg={`<div${card}></div>`}
+        svg={`<div${card}><i data-info-button="${id}"></i></div>`}
+        onGhostClick={onGhostClick}
         viewPath={viewPath}
         nodeMetadata={result.nodeMetadata}
         nodeMetadataByPath={result.nodeMetadataByPath}
       />,
     );
     const preview = container.querySelector(".preview-container") as HTMLElement;
-    click(preview, () => container.querySelector("[data-node-id]")!);
+    click(preview, () => container.querySelector("[data-info-button]")!);
     expect(queryByText(text)).toBeTruthy();
+    expect(onGhostClick).not.toHaveBeenCalled();
+    // A click beside the button leaves the level, so the panel closes (#4366).
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    expect(onGhostClick).toHaveBeenCalledExactlyOnceWith(path);
+    expect(queryByText(text)).toBeNull();
   });
 
   it("goes to the deploy view by the id of the node, not by the card's key", async () => {
