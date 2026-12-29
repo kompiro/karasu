@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { Parser } from "./parser.js";
 import { findCyclicDependencies, markCyclicEdges } from "./cyclic-dependencies.js";
@@ -395,6 +396,55 @@ describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", ()
     expect(cyclesOf(`system S {\n  ${body}\n}`)).toEqual({ marked: [], cycles: [] });
   });
 
+  it.each(["service", "domain", "database", "client"])(
+    "undeclared ids in a %s are one cycle, not one there and one beside it",
+    (kind) => {
+      const inner = `${kind} N {\n X -> Y\n Y -> X\n X -> X\n }`;
+      const body = kind === "domain" ? `service V { ${inner} }` : inner;
+      const { marked, cycles } = cyclesOf(`system S {\n ${body}\n}`);
+      expect(marked).toEqual([]);
+      expect(cycles.map((c) => c.cyclePath)).toEqual([
+        ["X", "Y", "X"],
+        ["X", "X"],
+      ]);
+    },
+  );
+
+  it("a table named like its database is a source of its own", () => {
+    const { marked, cycles } = cyclesOf(`system S {
+  database D {
+    table D {}
+    table B {}
+    D -> B
+    B -> D
+  }
+}`);
+    expect(marked).toEqual([]);
+    expect(cycles.map((c) => c.cyclePath)).toEqual([["D", "B", "D"]]);
+  });
+
+  it("tables are warned about in either spelling, as domains are", () => {
+    for (const body of [
+      "table A { A -> B } table B { B -> A }",
+      "table A {} table B {} A -> B\n B -> A",
+    ]) {
+      const { marked, cycles } = cyclesOf(`system S {\n database D { ${body} }\n}`);
+      expect(marked).toEqual([]);
+      expect(cycles.map((c) => c.cyclePath)).toEqual([["A", "B", "A"]]);
+    }
+  });
+
+  it("the dense canvas of ADR-3027 gets one warning and no red edge", () => {
+    const { marked, cycles } = cyclesOf(
+      readFileSync(
+        new URL("../renderer/fixtures/dense-domain-canvas.krs", import.meta.url),
+        "utf8",
+      ),
+    );
+    expect(marked).toEqual([]);
+    expect(cycles).toHaveLength(1);
+  });
+
   it("ids that no node declares are still reported", () => {
     expect(cyclesOf("system S {\n  A -> B\n  B -> A\n}").cycles).toHaveLength(1);
     expect(cyclesOf("system S {\n  service A { -> B }\n  B -> A\n}").cycles).toHaveLength(1);
@@ -472,6 +522,16 @@ describe("findCyclicDependencies (#2791)", () => {
     expect(cycles).toHaveLength(1);
     expect(cycles[0].cyclePath).toEqual(["s0", "s1", "s0"]);
     expect(cycles[0].alsoInCycle).toHaveLength(n - 2);
+  });
+
+  it("the search stays quick for a database of thousands of tables that refer to each other", () => {
+    const n = 20000;
+    const tables = Array.from({ length: n }, (_, i) => `table t${i} {}\n t${i} -> t${(i + 1) % n}`);
+    const file = Parser.parse(`system S {\n database D {\n ${tables.join("\n ")}\n }\n}`).value;
+    const start = performance.now();
+    markCyclicEdges(file);
+    // About 15 ms; a scan of the tables for each edge took over a second.
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it("parse stays quick for a service with thousands of domains that call each other (#3655)", () => {

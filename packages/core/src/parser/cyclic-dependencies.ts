@@ -1,5 +1,6 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
 import { childEnd } from "../resolver/edge-target.js";
+import { ORIGIN_SCOPED_KINDS } from "../view/anchored-edges.js";
 import type { Warning } from "../types/warnings.js";
 
 /**
@@ -17,7 +18,7 @@ import type { Warning } from "../types/warnings.js";
  * gets one warning, and so does each edge from a node to itself.
  *
  * Every cycle gets its warning, and only one between the children of a system is
- * drawn as a cycle. Domains of one service can be so entangled that nearly every
+ * drawn as a cycle. Nodes outside every system are not searched. Domains of one service can be so entangled that nearly every
  * line between them is on a cycle, and red would then point at nothing (#4404).
  *
  * Pure: it reads the model and returns what it found (#2791). The flag the
@@ -133,26 +134,57 @@ interface Ends {
  */
 function edgesBetweenChildren(block: KrsNode, path: NodeIdPath): Ends[] {
   const found: Ends[] = [];
-  const collect = (edge: KrsEdge): void => {
-    if (edge.kind !== "sync") return;
-    // The settled target says which block the edge belongs to, however it is
-    // spelled (#4054). Without one the id is all there is to compare.
-    const to = edge.target ? childEnd(edge, path) : edge.to;
-    if (to !== undefined) found.push({ edge, from: edge.from, to });
-  };
-  // Only a system names its children as sources. In any other block the block's
-  // own id is the block itself, whose edges its parent collects, and any other
-  // source is an error that still draws a line.
   for (const edge of block.edges) {
-    if (block.kind === "system" || edge.from !== block.id) collect(edge);
+    const to = endBetweenChildren(edge, block, path);
+    if (to !== undefined) found.push({ edge, from: edge.from, to });
   }
   for (const child of block.children) {
     if (child.kind === "entity") continue;
+    let childIds: Set<string> | undefined;
     for (const edge of child.edges) {
-      if (edge.from === child.id || !child.children.some((c) => c.id === edge.from)) collect(edge);
+      const to = endBesideHolder(edge, child, path);
+      if (to === undefined) continue;
+      // A source among the child's own children is not a node beside the child.
+      if (edge.from !== child.id) {
+        childIds ??= new Set(child.children.map((c) => c.id));
+        if (childIds.has(edge.from)) continue;
+      }
+      found.push({ edge, from: edge.from, to });
     }
   }
   return found;
+}
+
+// An edge connects either two children of the block that holds it or the block
+// and what stands beside it, never both, so it is searched once. The settled
+// target says which, however it is spelled (#4054). Without one only the source
+// is known: the holder itself, or some other id.
+
+/** The child of `holder`, at `path`, that `edge` ends on when it connects two of them. */
+function endBetweenChildren(edge: KrsEdge, holder: KrsNode, path: NodeIdPath): string | undefined {
+  if (edge.kind !== "sync" || startsAtHolder(edge, holder)) return undefined;
+  return edge.target ? childEnd(edge, path) : edge.to;
+}
+
+/** The child of `parentPath` that `edge` ends on when it leaves its `holder`, a child there too. */
+function endBesideHolder(
+  edge: KrsEdge,
+  holder: KrsNode,
+  parentPath: NodeIdPath,
+): string | undefined {
+  if (edge.kind !== "sync") return undefined;
+  if (edge.target) return childEnd(edge, parentPath);
+  return startsAtHolder(edge, holder) ? edge.to : undefined;
+}
+
+/**
+ * Whether the edge starts at the block that holds it. A system names its
+ * children as sources, and so does a block with no origin rule, such as a
+ * database, when one of them has its id.
+ */
+function startsAtHolder(edge: KrsEdge, holder: KrsNode): boolean {
+  if (holder.kind === "system" || edge.from !== holder.id) return false;
+  return ORIGIN_SCOPED_KINDS.has(holder.kind) || !holder.children.some((c) => c.id === holder.id);
 }
 
 /**

@@ -49,7 +49,11 @@ export function anchoredEdgesOf(block: KrsNode): KrsEdge[] {
  * these raise `edge-source-mismatch`, so only these have a diagnostic to carry
  * the signal when the render side drops an edge.
  */
-const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set(["service", "domain", "entity"]);
+export const ORIGIN_SCOPED_KINDS: ReadonlySet<KrsNode["kind"]> = new Set([
+  "service",
+  "domain",
+  "entity",
+]);
 
 /** Did the parser reject this edge of `block` for its source (`edge-source-mismatch`)? */
 export function isSourceRejected(block: KrsNode, edge: KrsEdge): boolean {
