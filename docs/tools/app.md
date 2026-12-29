@@ -149,8 +149,8 @@ The three dimensions behind System / Deploy / Org are explained in
   diagram again after zooming or panning.
 - **Drill down** — click a node that has children to descend into it; a
   breadcrumb tracks your depth.
-- **Go to a neighbour** — a node outside the level you are on that it connects to
-  is drawn faded. Click it to move to the level it is on, where it is
+- **Go to a neighbour** — inside a service, and in the entity view of a domain, the
+  nodes outside it that it connects to are drawn faded. Click one to move to the level it is on, where it is
   highlighted. The entity view stays open when you click a faded entity. The
   browser's Back returns.
 - **Node details** — click a leaf node (or its info button) to open a side panel

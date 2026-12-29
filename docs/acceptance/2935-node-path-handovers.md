@@ -18,7 +18,7 @@ type: product
 
 ```krs
 system Shop { service Api { domain Orders {} } }
-system Admin { user Buyer { label "Buying desk" } service Api { domain Audit {} domain Buyer {} } Buyer -> Api }
+system Admin { user Buyer { label "Buying desk" description "Places the orders" } service Api { domain Audit {} domain Buyer {} } Buyer -> Api }
 organization Org { team Ops { owns Admin.Api } }
 deploy prod { oci b { realizes Admin.Api } }
 ```

@@ -482,7 +482,7 @@ describe("mountViewer — host callbacks", () => {
 });
 
 describe("mountViewer — a click on a ghost card (#4366)", () => {
-  // `Mail` is a system and a service outside any, and calls `Api` and is called by it.
+  // `Mail` is a system and also a service outside any. `Mail.Post` calls `Api` and is called by it.
   const GHOSTS = `system Shop {
   user Buyer {}
   service Api {
@@ -535,7 +535,8 @@ service Parked { domain Lot {} Parked -> Shop.Api }
   it("stays in the entity view, and a click on the first entity's ghost goes back", async () => {
     const el = await openApi();
     click(el, card(el, "Shop.Api.Orders")!);
-    fireEvent.click(await screen.findByRole("button", { name: "Toggle entity view" }));
+    const toggle = await screen.findByRole("button", { name: "Toggle entity view" });
+    await userEvent.setup().click(toggle);
     const [order, customer] = ["Shop.Api.Orders.Order", "Shop.CRM.Customers.Customer"];
     await waitFor(() => expect(ghosts(el, customer)).toHaveLength(1));
     // Cmd/Ctrl+click never moves the view. The entity view has no jump, so it does nothing.
