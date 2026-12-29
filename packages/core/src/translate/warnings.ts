@@ -18,6 +18,8 @@ export interface TranslateWarningParamsByCode {
   "usecase-id-renamed": { id: string; renamedTo: string };
   /** db: two tables came out with the same id. */
   "table-id-renamed": { id: string; renamedTo: string };
+  /** k8s: two workloads of one namespace have the same name. */
+  "workload-id-renamed": { namespace: string; id: string; renamedTo: string };
   /** wrangler: two bindings came out with the same id. */
   "binding-id-renamed": { id: string; renamedTo: string };
   /** wrangler: a Durable Object class shares its id with another node. */

@@ -111,8 +111,9 @@ export async function translateInfraConfig(
     mapFile: options.mapFile,
     service: options.service,
     // wrangler emits its own `system { ... }` block, so it consumes the name
-    // directly rather than via wrapInSystem below.
-    system: options.from === "wrangler" ? options.system : undefined,
+    // directly rather than via wrapInSystem below. db only needs to know that
+    // its blocks become siblings there.
+    system: options.from === "wrangler" || options.from === "db" ? options.system : undefined,
     database: options.database,
     granularity: options.granularity,
     emitBindings: options.emitBindings,

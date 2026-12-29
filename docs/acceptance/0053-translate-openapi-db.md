@@ -616,3 +616,16 @@ database OrderDB {
 > `--granularity table` means "give me the raw per-table surface"; the conceptual
 > entity scaffold (which is keyed on aggregate roots) is suppressed, so the output
 > stays the flat `database` block. Backward-compatible with the pre-#1909 output.
+
+---
+
+### AT-0053-18: `--system` keeps the database and its provisional domain apart
+
+> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `db names the domain after the database, and adds Domain only in a system`
+
+**Command:**
+```bash
+karasu translate --from db schema.sql --database OrderDB --system Shop
+```
+
+**Expected**: inside `system Shop`, the `database` is `OrderDB` and the provisional domain is `OrderDBDomain`. `karasu check` reports no error. Without `--system` the domain is still `OrderDB` (AT-0053-15).

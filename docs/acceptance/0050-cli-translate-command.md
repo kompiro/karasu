@@ -251,6 +251,33 @@ deploy "default" {
 
 ---
 
+### AT-0050-11: Translate k8s workloads that share a name
+
+> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `k8s puts each workload in the deploy of its namespace` and `k8s renames a workload whose name another one of the namespace has`
+
+**Input**: a Deployment `api` in the namespace `staging`, and a Deployment and a CronJob `api` in `production`.
+
+**Expected**: one `deploy` per namespace. stderr says that the CronJob was renamed, and `karasu check` reports no error.
+
+```krs
+deploy "staging" {
+  oci "api" {
+    realizes Api
+  }
+}
+
+deploy "production" {
+  oci "api" {
+    realizes Api
+  }
+  job "api2" {
+    realizes Api
+  }
+}
+```
+
+---
+
 ### AT-0050-08: --output flag writes to file
 
 **Command:**
@@ -271,7 +298,7 @@ karasu translate --from compose docker-compose.yml --output deploy.krs
 for f in manifests/*.yaml; do karasu translate --from k8s "$f"; done > deploy.krs
 ```
 
-**Expected**: `deploy.krs` contains one `deploy` block per YAML file, concatenated.
+**Expected**: `deploy.krs` contains one `deploy` block per namespace in each YAML file, concatenated.
 
 ---
 

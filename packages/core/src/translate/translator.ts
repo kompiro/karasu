@@ -26,9 +26,9 @@ export interface TranslatorContext {
   service?: string;
   /**
    * System wrapper name for formats that emit their own `system { ... }` block
-   * (wrangler). Overrides the name derived from the input. Formats that rely on
-   * {@link TranslateInfraOptions.system} + `wrapInSystem` (openapi / db) ignore
-   * this field.
+   * (wrangler). Overrides the name derived from the input. openapi and db are
+   * wrapped by `wrapInSystem` after they ran; db reads this field only to pick
+   * ids that differ among the children of one system (#4432).
    */
   system?: string;
   /** Database name for db format. Falls back to inputName when omitted. */
