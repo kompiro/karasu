@@ -6,7 +6,9 @@ import { bootProjectApp } from "../fixtures/boot.js";
  * the width the card reserves for it, in Japanese as in English.
  *
  * The lines are wrapped by an estimate of the text's width, so this measures
- * what the browser draws (TPL-4087).
+ * what the browser draws (TPL-4087). Two lines hold about 44 Japanese
+ * characters, so the old 50-character cap only ever showed in English; the
+ * Japanese card is here for the width of its lines.
  */
 
 const JA =
@@ -27,6 +29,9 @@ test("AT-3035 a long description fills its card's lines and stays inside them", 
   page,
   opfs,
 }) => {
+  // Some fonts round glyphs to whole screen pixels, so the width depends on the
+  // zoom the diagram is fitted at.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await bootProjectApp(page, opfs, MODEL);
   for (const [id, text] of [
     ["Ja", JA],
@@ -47,7 +52,7 @@ test("AT-3035 a long description fills its card's lines and stays inside them", 
     expect(squeeze(text).startsWith(squeeze(drawn)), drawn).toBe(true);
     for (const line of lines) {
       expect(line.width, line.text).toBeLessThanOrEqual(RESERVED_WIDTH);
-      // Before #3035 the second line stopped at a third of the width.
+      // With the 50-character cap the English second line stopped at about 40%.
       expect(line.width, line.text).toBeGreaterThan(RESERVED_WIDTH * 0.6);
     }
   }

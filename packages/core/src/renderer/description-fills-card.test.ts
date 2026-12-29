@@ -41,6 +41,8 @@ const SENTENCES = "注文を受け付けて在庫を引き当てる".repeat(12);
 describe("a node card's description", () => {
   // The expected lines are written out, not measured with the estimate that
   // wrapped them (TPL-4087); at-3035 measures the drawn width in a browser.
+  // The CJK row checks the wrap only: two lines hold 44 CJK characters, so the
+  // old 50-character cap never reached them.
   it.each([
     [
       "Latin",
