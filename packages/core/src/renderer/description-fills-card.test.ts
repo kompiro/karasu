@@ -72,7 +72,7 @@ describe("a node card's description", () => {
   });
 
   it("shows only its first line", () => {
-    expect(drawService("Takes orders\\nand ships them").lines).toHaveLength(1);
+    expect(drawService("Takes orders\\nand ships them").lines).toEqual(["Takes orders"]);
   });
 
   it("fills the three lines of an icon-mode card", () => {
