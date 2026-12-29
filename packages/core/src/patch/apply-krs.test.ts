@@ -190,6 +190,17 @@ describe("applyKrs: nodes", () => {
     },
   );
 
+  it.each([
+    ['@deprecated(until: "Q1  2027")', '@deprecated(until: "Q1 2027")', "own"],
+    ['@deprecated(until: "2027" /* agreed */)', '@deprecated(until: "2027")', "old"],
+    ['@deprecated( until:"2027" )', '@deprecated @deprecated(until: "2027")', "old"],
+    ['@deprecated(until: "2027")', "@deprecated(/* tbd */)", "old"],
+  ])("of %s and %s, writes the %s one", (old, own, taken) => {
+    expect(applied(`service A ${old} {}\n`, `service A ${own} {}\n`)).toBe(
+      `service A ${taken === "own" ? own : old} {}\n`,
+    );
+  });
+
   it("keeps a boundary, and the tags of both sides, of a node the input leaves empty", () => {
     const file = "system S {\n  service A {\n    boundary B {}\n  }\n  database K [cache] {}\n}\n";
     expect(applied(file, "system S {\n  service A {}\n  database K [index] {}\n}\n")).toBe(

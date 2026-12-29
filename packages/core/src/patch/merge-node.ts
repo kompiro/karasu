@@ -130,27 +130,31 @@ export class NodeMerger {
     } else if (tags) {
       this.edits.push({ start: to.idEnd, end: to.idEnd, text: ` [${tags}]` });
     }
-    // Of an annotation written twice, any one can hold the parameters.
-    const written = (text: KrsText, parts: NodeParts, name: string) =>
-      parts.annotations
-        .filter((a) => a.name === name)
-        .map(({ start, end }) => text.source.slice(start, end))
-        .join(" ");
+    // Read from the text: the parser only warns of a parameter it cannot use,
+    // and leaves it out of the model. Of an annotation written twice, any one
+    // can hold the parameters.
+    const params = ({ tokens }: KrsText, spans: readonly Span[]) =>
+      spans.flatMap(({ start, end }) => {
+        const own = tokens.filter((t) => t.loc.offset >= start && t.loc.offset < end);
+        const open = own.findIndex((t) => t.type === TokenType.LeftParen);
+        const marks = [TokenType.Comma, TokenType.Colon, TokenType.RightParen];
+        return open < 0
+          ? []
+          : own.slice(open + 1).flatMap((t) => (marks.includes(t.type) ? [] : [t.value]));
+      });
     for (const name of new Set(from.annotations.map((a) => a.name))) {
-      const text = written(this.input, from, name);
-      const [has, ...others] = to.annotations.filter((a) => a.name === name);
-      if (!has) {
+      const own = from.annotations.filter((a) => a.name === name);
+      const old = to.annotations.filter((a) => a.name === name);
+      const text = own.map(({ start, end }) => source.slice(start, end)).join(" ");
+      if (old.length === 0) {
         this.edits.push({ start: to.headerEnd, end: to.headerEnd, text: ` ${text}` });
         continue;
       }
-      // By the text: the parser only warns of a parameter it cannot use, and
-      // leaves it out of the model.
-      const bare = (t: string) => t.replace(/\s+/g, " ");
-      const hasParams = /\(\s*[^\s)]/.test(text);
-      if (hasParams && bare(text) !== bare(written(this.old, to, name))) {
-        this.edits.push({ start: has.start, end: has.end, text });
-        for (const { start, end } of others) this.edits.push({ start, end, text: "" });
-      }
+      const written = params(this.input, own);
+      if (written.length === 0 || content(written) === content(params(this.old, old))) continue;
+      old.forEach(({ start, end }, i) =>
+        this.edits.push({ start, end, text: i === 0 ? text : "" }),
+      );
     }
   }
 
