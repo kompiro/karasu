@@ -385,6 +385,11 @@ describe("applyKrs: edges of a system", () => {
     ).toBe('system S {\n  description "d"\n  service A {} service C {\n    domain E {}\n  } }\n');
   });
 
+  it("adds both a labelled edge and one with only its ends when the file has neither", () => {
+    const [system] = parse(applied(edges(""), edges('A -> B "calls"\nA -> B'))).systems;
+    expect(system.edges.map((e) => e.label)).toEqual(["calls", undefined]);
+  });
+
   it("refuses an edge that is the same as several", () => {
     const file = edges('A -> B "r" [s]\nA -> B "r" [t]');
     expect(applyKrs(file, edges('A -> B "r" [u]'))).toEqual({

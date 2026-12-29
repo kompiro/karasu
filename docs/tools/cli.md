@@ -206,8 +206,8 @@ with 1.
 - An edge of a `system` is the same one when it has the same `#id`, or the same
   ends, arrow and label. An edge written with its ends only adds nothing when the
   file has any edge between them, so a label you added by hand stays.
-- A child or an edge of a `system` that stdin does not have stays. Use
-  `karasu remove` to take one out. A block that is replaced whole loses what
+- A child or an edge of a `system` that stdin does not have stays. Take a child
+  out with `karasu remove`, and an edge by hand. A block that is replaced whole loses what
   stdin does not have.
 - Nothing is written when the file or stdin leaves a bracket, a comment or a
   string open, when stdin has an error, or when the result would have an

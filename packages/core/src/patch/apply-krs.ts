@@ -537,7 +537,8 @@ class Application extends NodeMerger {
         this.write(edgeSpan(this.old, same[0]), edgeSpan(this.input, edge));
       }
     }
-    // Only ends: any edge between them says it. Last, since one may just have
+    // Only ends: any edge the file has between them says it. One this input adds
+    // does not: both were written. Last, since one of the file may just have
     // gone, in the place of an edge with the same `#id`.
     for (const edge of changed.filter((e) => written(e).length === 0)) {
       if (![...placed].some((f) => ends(f) === ends(edge))) add(edgeSpan(this.input, edge));
