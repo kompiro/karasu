@@ -7,6 +7,7 @@ topic: resolver
 supersedes: [ADR-287]
 related_to:
   - ADR-4389
+  - ADR-4404
 scope:
   packages:
     - core

@@ -20,6 +20,7 @@ related_to:
   - ADR-3154
   - ADR-4098
   - ADR-4389
+  - ADR-4404
 scope:
   packages: [core]
 assumptions:
