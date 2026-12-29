@@ -154,7 +154,7 @@ system S {
 
 ## 実装の指針
 
-1. `packages/core/src/patch/` に、ファイルと入力の文字列を受け、書き換えた文字列と断ったブロックを返す関数を足す。置き換える範囲をすべて集め、最後に 1 回で当てる。ノードとブロックの範囲は AST の `loc` と `declarationEnd` から取る。`system` とその中のノードの `label`・`description`・`role`・タグ・アノテーション・`facets`・`handles`・`delivers` と、`@import` は AST が位置を持たず、edge の `loc` は相手の id で終わる。これらはトークンをたどって範囲を求める関数を `declaration-end.ts` に足す
+1. `packages/core/src/patch/` に、ファイルと入力の文字列を受け、書き換えた文字列と断ったブロックを返す関数を足す。置き換える範囲をすべて集め、最後に 1 回で当てる。ノードとブロックの範囲は AST の `loc` と `declarationEnd` から取る。`system` とノードの `label`・`description`・`role`・タグ・アノテーション・`facets`・`delivers` と、`@import` は AST が位置を持たず、edge の `loc` は相手の id で終わる。これらはトークンをたどって範囲を求める関数を `declaration-end.ts` に足す
 2. 反映する対象の一覧は、`KrsFile` のブロックの配列を鍵にした表にする。配列が増えたら、表に行を足すまで型検査が落ちるようにする。`system` の中の項目も `SystemNode` の欄から同じ形で作る
 3. `packages/cli/src/apply.ts` は、読み書き、反映の前後の検査、終了コードを持つ。検査は、対象のファイルだけを書き換え後の文字列に差し替えたファイルシステムで `check` と同じコンパイルを走らせ、前後の error を 1 件ずつ突き合わせる。診断コード、パラメータ、指している宣言の場所（ファイルと、id をつないだパス）が同じなら同じ error とみなし（行はずれるので見ない。`duplicate-node-id-parent` のように、パラメータが id しか持たない診断があるので、場所も要る。宣言の中の edge などを指す error は囲んでいる宣言のパスを使い、トップレベルを指すか位置の無い error はファイルだけを使う）、相手の無い error が後に残れば新しい error とする。同じ error が 1 件から 2 件に増えたときも、増えた 1 件は新しい
 4. テスト:
