@@ -38,7 +38,7 @@
    edge, which a reader follows as much as any other.
 
    `!important` is used on both the focused-edge lift and the peer-dim so
-   the rules win against the diff-mode opacity rules below
+   the rules win against the diff-mode opacity rules in `diff.css`
    (`[data-diff-state="unchanged"] { opacity: 0.55 }` and
    `[data-diff-state="added"|"removed"|"changed"] { opacity: 1 !important }`).
    Without this, hovering an unchanged edge in diff mode would leave it at
@@ -47,8 +47,8 @@
 
    The crossing marks (hops, count chips, trunk bands) sit outside the edge
    groups, so this rule cannot reach them. `focus-canvas/node-focus.ts` dims
-   them in JS on the same trigger (`EDGE_HOVER_TRIGGER`) and opacity: change
-   the two together (#3090). They fade at the edges' pace. */
+   them on the same trigger (`EDGE_HOVER_TRIGGER`) and opacity, in JS here and
+   in generated CSS in the iframe: change the two together (#3090). They fade at the edges' pace. */
 .preview-container svg .krs-edge,
 .preview-container svg [data-edges] {
   transition: opacity 0.15s ease;

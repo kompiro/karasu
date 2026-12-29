@@ -73,39 +73,28 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
   return `${scope} [data-edges]${kept}{opacity:${opacity} !important}`;
 }
 
-/** Marks the layer that hosts the hovered edge in the all-layers document. */
-const HOVERED_LAYER = "data-edge-hover-layer";
-
 /**
- * Edge hover's half of the crossing marks for the all-layers document, which
- * stacks one `<svg>` per layer in an outer one. A mark's edge index is unique
- * within a layer only, so the hovered edge keeps its marks in its own layer,
- * and every mark of the other layers dims with the edges there (#3253).
+ * Edge hover's half of the crossing marks for the all-layers diagram `svg`, as
+ * CSS: its iframe runs no script, and Safari does not run a listener put there
+ * from outside either (WebKit bug 218086), so nothing can write the rule for
+ * the hovered edge on the spot (#3253).
+ *
+ * Every mark dims, and one rule per edge index lifts that edge's own marks. The
+ * diagram stacks one `<svg>` per layer in an outer one and an index is unique
+ * within a layer only, so a lift stays in the layer of the hovered edge. The
+ * layers share the rules: there are as many as the busiest layer has edges with
+ * marks, not one per drawn edge.
  */
-export function attachEdgeMarkDim(doc: Document): void {
-  const style = doc.createElement("style");
-  doc.head.appendChild(style);
-  let hovered: Element | null = null;
-
-  const focus = (edge: Element | null) => {
-    if (edge === hovered) return;
-    hovered?.closest("svg")?.removeAttribute(HOVERED_LAYER);
-    hovered = edge;
-    if (!edge) {
-      style.textContent = "";
-      return;
-    }
-    edge.closest("svg")?.setAttribute(HOVERED_LAYER, "");
-    const index = edge.getAttribute("data-edge-index");
-    style.textContent =
-      marksDimRule(`svg > svg:not([${HOVERED_LAYER}])`, [], EDGE_HOVER_DIM) +
-      marksDimRule(`svg[${HOVERED_LAYER}]`, index === null ? [] : [index], EDGE_HOVER_DIM);
-  };
-
-  doc.addEventListener("mouseover", (e) =>
-    focus((e.target as Element).closest(EDGE_HOVER_TRIGGER)),
+export function edgeMarkHoverCss(svg: string): string {
+  const indexes = new Set([...svg.matchAll(/ data-edge-index="(\d+)"/g)].map((m) => m[1]));
+  if (indexes.size === 0) return "";
+  const scope = ".preview-container svg";
+  const lift = (i: string) =>
+    `${scope} > svg:has(${EDGE_HOVER_TRIGGER}[data-edge-index="${i}"]:hover) [data-edges~="${i}"]{opacity:1 !important}`;
+  return (
+    marksDimRule(`${scope}:has(${EDGE_HOVER_TRIGGER}:hover)`, [], EDGE_HOVER_DIM) +
+    [...indexes].map(lift).join("")
   );
-  doc.documentElement.addEventListener("mouseleave", () => focus(null));
 }
 
 /**

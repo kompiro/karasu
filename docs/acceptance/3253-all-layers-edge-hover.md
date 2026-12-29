@@ -11,17 +11,17 @@ type: product
 - **対象ファイル**:
   - `packages/app/src/components/AllLayersFrame.tsx`
   - `packages/app/src/styles/components/edge-hover.css`
-  - `packages/app/src/components/focus-canvas/node-focus.ts`（`attachEdgeMarkDim`）
+  - `packages/app/src/components/focus-canvas/node-focus.ts`（`edgeMarkHoverCss`）
 
 ## 受け入れ条件
 
-- [x] AT-A: 「全レイヤー表示」でエッジに hover すると、そのエッジが太くなって実効 opacity 1 になり、同じ層とほかの層のエッジは 0.25 に沈む。ポインタを外すと元に戻る
+- [x] AT-A: 「全レイヤー表示」でエッジに hover すると、そのエッジが太くなって実効 opacity 1 になり、同じ層とほかの層のエッジは opacity 0.25 に沈む（もともと薄い ghost のエッジは、通常のプレビューと同じくさらに薄くなる）。ポインタを外すと元に戻る
 
   > ✅ Automated — `packages/e2e/tests/at-3253-all-layers-edge-hover.spec.ts` › `AT-3253 an edge hovered in all layers stands out and dims the other edges and marks`
 
 - [x] AT-B: 交差マークは、hover したエッジのものだけが明るいまま残り、ほかは沈む。ほかの層にある同じ番号のエッジのマークも沈む
 
-  > ✅ Automated — `packages/app/src/components/AllLayersFrame.test.tsx` › `attachEdgeMarkDim (#3253)` › `keeps the hovered edge's marks in its own layer and dims every other mark`
+  > ✅ Automated — `packages/app/src/components/AllLayersFrame.test.tsx` › `edgeMarkHoverCss (#3253)` › `keeps the hovered edge's marks in its own layer and dims every other mark`
 
 - [x] AT-C: 通常のプレビューと全レイヤー表示は、hover の規則を同じファイルから読む
 

@@ -1,6 +1,6 @@
 import { useTranslation } from "../i18n/index.js";
 import edgeHoverCss from "../styles/components/edge-hover.css?raw";
-import { attachEdgeMarkDim } from "./focus-canvas/node-focus.js";
+import { edgeMarkHoverCss } from "./focus-canvas/node-focus.js";
 
 /**
  * The all-layers diagram, drawn into a sandboxed iframe. This file is the
@@ -15,13 +15,7 @@ export function AllLayersFrame({ svg }: { svg: string }) {
   const { t } = useTranslation();
   return (
     <iframe
-      srcDoc={`<style>${edgeHoverCss}</style><div class="preview-container">${svg}</div>`}
-      // Every new `srcDoc` loads a new document, so the listeners go with the old one.
-      onLoad={(e) => {
-        // eslint-disable-next-line no-restricted-properties -- this file owns the frame; it listens in it and injects nothing
-        const doc = e.currentTarget.contentDocument;
-        if (doc) attachEdgeMarkDim(doc);
-      }}
+      srcDoc={`<style>${edgeHoverCss}${edgeMarkHoverCss(svg)}</style><div class="preview-container">${svg}</div>`}
       sandbox="allow-same-origin"
       style={{ width: "100%", height: "100%", border: "none" }}
       title={t("preview.allLayers.frameTitle")}
