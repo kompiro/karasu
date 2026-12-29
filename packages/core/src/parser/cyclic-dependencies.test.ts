@@ -435,14 +435,18 @@ describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", ()
   });
 
   it("the dense canvas of ADR-3027 gets one warning and no red edge", () => {
-    const { marked, cycles } = cyclesOf(
-      readFileSync(
-        new URL("../renderer/fixtures/dense-domain-canvas.krs", import.meta.url),
-        "utf8",
-      ),
+    const src = readFileSync(
+      new URL("../renderer/fixtures/dense-domain-canvas.krs", import.meta.url),
+      "utf8",
     );
+    const { marked, cycles } = cyclesOf(src);
     expect(marked).toEqual([]);
     expect(cycles).toHaveLength(1);
+    // Its merged pairs and lines are counted in mutual-pair.test.ts.
+    const { svg } = compile(src, { diagramType: "system", viewPath: ["Umami", "UmamiApp"] });
+    expect(svg).toContain("TrackedEntities");
+    expect(svg).not.toContain("krs-edge--cyclic");
+    expect(svg).not.toContain("#EF4444");
   });
 
   it("an edge rejected for its source closes no cycle outside its block (#4142)", () => {

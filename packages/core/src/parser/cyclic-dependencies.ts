@@ -172,7 +172,8 @@ function endBetweenChildren(edge: KrsEdge, holder: KrsNode, path: NodeIdPath): s
 /**
  * The child of `parentPath` that `edge` ends on when it leaves its `holder`, a
  * child there too. An edge the parser rejected for its source is drawn nowhere
- * outside its block, so it closes no cycle there either (#4142).
+ * outside its block, so it closes no cycle there either (#4142). Nor does one
+ * whose target settled on no node: it may name a node in some other block.
  */
 function endBesideHolder(
   edge: KrsEdge,
