@@ -3,8 +3,10 @@ import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import {
+  splicedPath,
   systemFrameKey,
   type DomainEdgeDetail,
+  type ExpandedFrame,
   type GhostUser,
   type SystemFrameEdges,
   type ViewSlice,
@@ -107,14 +109,7 @@ function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
     (container.id === UNASSIGNED_SYSTEM_ID && slice.ancestorChain.length === 0)
       ? []
       : [...slice.ancestorChain.map((n) => n.id), container.id];
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of slice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
-  return (id) => {
-    const parent = expandedParentOf.get(id);
-    return parent !== undefined ? [...scope, parent, id] : [...scope, id];
-  };
+  return (id) => [...scope, ...splicedPath(slice, id)];
 }
 
 /**
@@ -122,10 +117,32 @@ function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
  * the multi-system root: the system plus the child id, or the id alone in the
  * "Unassigned" pseudo-system (its children are top-level nodes). The same rule
  * as `layoutMultipleSystems`' `framePathOf`; in-place expansion is primary-only,
- * so no expanded service sits in between.
+ * so only that frame passes the `expanded` slice.
  */
-function frameCardPathOf(systemId: string): (id: string) => string[] {
-  return systemId === UNASSIGNED_SYSTEM_ID ? (id) => [id] : (id) => [systemId, id];
+function frameCardPathOf(
+  systemId: string,
+  expanded: Pick<ViewSlice, "splicedCards"> = {},
+): (id: string) => string[] {
+  const scope = systemId === UNASSIGNED_SYSTEM_ID ? [] : [systemId];
+  return (id) => [...scope, ...splicedPath(expanded, id)];
+}
+
+/**
+ * The frames of the services expanded in place on either side. A domain that only
+ * before has is a card of the canvas too, so its service's frame has to hold it, and
+ * a removed service still needs its frame for the edges that ended on it (#4383).
+ */
+function unionExpandedFrames(
+  before: readonly ExpandedFrame[],
+  after: readonly ExpandedFrame[],
+): ExpandedFrame[] {
+  const union = new Map(after.map((frame) => [frame.containerId, frame]));
+  for (const frame of before) {
+    const kept = union.get(frame.containerId);
+    const memberIds = [...new Set([...(kept?.memberIds ?? []), ...frame.memberIds])];
+    union.set(frame.containerId, { ...(kept ?? frame), memberIds });
+  }
+  return [...union.values()];
 }
 
 function diffNodeArray(
@@ -501,10 +518,12 @@ export function diffSystemViewSlices(
   // multi-system layout then scopes the frame by the system, as it does every
   // frame; a lone system goes through the single-canvas layout, which scopes it
   // by after's (empty) container like any other card.
+  // A domain of an expanded service that only before has is a card here as well.
+  const splicedCards = new Map([...(before.splicedCards ?? []), ...(after.splicedCards ?? [])]);
   const primaryPathOf =
     primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary.id)
-      : canvasCardPathOf(after);
+      ? frameCardPathOf(primary.id, { splicedCards })
+      : canvasCardPathOf({ ...after, splicedCards });
   const childNodes = diffNodeArray(
     beforePrimaryChildren,
     after.childNodes,
@@ -561,7 +580,8 @@ export function diffSystemViewSlices(
       [...childEdges, ...crossSystemEdges, ...ghostUserEdges],
     ),
     systemEdges: diffSystemFrames(before, after, edgeDiff),
-    expandedFrames: after.expandedFrames,
+    expandedFrames: unionExpandedFrames(before.expandedFrames, after.expandedFrames),
+    splicedCards,
   };
 
   return { slice, nodes: nodeDiff, nodesByPath: nodeDiffByPath, edges: edgeDiff };

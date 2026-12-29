@@ -57,6 +57,8 @@ export interface LayoutNode {
   path?: readonly string[];
   /** Path of the node a ghost card shows, as its id may be a key (#4038): `data-source-node-path`. */
   sourcePath?: readonly string[];
+  /** What its edges call the card, where one of another system has its id (#4411): `data-node-key`. */
+  key?: string;
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
    * renderer to detect collapsible categories and stubs (Issue #1821). */
@@ -316,11 +318,10 @@ export interface ContainerRect extends RealizedNode {
    * the ⊖ collapse control's `data-expand-node` so the app can un-expand it.
    */
   expanded?: boolean;
-  /**
-   * The expanded container's own node id (#1921). Set together with `expanded`;
-   * the value the `data-expand-node` control carries.
-   */
+  /** The expanded container's own node id (#1921), carried by `data-expand-node`. */
   nodeId?: string;
+  /** Full path of `nodeId`: a card on the canvas may share its id (#4383). */
+  nodePath?: readonly string[];
   /**
    * Full path of the logical node this frame stands for: a root-view system
    * frame, a drilled view's focused container, or one of its ancestors. The

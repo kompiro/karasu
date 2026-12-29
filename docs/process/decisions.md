@@ -101,7 +101,7 @@ CI の対応、main の取り込みのどこで見つけたものも、同じ原
   コマンドやパスを今の名前に直すのは、求める行動を変えることに数えない
 - 直すファイルに ADR（`docs/adr/**`）と Design Doc（`docs/design/**`）が入っていない。Design Doc は、Design の段階で
   ない PR が変えると裏付けに使えなくなる（[review.md](review.md)「High の PR で人間が読むもの」）
-- 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` を付けて判定した
+- 直す前と後で PR の段階が上がらない（`node scripts/review/tier.ts classify`。段階を `--closes <N>` か `--refs` を付けて判定した
   PR は、同じ指定で比べる）
 
 ### P1g: 50 行を超えると見込む修正は、直す前に聞く

@@ -27,7 +27,7 @@ const segmentsOf = (ref: string): readonly string[] =>
   withoutUnassignedSegment(parseNodePathRefId(ref));
 
 /** The path a card says it stands for, as it is written on it. */
-function cardPathOf(card: Element): string | null {
+export function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
 
