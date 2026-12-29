@@ -60,8 +60,8 @@ Refs #4048 (slice B of `docs/design/same-id-arrival.md`)
 ## 理由
 
 - パスが、計画の 1 段を終える PR と文脈だけの言及を分ける。書き手が根拠を名指すので、Review tier が意図を推測しなくてよい
-- 2026-09-08 以降にマージされ、本文に `Refs` と `docs/design/` のパスの両方がある 205 本で確かめると、この形の行を持つ PR は
-  22 本だった。どれもその Design Doc の段か、ADR への昇格（Design Doc を変えるので裏付けは付かない）で、文脈だけの言及は無かった
+- #4418 を作った時点（2026-12-27）で、2026-09-08 以降にマージされ、本文に `Refs` と `docs/design/` のパスの両方がある
+  PR は 205 本あり、この形の行を持つのは 22 本だった。どれもその Design Doc の段か、ADR への昇格（Design Doc を変えるので裏付けは付かない）で、文脈だけの言及は無かった
 - 書き忘れても厳しい側に倒れる。裏付けが付かず、kompiro が High の表を読むだけである
 
 ## 却下した案
@@ -74,4 +74,4 @@ Refs #4048 (slice B of `docs/design/same-id-arrival.md`)
 
 - 試験導入やスライスの PR の書き手は、`Refs` の行に Design Doc のパスを書く。PR を作る前は
   `tier.ts classify --refs <N>=<Design Doc のパス>` で同じ判定を試せる
-- ADR-3542 の「PR が閉じる Issue だけで決める」という記述と、ADR-3818 の「影響」にある「#3819 で決める」は、本 ADR で読み替える
+- ADR-3542 が、裏付けを PR が閉じる Issue と git の履歴だけで決めるとした記述と、ADR-3818 の「影響」にある「#3819 で決める」は、本 ADR で読み替える
