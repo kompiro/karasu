@@ -3,19 +3,19 @@ import { bootMemoryApp } from "../fixtures/boot.js";
 import { openViewTab } from "../fixtures/tabs.js";
 
 /**
- * AT-3027: a mutual pair (`Web -> Api`, `Api -> Web`) is drawn as one line split
+ * AT-3027: a mutual pair (`Web --> Api`, `Api --> Web`) is drawn as one line split
  * in halves. Each edge keeps its own group and hit-line on its own half, so
  * hovering one half focuses that edge and dims the other half, the same CSS
  * peer dim every edge gets (AT-1186). Each label starts with the arrow of its
- * own half.
+ * own half. The pair is async: a sync one is a cycle, drawn as two red lines.
  */
 
 const KRS_MUTUAL_PAIR = `system Shop {
   service Web {
-    -> Api "loads the catalog"
+    --> Api "loads the catalog"
   }
   service Api {
-    -> Web "pushes price updates"
+    --> Web "pushes price updates"
   }
 }
 `;
