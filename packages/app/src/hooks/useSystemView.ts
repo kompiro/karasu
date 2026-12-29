@@ -277,6 +277,9 @@ export function useSystemView(
       selectedFacets,
       interactive: true,
       nodeControls: true,
+      comparedWith: compareEntryPath
+        ? { entryPath: compareEntryPath, fs: compareFs ?? fs }
+        : undefined,
     });
 
     const { base, svg, diagnostics, diff } = await resolveBaseAndDiff(

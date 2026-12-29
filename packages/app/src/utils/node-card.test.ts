@@ -63,8 +63,8 @@ describe("findNodeCards", () => {
   it.each([
     [[], ["Admin", "Api"], "Admin.Api"],
     [[], ["Parked"], "Parked"],
-    // The pseudo-system's segment is on the drilled card, not on the node.
-    [["__unassigned__", "Parked"], ["Parked", "Bay"], "__unassigned__.Parked.Bay"],
+    // The pseudo-system's segment is on neither, also where the open path has it.
+    [["__unassigned__", "Parked"], ["Parked", "Bay"], "Parked.Bay"],
     // A resource is drawn next to its usecases: one card for both.
     [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "U", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],
     [["Shop", "Api", "Ord"], ["Shop", "Api", "Ord", "V", "DB.Orders"], 'Shop.Api.Ord."DB.Orders"'],
@@ -267,6 +267,24 @@ describe("modelPathOfDeclaration", () => {
     expect(at("Shop", "Web", "D")).toBeNull();
     expect(at("Shop", "Api", "D")).toBe("Main.Api.D");
     expect(at("Shop", "Api")).toBe("Main.Api");
+  });
+
+  // #4357: a system in another file has the id of this file's service, which this
+  // file cannot see, so the path it sends reads like the system's child.
+  it("finds a top-level node's child by its file where a system has the node's id", () => {
+    const shared = new Map([
+      ["Web.A", "/index.krs"],
+      ["__unassigned__.Web.A", "/web.krs"],
+    ]);
+    const at = (filePath: string, ...segments: string[]) =>
+      modelPathOfDeclaration(
+        { filePath, path: { tree: "model", segments } },
+        shared,
+        orgs,
+        new Set(["Web"]),
+      );
+    expect(at("/web.krs", "Web", "A")).toBe("__unassigned__.Web.A");
+    expect(at("/index.krs", "Web", "A")).toBe("Web.A");
   });
 
   it("looks a team up in the org tree only", () => {

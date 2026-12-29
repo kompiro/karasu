@@ -106,6 +106,9 @@ export function useOrgView(
       emptyStateLabels,
       annotationBadgeLabels,
       theme,
+      comparedWith: compareEntryPath
+        ? { entryPath: compareEntryPath, fs: compareFs ?? fs }
+        : undefined,
     });
 
     // Diff-mode replaces only the SVG and diagnostics; the org metadata

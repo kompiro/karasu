@@ -70,6 +70,25 @@ describe("findRangeOfDeclaredPath for logical nodes (#2935)", () => {
     });
   });
 
+  // #4357: both paths would read `Web.A`.
+  it("tells the child of a top-level node from that of a system of its id, both ways", () => {
+    const both = Parser.parse(`system Web {
+  service A {}
+}
+service Web {
+  domain A {}
+}
+`).value;
+    for (const [line, segments] of [
+      [1, ["Web", "A"]],
+      [4, ["__unassigned__", "Web", "A"]],
+    ] as const) {
+      const path = { tree: "model", segments } as const;
+      expect(findNodeAtPosition(both, { line, character: 10 })?.path).toEqual(path);
+      expect(findRangeOfDeclaredPath(both, path)?.start.line).toBe(line);
+    }
+  });
+
   it("gives a deploy unit no path, since it is no node of either tree", () => {
     const deploy = Parser.parse(`deploy P {\n  oci api { image "x" }\n}\n`).value;
     const found = findNodeAtPosition(deploy, { line: 1, character: 8 });

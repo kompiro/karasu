@@ -93,6 +93,28 @@ describe("OutlineView", () => {
     expect(props.onActivateNode).toHaveBeenCalledWith("Shop", []);
   });
 
+  it("marks the row of the highlighted path alone where a top-level node has a system's id (#4357)", () => {
+    const { container } = renderView({
+      nodes: [
+        node("system", "Web", [node("service", "A")]),
+        {
+          ...node("system", "__unassigned__", [node("service", "Web", [node("domain", "A")])]),
+          systemIds: new Set(["Web"]),
+        },
+      ],
+      highlightedNodeId: "A",
+      highlightedNodePath: "__unassigned__.Web.A",
+    });
+    const rows = [...container.querySelectorAll(".outline-item")];
+    expect(rows.map((row) => row.getAttribute("aria-current"))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      "true",
+    ]);
+  });
+
   it("marks the highlighted node as selected", () => {
     const { container } = renderView({ highlightedNodeId: "API" });
     const selected = container.querySelectorAll(".outline-item--selected");

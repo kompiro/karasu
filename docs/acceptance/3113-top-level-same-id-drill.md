@@ -23,7 +23,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/top-level-same-id-drill.test.ts` › a top-level node sharing its id with a system's child (#3113) › opens the node's children from its permalink path
 
-- [x] AT-B: ルートと drill 先の各カード（`Api`、`Shop.Api`、`__unassigned__.Api.Parked`、`Shop.Api.Orders`）について、`data-node-path` を split した path と `nodeMetadataByPath` の `viewPath` のどちらで compile しても、そのカードのノードの子が描かれる
+- [x] AT-B: ルートと drill 先の各カード（`Api`、`Shop.Api`、`Api.Parked`、`Shop.Api.Orders`）について、`data-node-path` を split した path と `nodeMetadataByPath` の `viewPath` のどちらで compile しても、そのカードのノードの子が描かれる
 
   > ✅ Automated — `packages/core/src/compile/top-level-same-id-drill.test.ts` › a top-level node sharing its id with a system's child (#3113) › opens $card's children from its card on [$canvas]
 

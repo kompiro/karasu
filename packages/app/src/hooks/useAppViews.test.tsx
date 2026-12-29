@@ -693,3 +693,116 @@ describe("useAppViews: settledEntryPath", () => {
     });
   });
 });
+
+// #4357: the page of a top-level `Web` was opened as `["Web"]`, which names the
+// system of that id as soon as the model has one.
+describe("useAppViews: a system takes the id of the open top-level node", () => {
+  const SERVICE = `service Web { domain A { label "Mine" } }`;
+  const SYSTEM = `system Web { service S { label "Theirs" } }`;
+
+  function open(fs: InMemoryFileSystemProvider) {
+    return renderHook(
+      ({ compareSource, swapped }: { compareSource: CompareSource | null; swapped: boolean }) => {
+        const [state, dispatch] = useReducer(appReducer, {
+          ...initialState,
+          currentFilePath: ENTRY,
+        });
+        const views = useAppViews({
+          ...state,
+          entryPath: ENTRY,
+          fs,
+          theme: "dark",
+          dispatch,
+          isOrgTreeViewOpen: false,
+          isTeamDependenciesOpen: false,
+          setIsOrgTreeViewOpen: () => {},
+          isEntityViewOpen: false,
+          setIsEntityViewOpen: () => {},
+          compareSource,
+          swapped,
+          projectRoot: PROJECT_ROOT,
+        });
+        return { state, views, dispatch };
+      },
+      { initialProps: { compareSource: null as CompareSource | null, swapped: false } },
+    );
+  }
+
+  const openThePage = async (result: ReturnType<typeof open>["result"]) => {
+    act(() => {
+      result.current.views.navigateViewPath(["Web"]);
+      result.current.dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId: "A", nodePath: "Web.A" });
+    });
+    await waitFor(() => expect(result.current.views.system.svg).toContain("Mine"));
+  };
+
+  const expectOnTheNode = async (result: ReturnType<typeof open>["result"]) => {
+    await waitFor(() => {
+      expect(result.current.state.viewPath).toEqual(["__unassigned__", "Web"]);
+      expect(result.current.views.system.svg).toContain('data-node-path="__unassigned__.Web.A"');
+    });
+    expect(result.current.views.system.svg).toContain("Mine");
+    expect(result.current.views.system.svg).not.toContain("Theirs");
+    expect(result.current.state.highlightedNodePath).toBe("__unassigned__.Web.A");
+  };
+
+  it("stays on the node when a compare with a project that has the system starts", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${SERVICE}`);
+    const { result, rerender } = open(fs);
+    await openThePage(result);
+    expect(result.current.state.viewPath).toEqual(["Web"]);
+
+    rerender({ compareSource: { kind: "file", path: COMPARE_FILE }, swapped: false });
+    await expectOnTheNode(result);
+  });
+
+  // The path without the segment is the node's again: the card and the row are lit.
+  it.each([
+    ["the compare ends", [false]],
+    ["the compare ends after a swap", [false, true]],
+  ])("follows the node when %s", async (_, sides) => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    const theirs = `service Web { domain A { label "Mine" } domain B {} }`;
+    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${theirs}`);
+    const { result, rerender } = open(fs);
+    await openThePage(result);
+    for (const swapped of sides) {
+      rerender({ compareSource: { kind: "file", path: COMPARE_FILE }, swapped });
+      const state = swapped ? "added" : "removed";
+      await waitFor(() =>
+        expect(result.current.views.system.nodeDiff?.get("B")?.state).toBe(state),
+      );
+      await expectOnTheNode(result);
+    }
+
+    rerender({ compareSource: null, swapped: false });
+    await waitFor(() => expect(result.current.state.viewPath).toEqual(["Web"]));
+    expect(result.current.state.highlightedNodePath).toBe("Web.A");
+    await waitFor(() =>
+      expect(result.current.views.system.svg).toContain('data-node-path="Web.A"'),
+    );
+  });
+
+  it.each([
+    ["at once", []],
+    // The service is inside the system until its brace is closed.
+    ["as it is typed", [`system Web { service S { label "Theirs" }\n${SERVICE}`]],
+  ])("stays on the node when an edit adds the system %s", async (_, typed) => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    const { result } = open(fs);
+    await openThePage(result);
+
+    for (const text of typed) {
+      await fs.writeFile(ENTRY, text);
+      act(() => result.current.views.recompile());
+      await waitFor(() => expect(result.current.views.system.diagnostics).not.toEqual([]));
+    }
+    await fs.writeFile(ENTRY, `${SYSTEM}\n${SERVICE}`);
+    act(() => result.current.views.recompile());
+    await expectOnTheNode(result);
+  });
+});

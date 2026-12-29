@@ -16,7 +16,7 @@ import {
   GHOST_PATH_SEPARATOR,
   type GhostKeys,
 } from "./ghost-key.js";
-import { withoutUnassignedSegment } from "./unassigned-system.js";
+import { modelPathIn, withoutUnassignedSegment } from "./unassigned-system.js";
 import type { GhostDomain, GhostSystem, GhostUser, RespelledEdge } from "./view-slice.js";
 
 /** The key of the ghost card of the node at `path`, one for each path on one side. */
@@ -66,7 +66,8 @@ function buildCallerGhostSystems(
       if (!gs.visibleServices.some((s) => s.node.id === callerService.id)) {
         gs.visibleServices.push({
           node: callerService,
-          path: callerPath,
+          // As the indexes spell it; the key goes on into the pseudo-system (#4357).
+          path: modelPathIn(sys, callerPath),
           key: keyOf(callerPath),
         });
       }
@@ -145,7 +146,7 @@ function buildGhostDomains(
     ghosts.set(node, {
       node,
       key,
-      path: [...systemPath, service.id, node.id],
+      path: modelPathIn(system, [system.id, service.id, node.id]),
       parentServiceLabel: service.label ?? service.id,
       parentServiceId: service.id,
     });

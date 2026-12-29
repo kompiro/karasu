@@ -1,4 +1,4 @@
-import { bootMemoryApp } from "../fixtures/boot.js";
+import { bootMemoryApp, bootProjectApp } from "../fixtures/boot.js";
 import { expect, test } from "../fixtures/opfs.js";
 
 /**
@@ -27,6 +27,35 @@ service Api {
   }
 }
 `;
+
+// #4357: the service and the system would both be `Web`.
+const SYSTEM_ID_KRS = `system Web {
+  service A { domain Orders {} }
+}
+
+service Web {
+  domain Parked { usecase P {} }
+}
+`;
+
+test("AT-4357 clicking a top-level service opens it, not the system of its id", async ({
+  page,
+  opfs,
+}) => {
+  await bootProjectApp(page, opfs, SYSTEM_ID_KRS);
+  const card = page.locator('svg [data-node-id="Web"][data-node-kind="service"]');
+  await card.click({ position: { x: 4, y: 4 } });
+
+  const svg = page.locator(".preview-column svg").first();
+  await expect(svg.locator('[data-node-id="Parked"]')).toHaveCount(1);
+  await expect(svg.locator('[data-node-id="A"]')).toHaveCount(0);
+  await expect(page.locator(".breadcrumb-link")).toHaveText(["Unassigned"]);
+  await expect(page.locator(".breadcrumb-current")).toHaveText("Web");
+
+  // The address it wrote opens the same page.
+  await page.reload();
+  await expect(svg.locator('[data-node-id="Parked"]')).toHaveCount(1);
+});
 
 test.describe("AT-3113 top-level node sharing its id with a system's child", () => {
   test("clicking the Unassigned Api card drills into the top-level Api", async ({ page, opfs }) => {

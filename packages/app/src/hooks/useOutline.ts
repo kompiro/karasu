@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { nodePathRefId, resolveTeamChain, withoutUnassignedSegment } from "@karasu-tools/core";
+import { modelPathAmong, nodePathRefId, resolveTeamChain } from "@karasu-tools/core";
 import type { DeployBlock, OrganizationBlock, SystemNode } from "@karasu-tools/core";
 import type { ActiveView } from "../state/app-reducer.js";
 import type { AppAction } from "../state/app-reducer.js";
@@ -59,7 +59,7 @@ function hasLevel(nodes: readonly OutlineNode[], row: readonly string[]): boolea
 function levelAt(nodes: readonly OutlineNode[], row: readonly string[]): string[] {
   let end = row.length;
   while (end > 0 && !hasLevel(nodes, row.slice(0, end))) end--;
-  return [...withoutUnassignedSegment(row.slice(0, end))];
+  return [...modelPathAmong(nodes, row.slice(0, end))];
 }
 
 /**
@@ -103,17 +103,17 @@ export function useOutline({
           type: "SET_ACTIVE_VIEW",
           activeView: "system",
           highlightNodeId: nodeId,
-          highlightNodePath: modelPathRef([...ancestorIds, nodeId]),
+          highlightNodePath: modelPathRef([...ancestorIds, nodeId], nodes),
         });
       } else {
         // Ids repeat across organizations and systems, so the row's own path
         // goes along (#4237, #2935). A deploy row's ids are units, not nodes.
         const nodePath =
-          activeView === "deploy" ? undefined : modelPathRef([...ancestorIds, nodeId]);
+          activeView === "deploy" ? undefined : modelPathRef([...ancestorIds, nodeId], nodes);
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
       }
     },
-    [activeView, dispatch],
+    [activeView, dispatch, nodes],
   );
 
   // Double click — drill the preview down to reveal the node, then highlight
@@ -141,7 +141,7 @@ export function useOutline({
       }
       // system / matrix
       const row = [...ancestorIds, nodeId];
-      const nodePath = modelPathRef(row);
+      const nodePath = modelPathRef(row, nodes);
       if (activeView === "matrix") {
         dispatch({
           type: "SET_ACTIVE_VIEW",
@@ -169,7 +169,7 @@ export function useOutline({
       if (nodesAt(nodes, row).every((node) => node.kind === "entity")) return;
       askForDetails({
         nodeId,
-        nodePath: modelPathRef(row),
+        nodePath: modelPathRef(row, nodes),
         level: levelAt(nodes, ancestorIds),
       });
     },

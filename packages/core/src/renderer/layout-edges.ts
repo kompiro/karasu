@@ -28,8 +28,7 @@ import { clearBulges } from "./port-bulge.js";
 import { routeCanvasLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
-import { nodeId } from "../view/anchored-edges.js";
-import { withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { canvasScopeOf } from "../view/unassigned-system.js";
 import { isSelfLoop, type CardEdge, type FrameEnd } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
@@ -66,7 +65,7 @@ export function computeLayoutEdges(
     return {
       frameEnd: {
         side: from === containerId ? "from" : "to",
-        path: withoutUnassignedSegment([...viewSlice.ancestorChain, container].map(nodeId)),
+        path: canvasScopeOf(viewSlice),
         sharesId: layoutNodes.has(container.id),
       },
     };

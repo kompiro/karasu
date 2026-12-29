@@ -23,6 +23,7 @@ import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
+import { useSharedIdPaths } from "./useSharedIdPaths.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
@@ -404,6 +405,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
         : settledEntryPath === effEntryPath
           ? "failed"
           : "compiling",
+  });
+
+  useSharedIdPaths({
+    systems: resolvedSystems,
+    compiledOpening,
+    viewPath,
+    dispatch,
   });
 
   const recompile = useCallback(() => {

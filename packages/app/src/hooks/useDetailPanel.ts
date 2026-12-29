@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
-import { parseNodePathRefId, type DomainEdgeDetail, type NodeMetadata } from "@karasu-tools/core";
+import { type DomainEdgeDetail, type NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "../components/EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "../components/focus-canvas/build.js";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { cardAt, pathNow, type DrawnNodes } from "../components/focus-canvas/use-focus-trail.js";
-import { detailsPathOf, modelPathRef } from "../utils/node-card.js";
+import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
 import type { PanelFocus } from "./usePanelFocus.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
@@ -89,17 +89,7 @@ export function useDetailPanel({
   const nodePanel = detailPanel?.kind === "node" ? detailPanel : null;
   const focusRequests = useRef(0);
   const drawn = useMemo(
-    () => ({
-      // As the cards spell them. The root has a top-level node under the pseudo-system that
-      // holds it too, and its card does not have that path; a level below one has only that.
-      paths: new Set(
-        [...nodeMetadataByPath.keys()].filter((path) => {
-          const own = modelPathRef(parseNodePathRefId(path));
-          return own === path || !nodeMetadataByPath.has(own);
-        }),
-      ),
-      systems,
-    }),
+    () => ({ paths: new Set(nodeMetadataByPath.keys()), systems }),
     [nodeMetadataByPath, systems],
   );
   // During render, from the value that changed, so no frame shows the old node.

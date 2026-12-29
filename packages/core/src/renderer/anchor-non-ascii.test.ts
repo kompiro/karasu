@@ -262,7 +262,7 @@ it.each([
     "two top-level nodes of one id",
     `service x { domain D { usecase U {} } } domain x { usecase V {} }`,
     "krs-system-x",
-    "__unassigned__.x.D",
+    "x.D",
     [],
   ],
   [
