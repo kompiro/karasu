@@ -253,11 +253,28 @@ deploy "default" {
 
 ### AT-0050-11: Translate k8s workloads that share a name
 
-> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `siblings of the output have different ids (#4432)`
+> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `k8s puts each workload in the deploy of its namespace` and `k8s renames a workload whose name another one of the namespace has`
 
 **Input**: a Deployment `api` in the namespace `staging`, and a Deployment and a CronJob `api` in `production`.
 
-**Expected**: one `deploy` per namespace. In `production` the CronJob is written as `job "api2"`, and stderr says that it was renamed. `karasu check` reports no error.
+**Expected**: one `deploy` per namespace. stderr says that the CronJob was renamed, and `karasu check` reports no error.
+
+```krs
+deploy "staging" {
+  oci "api" {
+    realizes Api
+  }
+}
+
+deploy "production" {
+  oci "api" {
+    realizes Api
+  }
+  job "api2" {
+    realizes Api
+  }
+}
+```
 
 ---
 

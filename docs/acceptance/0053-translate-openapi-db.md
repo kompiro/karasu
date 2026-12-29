@@ -621,7 +621,7 @@ database OrderDB {
 
 ### AT-0053-18: `--system` keeps the database and its provisional domain apart
 
-> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `siblings of the output have different ids (#4432)`
+> ✅ Automated — `packages/core/src/translate/translate.test.ts` › `db names the domain after the database, and adds Domain only in a system`
 
 **Command:**
 ```bash
