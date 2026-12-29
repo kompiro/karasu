@@ -9,7 +9,7 @@ type: product
 - **設計 (ADR)**: [ADR-3133](../adr/3133-side-column-last-resort-corridor.md)
 - **関連 ADR**: [ADR-1728](../adr/1728-external-on-sides-layout.md)、[ADR-2611](../adr/2611-layer-spanning-edge-columns.md)、[ADR-3026](../adr/3026-same-row-channel-route.md)、[ADR-2330](../adr/2330-ungrouped-routing-parity.md)
 - **Related TPLs**: [TPL-3026](../test-perspectives/TPL-3026-candidate-chain-covers-every-endpoint-relation.md), [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md), [TPL-2598](../test-perspectives/TPL-2598-fence-corpus-must-reach-the-limit.md), [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)
-- **対象ファイル**: `packages/core/src/renderer/edge-routing-groups.ts`（`routeGroupedEdges` の最後の候補 / `freeColumnLanes` / `lanesAcross` / `channelBelow` / `channelAbove` / `mixedEnd`）
+- **対象ファイル**: `packages/core/src/renderer/edge-routing-groups.ts`（`routeGroupedEdges` の最後の候補 / `channelBelow` / `channelAbove` / `mixedEnd`）、`packages/core/src/renderer/edge-routing-row-grid.ts`（`freeColumnLanes` / `lanesAcross`）
 
 > `[external]` の側面列（ADR-1728）にあるカードと、グリッドのカードを結ぶエッジが、間のカードを直線で突き抜けていた（dify の system ビューで 3 本、7 件）。側面列は隙間なく積まれたカードの列なので、ガターへ出る stub はどれも側面列かグリッドを横切る。側面列とグリッドの間には空いた列があるが、端点の中点から遠く、中点に近い順に試す corridor の上限に入らなかった。どの候補も成立しないエッジに限り、端点の間でカードが立たない列のレーンをすべて試す最後の候補を足す。
 
