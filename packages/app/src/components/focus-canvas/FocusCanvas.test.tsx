@@ -16,6 +16,7 @@ import {
 import { PreviewPane } from "../PreviewPane.js";
 import { LocaleProvider } from "../../i18n/index.js";
 import { edgesOf, readFocusSource } from "./build.js";
+import { pathNow } from "./use-focus-trail.js";
 import { CommandProvider, useCommandRegistry } from "../../keyboard/command-context.js";
 
 afterEach(cleanup);
@@ -1020,6 +1021,21 @@ service W { W -> B "w" }`;
       expect(title(second.container)).toBe("mine");
       second.rerender(previewOf(theirs));
       expect(canvas(second.container)).toBeNull();
+    });
+
+    // On the page of `service Web`, whose domain `A` calls `Old.A`: both paths are drawn.
+    it("follows a system that is renamed to the id of a service outside it (#4357)", () => {
+      const before = { paths: new Set(["Web.A", "Old.A"]), systems: new Set(["Old"]) };
+      const now = {
+        paths: new Set(["__unassigned__.Web.A", "Web.A"]),
+        systems: new Set(["Web"]),
+      };
+      expect(pathNow("Old.A", now, before)).toBe("Web.A");
+      expect(pathNow("Web.A", now, before)).toBe("__unassigned__.Web.A");
+      // The other way, and a system that goes away with its node.
+      expect(pathNow("Web.A", before, now)).toBe("Old.A");
+      const left = { paths: new Set(["Web.A"]), systems: new Set<string>() };
+      expect(pathNow("Web.A", left, now)).toBeNull();
     });
 
     it("closes when one system is renamed and another taken away, and either node may be its own", () => {

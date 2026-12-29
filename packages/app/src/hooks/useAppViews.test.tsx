@@ -702,7 +702,7 @@ describe("useAppViews: a system takes the id of the open top-level node", () => 
 
   function open(fs: InMemoryFileSystemProvider) {
     return renderHook(
-      ({ compareSource }: { compareSource: CompareSource | null }) => {
+      ({ compareSource, swapped }: { compareSource: CompareSource | null; swapped: boolean }) => {
         const [state, dispatch] = useReducer(appReducer, {
           ...initialState,
           currentFilePath: ENTRY,
@@ -719,11 +719,12 @@ describe("useAppViews: a system takes the id of the open top-level node", () => 
           isEntityViewOpen: false,
           setIsEntityViewOpen: () => {},
           compareSource,
+          swapped,
           projectRoot: PROJECT_ROOT,
         });
         return { state, views, dispatch };
       },
-      { initialProps: { compareSource: null as CompareSource | null } },
+      { initialProps: { compareSource: null as CompareSource | null, swapped: false } },
     );
   }
 
@@ -753,21 +754,31 @@ describe("useAppViews: a system takes the id of the open top-level node", () => 
     await openThePage(result);
     expect(result.current.state.viewPath).toEqual(["Web"]);
 
-    rerender({ compareSource: { kind: "file", path: COMPARE_FILE } });
+    rerender({ compareSource: { kind: "file", path: COMPARE_FILE }, swapped: false });
     await expectOnTheNode(result);
   });
 
   // The path without the segment is the node's again: the card and the row are lit.
-  it("follows the node when the compare ends", async () => {
+  it.each([
+    ["the compare ends", [false]],
+    ["the compare ends after a swap", [false, true]],
+  ])("follows the node when %s", async (_, sides) => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(ENTRY, SERVICE);
-    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${SERVICE}`);
+    const theirs = `service Web { domain A { label "Mine" } domain B {} }`;
+    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${theirs}`);
     const { result, rerender } = open(fs);
     await openThePage(result);
-    rerender({ compareSource: { kind: "file", path: COMPARE_FILE } });
-    await expectOnTheNode(result);
+    for (const swapped of sides) {
+      rerender({ compareSource: { kind: "file", path: COMPARE_FILE }, swapped });
+      const state = swapped ? "added" : "removed";
+      await waitFor(() =>
+        expect(result.current.views.system.nodeDiff?.get("B")?.state).toBe(state),
+      );
+      await expectOnTheNode(result);
+    }
 
-    rerender({ compareSource: null });
+    rerender({ compareSource: null, swapped: false });
     await waitFor(() => expect(result.current.state.viewPath).toEqual(["Web"]));
     expect(result.current.state.highlightedNodePath).toBe("Web.A");
     await waitFor(() =>

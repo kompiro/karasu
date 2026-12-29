@@ -5,8 +5,11 @@ import type { AppAction } from "../state/app-reducer.js";
 interface UseSharedIdPathsArgs {
   /** The model on screen. */
   systems: readonly SystemNode[];
-  /** What `systems` was compiled from: another file is another model. */
-  compiledFrom: string;
+  /**
+   * The opening of the file that `systems` was compiled for: another file is another
+   * model. Both sides of a compare, swapped or not, are of one opening.
+   */
+  compiledOpening: number;
   viewPath: readonly string[];
   dispatch: Dispatch<AppAction>;
 }
@@ -28,25 +31,25 @@ function sharedByTopLevelId(systems: readonly SystemNode[]): Map<string, boolean
  */
 export function useSharedIdPaths({
   systems,
-  compiledFrom,
+  compiledOpening,
   viewPath,
   dispatch,
 }: UseSharedIdPathsArgs): void {
   const last = useRef({
-    compiledFrom,
+    compiledOpening,
     viewPath,
     shared: new Map<string, boolean>(),
   });
   useEffect(() => {
     const before = last.current;
     const now = sharedByTopLevelId(systems);
-    const isSameVisit = before.compiledFrom === compiledFrom && before.viewPath === viewPath;
+    const isSameVisit = before.compiledOpening === compiledOpening && before.viewPath === viewPath;
     const shared = isSameVisit ? new Map([...before.shared, ...now]) : now;
-    last.current = { compiledFrom, viewPath, shared };
+    last.current = { compiledOpening, viewPath, shared };
     if (!isSameVisit) return;
     const changed = [...now].filter(([id, isShared]) => before.shared.get(id) === !isShared);
     if (changed.length > 0) {
       dispatch({ type: "TOP_LEVEL_IDS_SHARED", sharedById: new Map(changed) });
     }
-  }, [systems, compiledFrom, viewPath, dispatch]);
+  }, [systems, compiledOpening, viewPath, dispatch]);
 }

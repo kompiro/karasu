@@ -38,7 +38,7 @@ import {
   parseNodePathRefId,
 } from "./node-path.js";
 import { forEachTeam, teamKey } from "../types/group-key.js";
-import { rootPrefixIn, rootPrefixOf } from "../view/unassigned-system.js";
+import { rootPrefixIn, rootPrefixOf, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import {
   collectDeclaredNodePaths,
   declaredNodePathsOnce,
@@ -552,7 +552,7 @@ export function buildNodePathIndex(
   // the first: an id duplicated under one parent is
   // `duplicate-node-id-parent`'s (error) business, and a second register on
   // the same declaration would only repeat it. Top-level same-path pairs
-  // (path length 1, e.g. a parked `service X` next to a `client X`) are
+  // (e.g. a parked `service X` next to a `client X`) are
   // kept apart — no parent-scope error exists there.
   //
   // The winner is the highest-priority candidate, ties keep the first in
@@ -571,12 +571,13 @@ export function buildNodePathIndex(
   // (ADR-1386 — "smell is representable"); the warning and that info
   // coexist because they answer different questions (where bare-id
   // navigation lands vs how a domain is dispersed).
+  const isNested = (c: PathCandidate) => withoutUnassignedSegment(c.path).length > 1;
   for (const [id, list] of candidates) {
     const seenPaths = new Set<string>();
     const distinct: PathCandidate[] = [];
     for (const candidate of list.values()) {
       const key = nodePathRefId(candidate.path);
-      if (candidate.path.length > 1 && seenPaths.has(key)) continue;
+      if (isNested(candidate) && seenPaths.has(key)) continue;
       seenPaths.add(key);
       distinct.push(candidate);
     }
@@ -600,7 +601,7 @@ export function buildNodePathIndex(
     const atTop = new Set<unknown>();
     const keys = logical.map((c) => {
       const key = declarationKey(c.node);
-      return c.path.length > 1 || isNewIn(atTop, key) ? key : c.node;
+      return isNested(c) || isNewIn(atTop, key) ? key : c.node;
     });
     const counted = new Set([keys[logical.indexOf(winner)]]);
     const losers = logical.filter((_, i) => isNewIn(counted, keys[i]));

@@ -52,11 +52,12 @@ function movedWithSystem(a: string, before: DrawnNodes, b: string, now: DrawnNod
  * path below the system.
  */
 export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): string | null {
-  const whole = nodePathRefId(segmentsOf(path, before));
-  const same = [...now.paths].find((p) => nodePathRefId(segmentsOf(p, now)) === whole);
+  const nodeAt = (p: string, on: DrawnNodes) => nodePathRefId(segmentsOf(p, on));
+  const same = [...now.paths].find((p) => nodeAt(p, now) === nodeAt(path, before));
   if (same !== undefined) return same;
+  const nodesBefore = new Set([...before.paths].map((p) => nodeAt(p, before)));
   const moved = [...now.paths].filter(
-    (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
+    (p) => !nodesBefore.has(nodeAt(p, now)) && movedWithSystem(path, before, p, now),
   );
   return moved.length === 1 ? moved[0] : null;
 }

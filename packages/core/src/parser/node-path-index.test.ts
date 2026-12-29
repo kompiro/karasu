@@ -212,3 +212,18 @@ system Shop {
     expect(r.value.nodePathIndex.get("X")).toEqual(["Shop", "X"]);
   });
 });
+
+// The paths of these nodes are two segments long, but they are not nested.
+describe("top-level nodes of one id beside a system of that id (#4357)", () => {
+  it.each(["Web", "Other"])("warns and ranks them as beside `system %s`", (system) => {
+    const parsed = Parser.parse(`system ${system} { service A {} }
+domain Web @deprecated {}
+service Web @migration_target { domain Mine {} }`);
+    expect(warningsOf(parsed)).toHaveLength(1);
+    const prefix = system === "Web" ? ["__unassigned__"] : [];
+    expect(parsed.value.nodePathRanking.get("Web")).toEqual([
+      [...prefix, "Web"],
+      [...prefix, "Web"],
+    ]);
+  });
+});
