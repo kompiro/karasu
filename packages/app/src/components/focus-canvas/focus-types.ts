@@ -8,11 +8,21 @@ export interface Box {
 /** A card's box; `rise` of its height is a medallion standing over its border. */
 export type CardBox = Box & { rise?: number };
 
+/** What the button of a card with children needs of the card. */
+export interface CardDrill {
+  /** The path of the level it opens. */
+  path: string;
+  /** Whether boundary tabs stand on the card's lower border, where the button goes. */
+  tabbed: boolean;
+}
+
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 export interface FocusCard {
   /** What the edges call the card (`cardKeyOf`), the path of its node (`cardPathOf`), and its label. */
   id: string;
   path: string | null;
+  /** The level a click on the card opens on the main canvas; null for one without children, and for a ghost. */
+  drill: CardDrill | null;
   /** Whether a compare draws the card as removed. */
   removed: boolean;
   name: string;

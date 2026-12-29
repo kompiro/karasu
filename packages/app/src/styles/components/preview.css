@@ -310,6 +310,29 @@
   outline-offset: 3px;
 }
 
+/* The control that opens a card's own level (#3059). */
+.preview-container .focus-canvas__drill {
+  cursor: pointer;
+}
+
+.preview-container .focus-canvas__drill rect {
+  fill: var(--bg-raised);
+  stroke: var(--border-strong);
+}
+
+.preview-container .focus-canvas__drill text {
+  fill: var(--text-primary);
+}
+
+.preview-container .focus-canvas__drill:hover rect {
+  stroke: var(--accent);
+}
+
+.preview-container .focus-canvas__drill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* A lane's box is the bounding box of a curve, often most of the canvas, so
    the lane marks focus on itself: the line and its label in the accent. */
 .preview-container .focus-canvas__lane:focus-visible {

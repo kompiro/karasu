@@ -88,3 +88,12 @@ export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
   if (line) lines.push(line);
   return lines;
 }
+
+/** Text as it is written in the markup of a drawing. */
+export const escapeXml = (s: string): string =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");

@@ -9,7 +9,7 @@ import type {
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { readEdgeDetail } from "../utils/edge-detail.js";
-import { jumpTargetOf, ownIdOf } from "../utils/node-card.js";
+import { jumpTargetOf, levelInsideCard, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { keyFocus, readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
@@ -260,6 +260,15 @@ export function PreviewPane({
       return true;
     },
     [openTrail, setDetailPanel],
+  );
+  /** Opens the level at `path`, from a card of the diagram or of the focus canvas. */
+  const drillTo = useCallback(
+    (path: string[]) => {
+      setDetailPanel(null);
+      onClearHighlight?.();
+      onDrillDown?.(path);
+    },
+    [setDetailPanel, onClearHighlight, onDrillDown],
   );
 
   const handleContextMenu = useCallback(
@@ -574,21 +583,10 @@ export function PreviewPane({
         return;
       }
 
-      const hasChildren = nodeGroup.getAttribute("data-has-children") === "true";
       const nodeId = nodeGroup.getAttribute("data-node-id");
-      const nodePath = nodeGroup.getAttribute("data-node-path");
 
-      if (hasChildren && nodeId && onDrillDown) {
-        // Drill down into child level. The card's `data-node-path` names the
-        // one node it stands for (#2917); without it, use the viewPath the
-        // bare-id index resolved, and last append the id to the current path.
-        const drillPath =
-          nodePath !== null
-            ? parseNodePathRefId(nodePath)
-            : (nodeMetadata.get(nodeId)?.viewPath ?? [...viewPath, nodeId]);
-        setDetailPanel(null);
-        onClearHighlight?.();
-        onDrillDown(drillPath);
+      if (nodeId && onDrillDown && nodeGroup.getAttribute("data-has-children") === "true") {
+        drillTo(levelInsideCard(nodeGroup, nodeId, nodeMetadata, viewPath));
       } else if (nodeId) {
         // Open detail panel for leaf nodes
         onClearHighlight?.();
@@ -600,6 +598,7 @@ export function PreviewPane({
       nodeMetadata,
       viewPath,
       onDrillDown,
+      drillTo,
       calcAnchor,
       openDetailPanel,
       setDetailPanel,
@@ -721,6 +720,7 @@ export function PreviewPane({
             onNavigate={focusTrail.move}
             onBack={focusTrail.back}
             onClose={closeFocus}
+            onDrillDown={onDrillDown && drillTo}
             from={focusFrom}
           />
         )}
