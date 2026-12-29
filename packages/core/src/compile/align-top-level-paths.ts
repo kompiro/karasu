@@ -1,5 +1,10 @@
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
-import { boundaryScopeKey, parseBoundaryScopeKey, type KrsFile } from "../types/ast.js";
+import {
+  boundaryScopeKey,
+  parseBoundaryScopeKey,
+  type KrsFile,
+  type KrsNode,
+} from "../types/ast.js";
 import { rootPrefixIn, UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { SystemsOfFile } from "../view/unassigned-system.js";
 
@@ -27,22 +32,29 @@ function alignedTo(file: KrsFile, other: KrsFile): KrsFile {
   const prefixOf = rootPrefixIn(aligned);
   // No system of this file has one of these ids, so a path that starts with it is
   // the top-level node's or a descendant's.
-  const shared = new Set(
-    [
-      ...file.services,
-      ...file.clients,
-      ...file.domains,
-      ...file.databases,
-      ...file.queues,
-      ...file.storages,
-    ]
-      .filter((node) => prefixOf(node).length > 0 && otherSystemIds.has(node.id))
-      .map((node) => node.id),
-  );
+  const sharedAmong = (nodes: readonly KrsNode[]) =>
+    new Set(
+      nodes
+        .filter((node) => prefixOf(node).length > 0 && otherSystemIds.has(node.id))
+        .map((node) => node.id),
+    );
+  const pages = sharedAmong([
+    ...file.services,
+    ...file.domains,
+    ...file.databases,
+    ...file.queues,
+    ...file.storages,
+  ]);
+  const shared = new Set([...pages, ...sharedAmong(file.clients)]);
   if (shared.size === 0) return aligned;
 
-  const respell = (path: readonly string[]): string[] =>
-    shared.has(path[0]) ? [UNASSIGNED_SYSTEM_ID, ...path] : [...path];
+  const respellIn =
+    (ids: ReadonlySet<string>) =>
+    (path: readonly string[]): string[] =>
+      ids.has(path[0]) ? [UNASSIGNED_SYSTEM_ID, ...path] : [...path];
+  const respell = respellIn(shared);
+  // The anchor of a client keeps its path (`buildNodePathIndex`).
+  const respellAnchor = respellIn(pages);
   const byPath = <V>(index: ReadonlyMap<string, V>): Map<string, V> =>
     new Map([...index].map(([key, v]) => [nodePathRefId(respell(parseNodePathRefId(key))), v]));
   return Object.assign(aligned, {
@@ -56,9 +68,9 @@ function alignedTo(file: KrsFile, other: KrsFile): KrsFile {
       ]),
     ),
     facetIndexByPath: byPath(file.facetIndexByPath),
-    nodePathIndex: new Map([...file.nodePathIndex].map(([id, path]) => [id, respell(path)])),
+    nodePathIndex: new Map([...file.nodePathIndex].map(([id, path]) => [id, respellAnchor(path)])),
     nodePathRanking: new Map(
-      [...file.nodePathRanking].map(([id, paths]) => [id, paths.map(respell)]),
+      [...file.nodePathRanking].map(([id, paths]) => [id, paths.map(respellAnchor)]),
     ),
     nodeFileIndexByPath: byPath(file.nodeFileIndexByPath),
   });

@@ -261,6 +261,18 @@ boundary Two { label "Two" ${web ? "contains __ID__" : ""} }`;
     });
   });
 
+  it("leaves the anchor of a client in a compare too", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/before.krs", "system Web { service A {} }");
+    await fs.writeFile("/after.krs", "client Web [web] {}\nservice Api {}");
+    const project = await compileProject("/after.krs", fs, {
+      diagramType: "org",
+      comparedWith: { entryPath: "/before.krs", fs },
+    });
+    if (project.diagramType !== "org") throw new Error("expected the org view");
+    expect(project.nodePathIndex.get("Web")).toEqual(["Web"]);
+  });
+
   it("leaves the anchor of a client with the system's page", () => {
     const { nodePathIndex } = Parser.parse(
       `system Web { service A {} }\nclient Web [web] {}`,

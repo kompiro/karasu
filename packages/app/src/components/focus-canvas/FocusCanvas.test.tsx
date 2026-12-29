@@ -999,6 +999,29 @@ service W { W -> B "w" }`;
       }
     });
 
+    it("does not move to a node of that system that has the path the domain had (#4357)", async () => {
+      const service = `service Web {
+  domain A { label "mine" A -> B "s" }
+  domain B {}
+}`;
+      const theirs = `${service}\nsystem Web {
+  service A { label "theirs" A -> C "s" }
+  service C {}
+}`;
+      const { container: root, rerender } = render(previewOf(service, { expanded: ["Web"] }));
+      openPanel(root, "Web.A");
+      rerender(previewOf(theirs));
+      expect(panel(root)).toBeNull();
+      cleanup();
+
+      const second = render(previewOf(service, { expanded: ["Web"] }));
+      fireEvent.mouseOver(cardAt(second.container, "Web.A"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      expect(title(second.container)).toBe("mine");
+      second.rerender(previewOf(theirs));
+      expect(canvas(second.container)).toBeNull();
+    });
+
     it("closes when one system is renamed and another taken away, and either node may be its own", () => {
       const nodes = (label: string) => `service Api { label "${label}" }`;
       const { container: root, rerender } = render(

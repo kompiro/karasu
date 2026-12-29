@@ -757,12 +757,39 @@ describe("useAppViews: a system takes the id of the open top-level node", () => 
     await expectOnTheNode(result);
   });
 
-  it("stays on the node when an edit adds the system", async () => {
+  // The path without the segment is the node's again: the card and the row are lit.
+  it("follows the node when the compare ends", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, SERVICE);
+    await fs.writeFile(COMPARE_FILE, `${SYSTEM}\n${SERVICE}`);
+    const { result, rerender } = open(fs);
+    await openThePage(result);
+    rerender({ compareSource: { kind: "file", path: COMPARE_FILE } });
+    await expectOnTheNode(result);
+
+    rerender({ compareSource: null });
+    await waitFor(() => expect(result.current.state.viewPath).toEqual(["Web"]));
+    expect(result.current.state.highlightedNodePath).toBe("Web.A");
+    await waitFor(() =>
+      expect(result.current.views.system.svg).toContain('data-node-path="Web.A"'),
+    );
+  });
+
+  it.each([
+    ["at once", []],
+    // The service is inside the system until its brace is closed.
+    ["as it is typed", [`system Web { service S { label "Theirs" }\n${SERVICE}`]],
+  ])("stays on the node when an edit adds the system %s", async (_, typed) => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(ENTRY, SERVICE);
     const { result } = open(fs);
     await openThePage(result);
 
+    for (const text of typed) {
+      await fs.writeFile(ENTRY, text);
+      act(() => result.current.views.recompile());
+      await waitFor(() => expect(result.current.views.system.diagnostics).not.toEqual([]));
+    }
     await fs.writeFile(ENTRY, `${SYSTEM}\n${SERVICE}`);
     act(() => result.current.views.recompile());
     await expectOnTheNode(result);

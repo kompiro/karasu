@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { parseNodePathRefId, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core";
+import { nodePathRefId, parseNodePathRefId, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
 
@@ -52,7 +52,9 @@ function movedWithSystem(a: string, before: DrawnNodes, b: string, now: DrawnNod
  * path below the system.
  */
 export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): string | null {
-  if (now.paths.has(path)) return path;
+  const whole = nodePathRefId(segmentsOf(path, before));
+  const same = [...now.paths].find((p) => nodePathRefId(segmentsOf(p, now)) === whole);
+  if (same !== undefined) return same;
   const moved = [...now.paths].filter(
     (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
   );
@@ -117,7 +119,10 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     const path = visit.paths.get(key);
     // A card with no path is known by its key alone.
     if (!path) return key;
-    const moved = isRemoved(visit.source, key) ? null : pathNow(path, drawn, visit.drawn);
+    const wasRemoved = isRemoved(visit.source, key);
+    const moved = wasRemoved ? null : pathNow(path, drawn, visit.drawn);
+    // The node is gone, and another one has its path.
+    if (moved === null && !wasRemoved && drawn.paths.has(path)) return null;
     // One that is gone from the model may still be drawn as removed, and cardAt finds it.
     return cardAt(source, moved ?? path, { source: visit.source, path, key });
   };

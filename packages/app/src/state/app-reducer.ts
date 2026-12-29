@@ -180,7 +180,7 @@ export type AppAction =
    * These ids of top-level nodes became those of a system too, so a path that starts
    * with one names the system from now on (`useSharedIdPaths`, #4357).
    */
-  | { type: "TOP_LEVEL_IDS_SHARED"; ids: readonly string[] }
+  | { type: "TOP_LEVEL_IDS_SHARED"; sharedById: ReadonlyMap<string, boolean> }
   | {
       type: "SET_ACTIVE_VIEW";
       activeView: ActiveView;
@@ -308,8 +308,13 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "TOP_LEVEL_IDS_SHARED": {
       // The paths of the org view are those of teams.
       if (state.activeView === "org") return state;
-      const respell = (path: string[]) =>
-        action.ids.includes(path[0]) ? [UNASSIGNED_SYSTEM_ID, ...path] : path;
+      const respell = (path: string[]) => {
+        const isLong = path[0] === UNASSIGNED_SYSTEM_ID;
+        const node = isLong ? path.slice(1) : path;
+        const isShared = action.sharedById.get(node[0]);
+        if (isShared === undefined || isShared === isLong) return path;
+        return isShared ? [UNASSIGNED_SYSTEM_ID, ...node] : node;
+      };
       const { viewPath, highlightedNodePath } = state;
       return {
         ...state,

@@ -7,30 +7,46 @@ interface UseSharedIdPathsArgs {
   systems: readonly SystemNode[];
   /** What `systems` was compiled from: another file is another model. */
   compiledFrom: string;
+  viewPath: readonly string[];
   dispatch: Dispatch<AppAction>;
 }
 
-/** The ids of the top-level nodes, by whether a system has the id too. */
-function topLevelIds(systems: readonly SystemNode[]) {
-  const ids =
-    systems.find((s) => s.id === UNASSIGNED_SYSTEM_ID)?.children.map((child) => child.id) ?? [];
+/** The ids of the top-level nodes, each with whether a system has the id too. */
+function sharedByTopLevelId(systems: readonly SystemNode[]): Map<string, boolean> {
+  const nodes = systems.find((s) => s.id === UNASSIGNED_SYSTEM_ID)?.children ?? [];
   const isShared = (id: string) => modelPathAmong(systems, [UNASSIGNED_SYSTEM_ID, id]).length > 1;
-  return { shared: ids.filter(isShared), alone: ids.filter((id) => !isShared(id)) };
+  return new Map(nodes.map(({ id }) => [id, isShared(id)]));
 }
 
 /**
  * Keeps the open page and the highlight on a top-level node when a system of its
- * id comes into the model, by an edit or by a compare with a project that has one.
- * From then on the path they were opened by names the system (#4357).
+ * id comes into the model or leaves it, by an edit or by a compare with a project that
+ * has one: the node's path changes with that, and the old one may name the system (#4357).
+ *
+ * An id that no top-level node has is remembered until another page opens. While
+ * `system Web {` is typed above `service Web`, the service is inside the system.
  */
-export function useSharedIdPaths({ systems, compiledFrom, dispatch }: UseSharedIdPathsArgs): void {
-  const last = useRef({ systems, compiledFrom });
+export function useSharedIdPaths({
+  systems,
+  compiledFrom,
+  viewPath,
+  dispatch,
+}: UseSharedIdPathsArgs): void {
+  const last = useRef({
+    compiledFrom,
+    viewPath,
+    shared: new Map<string, boolean>(),
+  });
   useEffect(() => {
     const before = last.current;
-    last.current = { systems, compiledFrom };
-    if (before.systems === systems || before.compiledFrom !== compiledFrom) return;
-    const { alone } = topLevelIds(before.systems);
-    const ids = topLevelIds(systems).shared.filter((id) => alone.includes(id));
-    if (ids.length > 0) dispatch({ type: "TOP_LEVEL_IDS_SHARED", ids });
-  }, [systems, compiledFrom, dispatch]);
+    const now = sharedByTopLevelId(systems);
+    const isSameVisit = before.compiledFrom === compiledFrom && before.viewPath === viewPath;
+    const shared = isSameVisit ? new Map([...before.shared, ...now]) : now;
+    last.current = { compiledFrom, viewPath, shared };
+    if (!isSameVisit) return;
+    const changed = [...now].filter(([id, isShared]) => before.shared.get(id) === !isShared);
+    if (changed.length > 0) {
+      dispatch({ type: "TOP_LEVEL_IDS_SHARED", sharedById: new Map(changed) });
+    }
+  }, [systems, compiledFrom, viewPath, dispatch]);
 }

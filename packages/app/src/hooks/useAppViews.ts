@@ -410,6 +410,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   useSharedIdPaths({
     systems: resolvedSystems,
     compiledFrom: `${systemCompiledEntryPath}\n${compiledOpening}`,
+    viewPath,
     dispatch,
   });
 
