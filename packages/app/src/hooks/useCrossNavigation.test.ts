@@ -114,6 +114,19 @@ describe("useCrossNavigation", () => {
     });
   });
 
+  it.each([
+    ["a domain", "Shop.CRM.Customers", ["Shop", "CRM"], "Customers"],
+    ["a node outside any system", "Parked", [], "Parked"],
+    ["one with the id of a system", "__unassigned__.Mail", [], "Mail"],
+    ["a domain of such a service", "__unassigned__.Mail.In", ["__unassigned__", "Mail"], "In"],
+    ["an id with a dot in it", 'Shop."a.b"', ["Shop"], "a.b"],
+  ])("handleGhostClick opens the level of %s (#4366)", (_name, nodePath, level, nodeId) => {
+    const { result, dispatch, navigateViewPath } = setup();
+    act(() => result.current.handleGhostClick(nodePath));
+    expect(navigateViewPath).toHaveBeenCalledWith(level);
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
+  });
+
   describe("handleOwnedServiceClick", () => {
     it("navigates to resolved path when present", () => {
       const orgNodePathIndex = new Map([["api", ["Web", "api"]]]);

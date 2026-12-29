@@ -8,6 +8,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { readEdgeDetail } from "../utils/edge-detail.js";
 import { jumpTargetOf, levelInsideCard, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { keyFocus, readerFocus } from "../keyboard/palette-origin.js";
@@ -15,7 +16,7 @@ import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
-import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
+import { EdgeDetailPanel } from "./EdgeDetailPanel.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
@@ -67,6 +68,8 @@ interface PreviewPaneProps {
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
   onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366). */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   onGroupToggle?: (groupId: string) => void;
@@ -185,6 +188,7 @@ export function PreviewPane({
   onContainerClick,
   onDeployButtonClick,
   onTeamButtonClick,
+  onGhostClick,
   onCategoryToggle,
   onGroupToggle,
   onExpandToggle,
@@ -405,25 +409,9 @@ export function PreviewPane({
       if (detailEdge) {
         const anchor = calcAnchor(detailEdge);
         if (anchor) {
-          const rawLinks = detailEdge.getAttribute("data-edge-links");
-          let links: SingleEdgeDetail["links"] = [];
-          if (rawLinks) {
-            try {
-              links = JSON.parse(rawLinks) as SingleEdgeDetail["links"];
-            } catch {
-              // malformed JSON: show the rest of the edge rather than nothing
-            }
-          }
           setDetailPanel({
             kind: "single-edge",
-            edge: {
-              from: detailEdge.getAttribute("data-edge-from") ?? "",
-              to: detailEdge.getAttribute("data-edge-to") ?? "",
-              kind: detailEdge.getAttribute("data-edge-kind") === "async" ? "async" : "sync",
-              label: detailEdge.getAttribute("data-edge-label") ?? undefined,
-              description: detailEdge.getAttribute("data-edge-description") ?? undefined,
-              links,
-            },
+            edge: readEdgeDetail(detailEdge),
             ...anchor,
           });
         }
@@ -585,6 +573,16 @@ export function PreviewPane({
         return;
       }
 
+      // A ghost's node is on another level, so a click goes there, whether the
+      // node has children or not (#4366). Cmd/Ctrl+click means the jump above only.
+      const ghostPath = nodeGroup.getAttribute("data-source-node-path");
+      if (ghostPath !== null && onGhostClick) {
+        if (e.metaKey || e.ctrlKey) return;
+        setDetailPanel(null);
+        onGhostClick(ghostPath);
+        return;
+      }
+
       const nodeId = nodeGroup.getAttribute("data-node-id");
 
       if (nodeId && onDrillDown && nodeGroup.getAttribute("data-has-children") === "true") {
@@ -608,6 +606,7 @@ export function PreviewPane({
       onContainerClick,
       onDeployButtonClick,
       onTeamButtonClick,
+      onGhostClick,
       onCategoryToggle,
       onGroupToggle,
       onExpandToggle,

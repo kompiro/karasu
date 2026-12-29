@@ -49,6 +49,8 @@ interface SystemViewData {
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a service/domain node */
   onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366) */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** Called when the user clicks a group ⊖/⊕ control to collapse/expand a team (#1858). */

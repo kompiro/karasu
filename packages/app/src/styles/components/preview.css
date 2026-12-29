@@ -126,6 +126,12 @@
   cursor: context-menu;
 }
 
+/* A click on a ghost opens the level its node is on (#4366). Here and not in the
+   SVG, as a ghost in an exported file goes nowhere. */
+.preview-container svg [data-source-node-path] {
+  cursor: pointer;
+}
+
 /* The card's corner buttons (ⓘ, D, links, team) light up under the pointer
    like an edge does. Beyond the feedback, this is what makes Chrome count
    them as tap targets: it moves a touch to the nearby element it judges

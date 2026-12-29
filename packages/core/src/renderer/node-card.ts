@@ -267,7 +267,7 @@ export function renderNode(
       "data-node-path": node.path ? nodePathRefId(node.path) : undefined,
       // What its edges call the card, where another one has the id too (#4383).
       "data-node-key": cardKey(node),
-      // The node a ghost shows (#2935); a click drills by the path above only.
+      // The node a ghost shows (#2935); a click on it opens the level that node is on (#4366).
       "data-source-node-path": node.sourcePath ? nodePathRefId(node.sourcePath) : undefined,
       "data-node-kind": node.kind,
       "data-has-children": node.hasChildren ? "true" : "false",

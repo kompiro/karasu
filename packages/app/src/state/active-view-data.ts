@@ -46,6 +46,8 @@ export interface ActiveViewData {
   onDeployButtonClick?: (serviceId: string) => void;
   /** system: click a node's team badge → switch to org. */
   onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** system: click a ghost card → the level its node is on (#4366). */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** system: click a category control → collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** system: click a group ⊖/⊕ control (#1858). */
@@ -148,6 +150,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         getDrillDownSvg: ctx.getDrillDownSvg,
         onDeployButtonClick: systemView.onDeployButtonClick,
         onTeamButtonClick: systemView.onTeamButtonClick,
+        onGhostClick: systemView.onGhostClick,
         onCategoryToggle: systemView.onCategoryToggle,
         onGroupToggle: systemView.onGroupToggle,
         onExpandToggle: systemView.onExpandToggle,

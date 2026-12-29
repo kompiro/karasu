@@ -480,3 +480,74 @@ describe("mountViewer — host callbacks", () => {
     await waitFor(() => expect(document.querySelector(".edge-context-menu")).not.toBeNull());
   });
 });
+
+describe("mountViewer — a click on a ghost card (#4366)", () => {
+  // `Mail` is a system and also a service outside any. `Mail.Post` calls `Api` and is called by it.
+  const GHOSTS = `system Shop {
+  user Buyer {}
+  service Api {
+    domain Orders { usecase Place {} entity Order { -> Customers.Customer } -> Customers -> Leaf }
+    Api -> Mail.Post
+  }
+  service CRM {
+    domain Customers { usecase Register {} entity Customer {} }
+    domain Leaf {}
+  }
+  Buyer -> Api
+}
+system Mail { service Post { domain Out {} Post -> Shop.Api } }
+service Mail { domain In {} Mail -> Shop.Api }
+service Parked { domain Lot {} Parked -> Shop.Api }
+`;
+  const ghosts = (el: HTMLElement, path: string) => [
+    ...el.querySelectorAll(`[data-source-node-path='${path}']`),
+  ];
+  const highlighted = (el: HTMLElement) =>
+    [...el.querySelectorAll(".karasu-highlighted")].map((n) => n.getAttribute("data-node-path"));
+
+  async function openApi() {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, GHOSTS);
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    click(el, card(el, "Shop.Api")!);
+    await waitFor(() => expect(card(el, "Shop.Api.Orders")).not.toBeNull());
+    return el;
+  }
+
+  it.each([
+    ["a domain with children", "Shop.CRM.Customers", 1, 0],
+    ["a domain without children", "Shop.CRM.Leaf", 1, 0],
+    ["a user", "Shop.Buyer", 1, 0],
+    ["a service of another system, on the left", "Mail.Post", 2, 0],
+    ["the same service, on the right", "Mail.Post", 2, 1],
+    ["a service outside any system", "Parked", 1, 0],
+    ["one with the id of a system", "__unassigned__.Mail", 1, 0],
+  ])("opens the level of %s and highlights it", async (_name, path, count, index) => {
+    const el = await openApi();
+    expect(ghosts(el, path)).toHaveLength(count);
+    click(el, ghosts(el, path)[index]);
+    await waitFor(() => expect(highlighted(el)).toEqual([path]));
+    expect(card(el, "Shop.Api.Orders")).toBeNull();
+    expect(el.querySelector(".node-detail-panel")).toBeNull();
+  });
+
+  it("stays in the entity view, and a click on the first entity's ghost goes back", async () => {
+    const el = await openApi();
+    click(el, card(el, "Shop.Api.Orders")!);
+    const toggle = await screen.findByRole("button", { name: "Toggle entity view" });
+    await userEvent.setup().click(toggle);
+    const [order, customer] = ["Shop.Api.Orders.Order", "Shop.CRM.Customers.Customer"];
+    await waitFor(() => expect(ghosts(el, customer)).toHaveLength(1));
+    // Cmd/Ctrl+click never moves the view. The entity view has no jump, so it does nothing.
+    click(el, ghosts(el, customer)[0], { metaKey: true });
+    // The host's cursor lights a card here too.
+    const path: DeclaredPath = { tree: "model", segments: order.split(".") };
+    handle!.highlight("Order", undefined, { path, filePath: ENTRY });
+    await waitFor(() => expect(highlighted(el)).toEqual([order]));
+    click(el, ghosts(el, customer)[0]);
+    await waitFor(() => expect(highlighted(el)).toEqual([customer]));
+    click(el, ghosts(el, order)[0]);
+    await waitFor(() => expect(highlighted(el)).toEqual([order]));
+  });
+});
