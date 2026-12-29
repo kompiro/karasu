@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
 } from "react";
+import { parseNodePathRefId } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
@@ -33,8 +34,8 @@ export interface FocusCanvasProps {
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
-  /** Open the level at `path`, on the main canvas. Unset, no card offers it. */
-  onDrillDown?: (path: string) => void;
+  /** Open the level at `path` on the main canvas, after `onClose`. Unset, no card offers it. */
+  onDrillDown?: (path: string[]) => void;
   /**
    * Where the reader was, when a command of the palette opened the canvas: what
    * has focus at mount is the palette's own input then.
@@ -228,8 +229,11 @@ export function FocusCanvas({
   const activate = (target: Element) => {
     const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");
     if (drill) {
-      const level = source.cards.get(drill)?.childLevel;
-      if (level) onDrillDown?.(level);
+      const level = source.cards.get(drill)?.drill?.path;
+      if (!level || !onDrillDown) return;
+      // The canvas is about the level it was opened on, so it does not stay for the next.
+      onClose();
+      onDrillDown(parseNodePathRefId(level));
       return;
     }
     const card = target.closest("[data-focus-node]")?.getAttribute("data-focus-node");

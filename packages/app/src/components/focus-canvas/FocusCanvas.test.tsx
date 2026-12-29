@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render as rtlRender, fireEvent, cleanup, act } from "@testing-library/react";
@@ -1603,5 +1603,184 @@ service Web { Web -> Api "s" }`;
     expect(root.querySelectorAll('.focus-canvas .focus-canvas__card[role="button"]')).toHaveLength(
       2,
     );
+  });
+});
+
+describe("the button that opens the level inside a card (#3059)", () => {
+  const MODEL = `system Shop {
+  service Web { domain Cart {} }
+  service Orders { domain Ordering {} }
+  service Mail {}
+  Web -> Orders "places"
+  Orders -> Mail "sends"
+}`;
+  const drillPane = (svg: string, onDrillDown?: (path: string[]) => void, extra = {}) => (
+    <PreviewPane
+      svg={svg}
+      diagnostics={[]}
+      nodeMetadata={new Map()}
+      onDrillDown={onDrillDown}
+      {...extra}
+    />
+  );
+  const openPill = async (root: HTMLElement, selector: string) => {
+    const card = root.querySelector(`.preview-container svg ${selector} rect`)!;
+    fireEvent.mouseOver(card);
+    await userEvent.setup().click(root.querySelector(".node-focus-pill")!);
+    expect(canvas(root)).not.toBeNull();
+  };
+  const drills = (root: HTMLElement) => [
+    ...root.querySelectorAll<SVGGElement>(".focus-canvas [data-focus-drill]"),
+  ];
+  const drillOf = (root: HTMLElement, id: string) =>
+    root.querySelector<SVGGElement>(`.focus-canvas [data-focus-drill="${id}"]`)!;
+
+  it.each([
+    ["the node of the canvas", "Orders", ["Shop", "Orders"]],
+    ["a neighbour", "Web", ["Shop", "Web"]],
+  ])("opens the level of %s, and closes the canvas", async (_, id, path) => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const onClearHighlight = vi.fn<() => void>();
+    const { container: root } = render(
+      drillPane(compile(MODEL).svg, onDrillDown, { onClearHighlight }),
+    );
+    await openPill(root, '[data-node-id="Orders"]');
+    // `Mail` has no children.
+    expect(
+      drills(root)
+        .map((b) => b.dataset.focusDrill)
+        .sort(),
+    ).toEqual(["Orders", "Web"]);
+    await userEvent.setup().click(drillOf(root, id));
+    expect(onDrillDown.mock.calls).toEqual([[path]]);
+    expect(onClearHighlight).toHaveBeenCalled();
+    expect(canvas(root)).toBeNull();
+  });
+
+  it("opens the level of either end of an edge's canvas", async () => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));
+    for (const id of ["Web", "Orders"]) {
+      click(root, edgeGroup(root, "Web", "Orders").querySelector(".krs-edge__hitline")!);
+      await userEvent.setup().click(drillOf(root, id));
+    }
+    expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]], [["Shop", "Orders"]]]);
+  });
+
+  it("opens the level of its own card, of two with one id", async () => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const two = `system Shop { service Api { domain A {} } service Web {} Web -> Api "s" }
+system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
+    const { container: root } = render(drillPane(compile(two).svg, onDrillDown));
+    for (const system of ["Shop", "Admin"]) {
+      await openPill(root, `[data-node-path="${system}.Api"]`);
+      expect(drills(root)).toHaveLength(1);
+      await userEvent.setup().click(drills(root)[0]);
+    }
+    expect(onDrillDown.mock.calls).toEqual([[["Shop", "Api"]], [["Admin", "Api"]]]);
+  });
+
+  it("closes the detail panel that Relations was opened from", async () => {
+    const result = compile(`system S {
+  service Leaf {}
+  service Api { domain A {} }
+  Leaf -> Api "calls"
+}`);
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const { container: root } = render(
+      drillPane(result.svg, () => {}, {
+        nodeMetadata: result.nodeMetadata,
+        nodeMetadataByPath: result.nodeMetadataByPath,
+      }),
+    );
+    click(root, root.querySelector('.preview-container svg [data-node-id="Leaf"] rect')!);
+    const relations = [...root.querySelectorAll(".node-detail-panel button")].find((b) =>
+      b.textContent?.includes("Relations"),
+    )!;
+    await userEvent.setup().click(relations);
+    await userEvent.setup().click(drillOf(root, "Api"));
+    expect(root.querySelector(".node-detail-panel")).toBeNull();
+    expect(canvas(root)).toBeNull();
+  });
+
+  it("is on no ghost, though the ghost's node has children", async () => {
+    const svg = compile(
+      `system Shop {
+  service Orders { domain Ordering { usecase Place {} -> Customers "looks up" } }
+  service CRM { domain Customers { usecase Register {} } }
+}`,
+      { viewPath: ["Shop", "Orders"] },
+    ).svg;
+    const ghost = '[data-source-node-path="Shop.CRM.Customers"]';
+    const { container: root } = render(drillPane(svg, () => {}));
+    expect(root.querySelector(ghost)!.getAttribute("data-has-children")).toBe("true");
+    await openPill(root, '[data-node-id="Ordering"]');
+    expect(root.querySelectorAll(".focus-canvas [data-focus-node]")).toHaveLength(2);
+    expect(drills(root).map((b) => b.dataset.focusDrill)).toEqual(["Ordering"]);
+  });
+
+  it("is on no card in a pane that has no levels to open", async () => {
+    const { container: root } = render(drillPane(compile(MODEL).svg));
+    await openPill(root, '[data-node-id="Orders"]');
+    expect(drills(root)).toEqual([]);
+  });
+
+  it("is on a card with children that a compare draws as removed", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/p/before.krs", MODEL);
+    await fs.writeFile(
+      "/p/index.krs",
+      `system Shop { service Orders { domain Ordering {} } service Mail {} Orders -> Mail "sends" }`,
+    );
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: "/p/before.krs",
+      afterEntryPath: "/p/index.krs",
+      fs,
+    });
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const { container: root } = render(drillPane(svg, onDrillDown));
+    expect(root.querySelector('[data-node-path="Shop.Web"]')!.getAttribute("data-diff-state")).toBe(
+      "removed",
+    );
+    await openPill(root, '[data-node-path="Shop.Web"]');
+    const web = drills(root).find((b) => b.getAttribute("aria-label")?.endsWith(": Web"))!;
+    await userEvent.setup().click(web);
+    expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]]]);
+  });
+
+  it("leaves the rest of the card to a move, and a drag from the button to the view", async () => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));
+    await openPill(root, '[data-node-id="Orders"]');
+
+    const button = drillOf(root, "Web");
+    fireEvent.mouseDown(button, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(button, { clientX: 160, clientY: 130 });
+    fireEvent.mouseUp(button, { clientX: 160, clientY: 130 });
+    fireEvent.click(button);
+    expect(title(root)).toBe("Orders");
+
+    await userEvent
+      .setup()
+      .click(root.querySelector('.focus-canvas [data-focus-node="Web"] rect')!);
+    expect(title(root)).toBe("Web");
+    expect(onDrillDown).not.toHaveBeenCalled();
+  });
+
+  it.each(["{Enter}", " "])("is a stop after its card, and the key %j presses it", async (key) => {
+    const onDrillDown = vi.fn<(path: string[]) => void>();
+    const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));
+    await openPill(root, '[data-node-id="Orders"]');
+    const user = userEvent.setup();
+    const card = root.querySelector<SVGGElement>('.focus-canvas [data-focus-node="Web"]')!;
+    act(() => card.focus());
+    await user.tab();
+    const button = drillOf(root, "Web");
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("role")).toBe("button");
+    expect(button.getAttribute("aria-label")).toBe("↓ Drill down: Web");
+    await user.keyboard(key);
+    expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]]]);
+    expect(canvas(root)).toBeNull();
   });
 });

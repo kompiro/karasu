@@ -3,15 +3,16 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "@karasu-tools/core";
+import { translate } from "@karasu-tools/i18n";
 import {
   buildFocusCanvas,
   canFocus,
   edgesOf,
   readFocusSource,
   type FocusDrawing,
-  type Point,
 } from "./build.js";
-import type { Box } from "./focus-types.js";
+import type { Point } from "./lane-path.js";
+import type { Box, Focus } from "./focus-types.js";
 
 // The dense canvas slice A was measured on: 10 domains, 41 labelled edges,
 // 27 pairs, 14 of them with edges in both directions.
@@ -46,6 +47,25 @@ function collisions(d: FocusDrawing): string[] {
       if (overlaps(box, other.box)) {
         found.push(`label ${lane.from}->${lane.to} on label ${other.lane.from}->${other.lane.to}`);
       }
+    }
+  });
+  d.drills.forEach(({ id, box }, i) => {
+    for (const c of d.cards) {
+      if (c.id !== id && overlaps(box, c.box)) found.push(`button of ${id} on card ${c.id}`);
+    }
+    for (const l of labels) {
+      if (overlaps(box, l.box)) found.push(`button of ${id} on label ${l.lane.from}->${l.lane.to}`);
+    }
+    for (const other of d.drills.slice(i + 1)) {
+      if (overlaps(box, other.box)) found.push(`button of ${id} on button of ${other.id}`);
+    }
+    for (const lane of d.lanes) {
+      if (lane.points.some((p) => inside(p, box, 0))) {
+        found.push(`line ${lane.from}->${lane.to} through button of ${id}`);
+      }
+    }
+    if (box.x < 0 || box.y < 0 || box.x + box.width > d.width || box.y + box.height > d.height) {
+      found.push(`button of ${id} outside the canvas`);
     }
   });
   for (const lane of d.lanes) {
@@ -190,9 +210,109 @@ describe("buildFocusCanvas on the dense canvas", () => {
   });
 
   it("keeps arrowhead ids apart under different prefixes", () => {
-    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, "x-");
+    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, { idPrefix: "x-" });
     expect(d.svg).toContain('id="x-arrow-0"');
     expect(d.svg).not.toContain('id="focus-canvas-arrow-0"');
+  });
+});
+
+// The button that opens the level inside a card (#3059).
+describe("the drill-down button", () => {
+  const drillLabel = translate("en", "focusCanvas.drillDown");
+  const boxOf = (d: FocusDrawing, id: string) => ({
+    card: d.cards.find((c) => c.id === id)!.box,
+    button: d.drills.find((b) => b.id === id)?.box,
+  });
+
+  it.each(["en", "ja"] as const)("collides with nothing on the dense canvas (%s)", (locale) => {
+    const label = translate(locale, "focusCanvas.drillDown");
+    // The fixture's domains have no children; here each has one.
+    const nested = dense.replace(/^( *domain (\w+) \{)$/gm, "$1\n      usecase In$2 {}");
+    const source = readFocusSource(compile(nested, { viewPath: ["Umami", "UmamiApp"] }).svg);
+    // `McpTools` is the ghost of a domain of another service.
+    const own = [...source.cards.keys()].filter((id) => id !== "McpTools");
+    expect(own).toHaveLength(9);
+    const focuses: Focus[] = [
+      ...[...source.cards.keys()].map((id) => ({ kind: "node", id }) as const),
+      ...source.edges.map(({ from, to }) => ({ kind: "edge", from, to }) as const),
+    ];
+    for (const focus of focuses) {
+      const d = buildFocusCanvas(source, focus, { drillLabel: label });
+      expect(d.drills.map((b) => b.id)).toEqual(
+        d.cards.map((c) => c.id).filter((id) => own.includes(id)),
+      );
+      expect({ focus, collisions: collisions(d) }).toEqual({ focus, collisions: [] });
+    }
+  });
+
+  // `Ledger` is in both boundaries, and `Wallet` stands between it and the frame
+  // of `pci`: that one is a tab on its lower border.
+  const tabbed = readFocusSource(
+    compile(
+      `system Payments {
+  service Checkout { domain A {} }
+  service Ledger { domain B {} }
+  service Wallet { domain C {} }
+  service CardVault { domain D {} }
+  Checkout -> Ledger "record"
+  Ledger -> Wallet "debit"
+  Ledger -> CardVault "tokenize"
+}
+boundary payments { label "Payments" contains Checkout contains Ledger contains Wallet }
+boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
+      { groupBy: "boundary" },
+    ).svg,
+  );
+
+  it("goes below a boundary tab, and gives the row and the canvas its height", () => {
+    expect([...tabbed.cards.values()].filter((c) => c.drill?.tabbed).map((c) => c.id)).toEqual([
+      "Ledger",
+    ]);
+    const drawings = (["Ledger", "Checkout"] as const).map((id) => {
+      const focus = { kind: "node", id } as const;
+      return {
+        plain: buildFocusCanvas(tabbed, focus),
+        d: buildFocusCanvas(tabbed, focus, { drillLabel }),
+      };
+    });
+    const pair = { kind: "edge", from: "Checkout", to: "Ledger" } as const;
+    drawings.push({
+      plain: buildFocusCanvas(tabbed, pair),
+      d: buildFocusCanvas(tabbed, pair, { drillLabel }),
+    });
+    for (const { d } of drawings) {
+      const { card, button } = boxOf(d, "Ledger");
+      expect(button!.y).toBe(card.y + card.height);
+      expect(collisions(d)).toEqual([]);
+      // The canvas keeps its margin below the button.
+      expect(d.height - (button!.y + button!.height)).toBeGreaterThanOrEqual(28);
+    }
+    // Where that card is the tallest thing on the canvas, the canvas grows by the button.
+    const { plain, d } = drawings[2];
+    expect(d.height - plain.height).toBe(20);
+  });
+
+  it("stands across the lower border of a card without a tab, one with a `◇ planned` badge too", () => {
+    const source = readFocusSource(
+      compile(`system S {
+  service Api { domain A {} }
+  service Next @planned { domain B {} }
+  Api -> Next "calls"
+}`).svg,
+    );
+    expect(source.cards.get("Next")!.markup).toContain("◇");
+    const d = buildFocusCanvas(source, { kind: "node", id: "Api" }, { drillLabel });
+    for (const id of ["Api", "Next"]) {
+      const { card, button } = boxOf(d, id);
+      expect(button!.y + button!.height / 2).toBe(card.y + card.height);
+      expect(button!.x + button!.width / 2).toBe(card.x + card.width / 2);
+    }
+  });
+
+  it("is on no card without its label", () => {
+    const d = buildFocusCanvas(tabbed, { kind: "node", id: "Ledger" });
+    expect(d.drills).toEqual([]);
+    expect(d.svg).not.toContain("data-focus-drill");
   });
 });
 
