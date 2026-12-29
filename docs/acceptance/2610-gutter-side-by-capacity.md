@@ -9,7 +9,8 @@ type: product
 - **設計 (ADR)**: [ADR-2598](../adr/2598-edge-routing-channel-capacity.md)
 - **Related TPLs**: [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)（貫通と重なりを同じテストで測る）, [TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)（新しい route 形が overlap 回避パスを素通りしない）, [TPL-1761](../test-perspectives/TPL-1761-external-side-placement-invariant.md)（external のサイド配置は決定的で他帯を侵さない）, [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（並列関数のパリティ）
 - **対象ファイル**:
-  - `packages/core/src/renderer/edge-routing-groups.ts`（左右の候補を占有と経路長で価格づけして選ぶ。fan-out は辺に付く全エッジを対象にする）
+  - `packages/core/src/renderer/edge-routing-groups.ts`（左右の候補を占有と経路長で価格づけして選ぶ）
+  - `packages/core/src/renderer/edge-routing-gutter-ports.ts`（fan-out は辺に付く全エッジを対象にする）
   - `packages/core/src/renderer/layout.ts`（multi-system root で左レーンの張り出し分だけ system をずらす）
 
 > ガターの側は定数だった（右を試して駄目なら左）。内部回廊に入れないエッジは全部右に積み上がり、dify の `Knowledge` view では 460 waypoint 中 204 が右半分、58 が幅の 85% より外にあった。**両側で候補経路を作り、その側の占有回廊数から見込むレーン位置での経路長が短い側を採る。同点は右**（従来の順序）。処理順は宣言順でなく端点の幾何で正準化する。

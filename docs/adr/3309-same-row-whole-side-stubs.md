@@ -13,7 +13,7 @@ assumptions:
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: StubSeats"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: channelStub"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: trySameRowChannelRoute"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: fanOutGutterPorts"
+  - "symbol: packages/core/src/renderer/edge-routing-gutter-ports.ts :: fanOutGutterPorts"
   - "grep: packages/core/src/renderer/edge-routing-groups.ts :: \"whole-side\""
   - "grep: packages/core/src/renderer/edge-routing-same-row.test.ts :: same-row route when the seats beside each card's centre are taken"
   - "file: docs/test-perspectives/TPL-3026-candidate-chain-covers-every-endpoint-relation.md"
