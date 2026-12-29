@@ -130,17 +130,24 @@ export class NodeMerger {
     } else if (tags) {
       this.edits.push({ start: to.idEnd, end: to.idEnd, text: ` [${tags}]` });
     }
-    for (const name of new Set(from.annotations.map((a) => a.name))) {
-      // Of an annotation written twice, any one can hold the parameters.
-      const text = from.annotations
+    // Of an annotation written twice, any one can hold the parameters.
+    const written = (text: KrsText, parts: NodeParts, name: string) =>
+      parts.annotations
         .filter((a) => a.name === name)
-        .map(({ start, end }) => source.slice(start, end))
+        .map(({ start, end }) => text.source.slice(start, end))
         .join(" ");
+    for (const name of new Set(from.annotations.map((a) => a.name))) {
+      const text = written(this.input, from, name);
       const [has, ...others] = to.annotations.filter((a) => a.name === name);
-      const params = node.annotationParams?.[name];
       if (!has) {
         this.edits.push({ start: to.headerEnd, end: to.headerEnd, text: ` ${text}` });
-      } else if (params && content(params) !== content(target.annotationParams?.[name] ?? {})) {
+        continue;
+      }
+      // By the text: the parser only warns of a parameter it cannot use, and
+      // leaves it out of the model.
+      const bare = (t: string) => t.replace(/\s+/g, " ");
+      const hasParams = /\(\s*[^\s)]/.test(text);
+      if (hasParams && bare(text) !== bare(written(this.old, to, name))) {
         this.edits.push({ start: has.start, end: has.end, text });
         for (const { start, end } of others) this.edits.push({ start, end, text: "" });
       }

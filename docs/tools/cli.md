@@ -199,21 +199,21 @@ with 1.
 | In stdin | When the file has it | When it does not |
 |---|---|---|
 | `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |
-| `service`, `client`, `domain`, `database`, `queue`, `storage` | Replaced whole, wherever it stands in the file. Without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
+| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole, wherever it stands in the file. Without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
 | `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
 | `import`, `@import`, `legend` | Left as it is | Added |
 
 - An edge of a `system` is the same one when it has the same `#id`, or the same
   ends, arrow and label. An edge written with its ends only adds nothing when the
-  file has any edge between them, so a label you added by hand stays.
+  file has any edge with the same arrow between them, so a label you added by hand stays.
 - A child or an edge of a `system` that stdin does not have stays. Take a child
   out with `karasu remove`, and an edge by hand. A block that is replaced whole loses what
   stdin does not have.
 - Nothing is written when the file or stdin leaves a bracket, a comment or a
   string open, when stdin has a parse error, or when the result would have an
   error that `karasu check` does not report on the file now.
-- A block that has no one place, because the file or stdin has it twice, is
-  reported and left out. So is one whose counterpart in the file holds a syntax
+- A block that has no one place, because the file has it twice, is reported and
+  left out. So is the later one of two in stdin, and a block whose counterpart in the file holds a syntax
   error that hides where it ends. The others are applied, and the exit status is 1.
 
 ## `karasu capabilities`: what this CLI accepts

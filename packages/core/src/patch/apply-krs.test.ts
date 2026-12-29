@@ -179,6 +179,17 @@ describe("applyKrs: nodes", () => {
     expect(node.annotationParams).toEqual({ deprecated: { until: "2027" } });
   });
 
+  it.each(["until: 2027-01-31", 'since: "2"', 'until: "2027", until: "2028"'])(
+    "takes the parameter @deprecated(%s), which the parser warns of and leaves out",
+    (params) => {
+      const own = `service A @deprecated(${params}) {}\n`;
+      expect(applied('service A @deprecated(until: "2026") {}\n', own)).toBe(own);
+      expect(
+        applied('service A @deprecated(until: "2026") {}\n', "service A @deprecated() {}"),
+      ).toBe('service A @deprecated(until: "2026") {}\n');
+    },
+  );
+
   it("keeps a boundary, and the tags of both sides, of a node the input leaves empty", () => {
     const file = "system S {\n  service A {\n    boundary B {}\n  }\n  database K [cache] {}\n}\n";
     expect(applied(file, "system S {\n  service A {}\n  database K [index] {}\n}\n")).toBe(

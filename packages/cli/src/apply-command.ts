@@ -15,7 +15,8 @@ export function configureApplyCommand(command: Command): void {
 A child of a system that only the file has stays; \`karasu remove\` takes one out.
 A node without children, edges and boundaries in stdin keeps the file's.
 Exits 1 and writes nothing when stdin has a parse error or the result would have
-a new error. Exits 1 and applies the rest when a block has no one place in the file.
+a new error. Exits 1 and applies the rest when a block has no one place in the file
+or repeats an earlier one of stdin.
 
 Examples:
   # Translate and apply to an existing file
