@@ -565,9 +565,10 @@ export function PreviewPane({
       }
 
       // A ghost's node is on another level, so a click goes there, whether the
-      // node has children or not (#4366).
+      // node has children or not (#4366). Cmd/Ctrl+click means the jump above only.
       const ghostPath = nodeGroup.getAttribute("data-source-node-path");
       if (ghostPath !== null && onGhostClick) {
+        if (e.metaKey || e.ctrlKey) return;
         setDetailPanel(null);
         onGhostClick(ghostPath);
         return;

@@ -538,6 +538,12 @@ service Parked { domain Lot {} Parked -> Shop.Api }
     fireEvent.click(await screen.findByRole("button", { name: "Toggle entity view" }));
     const [order, customer] = ["Shop.Api.Orders.Order", "Shop.CRM.Customers.Customer"];
     await waitFor(() => expect(ghosts(el, customer)).toHaveLength(1));
+    // Cmd/Ctrl+click is the jump to the definition, never a move (#4366).
+    click(el, ghosts(el, customer)[0], { metaKey: true });
+    // The host's cursor lights a card here too.
+    const path: DeclaredPath = { tree: "model", segments: order.split(".") };
+    handle!.highlight("Order", undefined, { path, filePath: ENTRY });
+    await waitFor(() => expect(highlighted(el)).toEqual([order]));
     click(el, ghosts(el, customer)[0]);
     await waitFor(() => expect(highlighted(el)).toEqual([customer]));
     click(el, ghosts(el, order)[0]);
