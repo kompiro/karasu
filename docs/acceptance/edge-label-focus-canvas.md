@@ -7,6 +7,7 @@ type: product
 - **日付**: 2026-10-04
 - **関連 Issue**: [#3031](https://github.com/kompiro/karasu/issues/3031)（slice B）（親: [#3022](https://github.com/kompiro/karasu/issues/3022)）、[#3059](https://github.com/kompiro/karasu/issues/3059)（AC-7）
 - **Related TPLs**: [TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)（押せる要素は描いた線と文字の形ではなく、押せる領域を持つ）, [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)（canvas が省略・保留したラベルの全文に、pointer が届く経路で辿り着ける）, [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)（衝突は数値で数える）, [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)（overlay の重なり順は `--z-*` スケールから）
+- **関連 ADR**: [ADR-3059](../adr/3059-focus-canvas-drill-down.md)
 - **対象ファイル**:
   - `packages/app/src/components/focus-canvas/build.ts`（focus canvas の組み立て。純粋関数）
   - `packages/app/src/components/focus-canvas/drill-button.ts`（card の下の階層を開くボタン）
