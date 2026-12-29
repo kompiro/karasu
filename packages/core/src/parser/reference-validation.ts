@@ -551,9 +551,8 @@ export function buildNodePathIndex(
   // Verdict, per id. Nested candidates at the SAME full path are folded to
   // the first: an id duplicated under one parent is
   // `duplicate-node-id-parent`'s (error) business, and a second register on
-  // the same declaration would only repeat it. Top-level same-path pairs
-  // (e.g. a parked `service X` next to a `client X`) are
-  // kept apart — no parent-scope error exists there.
+  // the same declaration would only repeat it. Top-level pairs (e.g. a
+  // parked `service X` next to a `client X`) are kept apart: no such error exists there.
   //
   // The winner is the highest-priority candidate, ties keep the first in
   // traversal order (TPL-1583's rule, shared with buildOwnerIndex).
