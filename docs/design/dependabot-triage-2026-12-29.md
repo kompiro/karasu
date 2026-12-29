@@ -20,7 +20,7 @@ Dependabot の version update の PR が 11 件 open になっている。4 件�
 9 件は CI が green で、#4398 と #4424 は required check の Check が落ちた。落ちたのはどちらも
 `packages/nest/src/redact/redact-rules-contract.test.ts` の「scans a run of … in linear time」で、処理時間を測るテストである。
 2 件とも `packages/nest` に触れず、手元では同じファイルが 6 回とも通った。更新の中身とは関係が無いと判断し、
-[#4434](https://github.com/kompiro/karasu/issues/4434) に起票して、2 件の job を走らせ直した。#4424 は通り、#4398 は実行中である。
+[#4434](https://github.com/kompiro/karasu/issues/4434) に起票して、2 件の job を走らせ直した。2 件とも通った。
 
 ## リスク分析の方法
 
@@ -54,7 +54,7 @@ Dependabot の version update の PR が 11 件 open になっている。4 件�
 | ----- | --------------------------------- | ----------------- | ----- | ------------------------------ | --------------- | ------ | ---- |
 | #4396 | `actions/create-github-app-token` | 3.4.0 → 3.5.0     | minor | `low-pr-merger.yml`            | green           | low    | 採用 |
 | #4397 | `@babel/parser`                   | 8.1.8 → 8.1.9     | patch | root（dev）                    | green           | low    | 採用 |
-| #4398 | `vscode-extension-tester`         | 8.32.0 → 8.33.0   | minor | vscode-e2e（dev）              | red（#4434）    | low    | 採用 |
+| #4398 | `vscode-extension-tester`         | 8.32.0 → 8.33.0   | minor | vscode-e2e（dev）              | green（再実行） | low    | 採用 |
 | #4399 | `dompurify`                       | 3.5.1 → 3.5.2     | patch | app（runtime）                 | green           | low    | 採用 |
 | #4424 | `azure/login`                     | 3.1.0 → 3.1.1     | patch | `vscode-release.yml` ほか 1 本 | green（再実行） | low    | 採用 |
 | #4425 | `wrangler`（cloudflare group）    | 4.176.0 → 4.176.2 | patch | nest（dev。デプロイに使う）    | green           | low    | 採用 |
@@ -75,7 +75,8 @@ VS Code 拡張を Marketplace に publish する `vscode-release.yml` と、手�
 プロセスの引数に出なくなる、安全側の変更である。`lib/main/index.js` の差分はソースの差分と対応していて、残りは webpack の module 番号の
 振り直しだけだった。karasu は GitHub-hosted の `ubuntu-latest` で動かすので、upstream が注意している「`az` を wrapper に替えた runner」には当たらない。
 
-壊れていれば、影響は拡張の publish が止まること。**次に動くのは毎週水曜 00:00 UTC の pre-release で、12-30（日本時間 9 時）である。**
+壊れていれば、影響は拡張の publish が止まること。**次に動くのは毎週水曜の pre-release で、12-30 00:00 UTC（日本時間 9 時）の予定である**
+（実際の開始は 20〜30 分遅れることが多い）。
 マージの直後に確かめる方法は「未解決の問い」1。
 
 ### #4396 `actions/create-github-app-token` 3.4.0 → 3.5.0
@@ -96,15 +97,15 @@ karasu-nest のデプロイで `cf` が bundler として呼ぶ。`packages/nest
 （`nest-deploy.yml`）。PR の CI はデプロイの組み立てを試さない。そこで main と #4425 の lock のそれぞれで、gallery viewer のビルドと
 `cf deploy --dry-run` を認証情報なしで動かした。どちらも成功し、bundle の大きさ（3506.45 KiB / gzip 1192.24 KiB）と binding は同じだった。
 
-変更は Worker の情報を取る API の endpoint の移行と、`wrangler dev` の修正。lock では `workerd` と `miniflare` が、`cf` がすでに
+変更は、Worker の情報の取得と削除に使う API の endpoint の移行、互換日付の既定値の更新、Workflows の待ち時間の上限、`wrangler dev` の修正。lock では `workerd` と `miniflare` が、`cf` がすでに
 使っている版に揃い、2 版ずつあったものが 1 版になる。
 
 `get-intrinsic` が 1.3.0 から 1.3.1 に上がり、新しい名前が 3 つ入る。1.3.1 は、`Function('…')` で文字列を評価していた処理を、この 3 つの
 小さなパッケージに置き換えた版である。3 つとも数行の関数で、install script は無い。`get-intrinsic` と同じ `ljharb` が 2025-01 から 2025-09 に
 publish している。
 
-`cf` 1.3.0（12-21 21:48 UTC 公開）は、#4425 の起票の約 3 分後に cooldown を抜けた。作り直すと `cf` も上がる見込みなので、
-今の head のまま最初にマージする。
+`cf` 1.3.0（12-21 21:48 UTC 公開）は、#4425 の起票の約 3 分後に cooldown を抜けた。`wrangler` 4.177.0 は 12-29 14:37 UTC に、
+`cf` 1.4.0 は 12-30 16:22 UTC に抜ける。作り直すと、分析していない版に上がる見込みなので、今の head のまま入れる。
 
 ### #4399 `dompurify` 3.5.1 → 3.5.2（runtime）
 
@@ -175,7 +176,8 @@ docs-site に触れるので、マージすると GitHub Pages の deploy が走
 5. **#4427**・**#4429**・**#4426**・**#4430**・**#4398**・**#4397**・**#4399**。1 本マージするたびに残り全部へ `@dependabot recreate` を頼み、最新の
    main に載ったものから入れる
 
-#4428 と #4399 は `packages/app` に触れるので、app・karasu-nest・karasu-mcp のデプロイも走る。
+app のデプロイ（`deploy.yml`）は、11 件のどれをマージしても走る。#4428 と #4399 は `packages/app` に触れるので、karasu-nest と karasu-mcp の
+デプロイも走る。
 
 すべて入れたら、この Design Doc を ADR に昇格させる。
 
@@ -194,5 +196,6 @@ red の 2 件は、そのテストだけが落ちた。走らせ直して通れ�
 
 1. **#4424 をマージした直後に `azure-identity-bootstrap.yml` を手動で走らせてよいか。** 推奨は「走らせる」。`vscode-release.yml` と同じ action と同じ
    入力で Azure にログインし、publish はしない。成功すれば、12-30 00:00 UTC の pre-release の前に動作を確かめられる。失敗したら #4424 を revert する。
+   revert の PR も CI に 20 分ほどかかるので、12-29 21:00 UTC までに確認を終えられないなら、マージを pre-release の後に回す。
    ログには拡張の publish に使う identity の ID（GUID）が出るが、これは秘密情報ではなく、6 月にも同じ workflow を走らせている。走らせないなら、
    #4424 は pre-release の後にマージする
