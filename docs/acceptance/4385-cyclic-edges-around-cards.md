@@ -24,7 +24,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `go around a card in between without grouping`
   >
-  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `go around the cards of a service's own page`
+  > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `go around the cards of a service's own page, where they are not marked (#4404)`
   >
   > ✅ Automated — `packages/core/src/renderer/cyclic-routing.test.ts` › `clear every card of random models without grouping`
 
