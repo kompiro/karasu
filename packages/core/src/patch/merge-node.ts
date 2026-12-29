@@ -2,6 +2,7 @@ import { quoteId } from "../formatter/quote-id.js";
 import type {
   ClientCapability,
   ClientResource,
+  KrsEdge,
   KrsNode,
   LinkEntry,
   ResourceNode,
@@ -22,7 +23,8 @@ import {
 } from "./declaration-parts.js";
 
 export interface Edit extends Span {
-  text: string;
+  /** A function when the text depends on where the other edits move its line. */
+  text: string | (() => string);
 }
 
 /** A text to add, with its place in the input, which gives the order. */
@@ -56,6 +58,8 @@ type NodeProperty =
 export class NodeMerger {
   protected readonly edits: Edit[] = [];
   protected readonly refused: RefusedBlock[] = [];
+  /** Where an edit starts a new line in the middle of an old one. */
+  private readonly lineBreaks: { offset: number; indent: string }[] = [];
 
   constructor(
     protected readonly old: KrsText,
@@ -67,47 +71,50 @@ export class NodeMerger {
   }
 
   protected refuseMany(key: string, loc: SourceRange, same: readonly { loc: SourceRange }[]): void {
-    const lines = same
-      .map((s) => s.loc.start.line)
-      .sort((a, b) => a - b)
-      .join(", ");
-    this.refuse(key, loc, `the file has it ${same.length} times, at lines ${lines}`);
+    this.refuse(key, loc, times(same));
   }
 
   // ── What a node says of itself ────────────────────────────────────────────
 
   /**
-   * Merge the header and the properties of `node` into `target`, and put `added`
-   * at the end of its block. Single values are the input's where it has one;
-   * lists keep both sides.
+   * Merge the header and the properties of `node` into `target`, and put what
+   * `mergeContent` returns at the end of its block. Single values are the
+   * input's where it has one; lists keep both sides.
    */
-  protected mergeOwn(target: KrsNode, node: KrsNode, added: Addition[]): void {
+  protected mergeOwn(
+    target: KrsNode,
+    node: KrsNode,
+    mergeContent: () => readonly Addition[] = () => [],
+  ): void {
     const to = nodeParts(this.old, target);
     const from = nodeParts(this.input, node);
     this.mergeHeader(target, to, node, from);
     const lines = this.mergeProperties(target, to, node, from);
     const { source } = this.old;
     const indent = this.itemIndent(target, to);
-    const tail = inOrder(added);
     if (!to.block) {
-      const all = [...lines, ...tail];
+      const all = [...lines, ...inOrder(mergeContent())];
       if (all.length === 0) return;
-      const close = indentAt(source, target.loc.start.offset);
+      const close = this.indentOf(target.loc.start.offset);
       const text = ` {\n${all.map((l) => indent + l).join("\n")}\n${close}}`;
       this.edits.push({ start: to.headerEnd, end: to.headerEnd, text });
       return;
     }
     // Below the last property, or first in the block.
     const above = to.properties.at(-1)?.end ?? to.block.start;
-    if (to.items.every((i) => i.start < above)) tail.unshift(...lines);
-    else if (lines.length > 0) this.insertBelow(above, lines.join(`\n${indent}`), indent);
+    const last = to.items.every((i) => i.start < above);
+    if (!last && lines.length > 0) this.insertBelow(above, lines.join(`\n${indent}`), indent);
+    // After the properties, which can move the line the content is on.
+    const tail = [...(last ? lines : []), ...inOrder(mergeContent())];
     if (tail.length === 0) return;
     const close = to.block.end;
     const start =
       to.block.start + source.slice(to.block.start, close).replace(/[ \t]+$/, "").length;
-    const newLine = source[start - 1] === "\n" ? "" : "\n";
+    const isAlone = source[start - 1] === "\n";
+    const newLine = isAlone ? "" : "\n";
     const text = tail.map((l) => `${indent}${l}\n`).join("");
-    this.edits.push({ start, end: close, text: newLine + text + indentAt(source, close) });
+    const closeIndent = isAlone ? indentAt(source, close) : this.indentOf(target.loc.start.offset);
+    this.edits.push({ start, end: close, text: newLine + text + closeIndent });
   }
 
   private mergeHeader(target: KrsNode, to: NodeParts, node: KrsNode, from: NodeParts): void {
@@ -159,8 +166,12 @@ export class NodeMerger {
       else add(line);
     };
     const list = (name: string, valuesOf: (n: KrsNode) => readonly string[]) => {
-      const fresh = newOnes(valuesOf(target), valuesOf(node), (v) => v).map(({ item }) => item);
-      if (fresh.length > 0) added.push(`${name} ${fresh.join(", ")}`);
+      const own = valuesOf(node);
+      const fresh = newOnes(valuesOf(target), own, (v) => v).map(({ item }) => item);
+      const lines = from.properties.filter((p) => p.name === name);
+      // As written, with its comments, when all of it is new.
+      if (fresh.length > 0 && fresh.length === own.length) lines.forEach(add);
+      else if (fresh.length > 0) added.push(`${name} ${fresh.join(", ")}`);
     };
     const roleOf = (n: KrsNode) => (n.kind === "user" ? n.properties.role : undefined);
     const resourcesOf = (n: KrsNode) => (n.kind === "client" ? n.properties.resources : []);
@@ -197,17 +208,22 @@ export class NodeMerger {
     return added;
   }
 
-  /** The lines of `own` without the ones that say the same, and without refused repeats. */
+  /**
+   * The lines of `own` without the ones that say the same, and without repeats,
+   * which are refused. A line the file has as it is comes before the others.
+   */
   private withoutRepeats<T extends { loc: SourceRange }>(
+    old: readonly T[],
     own: readonly T[],
     keyOfLine: (line: T) => string | undefined,
   ): T[] {
+    const inFile = (line: T) => old.some((o) => content(o) === content(line));
     const kept: T[] = [];
-    for (const line of own) {
+    for (const line of [...own.filter(inFile), ...own.filter((l) => !inFile(l))]) {
       if (kept.some((k) => content(k) === content(line))) continue;
       const key = keyOfLine(line);
       const earlier = key === undefined ? undefined : kept.find((k) => keyOfLine(k) === key);
-      if (earlier) {
+      if (earlier && !inFile(line)) {
         this.refuse(key!, line.loc, `the input already has it at line ${earlier.loc.start.line}`);
       } else kept.push(line);
     }
@@ -225,7 +241,7 @@ export class NodeMerger {
   ): void {
     const key = (r: ClientResource) => (r.id === undefined ? undefined : keyOf("resource", r.id));
     const free = new Set(old);
-    let rest = this.withoutRepeats(own, key);
+    let rest = this.withoutRepeats(old, own, key);
     const claim = (same: (old: ClientResource, own: ClientResource) => boolean) => {
       rest = rest.filter((line) => {
         const has = [...free].find((o) => same(o, line));
@@ -261,7 +277,7 @@ export class NodeMerger {
     add: (span: Span) => void,
   ): void {
     const key = (c: ClientCapability) => keyOf("capability", c.name);
-    for (const line of this.withoutRepeats(own, key)) {
+    for (const line of this.withoutRepeats(old, own, key)) {
       const same = old.filter((o) => o.name === line.name);
       if (same.some((o) => content(o) === content(line))) continue;
       if (same.length === 0) add(lineSpan(this.input, line));
@@ -306,12 +322,21 @@ export class NodeMerger {
   /** The indent of what stands in the block of `target`. */
   protected itemIndent(target: KrsNode, parts = nodeParts(this.old, target)): string {
     const { source } = this.old;
-    const own = indentAt(source, target.loc.start.offset);
+    const own = this.indentOf(target.loc.start.offset);
     const first = parts.items.find((i) => {
       const line = source.lastIndexOf("\n", i.start - 1) + 1;
       return line >= (parts.block?.start ?? 0) && source.slice(line, i.start).trim() === "";
     });
     return first ? indentAt(source, first.start) : `${own}  `;
+  }
+
+  /** The indent of the line `offset` is on once the edits so far are made. */
+  private indentOf(offset: number): string {
+    const { source } = this.old;
+    const line = source.lastIndexOf("\n", offset - 1) + 1;
+    const breaks = this.lineBreaks.filter((b) => b.offset >= line && b.offset <= offset);
+    breaks.sort((a, b) => a.offset - b.offset);
+    return breaks.at(-1)?.indent ?? indentAt(source, offset);
   }
 
   /** Add lines below the one `offset` is on. What follows on that line moves below them. */
@@ -323,29 +348,44 @@ export class NodeMerger {
     }
     const gap = /^[ \t]*/.exec(this.old.source.slice(offset))![0].length;
     this.edits.push({ start: offset, end: offset + gap, text: `\n${indent}${text}\n${indent}` });
+    this.lineBreaks.push({ offset: offset + gap, indent });
   }
 
   /** Put the text at `from` of the input in the place of `span`. */
   protected write(span: Span, from: Span): void {
     const { source } = this.old;
-    const indent = indentAt(source, span.start);
-    const text = this.moved(from, indent);
-    // After an edge without a label on the same line, `"A" -> B` would be read
-    // as that edge's label.
-    const before = source.slice(source.lastIndexOf("\n", span.start - 1) + 1, span.start);
-    if (text.startsWith('"') && /[^\s{]\s*$/.test(before)) {
-      const start = span.start - /[ \t]*$/.exec(before)![0].length;
-      this.edits.push({ start, end: span.start, text: `\n${indent}` });
-    }
-    // A block ends in `}`; anything else would run into the next word.
-    const gap = /[}\s]$/.test(text) || /^(\s|$)/.test(source.slice(span.end, span.end + 1));
-    this.edits.push({ ...span, text: gap ? text : `${text} ` });
+    const text = () => {
+      const indent = this.indentOf(span.start);
+      const moved = this.moved(from, indent);
+      // A block ends in `}`; anything else would run into the next word.
+      const gap = /[}\s]$/.test(moved) || /^(\s|$)/.test(source.slice(span.end, span.end + 1));
+      // After an edge without a label on the same line, `"A" -> B` would be
+      // read as that edge's label.
+      const before = source.slice(source.lastIndexOf("\n", span.start - 1) + 1, span.start);
+      const breaks = moved.startsWith('"') && /[^\s{]\s*$/.test(before);
+      return `${breaks ? `\n${indent}` : ""}${moved}${gap ? "" : " "}`;
+    };
+    this.edits.push({ ...span, text });
   }
 }
 
-/** What `value` says, wherever it stands. */
+/** What `value` says, wherever it stands: without the fields the parser derives from the rest. */
 export function content(value: unknown): string {
-  return JSON.stringify(value, (key, v: unknown) => (key === "loc" ? undefined : v));
+  return JSON.stringify(value, (key, v: unknown) => {
+    if (key === "loc") return undefined;
+    if (typeof v !== "object" || v === null || !("from" in v && "to" in v)) return v;
+    const { target: _target, cyclic: _cyclic, canonicalId: _id, ...edge } = v as KrsEdge;
+    return edge;
+  });
+}
+
+/** Why a block that `same` could all be is refused. */
+export function times(same: readonly { loc: SourceRange }[]): string {
+  const lines = same
+    .map((s) => s.loc.start.line)
+    .sort((a, b) => a - b)
+    .join(", ");
+  return `the file has it ${same.length} times, at lines ${lines}`;
 }
 
 export function keyOf(word: string, id: string): string {
@@ -398,7 +438,7 @@ export function applyEdits(source: string, edits: readonly Edit[]): string {
   )) {
     // Two edits of one place would lose one of them without a word.
     if (start < from) throw new Error(`Overlapping edits at offset ${start}`);
-    result += source.slice(from, start) + text;
+    result += source.slice(from, start) + (typeof text === "string" ? text : text());
     from = end;
   }
   return result + source.slice(from);

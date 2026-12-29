@@ -156,6 +156,13 @@ describe("applyKrs: nodes", () => {
     expect(source).toContain('label "w"');
   });
 
+  it("takes a client that repeats a line for the one in the file that does too", () => {
+    const text =
+      'client W {\n  capability nfc { label "a" }\n  capability nfc { label "b" }\n  resource opfs K "a"\n  resource opfs K "b"\n}\n';
+    expect(applied(text, text)).toBe(text);
+    expect(applied("service X {}\n", text)).toContain('capability nfc { label "b" }');
+  });
+
   it("takes the parameters of an annotation written twice", () => {
     expect(
       applied(
@@ -192,6 +199,9 @@ describe("applyKrs: nodes", () => {
     expect(
       applied("service A {\n  domain D {}\n}\n", 'service A {\n  // why\n  label "L" // tail\n}\n'),
     ).toBe('service A {\n  // why\n  label "L" // tail\n  domain D {}\n}\n');
+    expect(applied("service A {}\n", "service A {\n  // why\n  facets f, g // tail\n}\n")).toBe(
+      "service A {\n  // why\n  facets f, g // tail\n}\n",
+    );
   });
 
   describe.each(Object.entries(CONTENT))("%s", (kind, [old, own]) => {
@@ -357,6 +367,24 @@ describe("applyKrs: edges of a system", () => {
     ]);
   });
 
+  it("changes a one-line system: a new property, and a quoted edge after an old one", () => {
+    expect(
+      applied(
+        'system S { service A {} service B {} label "x" "A" -> B "r" }\n',
+        'system S {\n  description "d"\n  "A" -> B "r" [t]\n}\n',
+      ).replace(/\s+/g, " "),
+    ).toBe('system S { service A {} service B {} label "x" description "d" "A" -> B "r" [t] } ');
+  });
+
+  it("indents what it replaces for the line it ends up on", () => {
+    expect(
+      applied(
+        "system S { service A {} service C { domain D {} } }\n",
+        'system S {\n  description "d"\n  service C {\n    domain E {}\n  }\n}\n',
+      ),
+    ).toBe('system S {\n  description "d"\n  service A {} service C {\n    domain E {}\n  } }\n');
+  });
+
   it("refuses an edge that is the same as several", () => {
     const file = edges('A -> B "r" [s]\nA -> B "r" [t]');
     expect(applyKrs(file, edges('A -> B "r" [u]'))).toEqual({
@@ -435,7 +463,7 @@ describe("applyKrs: a block with no one place", () => {
   });
 });
 
-describe("applyKrs: a refused system does not count", () => {
+describe("applyKrs: a refused block does not count", () => {
   const D = "service A { domain D {} }";
   it.each([
     [
@@ -457,6 +485,21 @@ describe("applyKrs: a refused system does not count", () => {
   });
 });
 
+describe("applyKrs: a refused node does not count", () => {
+  it.each([
+    ["at the top level", "service A {}\nsystem S { service A {} }\n", "service A { domain D {} }"],
+    [
+      "in a system",
+      "system S {\n  service A {}\n  service A {}\n}\n",
+      "system S { service A { domain D {} } }",
+    ],
+  ])("%s", (_, existing, incoming) => {
+    const { source, refused } = applyKrs(existing, `${incoming}\ndomain D { usecase U {} }`);
+    expect(refused.map((r) => r.block)).toEqual(['service "A"']);
+    expect(source).toContain("domain D { usecase U {} }");
+  });
+});
+
 describe("applyKrs: text", () => {
   it("keeps the line ends of a file with CRLF", () => {
     const file = "system S {\r\n  service A {}\r\n  // c\r\n}\r\n";
@@ -473,6 +516,12 @@ describe("applyKrs: text", () => {
     ).toBe(
       "system S {\n  // old\n  service A { domain E {} } // kept\n  // about B\n  // more\n  service B {} // tail\n}\n\n// about Z\nservice Z {} // z\n",
     );
+  });
+
+  it("does not write a block again for what the file around it says of its edges", () => {
+    const file =
+      "system S {\n    service A {\n        A -> B\n    }\n    service B { B -> A }\n}\n";
+    expect(applied(file, "service A {\n  A -> B\n}\n")).toBe(file);
   });
 
   it("moves a block to its new indent without changing a string", () => {

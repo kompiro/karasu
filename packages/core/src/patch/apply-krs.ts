@@ -22,6 +22,7 @@ import {
   inOrder,
   keyOf,
   NodeMerger,
+  times,
   type Addition,
   type RefusedBlock,
 } from "./merge-node.js";
@@ -130,10 +131,17 @@ export function applyKrs(existing: string, incoming: string): AppliedKrs {
   // its line ends only is the same.
   const usesCrlf = existing.includes("\r\n") && !/(^|[^\r])\n/.test(existing);
   const lf = (text: string) => text.replace(/\r\n/g, "\n");
-  const applied = new Application(
-    readKrsText(usesCrlf ? lf(existing) : existing),
-    readKrsText(lf(incoming)),
-  ).run();
+  const old = readKrsText(usesCrlf ? lf(existing) : existing);
+  const input = readKrsText(lf(incoming));
+  // What has no one place in the file is no repeat of a later block, which can
+  // only be judged once all that is out is known.
+  const homeless = new Map<number, string>();
+  let applied: AppliedKrs;
+  let known: number;
+  do {
+    known = homeless.size;
+    applied = new Application(old, input, homeless).run();
+  } while (homeless.size > known);
   return usesCrlf ? { ...applied, source: applied.source.replace(/\n/g, "\r\n") } : applied;
 }
 
@@ -143,6 +151,15 @@ class Application extends NodeMerger {
   private readonly replaced: Span[] = [];
   /** Starts of the units of the input that repeat an earlier one. */
   private readonly repeats = new Set<number>();
+
+  /** `homeless` holds the starts of the units with no one place in the file, and why. */
+  constructor(
+    old: KrsText,
+    input: KrsText,
+    private readonly homeless: Map<number, string>,
+  ) {
+    super(old, input);
+  }
 
   run(): AppliedKrs {
     this.findRepeats();
@@ -203,21 +220,22 @@ class Application extends NodeMerger {
     };
     for (const { system, ...unit } of units) {
       if (!system) {
-        if (!isRepeat(unit)) kept.push(unit);
+        if (!isRepeat(unit) && !this.homeless.has(unit.loc.start.offset)) kept.push(unit);
         continue;
       }
       // What a system holds is judged with it: a refused one puts nothing in
       // the file, so what it holds is no repeat of a later block.
       if (isRepeat({ ...unit, node: undefined })) continue;
-      const same = this.old.file.systems.filter((s) => s.id === system.id);
+      if (this.homeless.has(unit.loc.start.offset)) continue;
+      const isNew = this.old.file.systems.every((s) => s.id !== system.id);
       kept.push({ ...unit, node: undefined });
-      if (same.length > 1 || (same[0] && this.whyUnsafe(same[0].loc))) continue;
       const before = kept.length;
       for (const child of system.children) {
         const childUnit = unitOf(child, false);
+        if (this.homeless.has(child.loc.start.offset)) continue;
         if (!isRepeat(childUnit)) kept.push(childUnit);
         // Added whole, the system would take the refused child with it.
-        else if (same.length === 0) this.repeats.add(system.loc.start.offset);
+        else if (isNew) this.repeats.add(system.loc.start.offset);
       }
       if (!this.repeats.has(system.loc.start.offset)) continue;
       kept.length = before;
@@ -270,20 +288,28 @@ class Application extends NodeMerger {
     same: readonly T[],
   ): T | undefined {
     const key = keyOf(word, block.id);
-    if (same.length === 0) {
+    if (same.length === 0 && !this.homeless.has(block.loc.start.offset)) {
       this.append(this.span(this.input, block.loc));
       return undefined;
     }
-    if (same.length > 1) {
-      this.refuseMany(key, block.loc, same);
-      return undefined;
-    }
-    const unsafe = this.whyUnsafe(same[0].loc);
-    if (unsafe) {
-      this.refuse(key, block.loc, unsafe);
-      return undefined;
-    }
+    if (this.isHomeless(key, block.loc, same)) return undefined;
     return same[0];
+  }
+
+  /** Whether there is no one block of the file to change; if so, `key` is refused. */
+  private isHomeless(
+    key: string,
+    loc: SourceRange,
+    same: readonly { loc: SourceRange }[],
+  ): boolean {
+    const start = loc.start.offset;
+    const why =
+      this.homeless.get(start) ??
+      (same.length > 1 ? times(same) : same[0] && this.whyUnsafe(same[0].loc));
+    if (why === undefined) return false;
+    this.homeless.set(start, why);
+    this.refuse(key, loc, why);
+    return true;
   }
 
   /**
@@ -362,7 +388,7 @@ class Application extends NodeMerger {
 
   private replaceNode(target: KrsNode, node: KrsNode): void {
     if (target.kind === node.kind && KEEPS_CONTENT[node.kind] && !hasContent(node)) {
-      this.mergeOwn(target, node, []);
+      this.mergeOwn(target, node);
     } else {
       this.replace(target, node);
     }
@@ -408,8 +434,10 @@ class Application extends NodeMerger {
       kind: "identity",
       loc: "identity",
     };
-    for (const step of Object.values(merge)) if (typeof step === "function") step();
-    this.mergeOwn(target, system, added);
+    this.mergeOwn(target, system, () => {
+      for (const step of Object.values(merge)) if (typeof step === "function") step();
+      return added;
+    });
   }
 
   private mergeChildren(target: SystemNode, system: SystemNode, add: (span: Span) => void): void {
@@ -417,11 +445,10 @@ class Application extends NodeMerger {
       if (this.repeats.has(child.loc.start.offset)) continue;
       // Siblings have unique ids whatever their kind (S3).
       const same = target.children.filter((c) => c.id === child.id);
-      const unsafe = same.length === 1 ? this.whyUnsafe(same[0].loc) : undefined;
-      if (unsafe) this.refuse(keyOf(child.kind, child.id), child.loc, unsafe);
-      else if (same.length === 1) this.replaceNode(same[0], child);
-      else if (same.length === 0) add(this.span(this.input, child.loc));
-      else this.refuseMany(keyOf(child.kind, child.id), child.loc, same);
+      if (same.length === 0) add(this.span(this.input, child.loc));
+      else if (!this.isHomeless(keyOf(child.kind, child.id), child.loc, same)) {
+        this.replaceNode(same[0], child);
+      }
     }
   }
 
