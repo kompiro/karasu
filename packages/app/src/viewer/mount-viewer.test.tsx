@@ -538,7 +538,7 @@ service Parked { domain Lot {} Parked -> Shop.Api }
     fireEvent.click(await screen.findByRole("button", { name: "Toggle entity view" }));
     const [order, customer] = ["Shop.Api.Orders.Order", "Shop.CRM.Customers.Customer"];
     await waitFor(() => expect(ghosts(el, customer)).toHaveLength(1));
-    // Cmd/Ctrl+click is the jump to the definition, never a move (#4366).
+    // Cmd/Ctrl+click never moves the view. The entity view has no jump, so it does nothing.
     click(el, ghosts(el, customer)[0], { metaKey: true });
     // The host's cursor lights a card here too.
     const path: DeclaredPath = { tree: "model", segments: order.split(".") };
