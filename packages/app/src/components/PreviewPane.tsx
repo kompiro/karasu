@@ -632,6 +632,12 @@ export function PreviewPane({
       ? nodePanel && nodeDiff?.get(nodePanel.nodeId)
       : nodeDiffByPath?.get(panelPath);
 
+  const drillFromFocus = (path: string) => {
+    closeFocus();
+    onClearHighlight?.();
+    onDrillDown?.(parseNodePathRefId(path));
+  };
+
   return (
     <div
       className={`preview-pane${hasErrors ? " preview-pane--has-errors" : ""}${
@@ -722,6 +728,7 @@ export function PreviewPane({
             onNavigate={focusTrail.move}
             onBack={focusTrail.back}
             onClose={closeFocus}
+            onDrillDown={onDrillDown && drillFromFocus}
             from={focusFrom}
           />
         )}

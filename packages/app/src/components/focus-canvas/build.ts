@@ -40,6 +40,9 @@ const FAN = 84;
 const LANE_HIT_WIDTH = 12;
 /** How far the invisible area behind a lane's label reaches past the text. */
 const LABEL_HIT_PAD = 3;
+/** The control that opens a card's own level, over the middle of the card's lower border. */
+const DRILL_HEIGHT = 20;
+const DRILL_PAD = 9;
 export interface Point {
   x: number;
   y: number;
@@ -280,6 +283,8 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     cards.set(id, {
       id,
       path: nodePath,
+      childLevel:
+        g.getAttribute("data-has-children") === "true" ? g.getAttribute("data-node-path") : null,
       removed: g.getAttribute("data-diff-state") === "removed",
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
@@ -494,6 +499,8 @@ class Canvas {
     private readonly current: string | null,
     /** Whether a lane is a control (it moves to that pair). True on a node's canvas. */
     private readonly lanesAct: boolean,
+    /** What the control that opens a card's own level says; null for no controls. */
+    private readonly drillLabel: string | null,
   ) {}
 
   card(id: string, x: number, y: number): void {
@@ -505,6 +512,19 @@ class Canvas {
       id === this.current ? "" : ` tabindex="0" role="button" aria-label="${escapeXml(card.name)}"`;
     this.parts.push(
       `<g class="focus-canvas__card" data-focus-node="${escapeXml(id)}"${control} transform="translate(${x - card.box.x} ${y - card.box.y})">${card.markup}</g>`,
+    );
+    if (this.drillLabel !== null && card.childLevel !== null) this.drill(card, box, this.drillLabel);
+  }
+
+  /** Beside the card, not in it: a button holds no other button. */
+  private drill(card: FocusCard, box: Box, label: string): void {
+    const width = Math.ceil(labelTextWidth(label)) + DRILL_PAD * 2;
+    const x = box.x + (box.width - width) / 2;
+    const y = box.y + box.height - DRILL_HEIGHT / 2;
+    this.parts.push(
+      `<g class="focus-canvas__drill" data-focus-drill="${escapeXml(card.id)}" tabindex="0" role="button" aria-label="${escapeXml(`${label}: ${card.name}`)}">` +
+        `<rect x="${x}" y="${y}" width="${width}" height="${DRILL_HEIGHT}" rx="${DRILL_HEIGHT / 2}"/>` +
+        `<text x="${x + width / 2}" y="${y + DRILL_HEIGHT / 2 + 4}" text-anchor="middle" font-size="${LABEL_FONT}px" font-family="sans-serif">${escapeXml(label)}</text></g>`,
     );
   }
 
@@ -595,7 +615,13 @@ class Canvas {
 }
 
 /** Two cards side by side, and every edge between them on a lane of its own. */
-function drawEdge(source: FocusSource, from: string, to: string, idPrefix: string): FocusDrawing {
+function drawEdge(
+  source: FocusSource,
+  from: string,
+  to: string,
+  idPrefix: string,
+  drillLabel: string | null,
+): FocusDrawing {
   const between = source.edges.filter(
     (e) => (e.from === from && e.to === to) || (e.from === to && e.to === from),
   );
@@ -607,7 +633,7 @@ function drawEdge(source: FocusSource, from: string, to: string, idPrefix: strin
   const zone = EASE * 2 + LABEL_WIDTH;
   const height = Math.max(a.height, b.height, lanesHeight(lanes)) + PAD * 2;
   // Both cards move to their node; the lanes are this pair already.
-  const canvas = new Canvas(source, idPrefix, null, false);
+  const canvas = new Canvas(source, idPrefix, null, false, drillLabel);
 
   const ay = (height - a.height) / 2;
   const by = (height - b.height) / 2;
@@ -724,10 +750,11 @@ function drawColumns(
   ins: Row[],
   outs: Row[],
   idPrefix: string,
+  drillLabel: string | null,
 ): FocusDrawing {
   const c = source.cards.get(id)!.box;
   const height = Math.max(stackHeight(ins), stackHeight(outs), c.height) + PAD * 2;
-  const canvas = new Canvas(source, idPrefix, id, true);
+  const canvas = new Canvas(source, idPrefix, id, true, drillLabel);
   const inWidth = ins.length > 0 ? columnWidth(ins) + ZONE : 0;
   const centre = { ...c, x: PAD + inWidth, y: (height - c.height) / 2 };
   drawColumn(canvas, ins, "in", PAD, (height - stackHeight(ins)) / 2, centre);
@@ -751,16 +778,22 @@ function nodeRows(source: FocusSource, id: string): { ins: Row[]; outs: Row[] } 
   };
 }
 
+export interface FocusDrawingOptions {
+  /** Keeps the arrowhead ids of two drawings in one document apart. */
+  idPrefix?: string;
+  /** The text of the control on a card with children; without it no card has one. */
+  drillLabel?: string | null;
+}
+
 /**
  * Draws `focus` from `source`. The caller checks {@link canFocus} first.
- * `idPrefix` keeps the arrowhead ids of two drawings in one document apart.
  */
 export function buildFocusCanvas(
   source: FocusSource,
   focus: Focus,
-  idPrefix = "focus-canvas-",
+  { idPrefix = "focus-canvas-", drillLabel = null }: FocusDrawingOptions = {},
 ): FocusDrawing {
-  if (focus.kind === "edge") return drawEdge(source, focus.from, focus.to, idPrefix);
+  if (focus.kind === "edge") return drawEdge(source, focus.from, focus.to, idPrefix, drillLabel);
   const { ins, outs } = nodeRows(source, focus.id);
-  return drawColumns(source, focus.id, ins, outs, idPrefix);
+  return drawColumns(source, focus.id, ins, outs, idPrefix, drillLabel);
 }

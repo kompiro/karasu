@@ -13,6 +13,8 @@ export interface FocusCard {
   /** What the edges call the card (`cardKeyOf`), the path of its node (`cardPathOf`), and its label. */
   id: string;
   path: string | null;
+  /** The level a click on the card opens on the main canvas; null for one without children, and for a ghost. */
+  childLevel: string | null;
   /** Whether a compare draws the card as removed. */
   removed: boolean;
   name: string;

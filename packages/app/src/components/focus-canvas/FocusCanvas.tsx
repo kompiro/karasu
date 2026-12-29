@@ -33,6 +33,8 @@ export interface FocusCanvasProps {
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
+  /** Open the level at `path`, on the main canvas. Unset, no card offers it. */
+  onDrillDown?: (path: string) => void;
   /**
    * Where the reader was, when a command of the palette opened the canvas: what
    * has focus at mount is the palette's own input then.
@@ -58,6 +60,7 @@ export function FocusCanvas({
   onNavigate,
   onBack,
   onClose,
+  onDrillDown,
   from = null,
 }: FocusCanvasProps) {
   const { t } = useTranslation();
@@ -166,7 +169,11 @@ export function FocusCanvas({
 
   // One layout at its natural size, whatever the pane's width: the panel
   // scrolls instead of the picture rearranging.
-  const drawing = useMemo(() => buildFocusCanvas(source, focus), [source, focus]);
+  const drillLabel = onDrillDown ? t("focusCanvas.drillDown") : null;
+  const drawing = useMemo(
+    () => buildFocusCanvas(source, focus, { drillLabel }),
+    [source, focus, drillLabel],
+  );
   // The string, not an object: `InjectedHtml` replaces the DOM exactly when it
   // changes, so the effects below that act on the drawing key on it too.
   const svg = drawing.svg;
@@ -219,6 +226,12 @@ export function FocusCanvas({
 
   /** What a press on `target` does: move to its card's node, or to its lane's pair. */
   const activate = (target: Element) => {
+    const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");
+    if (drill) {
+      const level = source.cards.get(drill)?.childLevel;
+      if (level) onDrillDown?.(level);
+      return;
+    }
     const card = target.closest("[data-focus-node]")?.getAttribute("data-focus-node");
     if (card) {
       if (!(focus.kind === "node" && focus.id === card)) onNavigate({ kind: "node", id: card });
