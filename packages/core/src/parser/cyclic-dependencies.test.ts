@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Parser } from "./parser.js";
-import { findCyclicDependencies } from "./cyclic-dependencies.js";
+import { findCyclicDependencies, markCyclicEdges } from "./cyclic-dependencies.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { compile, compileProject } from "../compile/compile.js";
@@ -20,6 +20,207 @@ system S {
   B -> A
 }
 `;
+
+type Pair = readonly [from: string, to: string];
+
+/** A system whose services are the ends of `pairs`, with its edges in that order. */
+function systemOf(pairs: readonly Pair[]): string {
+  const ids = [...new Set(pairs.flat())].sort();
+  return [
+    "system S {",
+    ...ids.map((id) => `  service ${id} {}`),
+    ...pairs.map(([from, to]) => `  ${from} -> ${to}`),
+    "}",
+    "",
+  ].join("\n");
+}
+
+function cyclesOf(src: string) {
+  const file = Parser.parse(src).value;
+  const marked = file.systems[0].edges.filter((e) => e.cyclic).map((e) => `${e.from}->${e.to}`);
+  const cycles = findCyclicDependencies(file).warnings.flatMap((w) =>
+    w.kind === "cyclic-dependency" ? [{ ...w.params, line: w.loc?.start.line }] : [],
+  );
+  return { marked, cycles };
+}
+
+function permutations<T>(items: readonly T[]): T[][] {
+  if (items.length <= 1) return [[...items]];
+  return items.flatMap((item, i) =>
+    permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]),
+  );
+}
+
+/** A small deterministic generator (mulberry32), so a failure can be repeated. */
+function random(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("every edge on a cycle is found, whatever the order of the lines (#4389)", () => {
+  // Two cycles through C -> A: A -> C -> A and A -> B -> C -> A.
+  const DETOUR: Pair[] = [
+    ["A", "B"],
+    ["B", "C"],
+    ["C", "A"],
+    ["A", "C"],
+  ];
+
+  it.each(permutations(DETOUR).map((pairs) => [pairs.map((p) => p.join("->")).join(" "), pairs]))(
+    "marks all four edges with one warning: %s",
+    (_name, pairs) => {
+      const { marked, cycles } = cyclesOf(systemOf(pairs as Pair[]));
+      expect(marked.sort()).toEqual(["A->B", "A->C", "B->C", "C->A"]);
+      expect(cycles).toHaveLength(1);
+      expect([...new Set([...cycles[0].cyclePath, ...cycles[0].alsoInCycle])].sort()).toEqual([
+        "A",
+        "B",
+        "C",
+      ]);
+    },
+  );
+
+  it("marks an edge exactly when its target can reach its source, with one warning a group", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const next = random(seed);
+      const nodes = 3 + Math.floor(next() * 10);
+      const pick = () => `n${Math.floor(next() * nodes)}`;
+      const pairs = Array.from({ length: nodes * 2 }, (): Pair => [pick(), pick()]);
+      const reach = (from: string): Set<string> => {
+        const seen = new Set([from]);
+        for (const at of seen) for (const [a, b] of pairs) if (a === at) seen.add(b);
+        return seen;
+      };
+      const reachable = new Map(pairs.flat().map((id) => [id, reach(id)]));
+      const onCycle = pairs.filter(([a, b]) => reachable.get(b)!.has(a));
+      const groupOf = (id: string) =>
+        [...reachable.get(id)!]
+          .filter((other) => reachable.get(other)!.has(id))
+          .sort()
+          .join();
+      const selfEdges = onCycle.filter(([a, b]) => a === b).length;
+      const groups = new Set(onCycle.filter(([a, b]) => a !== b).map(([a]) => groupOf(a)));
+
+      const { marked, cycles } = cyclesOf(systemOf(pairs));
+      expect(marked, `seed ${seed}`).toEqual(onCycle.map((p) => p.join("->")));
+      const grouped = cycles.filter((c) => c.cyclePath.length > 2);
+      expect(cycles.length - grouped.length, `seed ${seed}`).toBe(selfEdges);
+      // The path and the rest name each node of the group once.
+      expect(
+        grouped.map((c) => [...c.cyclePath.slice(1), ...c.alsoInCycle].sort().join()).sort(),
+        `seed ${seed}`,
+      ).toEqual([...groups].sort());
+      // The path starts with the first edge written between two nodes of the
+      // group, and no way back is shorter.
+      const stepsBack = (from: string, to: string): number => {
+        let steps = 0;
+        for (let at = new Set([from]); !at.has(to); steps++) {
+          at = new Set(pairs.filter(([a]) => at.has(a)).map(([, b]) => b));
+        }
+        return steps;
+      };
+      for (const { cyclePath } of grouped) {
+        const [from, to] = cyclePath;
+        const first = onCycle.find(([a, b]) => a !== b && groupOf(a) === groupOf(from));
+        expect([from, to], `seed ${seed}`).toEqual(first);
+        expect(cyclePath.length - 2, `seed ${seed}`).toBe(stepsBack(to, from));
+      }
+      // Each step of the path is an edge.
+      const written = new Set(pairs.map((p) => p.join("->")));
+      for (const { cyclePath } of cycles) {
+        expect(cyclePath[0]).toBe(cyclePath[cyclePath.length - 1]);
+        for (let i = 1; i < cyclePath.length; i++) {
+          expect(written).toContain(`${cyclePath[i - 1]}->${cyclePath[i]}`);
+        }
+      }
+    }
+  });
+});
+
+describe("the warning of a group of cycles (#4389)", () => {
+  // `systemOf` writes the system line, then a line for each service, then the edges.
+  it("shows a shortest cycle through the first edge, at the edge that closes it", () => {
+    expect(
+      cyclesOf(
+        systemOf([
+          ["A", "B"],
+          ["B", "C"],
+          ["C", "D"],
+          ["D", "A"],
+          ["B", "A"],
+        ]),
+      ).cycles,
+    ).toEqual([{ cyclePath: ["A", "B", "A"], alsoInCycle: ["C", "D"], line: 10 }]);
+  });
+
+  it("two services that call each other are reported as before", () => {
+    expect(cyclesOf(MUTUAL).cycles).toEqual([
+      { cyclePath: ["A", "B", "A"], alsoInCycle: [], line: 6 },
+    ]);
+  });
+
+  it("two groups in one system get a warning each, joined by an edge that is on neither", () => {
+    const { marked, cycles } = cyclesOf(
+      systemOf([
+        ["A", "B"],
+        ["B", "A"],
+        ["B", "C"],
+        ["C", "D"],
+        ["D", "C"],
+      ]),
+    );
+    expect(marked).toEqual(["A->B", "B->A", "C->D", "D->C"]);
+    expect(cycles.map((c) => c.cyclePath)).toEqual([
+      ["A", "B", "A"],
+      ["C", "D", "C"],
+    ]);
+  });
+
+  it("an edge from a node to itself is reported on its own, next to the group", () => {
+    const { cycles } = cyclesOf(
+      systemOf([
+        ["A", "B"],
+        ["A", "A"],
+        ["B", "A"],
+      ]),
+    );
+    expect(cycles.map((c) => c.cyclePath)).toEqual([
+      ["A", "B", "A"],
+      ["A", "A"],
+    ]);
+
+    // Written first, it still does not become the cycle that the group shows.
+    const selfFirst = cyclesOf(
+      systemOf([
+        ["A", "A"],
+        ["A", "B"],
+        ["B", "A"],
+      ]),
+    );
+    expect(selfFirst.cycles.map((c) => c.cyclePath)).toEqual([
+      ["A", "A"],
+      ["A", "B", "A"],
+    ]);
+  });
+
+  it("edges written twice give one warning, and both copies are marked", () => {
+    const { marked, cycles } = cyclesOf(
+      systemOf([
+        ["A", "B"],
+        ["A", "B"],
+        ["B", "A"],
+        ["B", "A"],
+      ]),
+    );
+    expect(marked).toHaveLength(4);
+    expect(cycles).toHaveLength(1);
+  });
+});
 
 describe("findCyclicDependencies (#2791)", () => {
   it("reports the cycle without writing to the model", () => {
@@ -41,6 +242,30 @@ describe("findCyclicDependencies (#2791)", () => {
     src += `  s${n - 1} -> s0\n}\n`;
     const file = Parser.parse(src).value;
     expect(file.systems[0].edges.every((e) => e.cyclic === true)).toBe(true);
+  });
+
+  it("a chain whose every service also calls the first is marked in one pass", () => {
+    // Every edge closes a cycle. A walk that went over the chain once for each
+    // of them took time that grew with the square of the length.
+    const n = 20000;
+    let src = "system S {\n";
+    for (let i = 0; i < n; i++) src += `  service s${i} {}\n`;
+    for (let i = 1; i < n; i++) src += `  s${i - 1} -> s${i}\n  s${i} -> s0\n`;
+    const file = Parser.parse(`${src}}\n`).value;
+    expect(file.systems[0].edges.every((e) => e.cyclic === true)).toBe(true);
+    expect(findCyclicDependencies(file).warnings).toHaveLength(1);
+  });
+
+  it("a model where every service calls every other is one group", () => {
+    const n = 120;
+    const ids = Array.from({ length: n }, (_, i) => `s${i}`);
+    const { marked, cycles } = cyclesOf(
+      systemOf(ids.flatMap((a) => ids.filter((b) => b !== a).map((b): Pair => [a, b]))),
+    );
+    expect(marked).toHaveLength(n * (n - 1));
+    expect(cycles).toHaveLength(1);
+    expect(cycles[0].cyclePath).toEqual(["s0", "s1", "s0"]);
+    expect(cycles[0].alsoInCycle).toHaveLength(n - 2);
   });
 
   it("parse stays quick for a service with thousands of domains that call each other (#3655)", () => {
@@ -86,9 +311,9 @@ system S {
     expect(result.svg).toContain('class="krs-edge--cyclic"');
   });
 
-  it("a flag the per-file parse set is cleared when the merged model decides otherwise", async () => {
-    // Which edges of a cycle the walk flags depends on the visit order, so an
-    // edge back.krs flags on its own can be unflagged on the merged model.
+  it("an edge that is on a cycle only in the merged model is marked with the others", async () => {
+    // back.krs has the cycle A -> C -> A on its own. The edges of index.krs
+    // are a second way around it, and come first in the merged model (#4389).
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile(
       "/m/index.krs",
@@ -103,20 +328,20 @@ system S {
 `,
     );
     await fs.writeFile("/m/back.krs", `system S {\n  A -> C\n  C -> A\n}\n`);
-    expect(
-      Parser.parse(`system S {\n  A -> C\n  C -> A\n}\n`).value.systems[0].edges.map(
-        (e) => e.cyclic,
-      ),
-    ).toEqual([true, true]);
     const merged = (await new ImportResolver(fs).resolve("/m/index.krs")).krsFile;
-    const flag = (from: string, to: string) =>
-      merged.systems[0].edges.find((e) => e.from === from && e.to === to)?.cyclic;
-    expect([flag("A", "B"), flag("B", "C"), flag("A", "C"), flag("C", "A")]).toEqual([
-      true,
-      true,
-      undefined,
-      true,
+    expect(merged.systems[0].edges.map((e) => [`${e.from}->${e.to}`, e.cyclic])).toEqual([
+      ["A->B", true],
+      ["B->C", true],
+      ["A->C", true],
+      ["C->A", true],
     ]);
+  });
+
+  it("deriving the flags again clears one that no longer holds", () => {
+    const file = Parser.parse(MUTUAL).value;
+    file.systems[0].edges.pop();
+    markCyclicEdges(file);
+    expect(file.systems[0].edges.map((e) => e.cyclic)).toEqual([undefined]);
   });
 
   it("neither file is cyclic on its own", () => {
