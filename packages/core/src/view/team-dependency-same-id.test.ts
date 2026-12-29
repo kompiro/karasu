@@ -342,7 +342,8 @@ describe("team dependencies between a system and a top-level node of its id", ()
 
   it.each([
     ["another system", `service Web { domain D {} } system Away { service Shop {} Shop -> Web.D }`],
-    ["the service", `service Web { domain D {} domain E { E -> Web.D } }`],
+    ["a domain of the service", `service Web { domain D {} domain E { E -> Web.D } }`],
+    ["the service itself", `service Web { domain D {} Web -> Web.D }`],
   ])("reads a path written in %s as the child of the system it names", (_, outside) => {
     const { shared } = both(`domain D {}`, outside);
     expect(shared.dependencies).toEqual([]);

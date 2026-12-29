@@ -93,6 +93,14 @@ type: product
 - [x] AT-W: `owns __unassigned__.Web` は、見つからないと警告され、担当にもならない
   > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `gives no team to a node that an owns names through the pseudo-system`
 
+  ```krs
+  organization O {
+    team T { owns __unassigned__.Web }
+  }
+  system Web { service A {} }
+  service Web {}
+  ```
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている。本スライスは CLI とコアの導出のみで、app の描画面は

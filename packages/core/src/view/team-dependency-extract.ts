@@ -340,10 +340,16 @@ export function extractTeamDependencies(file: KrsFile): TeamDependencyReport {
       // is read here and not from `edge.target`: an id that names several nodes
       // stands for all of them, and not only for the one a view draws.
       const inside = edge.target && childEnd(edge, endpointIndex.pathOf(container));
+      const end = inside ? edge.target : undefined;
+      const readings = targetReadings(edge);
+      // One written as a whole path is read as that path, which may name the child
+      // of a system with this block's path (#4441).
+      const isSpelledOut =
+        end !== undefined && readings.some((ref) => nodePathRefId(ref) === nodePathRefId(end));
       const toMatches =
-        inside && edge.target
-          ? childNodes(endpointIndex, declaring, edge.target)
-          : (targetReadings(edge)
+        end && !isSpelledOut
+          ? childNodes(endpointIndex, declaring, end)
+          : ((end ? [end] : readings)
               .map((ref) => endpointNodes(endpointIndex, declaring, ref))
               .find((matches) => matches.length > 0) ?? []);
       const resolve = (matches: readonly IndexedNodePath[]) =>
