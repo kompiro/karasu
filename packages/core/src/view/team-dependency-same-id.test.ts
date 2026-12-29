@@ -340,13 +340,39 @@ describe("team dependencies between a system and a top-level node of its id", ()
     expect(said(shared, false)).toEqual(expected);
   });
 
-  it("reads a path from another system as the child of the system it names", () => {
-    const { shared } = both(
-      `domain D {}`,
-      `service Web { domain D {} } system Away { service Shop {} Shop -> Web.D }`,
-    );
+  it.each([
+    ["another system", `service Web { domain D {} } system Away { service Shop {} Shop -> Web.D }`],
+    ["the service", `service Web { domain D {} domain E { E -> Web.D } }`],
+  ])("reads a path written in %s as the child of the system it names", (_, outside) => {
+    const { shared } = both(`domain D {}`, outside);
     expect(shared.dependencies).toEqual([]);
     expect(shared.unowned.map((u) => [u.path, u.via.length])).toEqual([["Web.D", 1]]);
+  });
+
+  // Both share their path with a node that no team can own.
+  it.each([
+    ["a top-level node", ``, `service Web { Web -> Shop } service Shop {}`, "__unassigned__.Web"],
+    [
+      "a child of a top-level node",
+      `user D {}`,
+      `service Web { domain D {} domain Shop { Shop -> D } }`,
+      "__unassigned__.Web.D",
+    ],
+  ])("lists %s as unowned beside a system of its id", (_, system, outside, path) => {
+    const { shared } = both(system, outside, `organization O { team U { owns Shop } }`);
+    expect(shared.unowned.map((u) => u.path)).toEqual([path]);
+  });
+
+  it("gives no team to a node that an owns names through the pseudo-system", () => {
+    const { value, diagnostics } = Parser.parse(
+      `organization O { team T { owns __unassigned__.Web } team U { owns Shop } }
+system Web { service A {} } service Web { Web -> Shop } service Shop {}`,
+    );
+    expect(diagnostics.map((d) => d.code)).toContain("owns-target-not-found");
+    expect([...value.ownerTeamKeys!.keys()]).toEqual(["Shop"]);
+    const { dependencies, unowned } = extractTeamDependencies(value);
+    expect(dependencies).toEqual([]);
+    expect(unowned.map((u) => u.path)).toEqual(["__unassigned__.Web"]);
   });
 
   it("reads a top-level domain of the system's id as a peer of the system's children", () => {

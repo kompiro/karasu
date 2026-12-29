@@ -89,9 +89,9 @@ export function endpointNodes(
   const isAt = (m: IndexedNodePath, prefix: readonly string[]) =>
     m.key === nodePathRefId([...prefix, ...m.path]);
   const { inScope, matches } = resolveEdgeEndpoint(index, node, ref);
-  // A match of length 1 is a root itself, which `peers(C)` tells apart by its kind.
+  // `peers(C)` tells a root apart by its kind. Any deeper peer is in the block's own tree.
   const reached = inScope.filter((m) =>
-    ref.length > 1 ? isAt(m, []) : m.path.length === 1 || m.path[0] !== root || isAt(m, rootPrefix),
+    ref.length > 1 ? isAt(m, []) : m.path.length === 1 || isAt(m, rootPrefix),
   );
   if (reached.length > 0) return reached;
   return matches.filter((m) => m.path[0] === root && isAt(m, rootPrefix));

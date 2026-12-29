@@ -1,12 +1,12 @@
 import type { Diagnostic, KrsFile } from "../types/ast.js";
 import { displayGroupId, forEachTeam, teamKey } from "../types/group-key.js";
-import { nodePathKey, nodePathRefId } from "./node-path.js";
 import {
   collectDeclaredNodePaths,
-  migrationPriority,
   resolveDeclaredRef,
-  type MembershipResult,
-} from "./reference-validation.js";
+  unresolvedRefKeys,
+} from "./declared-node-paths.js";
+import { nodePathKey } from "./node-path.js";
+import { migrationPriority, type MembershipResult } from "./reference-validation.js";
 
 /** Set both ownership indexes of `file` from its declarations; the bare one is derived. */
 export function indexOwners(file: KrsFile): Diagnostic[] {
@@ -64,7 +64,7 @@ function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
       // derived index (TPL-2161) — co-ownership and migration-priority
       // resolution stay observable there. `owns-target-not-found` is the
       // surface that reports it in files that can decide existence.
-      const keys = matches.length > 0 ? matches.map((m) => m.key) : [nodePathRefId(ref)];
+      const keys = matches.length > 0 ? matches.map((m) => m.key) : unresolvedRefKeys(ref);
       let existingTeam: string | undefined;
       for (const key of keys) {
         const current = index.get(key);
