@@ -45,9 +45,9 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `Ctrl/Cmd+click on the user outside an opened service opens its file`
 
-- [x] AT-O: 開いた service の中に同じ id の `domain` があっても、外側の `Buyer` をクリックすると `user` の詳細が開き、「Jump to editor」で `Admin` の `Buyer` の行が開く。その `domain` を消した変更を compare で見ているときも、詳細が開く
+- [x] AT-O: 開いた service の中に同じ id の `domain` があっても、外側の `Buyer` の ⓘ を押すと `user` の詳細が開き、「Jump to editor」で `Admin` の `Buyer` の行が開く。その `domain` を消した変更を compare で見ているときも、詳細が開く
 
-  > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `a click on that user opens its details, whose jump opens its file` ／ `packages/app/src/components/PreviewPane.test.tsx` › `opens them in a compare where the domain of its id was removed (#4346)`
+  > ✅ Automated — `packages/e2e/tests/at-2935-node-path-handovers.spec.ts` › `the ⓘ of that user opens its details, whose jump opens its file` ／ `packages/app/src/components/PreviewPane.test.tsx` › `opens them in a compare where the domain of its id was removed (#4346)`
 
 - [x] AT-Q: 同じ compare で、消えた `domain` のカードをクリックしても、同じ id の `user` の詳細は開かない
 
@@ -75,9 +75,9 @@ deploy prod { oci b { realizes Admin.Api } }
 
   > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `highlights both cards of a service that calls the one on screen and is called by it (#4347)`
 
-- [x] AT-P: 子の無い ghost のカード（別の service の `domain`、別の system の `service`）をクリックすると、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない
+- [x] AT-P: ghost のカード（別の service の `domain`、別の system の `service`）の ⓘ を押すと、写しているノードの詳細が開く。同じ id の別のノードの詳細は開かない。カードそのもののクリックは [AT-4366](4366-ghost-click.md)
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens the details of the node it shows: %s`
+  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › `opens the details of the node it shows from its ⓘ: %s`
 
 ### AC-4: deploy と org からの移動も、名指したノードに着く
 

@@ -67,6 +67,11 @@ interface PreviewPaneProps {
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
   onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /**
+   * Called when user clicks a ghost card, with the path of the node it stands for
+   * (`data-source-node-path`), to open the level that node is on (#4366).
+   */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   onGroupToggle?: (groupId: string) => void;
@@ -185,6 +190,7 @@ export function PreviewPane({
   onContainerClick,
   onDeployButtonClick,
   onTeamButtonClick,
+  onGhostClick,
   onCategoryToggle,
   onGroupToggle,
   onExpandToggle,
@@ -576,6 +582,15 @@ export function PreviewPane({
         return;
       }
 
+      // A ghost's node is on another level, so a click goes there, whether the
+      // node has children or not (#4366).
+      const ghostPath = nodeGroup.getAttribute("data-source-node-path");
+      if (ghostPath !== null && onGhostClick) {
+        setDetailPanel(null);
+        onGhostClick(ghostPath);
+        return;
+      }
+
       const hasChildren = nodeGroup.getAttribute("data-has-children") === "true";
       const nodeId = nodeGroup.getAttribute("data-node-id");
       const nodePath = nodeGroup.getAttribute("data-node-path");
@@ -609,6 +624,7 @@ export function PreviewPane({
       onContainerClick,
       onDeployButtonClick,
       onTeamButtonClick,
+      onGhostClick,
       onCategoryToggle,
       onGroupToggle,
       onExpandToggle,
