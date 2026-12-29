@@ -15,7 +15,7 @@ import { nodePathRefId } from "../parser/node-path.js";
 import type { RenderOptions } from "./render-options.js";
 import { drawnLabelBoxesOf, renderEdgeLayer, withheldLabelsOf } from "./edge-layer.js";
 import { assignChipZones, chipZoneOf, renderNode } from "./node-card.js";
-import { resolveNodeStyle, shapeNameOf } from "./node-style.js";
+import { cardNodeId, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 import {
   renderCategoryControls,
   renderCategoryStub,
@@ -125,7 +125,14 @@ export function render(
   const chipZoneFor = (node: LayoutNode): Rect | undefined =>
     // The layout is about to apply the shape insets it was given the hook for,
     // so the lane is measured the way `renderNode` will draw it.
-    chipZoneOf(node, node.id, styles, palette, displayMode !== "icon", serviceIdsWithDeploy);
+    chipZoneOf(
+      node,
+      cardNodeId(node),
+      styles,
+      palette,
+      displayMode !== "icon",
+      serviceIdsWithDeploy,
+    );
   const edgeLineKey = edgeLineKeyOf(styles, options?.edgeDiffState);
   const layoutResult = layout(viewSlice, {
     ownerIndex,
@@ -331,7 +338,8 @@ export function renderFromLayout(
   // So the lookups below fall back to `layoutNode.id`, which lets deploy units
   // pick up their resolved style — notably the Icon Mode `shape: url(...)`,
   // without which they hit `defaultNodeStyle` and never render an icon. For
-  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op.
+  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op, except
+  // for a domain card with a key (#4383), which is looked up by its path.
   // Diff state is per card, so it is looked up by `nodeId` first: the bare id
   // may be another card's key, that of the same unit drawn unclassified (#4355).
   // The element id — `data-node-id` and every per-node lookup keyed by it — is
@@ -341,7 +349,7 @@ export function renderFromLayout(
   // survive the merge, while the id space the app, the outline and the
   // permalinks read stays the bare id (#2917).
   const elementIdOf = (mapKey: string, layoutNode: LayoutNode): string =>
-    layoutResult.nodeIdentity === "key" ? mapKey : layoutNode.id;
+    layoutResult.nodeIdentity === "key" ? mapKey : cardNodeId(layoutNode);
   for (const [mapKey, layoutNode] of layoutResult.nodes) {
     const nodeId = elementIdOf(mapKey, layoutNode);
     const paintPath = layoutNode.path ?? layoutNode.sourcePath;

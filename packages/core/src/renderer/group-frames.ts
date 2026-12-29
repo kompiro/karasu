@@ -117,7 +117,11 @@ export function buildGroupFrames(
    * `expanded`/`nodeId` so the renderer draws a ⊖ `data-expand-node` control.
    * Omitted → the frame reuses the team defaults (label = group id).
    */
-  metaOf?: (groupId: string) => { label?: string; expanded?: boolean; nodeId?: string } | undefined,
+  metaOf?: (
+    groupId: string,
+  ) =>
+    | { label?: string; expanded?: boolean; nodeId?: string; nodePath?: readonly string[] }
+    | undefined,
   reach?: FrameReach,
   /**
    * Which axis these frames are grouped on (#2269), recorded on each frame so
@@ -165,7 +169,9 @@ export function buildGroupFrames(
       ...(coverage.length > 1 ? { coverage } : {}),
       ...(reach ? { hueIndex: reach.hueIndexOf(groupId) } : {}),
       ...(groupAxis ? { groupAxis } : {}),
-      ...(meta?.expanded ? { expanded: true, nodeId: meta.nodeId ?? groupId } : {}),
+      ...(meta?.expanded
+        ? { expanded: true, nodeId: meta.nodeId ?? groupId, nodePath: meta.nodePath }
+        : {}),
     });
   }
   return { degraded };

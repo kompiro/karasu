@@ -2,6 +2,7 @@ import type { Diagnostic, KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
 import { edgeArrow } from "../types/ast.js";
 import type { SourceRange } from "../types/tokens.js";
 import { edgeBaseForm } from "../style/edge-endpoint-literal.js";
+import type { RespelledEdge } from "../view/view-slice.js";
 
 /**
  * Compute the base portion of an edge's canonical ID — `<from><arrow><to>`
@@ -34,14 +35,16 @@ export function edgeBaseId(edge: KrsEdge): string {
  * Edges are mutated in place; callers receive the diagnostics list to merge
  * with their own collection.
  */
-export function assignEdgeCanonicalIds(edges: readonly KrsEdge[]): Diagnostic[] {
+export function assignEdgeCanonicalIds(edges: readonly RespelledEdge[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  /** The edge as the model spells it: a view may call an end by its card's key (#4383). */
+  const spelled = (edge: RespelledEdge): KrsEdge => edge.written ?? edge;
 
   for (const edge of edges) {
-    edge.canonicalId = edge.authorId ?? edgeBaseId(edge);
+    edge.canonicalId = edge.authorId ?? edgeBaseId(spelled(edge));
   }
 
-  const groups = new Map<string, KrsEdge[]>();
+  const groups = new Map<string, RespelledEdge[]>();
   for (const edge of edges) {
     const id = edge.canonicalId;
     if (id === undefined) continue;
@@ -64,7 +67,12 @@ export function assignEdgeCanonicalIds(edges: readonly KrsEdge[]): Diagnostic[] 
         diagnostics.push({
           severity: "warning",
           code: "ambiguous-edge-base",
-          params: { fromId: edge.from, toId: edge.to, arrow, base: edgeBaseId(edge) },
+          params: {
+            fromId: spelled(edge).from,
+            toId: spelled(edge).to,
+            arrow,
+            base: edgeBaseId(spelled(edge)),
+          },
           ...(edge.loc ? { loc: edge.loc } : {}),
         });
       }

@@ -1,6 +1,7 @@
+import { cardKey, cardNodeId } from "./node-style.js";
 import type { ResolvedStyles } from "../types/style.js";
 import type { HopMark, LayoutResult, Rect, WithheldLabel } from "./layout-types.js";
-import { renderEdge } from "./edge-routing.js";
+import { renderEdge, type EdgeEnd } from "./edge-routing.js";
 import { resolvedEdgeStyle } from "./edge-line-key.js";
 import { edgeDiffStateOf } from "./card-edge.js";
 import { resolveLabelPlacements, buildLabelInputs, labelBox } from "./label-placement.js";
@@ -156,6 +157,12 @@ export function renderEdgeLayer(
   const markedEdges = edgesWithMarks(layoutResult.crossingMarks);
   // What the crossing marks follow from their edges (#3157), by edge index.
   const markState: MarkState = { dimmed: new Set(), diffStates: [] };
+  // A service expanded in place has a frame and no card (#4383).
+  const expandedFramePaths = new Map(
+    layoutResult.containers.flatMap((c) =>
+      c.nodeId && c.nodePath ? [[c.nodeId, c.nodePath]] : [],
+    ),
+  );
   let edgeIndex = 0;
   for (const edgeLayout of layoutResult.edges) {
     const edgeStyle = edgeStyleFor(edgeLayout);
@@ -180,7 +187,16 @@ export function renderEdgeLayer(
       const { frameEnd } = edgeLayout;
       if (frameEnd?.side === side) return facetsFor(id, id, frameEnd.path);
       const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      return facetsFor(card?.id ?? id, id, card?.path ?? card?.sourcePath);
+      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(id);
+      return facetsFor(card?.id ?? id, id, path);
+    };
+    const endOf = (side: "from" | "to"): EdgeEnd => {
+      const id = edgeLayout[side];
+      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
+      if (!card) return { id };
+      // The far end of a line between systems reads `Shop.<id>`, which names no card.
+      if (card.id !== id) return { id, key: card.key ?? card.id };
+      return { id: cardNodeId(card), key: cardKey(card) };
     };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
@@ -198,6 +214,7 @@ export function renderEdgeLayer(
       overlay?.colorOf,
       deferredLabels.has(edgeIndex),
       markedEdges.has(edgeIndex) ? edgeIndex : undefined,
+      { from: endOf("from"), to: endOf("to") },
     );
     if (edgeDimmed) markState.dimmed.add(edgeIndex);
     markState.diffStates[edgeIndex] = diffState;

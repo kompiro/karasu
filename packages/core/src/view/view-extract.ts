@@ -17,10 +17,14 @@ import {
 } from "./derived-edges.js";
 import { projectStoreRelations, unionProjectedRelations } from "./entity-relations.js";
 import { emptyGhostSynthesis, synthesizeGhosts } from "./ghost-synthesis.js";
+import {
+  domainCardIds,
+  resolveExpandedServices,
+  spliceExpandedFrames,
+} from "./expanded-services.js";
 import type { GhostKeys } from "./ghost-key.js";
 import { edgeKey } from "./edge-key.js";
 import {
-  applyInferredTags,
   buildResourceInferredTagsMap,
   buildResourceLabelMap,
   collectPromotedChildren,
@@ -33,7 +37,6 @@ export { physicalTargetsOf } from "../spec/infra-index.js";
 import {
   emptySlice,
   systemFrameKey,
-  type ExpandedFrame,
   type SystemFrameEdges,
   type ViewPath,
   type ViewSlice,
@@ -59,63 +62,6 @@ interface ViewExtractContext {
   ghostEndpoint: (ref: NodeIdPath) => GhostEndpointMatch | undefined;
   /** The keys of the canvas, when another slice is drawn on it too (#4346). */
   ghostKeys?: GhostKeys;
-}
-
-/**
- * Among `allChildren`, find every service named in `expandedContainers`
- * (#1921) that actually has domain children — the ones eligible to be
- * spliced into the sibling grid as a boundary-frame band.
- */
-function resolveExpandedServices(
-  allChildren: KrsNode[],
-  expandedContainers: ReadonlySet<string> | undefined,
-): { expandedServices: Map<string, KrsNode>; expandedSet: ReadonlySet<string> | undefined } {
-  const expandedServices = new Map<string, KrsNode>();
-  if (expandedContainers && expandedContainers.size > 0) {
-    for (const child of allChildren) {
-      if (
-        child.kind === "service" &&
-        expandedContainers.has(child.id) &&
-        child.children.some((c) => c.kind === "domain")
-      ) {
-        expandedServices.set(child.id, child);
-      }
-    }
-  }
-  const expandedSet = expandedServices.size > 0 ? new Set(expandedServices.keys()) : undefined;
-  return { expandedServices, expandedSet };
-}
-
-/**
- * Expanded-frame construction phase: splice each expanded service's domains
- * into the sibling grid in place of the service node, and record the frame
- * band the layout draws around each contiguous member band.
- */
-function spliceExpandedFrames(
-  allChildren: KrsNode[],
-  expandedServices: Map<string, KrsNode>,
-  resourceInferredTagsMap: ReadonlyMap<string, string>,
-): { childNodes: KrsNode[]; expandedFrames: ExpandedFrame[] } {
-  const expandedFrames: ExpandedFrame[] = [];
-  const childNodes: KrsNode[] = [];
-  for (const child of allChildren) {
-    const expanded = expandedServices.get(nodeId(child));
-    if (expanded) {
-      const domains = applyInferredTags(
-        expanded.children.filter((c) => c.kind === "domain"),
-        resourceInferredTagsMap,
-      );
-      childNodes.push(...domains);
-      expandedFrames.push({
-        containerId: expanded.id,
-        label: expanded.label ?? expanded.id,
-        memberIds: domains.map(nodeId),
-      });
-    } else {
-      childNodes.push(child);
-    }
-  }
-  return { childNodes, expandedFrames };
 }
 
 /**
@@ -225,7 +171,9 @@ function extractRootSystemView(
   const { expandedServices, expandedSet } = resolveExpandedServices(
     allChildren,
     expandedContainers,
+    ctx.ghostKeys?.expandable,
   );
+  const cardIdOf = domainCardIds(allChildren, expandedServices, ctx.ghostKeys);
 
   // Every system frame owns the edge set derived from the nodes *it* places, and
   // the derivation is one function for all of them (#2756). Before this, only
@@ -244,6 +192,7 @@ function extractRootSystemView(
     anchorChildren: system.children,
     entityResolver,
     expandedSet,
+    domainCardIdOf: cardIdOf,
     system,
   });
   systemEdges.set(systemFrameKey(systems, 0), primaryFrame);
@@ -264,10 +213,11 @@ function extractRootSystemView(
 
   // Splice each expanded service's domains into the sibling grid, and record
   // the frame band the layout draws around them.
-  const { childNodes, expandedFrames } = spliceExpandedFrames(
+  const { childNodes, expandedFrames, splicedCards } = spliceExpandedFrames(
     allChildren,
     expandedServices,
     resourceInferredTagsMap,
+    cardIdOf,
   );
 
   // The union over every frame, so the consumers keyed off `childEdges` —
@@ -305,6 +255,7 @@ function extractRootSystemView(
     implicitEdgeDetails: primaryFrame.implicitEdgeDetails,
     systemEdges,
     expandedFrames,
+    splicedCards,
   };
 }
 
