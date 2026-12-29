@@ -196,7 +196,7 @@ stdin の内容はすべてファイルに入ります。入らないものが�
 
 | stdin のブロック | ファイルにあるとき | 無いとき |
 |---|---|---|
-| `system` | 混ぜる。`label` と `description` は stdin の値にし、タグ・アノテーション・`facets`・`link` は両方を残す。子・`boundary`・edge は 1 つずつ、置き換えるか足す。ファイルにだけあるものは残る | 追記 |
+| `system` | 混ぜる。`label` と `description` は stdin の値にし、タグ・アノテーション・`facets`・`link` は両方を残す（両方にあるアノテーションのパラメータは stdin のもの）。子・`boundary`・edge は 1 つずつ、置き換えるか足す。ファイルにだけあるものは残る | 追記 |
 | `service`・`client`・`domain`・`database`・`queue`・`storage` | ファイルのどこにあっても、丸ごと置き換える。stdin のほうに子・edge・boundary が無ければ、ファイルの中身を残し、ノード自身について書いたことだけを混ぜる | 追記 |
 | `deploy`・`organization`・`boundary`・`facet` | 丸ごと置き換える | 追記 |
 | `import`・`@import`・`legend` | そのまま | 足す |

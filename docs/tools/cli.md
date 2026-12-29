@@ -198,7 +198,7 @@ with 1.
 
 | In stdin | When the file has it | When it does not |
 |---|---|---|
-| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united; each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |
+| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |
 | `service`, `client`, `domain`, `database`, `queue`, `storage` | Replaced whole, wherever it stands in the file. Without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
 | `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
 | `import`, `@import`, `legend` | Left as it is | Added |

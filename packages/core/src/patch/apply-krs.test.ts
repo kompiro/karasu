@@ -195,6 +195,12 @@ describe("applyKrs: nodes", () => {
     ).toContain('user U [a, b] { role "r"');
   });
 
+  it("keeps the edges of a user the input leaves empty", () => {
+    const file = "system S {\n  user U { U -> A }\n  service A {}\n}\n";
+    const [user] = parse(applied(file, 'system S { user U { label "x" } }')).systems[0].children;
+    expect(user).toMatchObject({ label: "x", edges: [{ from: "U", to: "A" }] });
+  });
+
   it("takes the comments of the properties it adds", () => {
     expect(
       applied("service A {\n  domain D {}\n}\n", 'service A {\n  // why\n  label "L" // tail\n}\n'),
