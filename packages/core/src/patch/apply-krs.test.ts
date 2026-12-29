@@ -87,6 +87,113 @@ describe("applyKrs: nodes", () => {
     storage: ["bucket B {}", "bucket C {}"],
   };
 
+  const inClient = (lines: string) => `client W {\n  ${lines.replace(/\n/g, "\n  ")}\n}\n`;
+
+  it.each([
+    [
+      "two input lines of the kind and name of one without an id",
+      'resource localStorage "p"',
+      'resource localStorage A "p"\nresource localStorage B "p"',
+      'resource localStorage B "p"\n  resource localStorage A "p"',
+    ],
+    [
+      "a line without an id beside one with",
+      'label "w"',
+      'resource localStorage "p"\nresource localStorage B "p"',
+      'label "w"\n  resource localStorage "p"\n  resource localStorage B "p"',
+    ],
+    [
+      "a renamed line, and one of its old name without an id",
+      'resource localStorage A "p"',
+      'resource localStorage A "q"\nresource localStorage "p"',
+      'resource localStorage "p"\n  resource localStorage A "q"',
+    ],
+    [
+      "the id before the kind and name",
+      'resource localStorage "p"\nresource localStorage B "r"',
+      'resource localStorage B "p"',
+      'resource localStorage "p"\n  resource localStorage B "p"',
+    ],
+    [
+      "no id, where the file has one",
+      'resource localStorage A "p"',
+      'resource localStorage "p"',
+      'resource localStorage A "p"',
+    ],
+    [
+      "a part of a capability",
+      'capability camera { label "L" description "keep" }\ncapability nfc { description "d" }\ncapability usb',
+      'capability camera { label "L2" }\ncapability nfc { label "N" }\ncapability usb { label "U" }',
+      'capability camera { label "L2" description "keep" }\n  capability nfc { description "d" label "N" }\n  capability usb { label "U" }',
+    ],
+    [
+      "a bare capability",
+      'capability camera { label "L" }',
+      "capability camera",
+      'capability camera { label "L" }',
+    ],
+  ])("a client: %s", (_, old, own, expected) => {
+    expect(applied(inClient(old), inClient(own))).toBe(`client W {\n  ${expected}\n}\n`);
+  });
+
+  it("refuses a line of a client that says two things, and applies the rest", () => {
+    const { source, refused } = applyKrs(
+      inClient(
+        'capability nfc\ncapability nfc { label "x" }\nresource opfs D "1"\nresource opfs D "2"',
+      ),
+      inClient(
+        'label "w"\ncapability camera { label "a" }\ncapability camera { label "b" }\nresource opfs K "k"\nresource file K "l"\ncapability nfc { label "y" }\nresource opfs D "3"',
+      ),
+    );
+    expect(refused.map((r) => `${r.line} ${r.block}: ${r.reason}`)).toEqual([
+      '4 capability "camera": the input already has it at line 3',
+      '6 resource "K": the input already has it at line 5',
+      '7 capability "nfc": the file has it 2 times, at lines 2, 3',
+      '8 resource "D": the file has it 2 times, at lines 4, 5',
+    ]);
+    expect(source).toContain('capability camera { label "a" }');
+    expect(source).toContain('resource opfs K "k"');
+    expect(source).toContain('label "w"');
+  });
+
+  it("takes the parameters of an annotation written twice", () => {
+    expect(
+      applied(
+        'service A @deprecated(until: "2026") {}\n',
+        'service A @deprecated @deprecated(until: "2027") {}',
+      ),
+    ).toBe('service A @deprecated @deprecated(until: "2027") {}\n');
+    const [node] = parse(
+      applied(
+        'service A @deprecated @deprecated(until: "2026") {}\n',
+        'service A @deprecated(until: "2027") {}',
+      ),
+    ).services;
+    expect(node.annotationParams).toEqual({ deprecated: { until: "2027" } });
+  });
+
+  it("keeps a boundary, and the tags of both sides, of a node the input leaves empty", () => {
+    const file = "system S {\n  service A {\n    boundary B {}\n  }\n  database K [cache] {}\n}\n";
+    expect(applied(file, "system S {\n  service A {}\n  database K [index] {}\n}\n")).toBe(
+      file.replace("[cache]", "[cache, index]"),
+    );
+  });
+
+  it("merges a user", () => {
+    expect(
+      applied(
+        'user U [a] { role "r" }\n'.replace(/^/, "system S {\n  ") + "}\n",
+        'system S { user U [b] { label "l" } }',
+      ),
+    ).toContain('user U [a, b] { role "r"');
+  });
+
+  it("takes the comments of the properties it adds", () => {
+    expect(
+      applied("service A {\n  domain D {}\n}\n", 'service A {\n  // why\n  label "L" // tail\n}\n'),
+    ).toBe('service A {\n  // why\n  label "L" // tail\n  domain D {}\n}\n');
+  });
+
   describe.each(Object.entries(CONTENT))("%s", (kind, [old, own]) => {
     const wrappers: [string, (s: string) => string][] = [
       ["at the top level", (s) => s],
@@ -241,6 +348,15 @@ describe("applyKrs: edges of a system", () => {
     expect(applied(edges(old), edges(own))).toBe(edges(expected));
   });
 
+  it("does not let a quoted source become the label of the edge before it", () => {
+    const file = "system S { service A {} service B {} A --> B  B -> A #e }\n";
+    const [system] = parse(applied(file, 'system S { "A" -> B #e }')).systems;
+    expect(system.edges.map((e) => [e.from, e.to, e.label, e.authorId])).toEqual([
+      ["A", "B", undefined, undefined],
+      ["A", "B", undefined, "e"],
+    ]);
+  });
+
   it("refuses an edge that is the same as several", () => {
     const file = edges('A -> B "r" [s]\nA -> B "r" [t]');
     expect(applyKrs(file, edges('A -> B "r" [u]'))).toEqual({
@@ -288,6 +404,24 @@ describe("applyKrs: a block with no one place", () => {
       ],
     ],
     [
+      "an earlier block of the input holds it",
+      "service X {}\n",
+      "service A { domain D {} }\ndomain D { usecase U {} }",
+      ['domain "D": service "A" at line 1 of the input already holds it'],
+    ],
+    [
+      "the file has a child of the system twice",
+      "system S {\n  service A {}\n  service A {}\n}\n",
+      "system S { service A { domain D {} } }",
+      ['service "A": the file has it 2 times, at lines 2, 3'],
+    ],
+    [
+      "the one in the file is cut short by a misspelled keyword",
+      "system S {\n  servce A {}\n  service B {}\n}\n",
+      "system S { service C {} }",
+      ['system "S": the one in the file holds something that is not .krs. Fix that first'],
+    ],
+    [
       "the one in the file is missing a brace",
       "deploy P {\n  oci A\n  oci B {}\n}\n",
       "deploy P { oci A {} }",
@@ -301,7 +435,35 @@ describe("applyKrs: a block with no one place", () => {
   });
 });
 
+describe("applyKrs: a refused system does not count", () => {
+  const D = "service A { domain D {} }";
+  it.each([
+    [
+      "repeats one of the input",
+      "service X {}\n",
+      `system S { service C {} }\nsystem S { service A {} }\n${D}`,
+    ],
+    ["is in the file twice", "system S {}\nsystem S {}\n", `system S { service A {} }\n${D}`],
+    [
+      "holds a refused child",
+      "service X {}\n",
+      `queue Q {}\nsystem S { queue Q {} service A {} }\n${D}`,
+    ],
+  ])("when it %s", (_, existing, incoming) => {
+    const { source, refused } = applyKrs(existing, incoming);
+    expect(refused.map((r) => r.block)).not.toContain('service "A"');
+    expect(refused.map((r) => r.block)).toContain('system "S"');
+    expect(source).toContain(D);
+  });
+});
+
 describe("applyKrs: text", () => {
+  it("keeps the line ends of a file with CRLF", () => {
+    const file = "system S {\r\n  service A {}\r\n  // c\r\n}\r\n";
+    const source = applied(file, 'system S {\n  label "L"\n}\n');
+    expect(source.replace('  label "L"\r\n', "")).toBe(file);
+  });
+
   it("takes the comments of what it adds, and keeps the file's at what it replaces", () => {
     expect(
       applied(

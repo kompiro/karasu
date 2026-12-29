@@ -1,5 +1,12 @@
-import type { BoundaryBlock, KrsEdge, KrsFile, KrsNode, SystemNode } from "../types/ast.js";
-import type { SourceRange } from "../types/tokens.js";
+import type {
+  BoundaryBlock,
+  KrsEdge,
+  KrsFile,
+  KrsNode,
+  LogicalNodeKind,
+  SystemNode,
+} from "../types/ast.js";
+import { TokenType, type SourceRange } from "../types/tokens.js";
 import {
   edgeSpan,
   readKrsText,
@@ -9,17 +16,18 @@ import {
   type KrsText,
   type Span,
 } from "./declaration-parts.js";
-import { applyEdits, content, inOrder, NodeMerger, type Addition } from "./merge-node.js";
+import {
+  applyEdits,
+  content,
+  inOrder,
+  keyOf,
+  NodeMerger,
+  type Addition,
+  type RefusedBlock,
+} from "./merge-node.js";
 import { missesOpeningBrace } from "./krs-patch.js";
 
-/** A block of the input that was left out, and why. */
-export interface RefusedBlock {
-  /** As written: `service "Orders"`, `edge A -> B`. */
-  block: string;
-  /** The line of the input it starts on. */
-  line: number;
-  reason: string;
-}
+export type { RefusedBlock };
 
 export interface AppliedKrs {
   source: string;
@@ -76,17 +84,25 @@ const BLOCK_KEYWORD = {
 
 /**
  * The kinds whose content an input without any leaves in place: it says nothing
- * of the content, and `translate --from wrangler` writes these empty.
+ * of the content, and `translate --from wrangler` writes these empty. A `system`
+ * is always merged, and the others stand inside a node that is replaced whole.
  */
-const KEEPS_CONTENT: ReadonlySet<string> = new Set([
-  "service",
-  "client",
-  "domain",
-  "user",
-  "database",
-  "queue",
-  "storage",
-]);
+const KEEPS_CONTENT: Record<LogicalNodeKind, boolean> = {
+  service: true,
+  client: true,
+  domain: true,
+  user: true,
+  database: true,
+  queue: true,
+  storage: true,
+  system: false,
+  usecase: false,
+  entity: false,
+  resource: false,
+  table: false,
+  "queue-item": false,
+  bucket: false,
+};
 
 /** A block or a child of a system in the input, the smallest thing refused on its own. */
 interface Unit {
@@ -94,6 +110,7 @@ interface Unit {
   loc: SourceRange;
   top: boolean;
   node?: KrsNode;
+  system?: SystemNode;
 }
 
 /**
@@ -109,12 +126,19 @@ interface Unit {
  */
 export function applyKrs(existing: string, incoming: string): AppliedKrs {
   if (existing.trim() === "") return { source: incoming, refused: [] };
-  return new Application(readKrsText(existing), readKrsText(incoming)).run();
+  // What is added ends its lines as the file does, and a value that differs in
+  // its line ends only is the same.
+  const usesCrlf = existing.includes("\r\n") && !/(^|[^\r])\n/.test(existing);
+  const lf = (text: string) => text.replace(/\r\n/g, "\n");
+  const applied = new Application(
+    readKrsText(usesCrlf ? lf(existing) : existing),
+    readKrsText(lf(incoming)),
+  ).run();
+  return usesCrlf ? { ...applied, source: applied.source.replace(/\n/g, "\r\n") } : applied;
 }
 
 class Application extends NodeMerger {
   private readonly appended: Addition[] = [];
-  private readonly refused: RefusedBlock[] = [];
   /** What the edits take out of the file whole. */
   private readonly replaced: Span[] = [];
   /** Starts of the units of the input that repeat an earlier one. */
@@ -145,40 +169,62 @@ class Application extends NodeMerger {
   private findRepeats(): void {
     const { file } = this.input;
     const units: Unit[] = [];
-    const add = (word: string, items: readonly { id: string; loc: SourceRange }[], top = true) => {
-      for (const { id, loc } of items) units.push({ key: keyOf(word, id), loc, top });
+    const add = (word: string, items: readonly { id: string; loc: SourceRange }[]) => {
+      for (const { id, loc } of items) units.push({ key: keyOf(word, id), loc, top: true });
     };
-    const addNodes = (nodes: readonly KrsNode[], top: boolean) => {
-      for (const node of nodes) {
-        units.push({ key: keyOf(node.kind, node.id), loc: node.loc, top, node });
-      }
-    };
-    add("system", file.systems);
-    for (const system of file.systems) addNodes(system.children, false);
-    for (const field of fieldsOf("node")) addNodes(file[field], true);
+    const unitOf = (node: KrsNode, top: boolean): Unit => ({
+      key: keyOf(node.kind, node.id),
+      loc: node.loc,
+      top,
+      node,
+    });
+    for (const system of file.systems) units.push({ ...unitOf(system, true), system });
+    for (const field of fieldsOf("node")) units.push(...file[field].map((n) => unitOf(n, true)));
     for (const field of fieldsOf("block")) add(BLOCK_KEYWORD[field], file[field]);
     units.sort((a, b) => a.loc.start.offset - b.loc.start.offset);
 
     const kept: Unit[] = [];
-    for (const unit of units) {
+    const isRepeat = (unit: Unit): boolean => {
       const earlier = kept.find(
         (k) => (unit.top && holds(k, unit.key)) || (k.top && holds(unit, k.key)),
       );
-      if (!earlier) {
-        kept.push(unit);
-        continue;
-      }
+      if (!earlier) return false;
       this.repeats.add(unit.loc.start.offset);
+      const { line } = earlier.loc.start;
+      const holder = unit.key !== earlier.key && holds(earlier, unit.key);
       this.refuse(
         unit.key,
         unit.loc,
-        `the input already has ${unit.key === earlier.key ? "it" : earlier.key} at line ${earlier.loc.start.line}`,
+        holder
+          ? `${earlier.key} at line ${line} of the input already holds it`
+          : `the input already has ${unit.key === earlier.key ? "it" : earlier.key} at line ${line}`,
       );
+      return true;
+    };
+    for (const { system, ...unit } of units) {
+      if (!system) {
+        if (!isRepeat(unit)) kept.push(unit);
+        continue;
+      }
+      // What a system holds is judged with it: a refused one puts nothing in
+      // the file, so what it holds is no repeat of a later block.
+      if (isRepeat({ ...unit, node: undefined })) continue;
+      const same = this.old.file.systems.filter((s) => s.id === system.id);
+      kept.push({ ...unit, node: undefined });
+      if (same.length > 1 || (same[0] && this.whyUnsafe(same[0].loc))) continue;
+      const before = kept.length;
+      for (const child of system.children) {
+        const childUnit = unitOf(child, false);
+        if (!isRepeat(childUnit)) kept.push(childUnit);
+        // Added whole, the system would take the refused child with it.
+        else if (same.length === 0) this.repeats.add(system.loc.start.offset);
+      }
+      if (!this.repeats.has(system.loc.start.offset)) continue;
+      kept.length = before;
+      const child = system.children.find((c) => this.repeats.has(c.loc.start.offset))!;
+      const name = keyOf(child.kind, child.id);
+      this.refuse(unit.key, system.loc, `it holds ${name}, which is refused`);
     }
-  }
-
-  private refuse(block: string, loc: SourceRange, reason: string): void {
-    this.refused.push({ block, line: loc.start.line, reason });
   }
 
   // ── Top-level blocks ──────────────────────────────────────────────────────
@@ -186,13 +232,6 @@ class Application extends NodeMerger {
   private placeSystem(system: SystemNode): void {
     if (this.repeats.has(system.loc.start.offset)) return;
     const same = this.old.file.systems.filter((s) => s.id === system.id);
-    const repeated = system.children.find((c) => this.repeats.has(c.loc.start.offset));
-    if (same.length === 0 && repeated) {
-      // It would go in whole, with the child that was refused.
-      const child = keyOf(repeated.kind, repeated.id);
-      this.refuse(keyOf("system", system.id), system.loc, `it holds ${child}, which is refused`);
-      return;
-    }
     const target = this.onlyOne("system", system, same);
     if (target) this.mergeSystem(target, system);
   }
@@ -239,11 +278,36 @@ class Application extends NodeMerger {
       this.refuseMany(key, block.loc, same);
       return undefined;
     }
-    if (missesOpeningBrace(this.old.diagnostics, same[0].loc)) {
-      this.refuse(key, block.loc, `the one in the file is missing a "{". Fix that first`);
+    const unsafe = this.whyUnsafe(same[0].loc);
+    if (unsafe) {
+      this.refuse(key, block.loc, unsafe);
       return undefined;
     }
     return same[0];
+  }
+
+  /**
+   * Why the block at `loc` of the file cannot be edited: its end is a guess. A
+   * misspelled keyword leaves its `}` to the block around it.
+   */
+  private whyUnsafe(loc: SourceRange): string | undefined {
+    if (missesOpeningBrace(this.old.diagnostics, loc)) {
+      return `the one in the file is missing a "{". Fix that first`;
+    }
+    const { offset: end } = loc.end;
+    const { tokens } = this.old;
+    let i = tokens.findIndex(
+      (t) => t.type === TokenType.LeftBrace && t.loc.offset >= loc.start.offset,
+    );
+    if (i < 0 || tokens[i].loc.offset > end) return undefined;
+    for (let depth = 0; i < tokens.length; i++) {
+      if (tokens[i].type === TokenType.LeftBrace) depth++;
+      else if (tokens[i].type === TokenType.RightBrace && --depth === 0) break;
+    }
+    // The end is at the `}`, or right after it.
+    const close = tokens[i]?.loc.offset;
+    if (close === end || close === end - 1) return undefined;
+    return "the one in the file holds something that is not .krs. Fix that first";
   }
 
   private placeLegends(): void {
@@ -297,7 +361,7 @@ class Application extends NodeMerger {
   // ── Nodes ─────────────────────────────────────────────────────────────────
 
   private replaceNode(target: KrsNode, node: KrsNode): void {
-    if (target.kind === node.kind && KEEPS_CONTENT.has(node.kind) && !hasContent(node)) {
+    if (target.kind === node.kind && KEEPS_CONTENT[node.kind] && !hasContent(node)) {
       this.mergeOwn(target, node, []);
     } else {
       this.replace(target, node);
@@ -353,7 +417,9 @@ class Application extends NodeMerger {
       if (this.repeats.has(child.loc.start.offset)) continue;
       // Siblings have unique ids whatever their kind (S3).
       const same = target.children.filter((c) => c.id === child.id);
-      if (same.length === 1) this.replaceNode(same[0], child);
+      const unsafe = same.length === 1 ? this.whyUnsafe(same[0].loc) : undefined;
+      if (unsafe) this.refuse(keyOf(child.kind, child.id), child.loc, unsafe);
+      else if (same.length === 1) this.replaceNode(same[0], child);
       else if (same.length === 0) add(this.span(this.input, child.loc));
       else this.refuseMany(keyOf(child.kind, child.id), child.loc, same);
     }
@@ -373,14 +439,6 @@ class Application extends NodeMerger {
       else if (same.length === 0) add(this.span(this.input, boundary.loc));
       else this.refuseMany(key, boundary.loc, same);
     }
-  }
-
-  private refuseMany(key: string, loc: SourceRange, same: readonly { loc: SourceRange }[]): void {
-    const lines = same
-      .map((s) => s.loc.start.line)
-      .sort((a, b) => a - b)
-      .join(", ");
-    this.refuse(key, loc, `the file has it ${same.length} times, at lines ${lines}`);
   }
 
   // ── Edges ─────────────────────────────────────────────────────────────────
@@ -445,10 +503,6 @@ class Application extends NodeMerger {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-
-function keyOf(word: string, id: string): string {
-  return `${word} "${id}"`;
-}
 
 /** Whether `unit` is, or holds, the block `key` names. */
 function holds(unit: Unit, key: string): boolean {

@@ -1,11 +1,20 @@
 import { quoteId } from "../formatter/quote-id.js";
-import type { ClientCapability, ClientResource, KrsNode, LinkEntry } from "../types/ast.js";
+import type {
+  ClientCapability,
+  ClientResource,
+  KrsNode,
+  LinkEntry,
+  ResourceNode,
+} from "../types/ast.js";
+import { TokenType } from "../types/tokens.js";
 import type { SourceRange } from "../types/tokens.js";
 import { declarationEnd } from "./declaration-end.js";
 import {
   indentAt,
   movedText,
   nodeParts,
+  tokenEnd,
+  withItsComments,
   restOfLine,
   type KrsText,
   type NodeParts,
@@ -22,6 +31,23 @@ export interface Addition {
   text: string;
 }
 
+/** A block or a line of the input that was left out, and why. */
+export interface RefusedBlock {
+  /** As written: `service "Orders"`, `edge A -> B`. */
+  block: string;
+  /** The line of the input it starts on. */
+  line: number;
+  reason: string;
+}
+
+/** The entries of `properties` over the kinds that are merged; a `resource` never is. */
+type NodeProperty =
+  Exclude<KrsNode, ResourceNode> extends infer N
+    ? N extends KrsNode
+      ? keyof N["properties"]
+      : never
+    : never;
+
 /**
  * Merges what a node of the input says of itself (its header and properties)
  * into a node of the file, as edits of the file's text. `apply-krs.ts` adds
@@ -29,11 +55,24 @@ export interface Addition {
  */
 export class NodeMerger {
   protected readonly edits: Edit[] = [];
+  protected readonly refused: RefusedBlock[] = [];
 
   constructor(
     protected readonly old: KrsText,
     protected readonly input: KrsText,
   ) {}
+
+  protected refuse(block: string, loc: SourceRange, reason: string): void {
+    this.refused.push({ block, line: loc.start.line, reason });
+  }
+
+  protected refuseMany(key: string, loc: SourceRange, same: readonly { loc: SourceRange }[]): void {
+    const lines = same
+      .map((s) => s.loc.start.line)
+      .sort((a, b) => a - b)
+      .join(", ");
+    this.refuse(key, loc, `the file has it ${same.length} times, at lines ${lines}`);
+  }
 
   // ── What a node says of itself ────────────────────────────────────────────
 
@@ -84,17 +123,19 @@ export class NodeMerger {
     } else if (tags) {
       this.edits.push({ start: to.idEnd, end: to.idEnd, text: ` [${tags}]` });
     }
-    const seen = new Set<string>();
-    for (const { name, start, end } of from.annotations) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      const text = source.slice(start, end);
-      const has = to.annotations.find((a) => a.name === name);
+    for (const name of new Set(from.annotations.map((a) => a.name))) {
+      // Of an annotation written twice, any one can hold the parameters.
+      const text = from.annotations
+        .filter((a) => a.name === name)
+        .map(({ start, end }) => source.slice(start, end))
+        .join(" ");
+      const [has, ...others] = to.annotations.filter((a) => a.name === name);
       const params = node.annotationParams?.[name];
       if (!has) {
         this.edits.push({ start: to.headerEnd, end: to.headerEnd, text: ` ${text}` });
       } else if (params && content(params) !== content(target.annotationParams?.[name] ?? {})) {
         this.edits.push({ start: has.start, end: has.end, text });
+        for (const { start, end } of others) this.edits.push({ start, end, text: "" });
       }
     }
   }
@@ -108,68 +149,147 @@ export class NodeMerger {
   ): string[] {
     const added: string[] = [];
     const indent = this.itemIndent(target, to);
-    const add = (span: Span) => added.push(this.moved(span, indent));
-    const values = (n: KrsNode) => ({
-      label: n.label,
-      description: n.properties.description,
-      role: n.kind === "user" ? n.properties.role : undefined,
-    });
-    const [old, written] = [values(target), values(node)];
-    for (const name of ["label", "description", "role"] as const) {
-      if (written[name] === undefined || written[name] === old[name]) continue;
+    const add = (span: Span) => added.push(this.moved(withItsComments(this.input, span), indent));
+    const single = (name: "label" | "description" | "role", old?: string, own?: string) => {
+      if (own === undefined || own === old) return;
       // Of two lines, the last one counts.
       const line = from.properties.filter((p) => p.name === name).at(-1)!;
       const has = to.properties.filter((p) => p.name === name).at(-1);
       if (has) this.write(has, line);
       else add(line);
-    }
-    const linkKey = (l: LinkEntry) => JSON.stringify([l.url, l.label]);
-    const linkLines = from.properties.filter((p) => p.name === "link");
-    for (const { item, i } of newOnes(target.properties.links, node.properties.links, linkKey)) {
-      const { offset } = item.loc.start;
-      add(linkLines.find((p) => p.start < offset && offset < p.end) ?? linkLines[i]);
-    }
-    const list = (name: string, has: readonly string[], own: readonly string[]) => {
-      const fresh = newOnes(has, own, (v) => v).map(({ item }) => item);
+    };
+    const list = (name: string, valuesOf: (n: KrsNode) => readonly string[]) => {
+      const fresh = newOnes(valuesOf(target), valuesOf(node), (v) => v).map(({ item }) => item);
       if (fresh.length > 0) added.push(`${name} ${fresh.join(", ")}`);
     };
-    const ids = (n: KrsNode) => (n.facets ?? []).map(quoteId);
-    list("facets", ids(target), ids(node));
-    const handles = (n: KrsNode) =>
-      (n.kind === "service" || n.kind === "client" ? (n.properties.handles ?? []) : []).map((h) =>
-        h.path.map(quoteId).join("."),
-      );
-    list("handles", handles(target), handles(node));
-    const delivers = (n: KrsNode) =>
-      (n.kind === "service" ? (n.properties.delivers ?? []) : []).map(quoteId);
-    list("delivers", delivers(target), delivers(node));
-
-    if (target.kind === "client" && node.kind === "client") {
-      this.mergeLines(target.properties.resources, node.properties.resources, sameResource, add);
-      this.mergeLines(
-        target.properties.capabilities,
-        node.properties.capabilities,
-        (a, b) => a.name === b.name,
-        add,
-      );
-    }
+    const roleOf = (n: KrsNode) => (n.kind === "user" ? n.properties.role : undefined);
+    const resourcesOf = (n: KrsNode) => (n.kind === "client" ? n.properties.resources : []);
+    const capabilitiesOf = (n: KrsNode) => (n.kind === "client" ? n.properties.capabilities : []);
+    // A new property of a node has to say here how it is merged.
+    const merge: Record<"label" | "facets" | NodeProperty, () => void> = {
+      label: () => single("label", target.label, node.label),
+      description: () =>
+        single("description", target.properties.description, node.properties.description),
+      role: () => single("role", roleOf(target), roleOf(node)),
+      links: () => {
+        const key = (l: LinkEntry) => JSON.stringify([l.url, l.label]);
+        const lines = from.properties.filter((p) => p.name === "link");
+        for (const { item, i } of newOnes(target.properties.links, node.properties.links, key)) {
+          const { offset } = item.loc.start;
+          add(lines.find((p) => p.start < offset && offset < p.end) ?? lines[i]);
+        }
+      },
+      facets: () => list("facets", (n) => (n.facets ?? []).map(quoteId)),
+      handles: () =>
+        list("handles", (n) =>
+          (n.kind === "service" || n.kind === "client" ? (n.properties.handles ?? []) : []).map(
+            (h) => h.path.map(quoteId).join("."),
+          ),
+        ),
+      delivers: () =>
+        list("delivers", (n) =>
+          (n.kind === "service" ? (n.properties.delivers ?? []) : []).map(quoteId),
+        ),
+      resources: () => this.mergeResources(resourcesOf(target), resourcesOf(node), add),
+      capabilities: () => this.mergeCapabilities(capabilitiesOf(target), capabilitiesOf(node), add),
+    };
+    for (const step of Object.values(merge)) step();
     return added;
   }
 
-  /** The `resource` and `capability` lines of a client: the input's in the place of the same one. */
-  private mergeLines<T extends ClientResource | ClientCapability>(
-    old: readonly T[],
+  /** The lines of `own` without the ones that say the same, and without refused repeats. */
+  private withoutRepeats<T extends { loc: SourceRange }>(
     own: readonly T[],
-    same: (old: T, own: T) => boolean,
+    keyOfLine: (line: T) => string | undefined,
+  ): T[] {
+    const kept: T[] = [];
+    for (const line of own) {
+      if (kept.some((k) => content(k) === content(line))) continue;
+      const key = keyOfLine(line);
+      const earlier = key === undefined ? undefined : kept.find((k) => keyOfLine(k) === key);
+      if (earlier) {
+        this.refuse(key!, line.loc, `the input already has it at line ${earlier.loc.start.line}`);
+      } else kept.push(line);
+    }
+    return kept;
+  }
+
+  /**
+   * A `resource` is the same one by its id, or by its kind and name when only
+   * one side gives an id. Each line of the file is taken once.
+   */
+  private mergeResources(
+    old: readonly ClientResource[],
+    own: readonly ClientResource[],
     add: (span: Span) => void,
   ): void {
-    const placed: T[] = [];
-    for (const line of own) {
-      if (placed.some((p) => same(p, line))) continue;
-      placed.push(line);
-      const has = old.find((o) => same(o, line));
-      if (!has) add(lineSpan(this.input, line));
-      else if (!says(has, line)) this.write(lineSpan(this.old, has), lineSpan(this.input, line));
+    const key = (r: ClientResource) => (r.id === undefined ? undefined : keyOf("resource", r.id));
+    const free = new Set(old);
+    let rest = this.withoutRepeats(own, key);
+    const claim = (same: (old: ClientResource, own: ClientResource) => boolean) => {
+      rest = rest.filter((line) => {
+        const has = [...free].find((o) => same(o, line));
+        if (!has) return true;
+        free.delete(has);
+        // Without an id in the input, the file's line says all that it does.
+        if (line.id !== undefined && content(has) !== content(line)) {
+          this.write(lineSpan(this.old, has), lineSpan(this.input, line));
+        }
+        return false;
+      });
+    };
+    claim((a, b) => content(a) === content(b));
+    rest = rest.filter((line) => {
+      const same = old.filter((o) => o.id !== undefined && o.id === line.id);
+      if (same.length > 1) this.refuseMany(key(line)!, line.loc, same);
+      return same.length <= 1;
+    });
+    claim((a, b) => a.id !== undefined && a.id === b.id);
+    claim(
+      (a, b) =>
+        (a.id === undefined || b.id === undefined) &&
+        a.storageKind === b.storageKind &&
+        a.name === b.name,
+    );
+    for (const line of rest) add(lineSpan(this.input, line));
+  }
+
+  /** A `capability` is the same one by its name; the label and description are merged. */
+  private mergeCapabilities(
+    old: readonly ClientCapability[],
+    own: readonly ClientCapability[],
+    add: (span: Span) => void,
+  ): void {
+    const key = (c: ClientCapability) => keyOf("capability", c.name);
+    for (const line of this.withoutRepeats(own, key)) {
+      const same = old.filter((o) => o.name === line.name);
+      if (same.some((o) => content(o) === content(line))) continue;
+      if (same.length === 0) add(lineSpan(this.input, line));
+      else if (same.length > 1) this.refuseMany(key(line), line.loc, same);
+      else this.mergeCapability(same[0], line);
+    }
+  }
+
+  private mergeCapability(old: ClientCapability, own: ClientCapability): void {
+    const [to, from] = [lineSpan(this.old, old), lineSpan(this.input, own)];
+    const fields = [
+      { name: "label", type: TokenType.Label },
+      { name: "description", type: TokenType.Description },
+    ] as const;
+    const has = fields.flatMap(({ type }) => fieldSpan(this.old, to, type) ?? []);
+    if (has.length === 0) {
+      if (own.label !== undefined || own.description !== undefined) this.write(to, from);
+      return;
+    }
+    for (const { name, type } of fields) {
+      if (own[name] === undefined || own[name] === old[name]) continue;
+      const line = fieldSpan(this.input, from, type)!;
+      const there = fieldSpan(this.old, to, type);
+      if (there) this.write(there, line);
+      else {
+        const { end } = has[0];
+        this.edits.push({ start: end, end, text: ` ${this.moved(line, "")}` });
+      }
     }
   }
 
@@ -208,7 +328,15 @@ export class NodeMerger {
   /** Put the text at `from` of the input in the place of `span`. */
   protected write(span: Span, from: Span): void {
     const { source } = this.old;
-    const text = this.moved(from, indentAt(source, span.start));
+    const indent = indentAt(source, span.start);
+    const text = this.moved(from, indent);
+    // After an edge without a label on the same line, `"A" -> B` would be read
+    // as that edge's label.
+    const before = source.slice(source.lastIndexOf("\n", span.start - 1) + 1, span.start);
+    if (text.startsWith('"') && /[^\s{]\s*$/.test(before)) {
+      const start = span.start - /[ \t]*$/.exec(before)![0].length;
+      this.edits.push({ start, end: span.start, text: `\n${indent}` });
+    }
     // A block ends in `}`; anything else would run into the next word.
     const gap = /[}\s]$/.test(text) || /^(\s|$)/.test(source.slice(span.end, span.end + 1));
     this.edits.push({ ...span, text: gap ? text : `${text} ` });
@@ -220,20 +348,18 @@ export function content(value: unknown): string {
   return JSON.stringify(value, (key, v: unknown) => (key === "loc" ? undefined : v));
 }
 
-/** Whether `old` says all that `own` does, so that nothing has to be written. */
-function says<T extends object>(old: T, own: T): boolean {
-  return content({ ...old, ...definedOf(own) }) === content({ ...old });
+export function keyOf(word: string, id: string): string {
+  return `${word} "${id}"`;
 }
 
-function definedOf<T extends object>(value: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(value).filter(([k, v]) => k !== "loc" && v !== undefined),
-  ) as Partial<T>;
-}
-
-function sameResource(a: ClientResource, b: ClientResource): boolean {
-  if (a.id !== undefined && b.id !== undefined) return a.id === b.id;
-  return a.storageKind === b.storageKind && a.name === b.name;
+/** Where the last `label "…"` or `description "…"` in `span` stands. */
+function fieldSpan({ tokens }: KrsText, span: Span, type: TokenType): Span | undefined {
+  const found = tokens.flatMap((t, i) =>
+    t.type === type && t.loc.offset >= span.start && t.loc.offset < span.end ? [i] : [],
+  );
+  const i = found.at(-1);
+  if (i === undefined) return undefined;
+  return { start: tokens[i].loc.offset, end: tokenEnd(tokens[i + 1]) };
 }
 
 /** The entries of `own` that `old` lacks, each once. */

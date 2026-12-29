@@ -212,7 +212,8 @@ with 1.
 - Nothing is written when stdin has an error, or when the result would have an
   error that `karasu check` does not report on the file now.
 - A block that has no one place, because the file or stdin has it twice, is
-  reported and left out. The others are applied, and the exit status is 1.
+  reported and left out. So is one whose counterpart in the file holds a syntax
+  error that hides where it ends. The others are applied, and the exit status is 1.
 
 ## `karasu capabilities`: what this CLI accepts
 
