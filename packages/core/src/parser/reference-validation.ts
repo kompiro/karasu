@@ -663,7 +663,7 @@ export function buildTeamOwnership(file: KrsFile): Map<string, string[]> {
       // non-ownable nodes is a different case — it was decided, and refused.
       const keys =
         matches.length > 0
-          ? matches.map((m) => nodePathRefId(m.path))
+          ? matches.map((m) => m.key)
           : resolveDeclaredRef(declared, ref).length === 0
             ? [nodePathRefId(ref)]
             : [];
