@@ -152,6 +152,12 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › takes a press while text of the canvas is selected
 
+- [x] ボタンの文字は、英語でも日本語でもボタンからはみ出さない
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button's text is drawn inside it (en)
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button's text is drawn inside it (ja)
+
 - [x] ボタンは文字の外を押しても効く。touch でも同じ。戻るで元の階層に戻り、focus canvas は開き直さない
 
   > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button on a neighbour opens its level, and Back returns without the canvas

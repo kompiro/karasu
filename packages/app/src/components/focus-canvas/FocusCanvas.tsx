@@ -153,7 +153,7 @@ export function FocusCanvas({
 
   const onBodyMouseDown = (e: MouseEvent) => {
     if (e.button !== 0 || !bodyRef.current) return;
-    // Left over from a drag that ended outside the drawing, where no click followed it.
+    // Left over from a drag that ended outside the drawing: its click did not reach `onBodyClick`.
     suppressClick.current = false;
     // A press on text (a label, or what a card says) is for selecting it: the
     // browser's selection, not a pan. Panning starts from anywhere else.
@@ -229,7 +229,7 @@ export function FocusCanvas({
   const name = (id: string) => source.cards.get(id)?.name ?? id;
   const title = focus.kind === "edge" ? `${name(focus.from)} → ${name(focus.to)}` : name(focus.id);
 
-  /** What a press on `target` does: move to its card's node, or to its lane's pair. */
+  /** What a press on `target` does: open the level of its button's card, or move to its card's node or its lane's pair. */
   const activate = (target: Element) => {
     const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");
     if (drill) {
@@ -265,7 +265,7 @@ export function FocusCanvas({
     activate(e.target as Element);
   };
 
-  // A card or lane is a button (`role="button"`, `tabindex="0"`): Enter and
+  // A card, its drill-down button or a lane is a button (`role="button"`, `tabindex="0"`): Enter and
   // Space press it, as a click does (#3057).
   const onBodyKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;

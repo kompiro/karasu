@@ -65,3 +65,28 @@ test.describe("by touch", () => {
     await expectWebLevel(page);
   });
 });
+
+for (const [pinLocale, text] of [
+  ["en", "↓ Drill down"],
+  ["ja", "↓ 下の階層へ"],
+] as const) {
+  test(`the button's text is drawn inside it (${pinLocale})`, async ({ page, opfs }) => {
+    await opfs.seed({
+      projects: [{ id: "shop", name: "Shop", files: { "index.krs": KRS } }],
+      lastProjectId: "shop",
+      pinLocale,
+    });
+    await opfs.gotoApp();
+    await page.locator('.preview-container svg [data-node-path="Shop.Orders"]').hover();
+    await page.locator(".node-focus-pill").click();
+    const button = page.locator('.focus-canvas [data-focus-drill="Orders"]');
+    await expect(button.locator("text")).toHaveText(text);
+    // The width is laid out from an estimate, so measure what the browser draws (TPL-4087).
+    const { drawn, width } = await button.evaluate((g) => ({
+      drawn: g.querySelector("text")!.getComputedTextLength(),
+      width: Number(g.querySelector("rect")!.getAttribute("width")),
+    }));
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThanOrEqual(width - 10);
+  });
+}
