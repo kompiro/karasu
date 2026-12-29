@@ -14,7 +14,6 @@ assumptions:
   - "symbol: packages/app/src/components/focus-canvas/node-focus.ts :: edgeMarkHoverCss"
   - "grep: packages/app/src/styles/index.css :: components/edge-hover\\.css"
   - "grep: packages/app/src/components/AllLayersFrame.tsx :: edge-hover\\.css\\?raw"
-  - "file: packages/e2e/tests/at-3253-all-layers-edge-hover.spec.ts"
 ---
 
 # ADR-3253: 全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する
