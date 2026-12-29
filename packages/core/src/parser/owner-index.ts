@@ -58,8 +58,8 @@ function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
     const teamPriority = migrationPriority(team.annotations);
     for (const ref of team.properties.owns) {
       const matches = resolveDeclaredRef(declared, ref);
-      // An unresolved ref still records its claim, keyed by the ref as
-      // written: an org-only file (or a pre-merge parse) has no tree to
+      // An unresolved ref still records its claim (`unresolvedRefKeys`), keyed
+      // by the ref as written: an org-only file (or a pre-merge parse) has no tree to
       // resolve against, and a declared fact must not vanish from the
       // derived index (TPL-2161) — co-ownership and migration-priority
       // resolution stay observable there. `owns-target-not-found` is the
