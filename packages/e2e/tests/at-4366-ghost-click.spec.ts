@@ -78,6 +78,15 @@ test("a ghost entity opens the entity view of its domain, and Back returns", asy
   await expect(card(page, "Shop.Orders.Ordering.Order")).toBeVisible();
 });
 
+test.describe("from touch", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap on a ghost opens its service, not the edge that ends at it", async ({ page }) => {
+    await ghost(page, "Shop.CRM.Leaf").tap();
+    await expect(card(page, "Shop.CRM.Leaf")).toHaveClass(/karasu-highlighted/);
+  });
+});
+
 test.describe("in a compare", () => {
   const shop = (user: string) => `system Shop { ${user} service Orders { domain Ordering {} } }\n`;
 

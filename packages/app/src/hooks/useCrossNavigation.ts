@@ -22,7 +22,7 @@ export function teamLevelPath(path: readonly string[]): string[] {
  * top-level node's is the root, also when its path starts with the pseudo-system,
  * which has no level (#4357).
  */
-export function levelOfNode(path: readonly string[]): string[] {
+function levelOfNode(path: readonly string[]): string[] {
   const level = path.slice(0, -1);
   return level.length === 1 && level[0] === UNASSIGNED_SYSTEM_ID ? [] : level;
 }
