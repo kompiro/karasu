@@ -500,6 +500,17 @@ describe("applyKrs: a refused node does not count", () => {
   });
 });
 
+describe("applyKrs: a block that gets its one place late", () => {
+  it("is placed", () => {
+    const { source, refused } = applyKrs(
+      "system S {}\nsystem S {}\nservice A { domain D {} }\nservice B { domain D {} }\n",
+      "system S { service A {} }\nservice A { domain E {} }\ndomain D { usecase U {} }\n",
+    );
+    expect(refused.map((r) => r.block)).toEqual(['system "S"']);
+    expect(source).toContain("service A { domain E {} }\nservice B { domain D { usecase U {} } }");
+  });
+});
+
 describe("applyKrs: text", () => {
   it("keeps the line ends of a file with CRLF", () => {
     const file = "system S {\r\n  service A {}\r\n  // c\r\n}\r\n";

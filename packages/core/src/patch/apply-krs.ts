@@ -134,14 +134,15 @@ export function applyKrs(existing: string, incoming: string): AppliedKrs {
   const old = readKrsText(usesCrlf ? lf(existing) : existing);
   const input = readKrsText(lf(incoming));
   // What has no one place in the file is no repeat of a later block, which can
-  // only be judged once all that is out is known.
-  const homeless = new Map<number, string>();
-  let applied: AppliedKrs;
-  let known: number;
-  do {
-    known = homeless.size;
-    applied = new Application(old, input, homeless).run();
-  } while (homeless.size > known);
+  // only be judged once all that is out is known. A few passes settle it; should
+  // they not, what was ever out stays out, so that it ends.
+  let application = new Application(old, input, new Map(), false);
+  application.place();
+  for (let pass = 1; !application.isSettled(); pass++) {
+    application = new Application(old, input, application.homeless, pass > 10);
+    application.place();
+  }
+  const applied = application.result();
   return usesCrlf ? { ...applied, source: applied.source.replace(/\n/g, "\r\n") } : applied;
 }
 
@@ -152,16 +153,33 @@ class Application extends NodeMerger {
   /** Starts of the units of the input that repeat an earlier one. */
   private readonly repeats = new Set<number>();
 
-  /** `homeless` holds the starts of the units with no one place in the file, and why. */
+  /** The starts of the units with no one place in the file, and why. */
+  readonly homeless: Map<number, string>;
+
+  /** `known` is the {@link homeless} of the pass before; with `keep`, all of it is out. */
   constructor(
     old: KrsText,
     input: KrsText,
-    private readonly homeless: Map<number, string>,
+    private readonly known: ReadonlyMap<number, string>,
+    keep: boolean,
   ) {
     super(old, input);
+    this.homeless = new Map(keep ? known : []);
   }
 
-  run(): AppliedKrs {
+  isSettled(): boolean {
+    return (
+      this.homeless.size === this.known.size &&
+      [...this.homeless.keys()].every((start) => this.known.has(start))
+    );
+  }
+
+  result(): AppliedKrs {
+    this.refused.sort((a, b) => a.line - b.line);
+    return { source: applyEdits(this.old.source, this.edits), refused: this.refused };
+  }
+
+  place(): void {
     this.findRepeats();
     for (const system of this.input.file.systems) this.placeSystem(system);
     // From the outside in: a domain inside a service that was replaced is gone.
@@ -177,8 +195,6 @@ class Application extends NodeMerger {
     this.placeLegends();
     this.placeImports();
     this.finishAppending();
-    this.refused.sort((a, b) => a.line - b.line);
-    return { source: applyEdits(this.old.source, this.edits), refused: this.refused };
   }
 
   // ── What the input says twice ─────────────────────────────────────────────
@@ -220,19 +236,19 @@ class Application extends NodeMerger {
     };
     for (const { system, ...unit } of units) {
       if (!system) {
-        if (!isRepeat(unit) && !this.homeless.has(unit.loc.start.offset)) kept.push(unit);
+        if (!isRepeat(unit) && !this.known.has(unit.loc.start.offset)) kept.push(unit);
         continue;
       }
       // What a system holds is judged with it: a refused one puts nothing in
       // the file, so what it holds is no repeat of a later block.
       if (isRepeat({ ...unit, node: undefined })) continue;
-      if (this.homeless.has(unit.loc.start.offset)) continue;
+      if (this.known.has(unit.loc.start.offset)) continue;
       const isNew = this.old.file.systems.every((s) => s.id !== system.id);
       kept.push({ ...unit, node: undefined });
       const before = kept.length;
       for (const child of system.children) {
         const childUnit = unitOf(child, false);
-        if (this.homeless.has(child.loc.start.offset)) continue;
+        if (this.known.has(child.loc.start.offset)) continue;
         if (!isRepeat(childUnit)) kept.push(childUnit);
         // Added whole, the system would take the refused child with it.
         else if (isNew) this.repeats.add(system.loc.start.offset);

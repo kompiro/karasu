@@ -209,7 +209,8 @@ with 1.
 - A child or an edge of a `system` that stdin does not have stays. Use
   `karasu remove` to take one out. A block that is replaced whole loses what
   stdin does not have.
-- Nothing is written when stdin has an error, or when the result would have an
+- Nothing is written when the file or stdin leaves a bracket, a comment or a
+  string open, when stdin has an error, or when the result would have an
   error that `karasu check` does not report on the file now.
 - A block that has no one place, because the file or stdin has it twice, is
   reported and left out. So is one whose counterpart in the file holds a syntax

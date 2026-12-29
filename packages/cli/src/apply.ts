@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Parser, applyKrs, unpairedBracket } from "@karasu-tools/core";
+import { Parser, applyKrs, openAtEnd, unpairedBracket } from "@karasu-tools/core";
 import { newErrors } from "./new-errors.js";
 import { fileArgumentOrExit } from "./path-arg.js";
 import { reportDiagnostics } from "./report-diagnostics.js";
@@ -17,8 +17,8 @@ import { readStdin } from "./stdin.js";
  * All of stdin ends up in the file, or the command says what does not and exits
  * with 1:
  *
- * - Nothing is written when a bracket of the file or of stdin has no partner,
- *   when stdin has an error, or when the result has one the file did not have.
+ * - Nothing is written when a bracket, a comment or a string of the file or of
+ *   stdin is not closed, when stdin has an error, or when the result has one the file did not have.
  * - A block with no one place in the file is left out; the others are written.
  */
 export async function apply(targetFile: string): Promise<void> {
@@ -41,11 +41,13 @@ export async function apply(targetFile: string): Promise<void> {
     [targetFile, existing],
     ["stdin", incoming],
   ]) {
+    const open = openAtEnd(text);
     const unpaired = unpairedBracket(text);
-    if (unpaired) {
-      process.stderr.write(
-        `Error: ${name}: "${unpaired.value}" at line ${unpaired.loc.line} has no partner. Nothing was applied\n`,
-      );
+    if (open || unpaired) {
+      const problem = open
+        ? `the comment or string at line ${open.loc.line} is not closed`
+        : `"${unpaired!.value}" at line ${unpaired!.loc.line} has no partner`;
+      process.stderr.write(`Error: ${name}: ${problem}. Nothing was applied\n`);
       process.exit(1);
       return; // unreachable in production; allows process.exit to be mocked in tests
     }

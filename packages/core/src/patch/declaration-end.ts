@@ -70,6 +70,18 @@ export function replaceDeclaration(source: string, loc: SourceRange, text: strin
 }
 
 /**
+ * The comment or string that is still open at the end of `source`, or null. What
+ * is added after it would be a part of it, and the parser does not report a comment.
+ */
+export function openAtEnd(source: string): Token | null {
+  const last = new Lexer(`${source}\n}`)
+    .tokenizeWithComments()
+    .filter((t) => t.type !== TokenType.EOF)
+    .at(-1)!;
+  return last.loc.offset === source.length + 1 ? null : last;
+}
+
+/**
  * A bracket of `source` that has no partner, or null. With one, where a node
  * ends is a guess. Not left to the parser's diagnostics: it says nothing of a
  * `(` still open at the end.

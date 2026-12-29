@@ -223,8 +223,20 @@ describe("apply (stdin integration)", () => {
   it.each([
     ["the file", "service A {\n  domain D {}\n", "service Z {}", 'arch.krs: "{" at line 1'],
     ["stdin", "service A {}\nservice B {}\n", "service A [x\nservice B {}", 'stdin: "[" at line 1'],
+    [
+      "the file (a comment)",
+      "service A {}\n/* x\n",
+      "service Z {}",
+      "arch.krs: the comment or string at line 2",
+    ],
+    [
+      "stdin (a comment)",
+      "service A {}\n",
+      "service A {} /* x",
+      "stdin: the comment or string at line 1",
+    ],
   ])(
-    "exits with 1 and writes nothing when a bracket of %s has no partner (#4371)",
+    "exits with 1 and writes nothing when %s leaves something open (#4371, #4406)",
     async (_, source, incoming, error) => {
       const targetPath = join(tmpDir, "arch.krs");
       writeFileSync(targetPath, source, "utf-8");
