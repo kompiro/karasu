@@ -400,8 +400,8 @@ describe("mutual pair drawn as one line (#3027)", () => {
 
     it("keeps a pair across two Group-by bands as two lines (one runs against the flow)", () => {
       const src = `system Shop {
-  service Billing { -> Search }
-  service Search { -> Billing }
+  service Billing { --> Search }
+  service Search { --> Billing }
 }
 organization Org {
   team "payments" { owns Billing }

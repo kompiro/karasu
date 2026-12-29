@@ -3,16 +3,22 @@ import { childEnd } from "../resolver/edge-target.js";
 import type { Warning } from "../types/warnings.js";
 
 /**
- * Sync dependency cycles, found per scope: a system's edges and the edges of
- * every node below it are each searched on their own, and a cycle that crosses
- * scopes is not looked for. Async edges are left out, since an async cycle is
- * usually an intended eventual-consistency pattern, and so are entity relation
- * edges, whose self-loops and mutual references are ordinary ER shapes.
+ * Sync dependency cycles between the children of one block, a system or any node
+ * below it. An edge between two children is the same edge whether it is written
+ * beside them or inside the one it starts from, so a block's own edges and those
+ * its children hold are searched together (#4404). A cycle that runs through
+ * several blocks is not looked for. Async edges are left out, since an async
+ * cycle is usually an intended eventual-consistency pattern, and so are entity
+ * relation edges, whose self-loops and mutual references are ordinary ER shapes.
  *
  * An edge is on a cycle exactly when each of its ends can be reached from the
  * other, that is, when both are in one strongly connected component. So every
  * such edge is found, whatever order the lines are in (#4389). Each component
  * gets one warning, and so does each edge from a node to itself.
+ *
+ * Every cycle gets its warning, and only one between the children of a system is
+ * drawn as a cycle. Domains of one service can be so entangled that nearly every
+ * line between them is on a cycle, and red would then point at nothing (#4404).
  *
  * Pure: it reads the model and returns what it found (#2791). The flag the
  * renderers read is written by `markCyclicEdges`, which only the two places
@@ -26,24 +32,15 @@ export function findCyclicDependencies(
    */
   { withWarnings = true }: { withWarnings?: boolean } = {},
 ): {
+  /** the edges to draw as cyclic */
   cyclicEdges: Set<KrsEdge>;
   warnings: Warning[];
 } {
   const cyclicEdges = new Set<KrsEdge>();
   const warnings: Warning[] = [];
 
-  /** `canvases` are the paths of the blocks whose children the edges connect. */
-  function detectInEdges(edges: KrsEdge[], ...canvases: NodeIdPath[]): void {
-    // A source is an id on one of those canvases, so a target there is one too,
-    // however it is spelled (#4054). Any other target closes no cycle.
-    const toOf = (edge: KrsEdge): string => {
-      for (const canvas of canvases) {
-        const id = childEnd(edge, canvas);
-        if (id !== undefined) return id;
-      }
-      return edge.to;
-    };
-
+  /** `ends` are the sync edges between the children of one block, in the order written. */
+  function detect(ends: readonly Ends[], drawn: boolean): void {
     // Nodes are numbered in the order the edges first name them.
     const ids: string[] = [];
     const numberOf = new Map<string, number>();
@@ -58,9 +55,8 @@ export function findCyclicDependencies(
       }
       return n;
     };
-    for (const edge of edges) {
-      if (edge.kind !== "sync") continue;
-      const hop = { edge, from: node(edge.from), to: node(toOf(edge)) };
+    for (const { edge, from, to } of ends) {
+      const hop = { edge, from: node(from), to: node(to) };
       hops.push(hop);
       out[hop.from].push(hop);
     }
@@ -72,7 +68,7 @@ export function findCyclicDependencies(
     for (const hop of hops) {
       const { edge, from, to } = hop;
       if (component[from] !== component[to]) continue;
-      cyclicEdges.add(edge);
+      if (drawn) cyclicEdges.add(edge);
       if (!withWarnings) continue;
       if (from === to) {
         warnings.push({
@@ -105,20 +101,75 @@ export function findCyclicDependencies(
     }
   }
 
-  function walkNodes(nodes: KrsNode[], parent: NodeIdPath): void {
-    for (const node of nodes) {
-      const path = [...parent, node.id];
-      if (node.kind !== "entity") detectInEdges(node.edges, parent, path);
-      walkNodes(node.children, path);
-    }
+  function walk(block: KrsNode, path: NodeIdPath): void {
+    detect(inWrittenOrder(edgesBetweenChildren(block, path)), false);
+    for (const child of block.children) walk(child, [...path, child.id]);
   }
 
   for (const system of file.systems) {
-    detectInEdges(system.edges, [system.id]);
-    walkNodes(system.children, [system.id]);
+    const path = [system.id];
+    const ends = edgesBetweenChildren(system, path);
+    if (!withWarnings) {
+      detect(ends, true);
+      continue;
+    }
+    detect(inWrittenOrder(ends), true);
+    for (const child of system.children) walk(child, [...path, child.id]);
   }
 
   return { cyclicEdges, warnings };
+}
+
+/** A sync edge with the ids of the two children it connects. */
+interface Ends {
+  edge: KrsEdge;
+  from: string;
+  to: string;
+}
+
+/**
+ * The sync edges between two children of `block`, or from one to itself: those
+ * written in the block, then those each child holds.
+ */
+function edgesBetweenChildren(block: KrsNode, path: NodeIdPath): Ends[] {
+  const found: Ends[] = [];
+  const collect = (edge: KrsEdge): void => {
+    if (edge.kind !== "sync") return;
+    // The settled target says which block the edge belongs to, however it is
+    // spelled (#4054). Without one the id is all there is to compare.
+    const to = edge.target ? childEnd(edge, path) : edge.to;
+    if (to !== undefined) found.push({ edge, from: edge.from, to });
+  };
+  // Only a system names its children as sources. In any other block the block's
+  // own id is the block itself, whose edges its parent collects, and any other
+  // source is an error that still draws a line.
+  for (const edge of block.edges) {
+    if (block.kind === "system" || edge.from !== block.id) collect(edge);
+  }
+  for (const child of block.children) {
+    if (child.kind === "entity") continue;
+    for (const edge of child.edges) {
+      if (edge.from === child.id || !child.children.some((c) => c.id === edge.from)) collect(edge);
+    }
+  }
+  return found;
+}
+
+/**
+ * The edges in the order their lines are written, so that a mix of the two
+ * spellings starts the shown cycle where either one alone would. Files keep the
+ * order in which the model holds them.
+ */
+function inWrittenOrder(ends: Ends[]): Ends[] {
+  const files = new Map<string | undefined, number>();
+  for (const { edge } of ends) {
+    if (!files.has(edge.loc.file)) files.set(edge.loc.file, files.size);
+  }
+  return ends.sort(
+    (a, b) =>
+      files.get(a.edge.loc.file)! - files.get(b.edge.loc.file)! ||
+      a.edge.loc.start.offset - b.edge.loc.start.offset,
+  );
 }
 
 /** A sync edge between two numbered nodes. */

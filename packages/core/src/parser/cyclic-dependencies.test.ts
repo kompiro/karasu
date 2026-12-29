@@ -7,6 +7,7 @@ import { compile, compileProject } from "../compile/compile.js";
 import { compileDeployDiff, compileSystemDiff } from "../compile/compile-diff.js";
 import { diffSystemViewSlices } from "../diff/view-diff.js";
 import { extractView } from "../view/view-extract.js";
+import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
 
 // `KrsEdge.cyclic` is derived while a model is built (#2791): by the Parser on
 // a single file and by the ImportResolver on the merged model. These pin the
@@ -36,12 +37,17 @@ function systemOf(pairs: readonly Pair[]): string {
 }
 
 function cyclesOf(src: string) {
-  const file = Parser.parse(src).value;
-  const marked = file.systems[0].edges.filter((e) => e.cyclic).map((e) => `${e.from}->${e.to}`);
+  return everyCycle(Parser.parse(src).value);
+}
+
+/** The marked edges of every block of the first system, and the warnings. */
+function everyCycle(file: KrsFile) {
+  const edgesIn = (node: KrsNode): KrsEdge[] => [...node.edges, ...node.children.flatMap(edgesIn)];
+  const marked = edgesIn(file.systems[0]).filter((e) => e.cyclic);
   const cycles = findCyclicDependencies(file).warnings.flatMap((w) =>
     w.kind === "cyclic-dependency" ? [{ ...w.params, line: w.loc?.start.line }] : [],
   );
-  return { marked, cycles };
+  return { marked: marked.map((e) => `${e.from}->${e.to}`).sort(), cycles };
 }
 
 function permutations<T>(items: readonly T[]): T[][] {
@@ -107,7 +113,7 @@ describe("every edge on a cycle is found, whatever the order of the lines (#4389
       const groups = new Set(onCycle.filter(([a, b]) => a !== b).map(([a]) => groupOf(a)));
 
       const { marked, cycles } = cyclesOf(systemOf(pairs));
-      expect(marked, `seed ${seed}`).toEqual(onCycle.map((p) => p.join("->")));
+      expect(marked, `seed ${seed}`).toEqual(onCycle.map((p) => p.join("->")).sort());
       const grouped = cycles.filter((c) => c.cyclePath.length > 2);
       expect(cycles.length - grouped.length, `seed ${seed}`).toBe(selfEdges);
       // The path and the rest name each node of the group once.
@@ -218,6 +224,206 @@ describe("the warning of a group of cycles (#4389)", () => {
       ]),
     );
     expect(marked).toHaveLength(4);
+    expect(cycles).toHaveLength(1);
+  });
+});
+
+describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", () => {
+  const CYCLE: readonly Pair[] = [
+    ["A", "B"],
+    ["B", "C"],
+    ["C", "A"],
+    ["A", "D"],
+  ];
+
+  /** `A -> B` beside the nodes, or `-> B` inside `A` for the sources in `inside`. */
+  function services(inside: readonly string[]): string {
+    const node = (id: string) => {
+      const own = CYCLE.filter(([from]) => from === id && inside.includes(id));
+      return `  service ${id} { ${own.map(([, to]) => `-> ${to}`).join(" ")} }`;
+    };
+    const beside = CYCLE.filter(([from]) => !inside.includes(from));
+    return [
+      "system S {",
+      ...["A", "B", "C", "D"].map(node),
+      ...beside.map(([from, to]) => `  ${from} -> ${to}`),
+      "}",
+      "",
+    ].join("\n");
+  }
+
+  const everyMix = [[], ["A"], ["B"], ["C"], ["A", "B"], ["A", "C"], ["B", "C"], ["A", "B", "C"]];
+  it.each(everyMix.map((inside) => [inside]))(
+    "services: the edges of %j inside, the others beside",
+    (inside) => {
+      const file = Parser.parse(services(inside)).value;
+      const { marked, cycles } = everyCycle(file);
+      expect(marked).toEqual(["A->B", "B->C", "C->A"]);
+      expect(cycles).toHaveLength(1);
+      expect([...cycles[0].cyclePath.slice(1)].sort()).toEqual(["A", "B", "C"]);
+      expect(cycles[0].alsoInCycle).toEqual([]);
+    },
+  );
+
+  it("a random model gives the same marks and groups with any edges moved inside", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const next = random(seed);
+      const nodes = 3 + Math.floor(next() * 8);
+      const pick = () => `n${Math.floor(next() * nodes)}`;
+      const pairs = Array.from({ length: nodes * 2 }, (): Pair => [pick(), pick()]);
+      const ids = [...new Set(pairs.flat())];
+      const inside = pairs.map(() => next() < 0.5);
+      const mixed = [
+        "system S {",
+        ...ids.map((id) => {
+          const own = pairs.filter(([from], i) => inside[i] && from === id);
+          return `  service ${id} { ${own.map(([, to]) => `-> ${to}`).join(" ")} }`;
+        }),
+        ...pairs.filter((_, i) => !inside[i]).map(([from, to]) => `  ${from} -> ${to}`),
+        "}",
+      ].join("\n");
+      const groupsOf = ({ marked, cycles }: ReturnType<typeof cyclesOf>) => [
+        marked,
+        cycles.map((c) => [...new Set([...c.cyclePath, ...c.alsoInCycle])].sort().join()).sort(),
+      ];
+      expect(groupsOf(cyclesOf(mixed)), `seed ${seed}`).toEqual(
+        groupsOf(cyclesOf(systemOf(pairs))),
+      );
+    }
+  });
+
+  it("shows the cycle from the edge on the first line, inside or beside", () => {
+    const file = Parser.parse(`system S {
+  service B { -> A }
+  A -> B
+  service A {}
+}`).value;
+    expect(everyCycle(file).cycles).toEqual([
+      { cyclePath: ["B", "A", "B"], alsoInCycle: [], line: 3 },
+    ]);
+  });
+
+  it("a whole path to a sibling closes a cycle like its id", () => {
+    const file = Parser.parse(`system S {
+  service A { -> S.B }
+  service B { -> A }
+}`).value;
+    expect(everyCycle(file).marked).toEqual(["A->S.B", "B->A"]);
+  });
+
+  it("domains are warned about and not marked, an edge to itself too", () => {
+    const file = Parser.parse(`system S {
+  service V {
+    domain A { -> B }
+    domain B {
+      -> A
+      -> B
+    }
+  }
+}`).value;
+    const { marked, cycles } = everyCycle(file);
+    expect(marked).toEqual([]);
+    expect(findCyclicDependencies(file).cyclicEdges.size).toBe(0);
+    expect(cycles).toEqual([
+      { cyclePath: ["A", "B", "A"], alsoInCycle: [], line: 5 },
+      { cyclePath: ["B", "B"], alsoInCycle: [], line: 6 },
+    ]);
+  });
+
+  it("domains whose edges the service holds, an error, are not marked either", () => {
+    const file = Parser.parse(`system S {
+  service V {
+    domain A {}
+    domain B {}
+    A -> B
+    B -> A
+  }
+}`).value;
+    const { marked, cycles } = everyCycle(file);
+    expect(marked).toEqual([]);
+    expect(cycles.map((c) => c.cyclePath)).toEqual([["A", "B", "A"]]);
+  });
+
+  it("a cycle that runs through domains of two services is not looked for (#4417)", () => {
+    const file = Parser.parse(`system S {
+  service V { domain A { -> W.B } }
+  service W { domain B { -> V.A } }
+}`).value;
+    expect(everyCycle(file)).toEqual({ marked: [], cycles: [] });
+  });
+
+  it("nodes of two blocks that share an id are not taken for one another", () => {
+    // Shop -> Pay, and the domain Pay of Shop -> its sibling Shop: no way back.
+    const file = Parser.parse(`system S {
+  service Shop {
+    -> Pay
+    domain Pay { -> Shop.Shop }
+    domain Shop {}
+  }
+  service Pay {}
+}`).value;
+    expect(everyCycle(file)).toEqual({ marked: [], cycles: [] });
+  });
+
+  it.each([
+    [
+      "a service and its own domain",
+      `service A {
+    A -> B
+    domain A {}
+    domain B { -> A }
+  }`,
+    ],
+    [
+      "a service and a domain of another one",
+      `service X {}
+  service Y { -> X }
+  service V {
+    domain X {}
+    X -> Y
+  }`,
+    ],
+    [
+      "a domain of another service and a source nobody declares",
+      `service V {
+    domain A { -> x }
+    x -> A
+  }
+  service W { domain x {} }`,
+    ],
+  ])("%s with one id are not one node", (_name, body) => {
+    expect(cyclesOf(`system S {\n  ${body}\n}`)).toEqual({ marked: [], cycles: [] });
+  });
+
+  it("ids that no node declares are still reported", () => {
+    expect(cyclesOf("system S {\n  A -> B\n  B -> A\n}").cycles).toHaveLength(1);
+    expect(cyclesOf("system S {\n  service A { -> B }\n  B -> A\n}").cycles).toHaveLength(1);
+  });
+
+  it("relations between entities stay out, and async edges too", () => {
+    const file = Parser.parse(`system S {
+  service V {
+    --> W
+    domain D {
+      entity E { -> F }
+      entity F { -> E }
+    }
+  }
+  service W { --> V }
+}`).value;
+    expect(everyCycle(file)).toEqual({ marked: [], cycles: [] });
+  });
+
+  it("a cycle split between two files, each edge inside its node, is marked once merged", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/i/index.krs",
+      `import "./b.krs"\nsystem S {\n  service A { -> B }\n  service B {}\n}\n`,
+    );
+    await fs.writeFile("/i/b.krs", `system S {\n  service B { -> A }\n}\n`);
+    const merged = (await new ImportResolver(fs).resolve("/i/index.krs")).krsFile;
+    const { marked, cycles } = everyCycle(merged);
+    expect(marked).toEqual(["A->B", "B->A"]);
     expect(cycles).toHaveLength(1);
   });
 });
