@@ -28,6 +28,8 @@ flowchart TD
     ADR_4047["ADR-4047<br/>素の id の import は、ファイルのほかの import をすべて merge したあ..."]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
     ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
+    ADR_4389["ADR-4389<br/>循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする"]
+    ADR_4404["ADR-4404<br/>循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間..."]
   end
   ADR_351["ADR-351<br/>[renderer] resource shape 自動推論とインフラノード Icon Mode 対応"]
   ADR_496["ADR-496<br/>[parser] ブロック内エッジの暗黙 source 簡略記法"]
@@ -85,6 +87,8 @@ flowchart TD
   class ADR_4047 accepted
   class ADR_4048 accepted
   class ADR_4234 accepted
+  class ADR_4389 accepted
+  class ADR_4404 accepted
   class ADR_351 ghost
   class ADR_496 ghost
   class ADR_517 ghost

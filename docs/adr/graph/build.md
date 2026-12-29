@@ -159,6 +159,7 @@ flowchart TD
     ADR_3797["ADR-3797<br/>@karasu-tools/core は pack の前に dist/ を空にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
+    ADR_3819["ADR-3819<br/>Design Doc のパスを書いた Refs の行でも、合意済みの Design Doc が..."]
     ADR_3827["ADR-3827<br/>Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはデ..."]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
@@ -180,6 +181,7 @@ flowchart TD
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
     ADR_4331["ADR-4331<br/>Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモ..."]
     ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
+    ADR_4435["ADR-4435<br/>Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -407,6 +409,7 @@ flowchart TD
   class ADR_3797 accepted
   class ADR_3799 accepted
   class ADR_3818 accepted
+  class ADR_3819 accepted
   class ADR_3827 accepted
   class ADR_3870 accepted
   class ADR_3896 accepted
@@ -428,6 +431,7 @@ flowchart TD
   class ADR_4258 accepted
   class ADR_4331 accepted
   class ADR_4384 accepted
+  class ADR_4435 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

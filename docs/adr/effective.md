@@ -224,6 +224,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3797](3797-empty-core-dist-before-pack.md) — @karasu-tools/core は pack の前に dist/ を空にする
 - [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
+- [ADR-3819](3819-refs-line-backs-pr.md) — Design Doc のパスを書いた Refs の行でも、合意済みの Design Doc が PR を裏付ける
 - [ADR-3827](3827-functions-import-graph-guard.md) — Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはディレクトリ単位で理由を付けて認める
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
@@ -244,6 +245,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
 - [ADR-4331](4331-hosted-mcp-server.md) — Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモデルを保存もログ出力もしない
 - [ADR-4384](4384-dependabot-triage-2026-12-25.md) — Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
+- [ADR-4435](4435-dependabot-triage-2026-12-29.md) — Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま採用し、`azure/login` は pre-release の前に手動の workflow で確かめる
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -356,9 +358,11 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2259](2259-permalink-payload-cap.md) — repo-backed permalink の payload 上限 — degrade せず診断を返す
 - [ADR-2818](2818-cross-navigation-highlight-id-space.md) — クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる
 - [ADR-2935](2935-node-path-handovers.md) — 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か所で行う
+- [ADR-3059](3059-focus-canvas-drill-down.md) — focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる
 - [ADR-3113](3113-top-level-same-id-drill.md) — system の段のない path は、トップレベルのノードとして先に解決する
 - [ADR-4138](4138-non-ascii-anchors.md) — ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレベルだけが持つ
 - [ADR-4241](4241-org-anchor-with-organization.md) — team のアンカーは organization と team の id で書き、team の id だけの形は読むために残す
+- [ADR-4357](4357-top-level-node-path-form.md) — トップレベルのノードの path は擬似 system の段を省き、同じ id の system があるときだけ付ける
 
 ## parser
 
@@ -521,6 +525,8 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4047](4047-bare-id-import-placed-last.md) — 素の id の import は、ファイルのほかの import をすべて merge したあとで置く
 - [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
 - [ADR-4234](4234-infra-reopen-by-distance.md) — 再オープンした database / queue / storage の値は、system と同じく entry からの距離で決め、リストは和集合にする
+- [ADR-4389](4389-cyclic-edges-by-component.md) — 循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする
+- [ADR-4404](4404-cycles-written-inside-nodes.md) — 循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間だけにする
 
 ## styling
 

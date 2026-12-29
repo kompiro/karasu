@@ -22,9 +22,11 @@ flowchart TD
     ADR_2259["ADR-2259<br/>repo-backed permalink の payload 上限 — degrade せず..."]
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
     ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
+    ADR_3059["ADR-3059<br/>focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
+    ADR_4357["ADR-4357<br/>トップレベルのノードの path は擬似 system の段を省き、同じ id の syste..."]
   end
   ADR_211["ADR-211<br/>[parser] `compile()` API 統一 — Discriminated Union による戻り値型"]
   ADR_412["ADR-412<br/>[parser] トップレベル service の Named Import — スタブ補完 + エッジ参照によ..."]
@@ -70,9 +72,11 @@ flowchart TD
   class ADR_2259 accepted
   class ADR_2818 accepted
   class ADR_2935 accepted
+  class ADR_3059 accepted
   class ADR_3113 accepted
   class ADR_4138 accepted
   class ADR_4241 accepted
+  class ADR_4357 accepted
   class ADR_211 ghost
   class ADR_412 ghost
   class ADR_2714 ghost

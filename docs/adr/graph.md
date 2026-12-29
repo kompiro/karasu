@@ -235,6 +235,7 @@ flowchart TD
     ADR_3797["ADR-3797<br/>@karasu-tools/core は pack の前に dist/ を空にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
+    ADR_3819["ADR-3819<br/>Design Doc のパスを書いた Refs の行でも、合意済みの Design Doc が..."]
     ADR_3827["ADR-3827<br/>Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはデ..."]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
@@ -256,6 +257,7 @@ flowchart TD
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
     ADR_4331["ADR-4331<br/>Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモ..."]
     ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
+    ADR_4435["ADR-4435<br/>Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま..."]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -369,9 +371,11 @@ flowchart TD
     ADR_2259["ADR-2259<br/>repo-backed permalink の payload 上限 — degrade せず..."]
     ADR_2818["ADR-2818<br/>クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
     ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
+    ADR_3059["ADR-3059<br/>focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
+    ADR_4357["ADR-4357<br/>トップレベルのノードの path は擬似 system の段を省き、同じ id の syste..."]
   end
   subgraph parser["parser"]
     ADR_7["ADR-7<br/>YAML スタイル構文移行の見送り"]
@@ -539,6 +543,8 @@ flowchart TD
     ADR_4047["ADR-4047<br/>素の id の import は、ファイルのほかの import をすべて merge したあ..."]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
     ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
+    ADR_4389["ADR-4389<br/>循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする"]
+    ADR_4404["ADR-4404<br/>循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間..."]
   end
   subgraph styling["styling"]
     ADR_8["ADR-8<br/>ビルトインスタイルの一元化と構造化リファレンス"]
@@ -1228,6 +1234,7 @@ flowchart TD
   class ADR_3038 accepted
   class ADR_3039 accepted
   class ADR_3052 accepted
+  class ADR_3059 accepted
   class ADR_3069 accepted
   class ADR_3070 accepted
   class ADR_3077 accepted
@@ -1316,6 +1323,7 @@ flowchart TD
   class ADR_3799 accepted
   class ADR_3809 accepted
   class ADR_3818 accepted
+  class ADR_3819 accepted
   class ADR_3827 accepted
   class ADR_3847 accepted
   class ADR_3870 accepted
@@ -1355,9 +1363,13 @@ flowchart TD
   class ADR_4289 accepted
   class ADR_4331 accepted
   class ADR_4347 accepted
+  class ADR_4357 accepted
   class ADR_4376 accepted
   class ADR_4384 accepted
   class ADR_4385 accepted
+  class ADR_4389 accepted
+  class ADR_4404 accepted
+  class ADR_4435 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
