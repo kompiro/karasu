@@ -126,6 +126,12 @@
   cursor: context-menu;
 }
 
+/* A click on a ghost opens the level its node is on (#4366). Here and not in the
+   SVG, as a ghost in an exported file goes nowhere. */
+.preview-container svg [data-source-node-path] {
+  cursor: pointer;
+}
+
 /* The card's corner buttons (ⓘ, D, links, team) light up under the pointer
    like an edge does. Beyond the feedback, this is what makes Chrome count
    them as tap targets: it moves a touch to the nearby element it judges
@@ -302,6 +308,29 @@
 .preview-container .focus-canvas__card:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* The control that opens a card's own level (#3059). */
+.preview-container .focus-canvas__drill {
+  cursor: pointer;
+}
+
+.preview-container .focus-canvas__drill rect {
+  fill: var(--bg-raised);
+  stroke: var(--border-strong);
+}
+
+.preview-container .focus-canvas__drill text {
+  fill: var(--text-primary);
+}
+
+.preview-container .focus-canvas__drill:hover rect {
+  stroke: var(--accent);
+}
+
+.preview-container .focus-canvas__drill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* A lane's box is the bounding box of a curve, often most of the canvas, so

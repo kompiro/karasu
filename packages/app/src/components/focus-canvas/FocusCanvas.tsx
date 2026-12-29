@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
 } from "react";
+import { parseNodePathRefId } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
@@ -33,6 +34,8 @@ export interface FocusCanvasProps {
   onNavigate: (focus: Focus) => void;
   onBack: () => void;
   onClose: () => void;
+  /** Open the level at `path` on the main canvas, after `onClose`. Unset, no card offers it. */
+  onDrillDown?: (path: string[]) => void;
   /**
    * Where the reader was, when a command of the palette opened the canvas: what
    * has focus at mount is the palette's own input then.
@@ -58,6 +61,7 @@ export function FocusCanvas({
   onNavigate,
   onBack,
   onClose,
+  onDrillDown,
   from = null,
 }: FocusCanvasProps) {
   const { t } = useTranslation();
@@ -149,11 +153,15 @@ export function FocusCanvas({
 
   const onBodyMouseDown = (e: MouseEvent) => {
     if (e.button !== 0 || !bodyRef.current) return;
+    // Left over from a drag that ended outside the drawing: its click did not reach `onBodyClick`.
+    suppressClick.current = false;
     // A press on text (a label, or what a card says) is for selecting it: the
     // browser's selection, not a pan. Panning starts from anywhere else.
     if ((e.target as Element).closest(SELECTABLE)) return;
     e.preventDefault(); // no text selection while dragging
-    suppressClick.current = false;
+    // Nor does the browser drop an earlier one then, which `onBodyClick` would
+    // take for the end of a selection, and do nothing.
+    window.getSelection()?.removeAllRanges();
     pan.current = {
       x: e.clientX,
       y: e.clientY,
@@ -166,7 +174,11 @@ export function FocusCanvas({
 
   // One layout at its natural size, whatever the pane's width: the panel
   // scrolls instead of the picture rearranging.
-  const drawing = useMemo(() => buildFocusCanvas(source, focus), [source, focus]);
+  const drillLabel = onDrillDown ? t("focusCanvas.drillDown") : null;
+  const drawing = useMemo(
+    () => buildFocusCanvas(source, focus, { drillLabel }),
+    [source, focus, drillLabel],
+  );
   // The string, not an object: `InjectedHtml` replaces the DOM exactly when it
   // changes, so the effects below that act on the drawing key on it too.
   const svg = drawing.svg;
@@ -217,8 +229,17 @@ export function FocusCanvas({
   const name = (id: string) => source.cards.get(id)?.name ?? id;
   const title = focus.kind === "edge" ? `${name(focus.from)} → ${name(focus.to)}` : name(focus.id);
 
-  /** What a press on `target` does: move to its card's node, or to its lane's pair. */
+  /** What a press on `target` does: open the level of its button's card, or move to its card's node or its lane's pair. */
   const activate = (target: Element) => {
+    const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");
+    if (drill) {
+      const level = source.cards.get(drill)?.drill?.path;
+      if (!level || !onDrillDown) return;
+      // The canvas is about the level it was opened on, so it does not stay for the next.
+      onClose();
+      onDrillDown(parseNodePathRefId(level));
+      return;
+    }
     const card = target.closest("[data-focus-node]")?.getAttribute("data-focus-node");
     if (card) {
       if (!(focus.kind === "node" && focus.id === card)) onNavigate({ kind: "node", id: card });
@@ -244,7 +265,7 @@ export function FocusCanvas({
     activate(e.target as Element);
   };
 
-  // A card or lane is a button (`role="button"`, `tabindex="0"`): Enter and
+  // A card, its drill-down button or a lane is a button (`role="button"`, `tabindex="0"`): Enter and
   // Space press it, as a click does (#3057).
   const onBodyKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;

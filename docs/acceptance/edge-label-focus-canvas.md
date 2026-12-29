@@ -5,10 +5,11 @@ type: product
 # AT: focus canvas（edge ラベルの段階的開示の段 3）（#3031）
 
 - **日付**: 2026-10-04
-- **関連 Issue**: [#3031](https://github.com/kompiro/karasu/issues/3031)（slice B）（親: [#3022](https://github.com/kompiro/karasu/issues/3022)）
+- **関連 Issue**: [#3031](https://github.com/kompiro/karasu/issues/3031)（slice B）（親: [#3022](https://github.com/kompiro/karasu/issues/3022)）、[#3059](https://github.com/kompiro/karasu/issues/3059)（AC-7）
 - **Related TPLs**: [TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)（押せる要素は描いた線と文字の形ではなく、押せる領域を持つ）, [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)（canvas が省略・保留したラベルの全文に、pointer が届く経路で辿り着ける）, [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)（衝突は数値で数える）, [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)（overlay の重なり順は `--z-*` スケールから）
 - **対象ファイル**:
   - `packages/app/src/components/focus-canvas/build.ts`（focus canvas の組み立て。純粋関数）
+  - `packages/app/src/components/focus-canvas/drill-button.ts`（card の下の階層を開くボタン）
   - `packages/app/src/components/focus-canvas/FocusCanvas.tsx`（overlay）
   - `packages/app/src/components/focus-canvas/node-focus.ts`（card hover の dim と `Relations`）
   - `packages/app/src/components/PreviewPane.tsx`（edge クリックと overlay の配線）
@@ -77,9 +78,11 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › lane hit areas (#3180) › gives every lane that acts a band along its line and an area over its whole label
 
-- [x] canvas と同じく、ドラッグで表示範囲を動かせる。ボタンを離せばそこで止まり、動かしたドラッグは離した位置の card や行のクリックにならない。ラベルや card の文字の上で押したときは動かさず、文字を選択できる（選択を終えても別のノードや組へは移らない）
+- [x] canvas と同じく、ドラッグで表示範囲を動かせる。ボタンを離せばそこで止まり、動かしたドラッグは離した位置の card や行のクリックにならない。ラベルや card の文字の上で押したときは動かさず、文字を選択できる（選択を終えても別のノードや組へは移らない）。描画の外で離したドラッグの後も、次のクリックは 1 回で効く
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the focus canvas in the preview › moves the view on a drag, and a drag that ends on a card does not open it
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the focus canvas in the preview › takes a press on a card's text after a drag that ended outside the drawing
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the focus canvas in the preview › leaves a press on a label to text selection, and does not navigate after one
 
@@ -130,6 +133,64 @@ type: product
 - [x] Outline でノードを選び、パレットでコマンドを実行し、Tab と Enter で辿る流れが、マウスを使わずに通る（下の階層へは Outline の Enter で降りる。#3082）
 
   > ✅ Automated — `packages/e2e/tests/at-3057-focus-canvas-keyboard-touch.spec.ts` › AT-3057 focus canvas from the keyboard › Outline, then the palette command, then Tab and Enter: no mouse
+
+### AC-7: card のボタンから下の階層へ降りる（#3059）
+
+- [x] 子を持つ card の下端に `↓ Drill down`（ja: `↓ 下の階層へ`）が出る。対象の card でも接続先の card でも、押すと focus canvas が閉じ、その card の階層が開く。同じ id の node が 2 つあっても、押した card のほうが開く。ハイライトと詳細パネルは、main canvas の card を押したときと同じく消える
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › opens the level of the node of the canvas, and closes the canvas
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › opens the level of a neighbour, and closes the canvas
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › opens the level of either end of an edge's canvas
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › opens the level of its own card, of two with one id
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › closes the detail panel that Relations was opened from
+
+- [x] canvas の文字を選択したままでも、ボタンは 1 回押せば効く
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › takes a press while text of the canvas is selected
+
+- [x] ボタンの文字は、英語でも日本語でもボタンからはみ出さない
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button's text is drawn inside it (en)
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button's text is drawn inside it (ja)
+
+- [x] ボタンは文字の外を押しても効く。touch でも同じ。戻るで元の階層に戻り、focus canvas は開き直さない
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › the button on a neighbour opens its level, and Back returns without the canvas
+
+  > ✅ Automated — `packages/e2e/tests/at-3059-focus-canvas-drill-down.spec.ts` › by touch › a tap on the button opens the level
+
+- [x] 子を持たない card、ghost（子を持つ node のものも）、降りる階層の無いペインの card には出ない。compare で削除として描かれた card には、子があれば出る
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is on no ghost, though the ghost's node has children
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is on no card in a pane that has no levels to open
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is on a card with children that a compare draws as removed
+
+- [x] ボタン以外の card を押すと、今までどおりその node の focus canvas に移る。ボタンから始めたドラッグは表示範囲を動かし、階層を開かない
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › leaves the rest of the card to a move, and a drag from the button to the view
+
+- [x] キーボード: Tab で card の次に止まり、Enter / Space で押せる。読み上げ名は `↓ Drill down: <ノード名>`
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is a stop after its card, and the key "{Enter}" presses it
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is a stop after its card, and the key " " presses it
+
+- [x] ボタンは、ラベル・線・ほかの card・ほかのボタンと重ならない。下端に境界のタブ（`◇ <境界>`）がある card では、ボタンはタブの下に出て、行と canvas がその分だけ高くなる
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › collides with nothing on the dense canvas (en)
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › collides with nothing on the dense canvas (ja)
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › goes below a boundary tab, and gives the row and the canvas its height
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › stands across the lower border of a card without a tab, one with a `◇ planned` badge too
 
 ## 手動確認
 

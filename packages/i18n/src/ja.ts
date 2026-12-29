@@ -122,6 +122,7 @@ export const ja: Partial<Translations> = {
   "focusCanvas.back": "← 戻る",
   "focusCanvas.close": "✕ 閉じる",
   "focusCanvas.region": "フォーカスキャンバス",
+  "focusCanvas.drillDown": "↓ 下の階層へ",
   "nodeDetail.links.title": "🔗 リンク",
   "nodeDetail.openDeployView": "🚀 Deploy 図で確認 →",
   "nodeDetail.jumpToEditor": "↗ エディタへジャンプ",

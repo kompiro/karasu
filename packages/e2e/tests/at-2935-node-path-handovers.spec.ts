@@ -24,7 +24,7 @@ organization Org {
 }
 `,
   "admin.krs": `system Admin {
-  user Buyer { label "Buying desk" }
+  user Buyer { label "Buying desk" description "Places the orders" }
   service Api {
     domain Audit {}
     domain Buyer {}
@@ -86,9 +86,9 @@ test("Ctrl/Cmd+click on the user outside an opened service opens its file", asyn
   await expect(activeLine(page)).toHaveText("2");
 });
 
-test("a click on that user opens its details, whose jump opens its file", async ({ page }) => {
+test("the ⓘ of that user opens its details, whose jump opens its file", async ({ page }) => {
   await card(page, "Admin.Api").click({ position: { x: 4, y: 4 } });
-  await buyer(page).click();
+  await buyer(page).locator("[data-info-button]").click();
   const panel = page.locator(".node-detail-panel");
   await expect(panel).toContainText("Buying desk");
   await panel.getByRole("button", { name: /Jump to editor/ }).click();

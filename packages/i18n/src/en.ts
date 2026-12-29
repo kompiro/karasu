@@ -124,6 +124,7 @@ export const en: Translations = {
   "focusCanvas.back": "← Back",
   "focusCanvas.close": "✕ Close",
   "focusCanvas.region": "Focus canvas",
+  "focusCanvas.drillDown": "↓ Drill down",
   "nodeDetail.links.title": "🔗 Links",
   "nodeDetail.openDeployView": "🚀 View in Deploy diagram →",
   "nodeDetail.jumpToEditor": "↗ Jump to editor",

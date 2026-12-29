@@ -149,6 +149,10 @@ The three dimensions behind System / Deploy / Org are explained in
   diagram again after zooming or panning.
 - **Drill down** — click a node that has children to descend into it; a
   breadcrumb tracks your depth.
+- **Go to a neighbour** — inside a service, and in the entity view of a domain, the
+  nodes outside it that it connects to are drawn faded. Click one to move to the level it is on, where it is
+  highlighted. The entity view stays open when you click a faded entity. The
+  browser's Back returns.
 - **Node details** — click a leaf node (or its info button) to open a side panel
   with the node's id, description, tags, and related connections.
 - **Jump to the definition** — Cmd/Ctrl+click a node to move the editor to the
@@ -164,11 +168,13 @@ The three dimensions behind System / Deploy / Org are explained in
   it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
-  **Esc** closes. Without a mouse: on a touch screen, tap a node's ⓘ and press
+  **Esc** closes. A node that has children carries **↓ Drill down** on its lower
+  border: it closes this canvas and descends into the node, as a click on it in the
+  diagram does. Without a mouse: on a touch screen, tap a node's ⓘ and press
   **⇄ Relations** in its panel; from the keyboard, select the node in the
   **Outline** and run **Show Relations of Highlighted Node** from the command
-  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes and
-  edges, and **Enter** or **Space** opens the one in focus.
+  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes, their
+  **↓ Drill down** and the edges, and **Enter** or **Space** presses the one in focus.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

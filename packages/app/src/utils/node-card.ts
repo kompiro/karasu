@@ -30,6 +30,22 @@ export function cardPathOf(card: Element): string | null {
   return card.getAttribute("data-node-path") ?? card.getAttribute("data-source-node-path");
 }
 
+/**
+ * The level inside a card. Its `data-node-path` names the one node it stands for
+ * (#2917); without it, use the viewPath the bare-id index resolved, and last
+ * append the id to the current path.
+ */
+export function levelInsideCard(
+  card: Element,
+  nodeId: string,
+  nodeMetadata: ReadonlyMap<string, { viewPath?: string[] }>,
+  viewPath: readonly string[],
+): string[] {
+  const nodePath = card.getAttribute("data-node-path");
+  if (nodePath !== null) return parseNodePathRefId(nodePath);
+  return nodeMetadata.get(nodeId)?.viewPath ?? [...viewPath, nodeId];
+}
+
 /** Whether the path a card carries is the node's own, not one it is only drawn for. */
 export function isCardOf(card: Element, nodePath: string): boolean {
   const path = cardPathOf(card);

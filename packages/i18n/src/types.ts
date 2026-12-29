@@ -127,6 +127,7 @@ export type Translations = {
   "focusCanvas.back": string;
   "focusCanvas.close": string;
   "focusCanvas.region": string;
+  "focusCanvas.drillDown": string;
   "nodeDetail.links.title": string;
   "nodeDetail.openDeployView": string;
   "nodeDetail.jumpToEditor": string;
