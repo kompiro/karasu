@@ -102,7 +102,7 @@ VS Code 拡張を Marketplace に publish する `vscode-release.yml` と、手�
 
 壊れていれば、影響は拡張の publish が止まること。**次に動くのは毎週水曜の pre-release で、12-30 00:00 UTC（日本時間 9 時）の予定である**
 （実際の開始は 20〜30 分遅れることが多い）。
-その前に確かめるため、同じ action と同じ入力で Azure にログインし、publish はしない `azure-identity-bootstrap.yml` を、マージの直後に手動で走らせた。
+その前に確かめるため、同じ action と同じ入力で Azure にログインし、publish はしない `azure-identity-bootstrap.yml` を、マージの直後に手動で走らせることにした（「結果」を参照）。
 
 ### #4396 `actions/create-github-app-token` 3.4.0 → 3.5.0
 
@@ -114,7 +114,7 @@ Low の PR をマージする App の token を作る action。`private-key` を
 その条件は変わらない。
 
 これも PR の CI では動かない。壊れていれば Low の PR がマージされずに open のまま残るだけで、誤ってマージする方向には働かない。
-次に Low の PR がマージされれば、動作の確認になる。
+次に Low の PR がマージされるときに、動作を確かめられる（「結果」を参照）。
 
 ### #4425 `wrangler` 4.176.0 → 4.176.2
 
