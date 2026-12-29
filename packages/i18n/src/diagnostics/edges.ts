@@ -9,6 +9,9 @@ import type { DiagnosticRenderers, WarningRenderers, Translator } from "../trans
 /** An edge to write, as the `.krs` takes it, and the block to write it in. */
 type EdgePlacement = { hostKind: string; host: string; edge: string };
 
+/** How many nodes off the shown path a cycle warning names. */
+const NAMED_IN_CYCLE = 5;
+
 export type EdgeTranslations = {
   "warning.crossSystemRefUnresolved.message": (params: { ref: string }) => string;
   "warning.crossSystemRefImplicitExternal.message": (params: {
@@ -20,7 +23,13 @@ export type EdgeTranslations = {
     targetSystemId: string;
     sourceSystemId: string;
   }) => string;
-  "warning.cyclicDependency.message": (params: { path: string }) => string;
+  "warning.cyclicDependency.message": (params: {
+    path: string;
+    /** Other nodes of the group, already cut to the ones to name. */
+    also: string[];
+    /** How many more there are. */
+    more: number;
+  }) => string;
   "warning.unresolvedEdgeEndpoint.message": (params: {
     from: string;
     to: string;
@@ -80,7 +89,16 @@ export const edgesEn: EdgeTranslations = {
     `"${ref}" is referenced from ${sourceSystemId}.${sourceNodeId} but is not explicitly annotated as @external`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
     `Add 'service ${targetSystemId} [external]' to system ${sourceSystemId} to suppress this warning`,
-  "warning.cyclicDependency.message": ({ path }) => `Circular dependency detected: ${path}`,
+  "warning.cyclicDependency.message": ({ path, also, more }) => {
+    const message = `Circular dependency detected: ${path}`;
+    if (also.length === 0) return message;
+    const names = more > 0 ? [...also, `${more} more`] : also;
+    const list =
+      names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    return `${message} (${list} ${names.length === 1 ? "is" : "are"} in the same group of cycles)`;
+  },
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -137,7 +155,12 @@ export const edgesJa: EdgeTranslations = {
     `"${ref}" は ${sourceSystemId}.${sourceNodeId} から参照されていますが、@external として明示されていません`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
     `system ${sourceSystemId} に 'service ${targetSystemId} [external]' を追加するとこの警告を抑制できます`,
-  "warning.cyclicDependency.message": ({ path }) => `循環依存を検出しました: ${path}`,
+  "warning.cyclicDependency.message": ({ path, also, more }) => {
+    const message = `循環依存を検出しました: ${path}`;
+    if (also.length === 0) return message;
+    const list = also.join("、") + (more > 0 ? `、ほか ${more} 個` : " ");
+    return `${message}（${list}も同じ循環のかたまりに入っています）`;
+  },
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジは描画されません（解決できた側のノードは保持されます）`,
   "warning.edgeEndpointNotAtScope.message": ({
@@ -243,17 +266,16 @@ export const edgesWarnings = {
       }),
     ],
   }),
-  "cyclic-dependency": (params, t) => {
-    const { cyclePath } = params;
-    const path =
-      cyclePath.length === 2 && cyclePath[0] === cyclePath[1]
-        ? `${cyclePath[0]} → ${cyclePath[0]}`
-        : cyclePath.join(" → ");
-    return {
-      message: t("warning.cyclicDependency.message", { path }),
-      details: [],
-    };
-  },
+  // The rest of the group is in the message and not in `details`, which VS Code
+  // and the text output of `karasu check` do not show.
+  "cyclic-dependency": ({ cyclePath, alsoInCycle }, t) => ({
+    message: t("warning.cyclicDependency.message", {
+      path: cyclePath.join(" → "),
+      also: alsoInCycle.slice(0, NAMED_IN_CYCLE),
+      more: Math.max(0, alsoInCycle.length - NAMED_IN_CYCLE),
+    }),
+    details: [],
+  }),
 } satisfies WarningRenderers<EdgeTranslations>;
 
 export const edgesDiagnostics = {

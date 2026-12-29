@@ -116,7 +116,7 @@ const SAMPLES: Record<WarningKind, Warning> = {
   },
   "cyclic-dependency": {
     kind: "cyclic-dependency",
-    params: { cyclePath: ["A", "B", "A"] },
+    params: { cyclePath: ["A", "B", "A"], alsoInCycle: [] },
   },
   "delivers-target-not-client": {
     kind: "delivers-target-not-client",
@@ -312,6 +312,36 @@ describe("renderWarning — i18n coverage for every WarningKind", () => {
       });
     });
   }
+});
+
+describe("cyclic-dependency names the rest of its group (#4389)", () => {
+  const render = (alsoInCycle: string[], locale: "en" | "ja") =>
+    renderWarning(
+      { kind: "cyclic-dependency", params: { cyclePath: ["A", "C", "A"], alsoInCycle } },
+      bindTranslate(locale),
+    ).message;
+
+  it.each([
+    [[], "Circular dependency detected: A → C → A", "循環依存を検出しました: A → C → A"],
+    [
+      ["B"],
+      "Circular dependency detected: A → C → A (B is in the same group of cycles)",
+      "循環依存を検出しました: A → C → A（B も同じ循環のかたまりに入っています）",
+    ],
+    [
+      ["B", "D", "E", "F", "G"],
+      "Circular dependency detected: A → C → A (B, D, E, F and G are in the same group of cycles)",
+      "循環依存を検出しました: A → C → A（B、D、E、F、G も同じ循環のかたまりに入っています）",
+    ],
+    [
+      ["B", "D", "E", "F", "G", "H", "I"],
+      "Circular dependency detected: A → C → A (B, D, E, F, G and 2 more are in the same group of cycles)",
+      "循環依存を検出しました: A → C → A（B、D、E、F、G、ほか 2 個も同じ循環のかたまりに入っています）",
+    ],
+  ])("names up to five other nodes and counts the rest: %j", (alsoInCycle, en, ja) => {
+    expect(render(alsoInCycle, "en")).toBe(en);
+    expect(render(alsoInCycle, "ja")).toBe(ja);
+  });
 });
 
 describe("cross-domain-store-access owner-count pluralization", () => {
