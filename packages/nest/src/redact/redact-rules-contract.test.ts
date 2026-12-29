@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertStructureOnly, redact } from "./redact.js";
 import { REDACTION_RULES } from "./rules.js";
 
@@ -333,6 +333,47 @@ describe("names inside another name's value (#3879)", () => {
 
   it.each(units)("scans a run of `%s` in linear time", (unit) => {
     expect(growthOf(unit, (input) => redact(`note:abcdefgh${input}`))).toBe("linear");
+  });
+});
+
+describe("the timing check itself (#4434)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Makes the scans take these CPU times, as `[64 KiB, 256 KiB]` rounds; the last one repeats. */
+  const replay = (...rounds: [number, number][]): void => {
+    const readings = rounds.flat();
+    let next = 0;
+    vi.spyOn(process, "cpuUsage").mockImplementation((previous) => {
+      if (previous === undefined) return { user: 0, system: 0 };
+      const ms = readings[next < readings.length ? next : readings.length - 2 + (next % 2)] ?? 0;
+      next += 1;
+      return { user: ms * 1000, system: 0 };
+    });
+  };
+  const verdict = (): string => growthOf("x", () => {});
+
+  it("passes a linear scan whose CPU slowed down after the first reading", () => {
+    replay([3.6, 30.6], [7.5, 30.4], [7.4, 30.2]);
+    expect(verdict()).toBe("linear");
+  });
+
+  it("measures again before it believes a ratio over the limit", () => {
+    replay([3.6, 30.6], [3.7, 30.4], [7.4, 30.2], [7.5, 30.1], [7.4, 30.3]);
+    expect(verdict()).toBe("linear");
+  });
+
+  it("fails a quadratic scan, and says what it measured", () => {
+    replay([5, 80]);
+    expect(verdict()).toBe(
+      '"x" grew 16.0x for 4x the size (median round, limit 8x); ' +
+        "CPU ms at 64 KiB: 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0; " +
+        "at 256 KiB: 80.0, 80.0, 80.0, 80.0, 80.0, 80.0, 80.0",
+    );
+  });
+
+  it("stops after three rounds when the scan is slow enough to use up the budget", () => {
+    replay([400, 6400]);
+    expect(verdict()).toMatch(/at 256 KiB: 6400\.0, 6400\.0, 6400\.0$/);
   });
 });
 
