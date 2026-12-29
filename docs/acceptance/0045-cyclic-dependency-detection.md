@@ -60,6 +60,12 @@ system ECommerce {
 - [x] 循環があるグラフでも、循環に関与しないエッジは `cyclic` マークされない
 > ✅ Automated — `packages/core/src/resolver/warnings.test.ts`（unit）
 
+- [x] 循環が重なっているとき（`A -> B`、`B -> C`、`C -> A`、`A -> C`）、行の順によらず 4 本すべてが `cyclic` マークされ、警告は 1 件になる（[#4389](https://github.com/kompiro/karasu/issues/4389)）
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies.test.ts` › `marks all four edges with one warning`（行の順ごとに 24 件）
+
+- [x] 警告の文が、示した循環に入らない残りの node の名前を挙げる（5 個まで。残りは個数）
+> ✅ Automated — `packages/i18n/src/render-warning.test.ts` › `names up to five other nodes and counts the rest`
+
 ### AC-3: async edge は循環判定に含まれない
 
 Setup:
