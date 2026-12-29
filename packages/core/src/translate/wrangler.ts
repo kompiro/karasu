@@ -2,7 +2,7 @@ import { quoteString } from "../formatter/quote-string.js";
 import { parse as parseToml } from "smol-toml";
 import type { Translator, TranslatorContext } from "./translator.js";
 import type { OnTranslateWarning } from "./warnings.js";
-import { canonicalId, reserveId } from "./identifier.js";
+import { canonicalId, reserveId, reserveIds } from "./identifier.js";
 
 /**
  * `--from wrangler` — extract the physical layer of a Cloudflare Workers app
@@ -289,12 +289,17 @@ export class WranglerTranslator implements Translator {
     lines.push(`    runtime "cloudflare-workers"`);
     lines.push(`    realizes ${m.workerId}`);
     lines.push(`  }`);
-    for (const node of m.infra) {
-      lines.push(`  store ${node.id}Store {`);
+    // The Worker's unit keeps its name; a store that would take it is suffixed.
+    const storeIds = reserveIds(
+      m.infra.map((node) => `${node.id}Store`),
+      new Set([m.workerName]),
+    );
+    m.infra.forEach((node, i) => {
+      lines.push(`  store ${storeIds[i]} {`);
       lines.push(`    type ${quoteString(node.storeType)}`);
       lines.push(`    realizes ${node.id}`);
       lines.push(`  }`);
-    }
+    });
     lines.push(`}`);
 
     return lines.join("\n") + "\n";

@@ -67,8 +67,10 @@ export class K8sTranslator implements Translator {
 
     // One `deploy` per namespace, in the order they first appear: a name is
     // unique only inside its namespace (#4432).
+    // One without a name has no unit, so it asks for no `deploy` of its own.
+    const named = workloads.filter((w) => w.metadata?.name);
     const byNamespace = new Map<string, K8sResource[]>();
-    for (const workload of workloads) {
+    for (const workload of named.length > 0 ? named : workloads.slice(0, 1)) {
       const namespace = workload.metadata?.namespace ?? "default";
       const group = byNamespace.get(namespace);
       if (group) group.push(workload);
@@ -114,7 +116,7 @@ function emitDeploy(
     if (resource.kind === "CronJob" && resource.spec?.schedule) {
       lines.push(`    schedule ${quoteString(resource.spec.schedule)}`);
     }
-    lines.push(...realizesLines(name, realizesResult, context.onWarning));
+    lines.push(...realizesLines(ids[i], realizesResult, context.onWarning));
     lines.push(`  }`);
   });
 

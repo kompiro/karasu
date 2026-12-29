@@ -281,7 +281,7 @@ karasu translate --from compose docker-compose.yml --output deploy.krs
 for f in manifests/*.yaml; do karasu translate --from k8s "$f"; done > deploy.krs
 ```
 
-**Expected**: `deploy.krs` contains one `deploy` block per YAML file, concatenated.
+**Expected**: `deploy.krs` contains one `deploy` block per namespace in each YAML file, concatenated.
 
 ---
 

@@ -402,4 +402,29 @@ describe("siblings of the output have different ids (#4432)", () => {
       params: { namespace: "prod", id: "api", renamedTo: "api3" },
     });
   });
+
+  it("k8s names a renamed workload by its new id when realizes is unresolved", async () => {
+    const { warnings } = await k8s(workload("Deployment", "api"), workload("Job", "api"));
+    expect(
+      warnings.flatMap((w) => (w.code === "realizes-unresolved" ? [w.params.unitName] : [])),
+    ).toEqual(["api", "api2"]);
+  });
+
+  it("k8s writes no deploy for a namespace whose workloads have no name", async () => {
+    const { krs } = await k8s(
+      workload("Deployment", "api", "prod"),
+      "kind: Job\nmetadata:\n  namespace: jobs\n",
+    );
+    expect(Parser.parse(krs).value.deploys.map((d) => d.id)).toEqual(["prod"]);
+  });
+
+  it("wrangler keeps a store apart from a Worker of the same name", async () => {
+    const toml = 'name = "DBStore"\n[[d1_databases]]\nbinding = "DB"\n';
+    const { krs } = await translateInfraConfig(toml, { from: "wrangler" });
+    expect(errorsOf(krs)).toEqual([]);
+    expect(Parser.parse(krs).value.deploys[0].nodes.map((n) => [n.kind, n.id])).toEqual([
+      ["function", "DBStore"],
+      ["store", "DBStore2"],
+    ]);
+  });
 });
