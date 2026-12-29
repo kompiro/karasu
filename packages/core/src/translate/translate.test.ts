@@ -339,3 +339,92 @@ paths:
     expect(result.krs).toContain("database MyDB {");
   });
 });
+
+describe("siblings of the output have different ids (#4432)", () => {
+  const errorsOf = (krs: string) =>
+    Parser.parse(krs).diagnostics.filter((d) => d.severity === "error");
+  const sql = "CREATE TABLE orders (id BIGINT PRIMARY KEY);";
+  const workload = (kind: string, name: string, namespace?: string) =>
+    `kind: ${kind}\nmetadata:\n  name: ${name}\n${namespace ? `  namespace: ${namespace}\n` : ""}`;
+  const k8s = (...workloads: string[]) =>
+    translateInfraConfig(workloads.join("---\n"), { from: "k8s" });
+
+  it.each([{}, { emitBindings: true }, { granularity: "table" as const }])(
+    "db in a system, with %o",
+    async (flags) => {
+      const options = { from: "db" as const, database: "OrderDB", ...flags };
+      const { krs } = await translateInfraConfig(sql, { ...options, system: "Shop" });
+      expect(errorsOf(krs)).toEqual([]);
+      const ids = Parser.parse(krs).value.systems[0].children.map((n) => n.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    },
+  );
+
+  it("db names the domain after the database, and adds Domain only in a system", async () => {
+    const options = { from: "db" as const, database: "OrderDB" };
+    const flat = await translateInfraConfig(sql, options);
+    const wrapped = await translateInfraConfig(sql, { ...options, system: "Shop" });
+    expect(flat.krs).toContain("\ndomain OrderDB {");
+    expect(wrapped.krs).toContain("\n  domain OrderDBDomain {");
+    expect(wrapped.krs).toContain("table OrderDB.OrdersTable");
+  });
+
+  it("k8s puts each workload in the deploy of its namespace", async () => {
+    const { krs, warnings } = await k8s(
+      workload("Deployment", "api", "staging"),
+      workload("Deployment", "api", "production"),
+      workload("Deployment", "web", "staging"),
+      workload("Deployment", "api"),
+    );
+    expect(errorsOf(krs)).toEqual([]);
+    expect(Parser.parse(krs).value.deploys.map((d) => [d.id, d.nodes.map((n) => n.id)])).toEqual([
+      ["staging", ["api", "web"]],
+      ["production", ["api"]],
+      ["default", ["api"]],
+    ]);
+    expect(warnings.filter((w) => w.code === "workload-id-renamed")).toEqual([]);
+  });
+
+  it("k8s renames a workload whose name another one of the namespace has", async () => {
+    const { krs, warnings } = await k8s(
+      workload("Deployment", "api", "prod"),
+      workload("CronJob", "api", "prod"),
+      workload("Deployment", "api2", "prod"),
+    );
+    expect(errorsOf(krs)).toEqual([]);
+    expect(Parser.parse(krs).value.deploys[0].nodes.map((n) => [n.kind, n.id])).toEqual([
+      ["oci", "api"],
+      ["job", "api3"],
+      ["oci", "api2"],
+    ]);
+    expect(warnings).toContainEqual({
+      code: "workload-id-renamed",
+      params: { namespace: "prod", id: "api", renamedTo: "api3" },
+    });
+  });
+
+  it("k8s names a renamed workload by its new id when realizes is unresolved", async () => {
+    const { warnings } = await k8s(workload("Deployment", "api"), workload("Job", "api"));
+    expect(
+      warnings.flatMap((w) => (w.code === "realizes-unresolved" ? [w.params.unitName] : [])),
+    ).toEqual(["api", "api2"]);
+  });
+
+  it("k8s writes no deploy for a namespace whose workloads have no name", async () => {
+    const { krs } = await k8s(
+      workload("Deployment", "api", "prod"),
+      "kind: Job\nmetadata:\n  namespace: jobs\n",
+    );
+    expect(Parser.parse(krs).value.deploys.map((d) => d.id)).toEqual(["prod"]);
+  });
+
+  it("wrangler keeps a store apart from a Worker of the same name", async () => {
+    const toml = 'name = "DBStore"\n[[d1_databases]]\nbinding = "DB"\n';
+    const { krs } = await translateInfraConfig(toml, { from: "wrangler" });
+    expect(errorsOf(krs)).toEqual([]);
+    expect(Parser.parse(krs).value.deploys[0].nodes.map((n) => [n.kind, n.id])).toEqual([
+      ["function", "DBStore"],
+      ["store", "DBStore2"],
+    ]);
+  });
+});

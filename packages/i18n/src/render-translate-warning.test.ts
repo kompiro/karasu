@@ -38,6 +38,11 @@ const SAMPLES: {
     en: 'Two tables map to the id "OrderItems"; renamed one to "OrderItems2".',
     ja: '2 つのテーブルの id がどちらも "OrderItems" になるため、片方を "OrderItems2" に変えました',
   },
+  "workload-id-renamed": {
+    params: { namespace: "prod", id: "api", renamedTo: "api2" },
+    en: 'Two workloads in the namespace "prod" are named "api"; renamed one to "api2".',
+    ja: 'namespace "prod" に "api" という名前の workload が 2 つあるため、片方を "api2" に変えました',
+  },
   "binding-id-renamed": {
     params: { id: "AI", renamedTo: "AI2" },
     en: 'Duplicate binding name "AI"; renamed to "AI2".',

@@ -183,6 +183,22 @@ describe("useOutline — onActivateNode (double click drill)", () => {
     act(() => result.current.onActivateNode(nodeId, ancestors));
     expect(navigateViewPath).toHaveBeenCalledWith(path);
   });
+
+  it("system: tells a top-level service from the system of its id (#4357)", () => {
+    const compiled = compile(
+      "system Web { service A { domain P {} } } service Web { domain A {} }",
+      { diagramType: "system" },
+    );
+    if (compiled.diagramType !== "system") throw new Error("not a system diagram");
+    const { result, dispatch, navigateViewPath } = setup("system", { systems: compiled.systems });
+    act(() => result.current.onActivateNode("A", ["__unassigned__", "Web"]));
+    act(() => result.current.onActivateNode("A", ["Web"]));
+    expect(navigateViewPath.mock.calls).toEqual([[["__unassigned__", "Web", "A"]], [["Web", "A"]]]);
+    expect(dispatch.mock.calls).toEqual([
+      [{ type: "SET_HIGHLIGHTED_NODE", nodeId: "A", nodePath: "__unassigned__.Web.A" }],
+      [{ type: "SET_HIGHLIGHTED_NODE", nodeId: "A", nodePath: "Web.A" }],
+    ]);
+  });
 });
 
 describe("useOutline — onShowDetails (#3083)", () => {

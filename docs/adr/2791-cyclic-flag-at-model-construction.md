@@ -5,6 +5,8 @@ status: accepted
 date: 2026-10-31
 topic: resolver
 supersedes: [ADR-287]
+related_to:
+  - ADR-4389
 scope:
   packages:
     - core

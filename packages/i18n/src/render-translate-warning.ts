@@ -19,6 +19,8 @@ export function renderTranslateWarning(w: TranslateWarning, t: TranslateFn): str
       return t("translateWarning.usecaseIdRenamed.message", w.params);
     case "table-id-renamed":
       return t("translateWarning.tableIdRenamed.message", w.params);
+    case "workload-id-renamed":
+      return t("translateWarning.workloadIdRenamed.message", w.params);
     case "binding-id-renamed":
       return t("translateWarning.bindingIdRenamed.message", w.params);
     case "durable-object-id-renamed":

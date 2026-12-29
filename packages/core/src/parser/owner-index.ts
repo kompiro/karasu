@@ -64,8 +64,7 @@ function buildOwnerIndex(file: KrsFile): MembershipResult<Map<string, string>> {
       // derived index (TPL-2161) — co-ownership and migration-priority
       // resolution stay observable there. `owns-target-not-found` is the
       // surface that reports it in files that can decide existence.
-      const keys =
-        matches.length > 0 ? matches.map((m) => nodePathRefId(m.path)) : [nodePathRefId(ref)];
+      const keys = matches.length > 0 ? matches.map((m) => m.key) : [nodePathRefId(ref)];
       let existingTeam: string | undefined;
       for (const key of keys) {
         const current = index.get(key);

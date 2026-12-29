@@ -16,6 +16,7 @@ import {
 import { PreviewPane } from "../PreviewPane.js";
 import { LocaleProvider } from "../../i18n/index.js";
 import { edgesOf, readFocusSource } from "./build.js";
+import { pathNow } from "./use-focus-trail.js";
 import { CommandProvider, useCommandRegistry } from "../../keyboard/command-context.js";
 
 afterEach(cleanup);
@@ -970,13 +971,71 @@ service W { W -> B "w" }`;
         );
       };
       const { container: root, rerender } = render(level(`service Top {${body} }`));
-      openPanel(root, "__unassigned__.Top.In");
+      openPanel(root, "Top.In");
       rerender(level(edit(body)));
       expect(panel(root)?.textContent).toContain("inside");
       await userEvent.setup().click(relationsButton(root)!);
       expect(title(root)).toBe("inside");
       rerender(level(`service Top {${body} }`));
       expect(title(root)).toBe("inside");
+    });
+
+    it("stays on a service outside a system when a system takes its id, and when that goes (#4357)", async () => {
+      const service = `service Web { label "outside" Web -> Api "s" }\nservice Api {}`;
+      const taken = `system Web { service Ops {} }\n${service}`;
+      const { container: root, rerender } = render(previewOf(service));
+      openPanel(root, "Web");
+      for (const edit of [taken, service]) {
+        rerender(previewOf(edit));
+        expect(panel(root)?.textContent).toContain("outside");
+      }
+      cleanup();
+
+      const second = render(previewOf(service));
+      fireEvent.mouseOver(cardAt(second.container, "Web"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      for (const edit of [taken, service]) {
+        second.rerender(previewOf(edit));
+        expect(title(second.container)).toBe("outside");
+      }
+    });
+
+    it("does not move to a node of that system that has the path the domain had (#4357)", async () => {
+      const service = `service Web {
+  domain A { label "mine" A -> B "s" }
+  domain B {}
+}`;
+      const theirs = `${service}\nsystem Web {
+  service A { label "theirs" A -> C "s" }
+  service C {}
+}`;
+      const { container: root, rerender } = render(previewOf(service, { expanded: ["Web"] }));
+      openPanel(root, "Web.A");
+      rerender(previewOf(theirs));
+      expect(panel(root)).toBeNull();
+      cleanup();
+
+      const second = render(previewOf(service, { expanded: ["Web"] }));
+      fireEvent.mouseOver(cardAt(second.container, "Web.A"));
+      await userEvent.setup().click(second.container.querySelector(".node-focus-pill")!);
+      expect(title(second.container)).toBe("mine");
+      second.rerender(previewOf(theirs));
+      expect(canvas(second.container)).toBeNull();
+    });
+
+    // On the page of `service Web`, whose domain `A` calls `Old.A`: both paths are drawn.
+    it("follows a system that is renamed to the id of a service outside it (#4357)", () => {
+      const before = { paths: new Set(["Web.A", "Old.A"]), systems: new Set(["Old"]) };
+      const now = {
+        paths: new Set(["__unassigned__.Web.A", "Web.A"]),
+        systems: new Set(["Web"]),
+      };
+      expect(pathNow("Old.A", now, before)).toBe("Web.A");
+      expect(pathNow("Web.A", now, before)).toBe("__unassigned__.Web.A");
+      // The other way, and a system that goes away with its node.
+      expect(pathNow("Web.A", before, now)).toBe("Old.A");
+      const left = { paths: new Set(["Web.A"]), systems: new Set<string>() };
+      expect(pathNow("Web.A", left, now)).toBeNull();
     });
 
     it("closes when one system is renamed and another taken away, and either node may be its own", () => {

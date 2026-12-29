@@ -31,7 +31,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "fflate": "^0.8.4",
     "lucide-react": "^1.94.0",
     "marked": "^18.4.2",
@@ -51,7 +51,7 @@
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }

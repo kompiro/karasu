@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { parseNodePathRefId, withoutUnassignedSegment } from "@karasu-tools/core";
+import { nodePathRefId, parseNodePathRefId, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
 
@@ -19,8 +19,16 @@ interface Visit {
   drawn: DrawnNodes;
 }
 
-/** The segments of a card's path, without the pseudo-system a top-level node may be under. */
-const segmentsOf = (path: string) => withoutUnassignedSegment(parseNodePathRefId(path));
+/**
+ * The segments of a card's path from its system on. A top-level node's path leaves its
+ * pseudo-system out, unless a system has its id (#4357): it is written out here, so a
+ * node has one spelling whatever systems the model has.
+ */
+function segmentsOf(path: string, { systems }: DrawnNodes): readonly string[] {
+  const segments = parseNodePathRefId(path);
+  const isWhole = segments[0] === UNASSIGNED_SYSTEM_ID || systems.has(segments[0]);
+  return isWhole ? segments : [UNASSIGNED_SYSTEM_ID, ...segments];
+}
 
 /**
  * Whether the path `a` became the path `b` with its system: one renamed, put around the
@@ -29,30 +37,27 @@ const segmentsOf = (path: string) => withoutUnassignedSegment(parseNodePathRefId
  * no such segment: what is in another service is another node.
  */
 function movedWithSystem(a: string, before: DrawnNodes, b: string, now: DrawnNodes): boolean {
-  const [pathA, pathB] = [a, b].map(segmentsOf);
-  const inSystemA = before.systems.has(pathA[0]);
-  const inSystemB = now.systems.has(pathB[0]);
-  if (!inSystemA && !inSystemB) return false;
-  if (inSystemA && now.systems.has(pathA[0])) return false;
-  if (inSystemB && before.systems.has(pathB[0])) return false;
-  const belowA = inSystemA ? pathA.slice(1) : pathA;
-  const belowB = inSystemB ? pathB.slice(1) : pathB;
-  return (
-    belowA.length > 0 &&
-    belowA.length === belowB.length &&
-    belowA.every((id, i) => id === belowB[i])
-  );
+  const [systemA, ...belowA] = segmentsOf(a, before);
+  const [systemB, ...belowB] = segmentsOf(b, now);
+  const isKept = (system: string, on: DrawnNodes) =>
+    system !== UNASSIGNED_SYSTEM_ID && on.systems.has(system);
+  if (systemA !== systemB && (isKept(systemA, now) || isKept(systemB, before))) return false;
+  return belowA.length === belowB.length && belowA.every((id, i) => id === belowB[i]);
 }
 
 /**
  * The path in `now` of the node that was at `path` in `before`; null when it is gone. A
- * path can change with its system, renamed or wrapped around the nodes. The node is then
- * the only new one with the same path below the system.
+ * path can change with its system, renamed or wrapped around the nodes, or with a system
+ * that takes the id of a top-level node. The node is then the only new one with the same
+ * path below the system.
  */
 export function pathNow(path: string, now: DrawnNodes, before: DrawnNodes): string | null {
-  if (now.paths.has(path)) return path;
+  const nodeAt = (p: string, on: DrawnNodes) => nodePathRefId(segmentsOf(p, on));
+  const same = [...now.paths].find((p) => nodeAt(p, now) === nodeAt(path, before));
+  if (same !== undefined) return same;
+  const nodesBefore = new Set([...before.paths].map((p) => nodeAt(p, before)));
   const moved = [...now.paths].filter(
-    (p) => !before.paths.has(p) && movedWithSystem(path, before, p, now),
+    (p) => !nodesBefore.has(nodeAt(p, now)) && movedWithSystem(path, before, p, now),
   );
   return moved.length === 1 ? moved[0] : null;
 }
@@ -115,7 +120,10 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     const path = visit.paths.get(key);
     // A card with no path is known by its key alone.
     if (!path) return key;
-    const moved = isRemoved(visit.source, key) ? null : pathNow(path, drawn, visit.drawn);
+    const wasRemoved = isRemoved(visit.source, key);
+    const moved = wasRemoved ? null : pathNow(path, drawn, visit.drawn);
+    // The node is gone, and another one has its path.
+    if (moved === null && !wasRemoved && drawn.paths.has(path)) return null;
     // One that is gone from the model may still be drawn as removed, and cardAt finds it.
     return cardAt(source, moved ?? path, { source: visit.source, path, key });
   };

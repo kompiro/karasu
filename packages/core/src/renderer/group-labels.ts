@@ -1,5 +1,6 @@
 import { boundaryScopeKey } from "../types/ast.js";
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { rootPrefixIn } from "../view/unassigned-system.js";
 import { scopedBoundaryGroupId, forEachTeam, teamKey } from "../types/group-key.js";
 
 /**
@@ -158,5 +159,6 @@ function walkNodes(
     ...krsFile.queues,
     ...krsFile.storages,
   ];
-  for (const root of roots) walk(root, []);
+  const prefixOf = rootPrefixIn(krsFile);
+  for (const root of roots) walk(root, [...prefixOf(root)]);
 }
