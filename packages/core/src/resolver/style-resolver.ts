@@ -9,7 +9,7 @@ import type {
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { modelPathIn, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
 import { edgeStyleKey } from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
@@ -174,10 +174,11 @@ export function resolveStyles(
 
   // Recursively process nodes carrying down the nearest annotated ancestor's
   // annotations (`parentAnnotations`). When a node has no annotations of its
-  // own, it renders as if it carried the parent's — see
-  // ADR-517. Explicit annotations always
-  // win, and a child with its own annotations becomes the new propagation
+  // own, it renders as if it carried the parent's (ADR-517). Explicit annotations
+  // always win, and a child with its own annotations becomes the new propagation
   // root for its own subtree.
+  // The system the walk is in, whose top-level nodes have a path of their own form.
+  let owningSystem: Pick<KrsNode, "id"> = { id: "" };
   function processNodes(
     nodes: KrsNode[],
     parentAnnotations: string[],
@@ -185,7 +186,7 @@ export function resolveStyles(
   ): void {
     for (const node of nodes) {
       const path = [...prefix, node.id];
-      const pathKey = nodePathRefId(path);
+      const pathKey = nodePathRefId(node === owningSystem ? path : modelPathIn(owningSystem, path));
       // Inject inferred tag for dot-notation resource nodes with no explicit tags.
       let resolvedNode = node;
       if (
@@ -226,14 +227,12 @@ export function resolveStyles(
           : node.kind === "service"
             ? node.annotations
             : resolvedNode.annotations;
-      // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
-      // whose full paths carry no system prefix (the layout stamps them so).
-      const childPrefix = node.kind === "system" && node.id === UNASSIGNED_SYSTEM_ID ? [] : path;
-      processNodes(node.children, downAnnotations, childPrefix);
+      processNodes(node.children, downAnnotations, path);
     }
   }
 
   for (const system of systems) {
+    owningSystem = system;
     processNodes([system], [], []);
     for (const edge of collectEdges(system, withoutUnassignedSegment([system.id]))) {
       const style = resolveEdgeStyle(edge, allRules, cyclicTag);
@@ -245,6 +244,7 @@ export function resolveStyles(
   }
 
   if (extraNodes) {
+    owningSystem = { id: "" };
     processNodes(extraNodes, [], []);
   }
 

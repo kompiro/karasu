@@ -50,7 +50,7 @@ import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
-import { withoutUnassignedSegment, withUnassignedSystem } from "../view/unassigned-system.js";
+import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
@@ -76,6 +76,7 @@ export type {
   CompileResult,
 } from "./compile-types.js";
 import type { NodeMetadata, CompileOptions, CompileResult } from "./compile-types.js";
+import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
 // ---------------------------------------------------------------------------
@@ -350,6 +351,13 @@ async function _compileProjectCore(
   const resolver = new ImportResolver(fs);
   const resolved = await resolver.resolve(entryPath);
   const diagnostics = [...resolved.diagnostics];
+  const { comparedWith } = opts;
+  const krsFile = comparedWith
+    ? alignTopLevelPaths(
+        await new ImportResolver(comparedWith.fs).resolve(comparedWith.entryPath),
+        resolved,
+      )[1].krsFile
+    : resolved.krsFile;
 
   // Build sheets for conflict analysis: [builtin(theme), ...userSheets]
   // Icon theme is intentionally excluded from analysis to avoid false style-conflict warnings.
@@ -361,10 +369,7 @@ async function _compileProjectCore(
   // its output joins the existing `warnings` channel (not `diagnostics`)
   // and shows up in the App's DiagnosticsPanel.
 
-  return _compileFromPreparedInput(
-    { krsFile: resolved.krsFile, diagnostics, sheets, fileIndexes: resolved.krsFile },
-    opts,
-  );
+  return _compileFromPreparedInput({ krsFile, diagnostics, sheets, fileIndexes: krsFile }, opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -414,11 +419,6 @@ function buildNodeMetadata(
 
   // ownerIndex is keyed by full path (#2548); each add-site below passes the
   // node's path prefix (canvas scope, owning system, or ghost system).
-  const canvasScope =
-    viewSlice.containerNode !== null
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
-
   function addNode(node: KrsNode, pathPrefix: readonly string[]): void {
     const id = node.id;
     const description = node.properties.description;
@@ -472,25 +472,24 @@ function buildNodeMetadata(
   for (const node of viewSlice.childNodes) {
     const spliced = viewSlice.splicedCards?.get(node.id);
     if (spliced === undefined) {
-      addNode(node, canvasScope);
+      addNode(node, cardPathIn(viewSlice, [node.id]).slice(0, -1));
       continue;
     }
     const { serviceId, domainId } = spliced;
     const owningSystem = viewSlice.systems.find((s) =>
       s.children.some((c) => c.id === serviceId && c.children.some((d) => d.id === domainId)),
     );
-    const systemPrefix = owningSystem === undefined ? canvasScope : [owningSystem.id];
-    const prefix = withoutUnassignedSegment([...systemPrefix, serviceId]);
+    const prefix =
+      owningSystem === undefined
+        ? cardPathIn(viewSlice, [serviceId])
+        : modelPathIn(owningSystem, [owningSystem.id, serviceId]);
     // Its card's id may be a key (#4383); the metadata names the domain.
     addNode({ ...node, id: domainId }, prefix);
   }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
   for (const sys of viewSlice.systems) {
-    // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
-    // whose full paths carry no system prefix.
-    const prefix = sys.id === "__unassigned__" ? [] : [sys.id];
     for (const child of sys.children) {
-      addNode(child, prefix);
+      addNode(child, modelPathIn(sys, [sys.id, child.id]).slice(0, -1));
     }
   }
   // Service view: add the users and the visible services of ghost systems, both

@@ -3,7 +3,7 @@ import type { KrsNode } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { splicedPath, type ViewSlice } from "../view/view-slice.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { canvasScopeOf, cardPathIn, isUnassignedSystem } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -219,7 +219,7 @@ function layoutInner(
   // also handles a lone synthesized "Unassigned" pseudo-system, so it still
   // gets its own labeled frame instead of rendering as a frameless peer list.
   const isUnassignedOnly =
-    viewSlice.systems.length === 1 && viewSlice.systems[0].id === UNASSIGNED_SYSTEM_ID;
+    viewSlice.systems.length === 1 && isUnassignedSystem(viewSlice.systems[0]);
   // A service expanded in place needs its frame, which only the single canvas draws:
   // without it the edges of the service have no end, and nothing collapses it (#4383).
   const isExpanded = viewSlice.expandedFrames.length > 0;
@@ -239,16 +239,13 @@ function layoutInner(
   // ancestor chain), which is the scope a top-level-looking `system X { boundary
   // … }` declares into. Resolved after the multi-system dispatch: the root view
   // resolves membership per system frame, not from this scope.
-  // The root of a model without a system has no scope: its cards are top-level nodes.
-  const scopePath =
-    viewSlice.containerNode !== null && !isUnassignedOnly
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
+  const scopePath = canvasScopeOf(viewSlice);
   const canvasMembership = canvasMembershipFor(scopePath, options);
   // A domain spliced onto this canvas by in-place expansion (#1921) sits under
   // its expanded service, not directly under the canvas scope, so its full
   // path carries that service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
-  const canvasPathOf = (nid: string): string[] => [...scopePath, ...splicedPath(viewSlice, nid)];
+  const canvasPathOf = (nid: string): string[] =>
+    cardPathIn(viewSlice, splicedPath(viewSlice, nid));
   const canvasHints = canvasLayoutHints(options, viewSlice.childNodes, canvasPathOf);
   // ownerIndex is keyed by full path (#2548): a real canvas node's path is
   // the canvas scope plus its id (plus the expanded service for a spliced
@@ -420,7 +417,7 @@ function layoutInner(
                 label: frame.label,
                 expanded: true,
                 nodeId: frame.containerId,
-                nodePath: [...scopePath, frame.containerId],
+                nodePath: cardPathIn(viewSlice, [frame.containerId]),
               }
             : undefined;
         }

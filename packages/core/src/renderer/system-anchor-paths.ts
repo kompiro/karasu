@@ -1,11 +1,11 @@
-import type { KrsFile } from "../types/ast.js";
+import type { KrsFile, SystemNode } from "../types/ast.js";
 import {
   createViewExtractor,
   physicalTargetsOf,
   type ViewExtractor,
 } from "../view/view-extract.js";
 import type { ViewSlice } from "../view/view-slice.js";
-import { withUnassignedSystem, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
 import type { Diagnostic } from "../types/ast.js";
 import { systemDrillChildren } from "./all-layers-svg.js";
 import { modelAnchorIds, type ModelAnchorIds } from "./anchor-ids.js";
@@ -33,12 +33,8 @@ function systemSliceHasContent(slice: ViewSlice): boolean {
  */
 export function buildSystemAnchorPaths(
   krsFile: KrsFile,
-  extract: ViewExtractor = createViewExtractor(
-    withUnassignedSystem(krsFile),
-    [],
-    [],
-    physicalTargetsOf(krsFile),
-  ),
+  systems: SystemNode[] = withUnassignedSystem(krsFile),
+  extract: ViewExtractor = createViewExtractor(systems, [], [], physicalTargetsOf(krsFile)),
 ): Map<string, string[]> {
   const paths = new Map<string, string[]>();
   const slices = new Map<string, ViewSlice>();
@@ -60,7 +56,7 @@ export function buildSystemAnchorPaths(
     );
     for (const { node, path: childPath } of drillable) {
       if (krsFile.nodePathIndex.has(node.id) || paths.has(node.id)) continue;
-      paths.set(node.id, withoutUnassignedSegment(childPath));
+      paths.set(node.id, modelPathAmong(systems, childPath));
     }
     for (const child of drillable) visit(child.path);
   };
@@ -75,11 +71,12 @@ export function buildSystemAnchorPaths(
  */
 export function bundleAnchorOwners(
   krsFile: KrsFile,
+  systems: SystemNode[],
   extract: ViewExtractor,
   diagnostics: Diagnostic[],
 ): SystemAnchorOwners {
-  const anchorPaths = buildSystemAnchorPaths(krsFile, extract);
-  return systemAnchorOwners(krsFile.nodePathIndex, diagnostics, anchorPaths);
+  const anchorPaths = buildSystemAnchorPaths(krsFile, systems, extract);
+  return systemAnchorOwners(krsFile.nodePathIndex, diagnostics, anchorPaths, systems);
 }
 
 /** What an anchor in a hash can name, for the app to restore it: the org compile carries these. */

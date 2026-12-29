@@ -1,4 +1,11 @@
-import type { Project, DirEntry, DisplayMode } from "@karasu-tools/core";
+import {
+  nodePathRefId,
+  parseNodePathRefId,
+  UNASSIGNED_SYSTEM_ID,
+  type Project,
+  type DirEntry,
+  type DisplayMode,
+} from "@karasu-tools/core";
 import type { CompareSource } from "../fs/compare-source";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope";
 
@@ -169,6 +176,11 @@ export type AppAction =
   | { type: "UPDATE_FILE_CONTENT"; path: string | null; content: string }
   | { type: "SET_FILE_TREE"; tree: DirEntry[] }
   | { type: "SET_VIEW_PATH"; path: string[] }
+  /**
+   * These ids of top-level nodes became those of a system too, so a path that starts
+   * with one names the system from now on (`useSharedIdPaths`, #4357).
+   */
+  | { type: "TOP_LEVEL_IDS_SHARED"; sharedById: ReadonlyMap<string, boolean> }
   | {
       type: "SET_ACTIVE_VIEW";
       activeView: ActiveView;
@@ -292,6 +304,25 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case "SET_VIEW_PATH":
       return { ...state, viewPath: action.path };
+
+    case "TOP_LEVEL_IDS_SHARED": {
+      // The paths of the org view are those of teams.
+      if (state.activeView === "org") return state;
+      const respell = (path: string[]) => {
+        const isLong = path[0] === UNASSIGNED_SYSTEM_ID;
+        const node = isLong ? path.slice(1) : path;
+        const isShared = action.sharedById.get(node[0]);
+        if (isShared === undefined || isShared === isLong) return path;
+        return isShared ? [UNASSIGNED_SYSTEM_ID, ...node] : node;
+      };
+      const { viewPath, highlightedNodePath } = state;
+      return {
+        ...state,
+        viewPath: respell(viewPath),
+        highlightedNodePath:
+          highlightedNodePath && nodePathRefId(respell(parseNodePathRefId(highlightedNodePath))),
+      };
+    }
 
     case "AUTO_SWITCH_VIEW":
       if (state.activeView !== "system") return state;

@@ -144,9 +144,7 @@ describe.each(BUILDERS)("%s: one level per anchor id (#2933)", (_name, build) =>
   it("draws a top-level node's subtree under the Unassigned frame", () => {
     const svg = build(PARKED).svg;
     expect(nodePaths(levelNamed(svg, "krs-system-Api").body)).toEqual(["Shop.Api.Orders"]);
-    expect(nodePaths(levelNamed(svg, "krs-system-Parked").body)).toEqual([
-      "__unassigned__.Api.Parked.P",
-    ]);
+    expect(nodePaths(levelNamed(svg, "krs-system-Parked").body)).toEqual(["Api.Parked.P"]);
   });
 });
 

@@ -110,8 +110,8 @@ function drawnNodes(svg: string): Set<string> {
  * placed in the `system` whose edge names it (rule 1 of `landDefinition`),
  * so when that edge's endpoint is rewritten the service moves to the top level.
  * Only for a service `relocated` that way, a path that loses its root segment
- * still counts: the service itself at its own id, its subtree under
- * `__unassigned__`. A move is not a drop; losing the subtree is.
+ * still counts, for the service itself and for its subtree. A move is not a
+ * drop; losing the subtree is.
  */
 function stillDrawn(key: string, after: Set<string>, relocated: Set<string>): boolean {
   if (after.has(key)) return true;
@@ -119,8 +119,7 @@ function stillDrawn(key: string, after: Set<string>, relocated: Set<string>): bo
   if (face !== "system") return false;
   const segments = parseNodePathRefId(rest.join(" "));
   if (segments.length < 2 || !relocated.has(segments[1])) return false;
-  const below = nodePathRefId(segments.slice(1));
-  return after.has(drawnKey(face, below)) || after.has(drawnKey(face, `__unassigned__.${below}`));
+  return after.has(drawnKey(face, nodePathRefId(segments.slice(1))));
 }
 
 /**
@@ -147,11 +146,9 @@ function mergedEdges(file: KrsFile): Set<string> {
   return new Set(edgesOf(file).map(edgeKey));
 }
 
-/** Whether the system face draws the node at `path`, or, outside any `system`, under `__unassigned__`. */
+/** Whether the system face draws the node at `path`. */
 function isDrawn(path: string, drawn: Set<string>): boolean {
-  return (
-    drawn.has(drawnKey("system", path)) || drawn.has(drawnKey("system", `__unassigned__.${path}`))
-  );
+  return drawn.has(drawnKey("system", path));
 }
 
 /** One mutation of one file's parse, or none. */

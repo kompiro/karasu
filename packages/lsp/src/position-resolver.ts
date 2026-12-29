@@ -1,4 +1,9 @@
-import { findDeclaredNode, physicalTargetsOf, resolvePhysicalRef } from "@karasu-tools/core";
+import {
+  findDeclaredNode,
+  physicalTargetsOf,
+  resolvePhysicalRef,
+  rootPrefixIn,
+} from "@karasu-tools/core";
 import type { DeclaredPath, KrsFile, KrsNode, TeamNode } from "@karasu-tools/core";
 import type { Range } from "vscode-languageserver/node";
 import { toLspRange, type LspPosition } from "./lsp-position.js";
@@ -130,7 +135,9 @@ function* visitNamedEntities(
   }
 
   for (const sys of krsFile.systems) yield* walkKrsNode(sys);
-  for (const svc of krsFile.services) yield* walkKrsNode(svc);
+  // A top-level node beside a system of its id has a path of its own (#4357).
+  const prefixOf = rootPrefixIn(krsFile);
+  for (const svc of krsFile.services) yield* walkKrsNode(svc, prefixOf(svc));
   // Top-level node roots (#3794), so a top-level database or client is found
   // as a node, and a top-level client's storage ids are listed.
   const topLevel: KrsNode[] = [
@@ -140,7 +147,7 @@ function* visitNamedEntities(
     ...krsFile.queues,
     ...krsFile.storages,
   ];
-  for (const root of topLevel) yield* walkKrsNode(root);
+  for (const root of topLevel) yield* walkKrsNode(root, prefixOf(root));
   for (const block of krsFile.deploys) {
     const blockEntity: NamedEntity = { id: block.id, loc: block.loc, group: "deploy-block" };
     yield blockEntity;

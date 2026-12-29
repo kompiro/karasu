@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { cardPathIn, modelPathIn } from "../view/unassigned-system.js";
 import {
   splicedPath,
   systemFrameKey,
@@ -99,32 +99,25 @@ function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] |
  * the canvas scope plus the card's id, with the expanded service in between for
  * a domain spliced in by in-place expansion (#1921 / #2917). The same rule as
  * layout's `canvasPathOf` and, on the multi-system root, the primary frame's
- * `framePathOf`, whose scope is the first system, or nothing for the "Unassigned"
- * pseudo-system (its children are top-level nodes).
+ * `framePathOf`, whose scope is the first system. The "Unassigned" pseudo-system
+ * is left out of every scope: its children are top-level nodes (#4357).
  */
 function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
-  const container = slice.containerNode;
-  const scope =
-    container === null ||
-    (container.id === UNASSIGNED_SYSTEM_ID && slice.ancestorChain.length === 0)
-      ? []
-      : [...slice.ancestorChain.map((n) => n.id), container.id];
-  return (id) => [...scope, ...splicedPath(slice, id)];
+  return (id) => cardPathIn(slice, splicedPath(slice, id));
 }
 
 /**
  * The full path the layout stamps on a card of a non-primary system frame on
- * the multi-system root: the system plus the child id, or the id alone in the
- * "Unassigned" pseudo-system (its children are top-level nodes). The same rule
+ * the multi-system root: the system plus the child id, in the form of the
+ * indexes (`modelPathIn`). The same rule
  * as `layoutMultipleSystems`' `framePathOf`; in-place expansion is primary-only,
  * so only that frame passes the `expanded` slice.
  */
 function frameCardPathOf(
-  systemId: string,
+  system: KrsNode,
   expanded: Pick<ViewSlice, "splicedCards"> = {},
 ): (id: string) => string[] {
-  const scope = systemId === UNASSIGNED_SYSTEM_ID ? [] : [systemId];
-  return (id) => [...scope, ...splicedPath(expanded, id)];
+  return (id) => modelPathIn(system, [system.id, ...splicedPath(expanded, id)]);
 }
 
 /**
@@ -522,7 +515,7 @@ export function diffSystemViewSlices(
   const splicedCards = new Map([...(before.splicedCards ?? []), ...(after.splicedCards ?? [])]);
   const primaryPathOf =
     primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary.id, { splicedCards })
+      ? frameCardPathOf(primary, { splicedCards })
       : canvasCardPathOf({ ...after, splicedCards });
   const childNodes = diffNodeArray(
     beforePrimaryChildren,
@@ -537,7 +530,7 @@ export function diffSystemViewSlices(
     const children = diffNodeArray(
       beforeSystems.get(key)?.children ?? [],
       afterSystems.get(key)?.children ?? [],
-      recordCard(frameCardPathOf(sys.id)),
+      recordCard(frameCardPathOf(sys)),
     );
     return { ...sys, children };
   });

@@ -13,7 +13,7 @@ import {
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
+import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
 import { systemAnchorOwners, type AnchorOwner, type SystemAnchorOwners } from "./anchor-owner.js";
@@ -121,7 +121,7 @@ export function buildDrillDownSvg(
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
-  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
+  const anchorOwners = bundleAnchorOwners(krsFile, effectiveSystems, extract, diagnostics);
   const levels = collectDrillDownLevels({
     getSlice: extract,
     hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
@@ -131,7 +131,7 @@ export function buildDrillDownSvg(
     // we fall back to the container's direct children.
     getChildren: systemDrillChildren,
     anchors: anchorOwners.system,
-    linkKey: (child) => cardLinkKey(child.path),
+    linkKey: (child) => cardLinkKey(modelPathAmong(effectiveSystems, child.path)),
     render: (slice, links) =>
       render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, links, {
         theme,
@@ -536,7 +536,7 @@ export function buildAllViewsSvg(
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
-  const anchorOwners = bundleAnchorOwners(krsFile, extract, diagnostics);
+  const anchorOwners = bundleAnchorOwners(krsFile, effectiveSystems, extract, diagnostics);
   if (systemViewHasNodes(extract([]))) {
     const pages = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
     styleWarningPasses.push(pages.warnings);
@@ -546,7 +546,7 @@ export function buildAllViewsSvg(
       hasContent: (slice) => slice.childNodes.length > 0 || slice.systems.length > 0,
       getChildren: systemDrillChildren,
       anchors: anchorOwners.system,
-      linkKey: (child) => cardLinkKey(child.path),
+      linkKey: (child) => cardLinkKey(modelPathAmong(effectiveSystems, child.path)),
       render: (slice, links) =>
         render(slice, pages.stylesOf(slice), undefined, ownerIndex, displayMode, links, {
           theme,

@@ -22,6 +22,7 @@ import type { DiagramTheme } from "../renderer/palette.js";
 import type { FacetOverviewEntry } from "../renderer/facet-overview.js";
 import type { TeamDependencyReport } from "../view/team-dependency-extract.js";
 import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
+import type { FileSystemProvider } from "../fs/types.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
@@ -172,6 +173,12 @@ export interface CompileOptions {
    * Phase 1 honours at most one entry and only in the ungrouped system view.
    */
   expandedContainers?: ReadonlySet<string>;
+  /**
+   * `compileProject` only: the project that a compare on screen sets against this
+   * one. The paths in the result are then those on the cards of the compare, which
+   * tells a top-level node from a system of either side (#4357).
+   */
+  comparedWith?: { entryPath: string; fs: FileSystemProvider };
 }
 
 export interface SystemCompileResult {

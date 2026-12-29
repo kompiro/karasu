@@ -1,6 +1,6 @@
 import { nodePathRefId } from "../parser/node-path.js";
-import type { Diagnostic } from "../types/ast.js";
-import { withoutUnassignedSegment } from "../view/unassigned-system.js";
+import type { Diagnostic, SystemNode } from "../types/ast.js";
+import { modelPathAmong } from "../view/unassigned-system.js";
 import { anchorId, orgAnchorId } from "./svg-renderer.js";
 
 /**
@@ -157,16 +157,18 @@ export interface SystemAnchorOwners {
  *
  * @param diagnostics The bundle's list, where a node left without a level is
  *   reported (`drill-anchor-shared`).
+ * @param systems The systems the walk starts from, the "Unassigned" one included.
  */
 export function systemAnchorOwners(
   nodePathIndex: ReadonlyMap<string, readonly string[]>,
   diagnostics: Diagnostic[],
   anchorPaths: ReadonlyMap<string, readonly string[]> = new Map(),
+  systems: readonly SystemNode[] = [],
 ): SystemAnchorOwners {
   const firstSeen = new Map<string, string>();
   const namesNode = (path: readonly string[]): boolean => {
     const id = path[path.length - 1];
-    const key = nodePathRefId(withoutUnassignedSegment(path));
+    const key = nodePathRefId(modelPathAmong(systems, path));
     const winner = nodePathIndex.get(id) ?? anchorPaths.get(id);
     if (winner !== undefined) return nodePathRefId(winner) === key;
     const seen = firstSeen.get(id);
