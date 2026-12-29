@@ -153,6 +153,8 @@ export function FocusCanvas({
 
   const onBodyMouseDown = (e: MouseEvent) => {
     if (e.button !== 0 || !bodyRef.current) return;
+    // Left over from a drag that ended outside the drawing, where no click followed it.
+    suppressClick.current = false;
     // A press on text (a label, or what a card says) is for selecting it: the
     // browser's selection, not a pan. Panning starts from anywhere else.
     if ((e.target as Element).closest(SELECTABLE)) return;
@@ -160,7 +162,6 @@ export function FocusCanvas({
     // Nor does the browser drop an earlier one then, which `onBodyClick` would
     // take for the end of a selection, and do nothing.
     window.getSelection()?.removeAllRanges();
-    suppressClick.current = false;
     pan.current = {
       x: e.clientX,
       y: e.clientY,

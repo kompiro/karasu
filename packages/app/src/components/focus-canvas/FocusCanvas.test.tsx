@@ -416,6 +416,23 @@ system Web { service Front { Front -> Shop.Order "calls" } }`,
     expect(title(root)).toBe("Teams");
   });
 
+  it("takes a press on a card's text after a drag that ended outside the drawing", async () => {
+    const { container: root } = render(pane());
+    await openNode(root, "Identity");
+    const body = root.querySelector<HTMLElement>(".focus-canvas__body")!;
+    const bar = root.querySelector(".focus-canvas__bar")!;
+    fireEvent.mouseDown(body, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(bar, { clientX: 160, clientY: 20 });
+    fireEvent.mouseUp(bar, { clientX: 160, clientY: 20 });
+    // The browser clicks the common ancestor of the two, not the drawing.
+    fireEvent.click(root.querySelector(".focus-canvas__panel")!);
+    expect(title(root)).toBe("Identity & access");
+    await userEvent
+      .setup()
+      .click(root.querySelector('.focus-canvas [data-focus-node="Teams"] text')!);
+    expect(title(root)).toBe("Teams");
+  });
+
   it("leaves a press on a label to text selection, and does not navigate after one", async () => {
     const { container: root } = render(pane());
     await openNode(root, "Identity");

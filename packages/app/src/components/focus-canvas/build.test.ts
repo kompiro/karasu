@@ -283,6 +283,15 @@ boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
       // The canvas keeps its margin below the button.
       expect(d.height - (button!.y + button!.height)).toBeGreaterThanOrEqual(28);
     }
+    // Another card in the row below it.
+    const [toLedger] = tabbed.edges.filter((e) => e.from === "Checkout");
+    const below = { ...tabbed, edges: [toLedger, { ...toLedger, to: "Wallet" }] };
+    const stacked = buildFocusCanvas(below, { kind: "node", id: "Checkout" }, { drillLabel });
+    expect(stacked.cards.map((c) => c.id)).toEqual(["Ledger", "Wallet", "Checkout"]);
+    const wallet = boxOf(stacked, "Wallet").card;
+    const { button: above } = boxOf(stacked, "Ledger");
+    expect(wallet.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(18);
+    expect(collisions(stacked)).toEqual([]);
     // Where that card is the tallest thing on the canvas, the canvas grows by the button.
     const lone = {
       ...tabbed,
