@@ -895,7 +895,7 @@ system Test {
 
   it("truncates description with wrapText when exactly 3 lines are exceeded using CJK text (lines 681-683)", () => {
     // CJK chars are 1.5× wide. 144px / (6.5*1.5=9.75) ≈ 14 chars per line.
-    // A 60-char CJK description (summarized to 50+…=51 chars) fills 3 full lines,
+    // A 60-char CJK description fills 3 full lines,
     // triggering the maxLines truncation path in wrapText at line 681.
     const longCjkDesc = "ア".repeat(60);
     const svg = renderFromSource(
