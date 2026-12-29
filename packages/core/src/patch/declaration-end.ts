@@ -20,9 +20,14 @@ function endsHeader(token: Token): boolean {
  * unclosed list at a brace, where `parseTags` would read on to the next `]`.
  *
  * A deploy or organization node always has a block, so its `loc` ends at a `}`.
+ *
+ * Pass the `tokens` of `source` when asking for many nodes of one text.
  */
-export function declarationEnd(source: string, loc: SourceRange): number {
-  const tokens = new Lexer(source).tokenize();
+export function declarationEnd(
+  source: string,
+  loc: SourceRange,
+  tokens: readonly Token[] = new Lexer(source).tokenize(),
+): number {
   let next = tokens.findIndex((t) => t.loc.offset === loc.end.offset);
   if (next === -1) return loc.end.offset + 1;
   const cursor = {
@@ -52,7 +57,7 @@ export function declarationEnd(source: string, loc: SourceRange): number {
   return last.end?.offset ?? last.loc.offset + last.value.length;
 }
 
-function isAuthorId(token: Token): boolean {
+export function isAuthorId(token: Token): boolean {
   return token.type === TokenType.Identifier && /^#./.test(token.value);
 }
 

@@ -173,7 +173,7 @@ the formats the command's row names.
 | `tidy-style [files...]` | Tidy `.krs.style` files: merge duplicate rules, group properties (`--check` for CI, `--stdin` for pipes, `--no-merge` only reorders) |
 | `lint-style [files...]` | Lint `.krs.style` property values against the schema (`--stdin` for pipes) |
 | `translate <file>` | Translate an infra config or API spec into a `.krs` scaffold (`--from compose` \| `k8s` \| `openapi` \| `db` \| `wrangler`). `--map` points at a `karasu.map.yaml` (compose, k8s); `--system` wraps the emitted blocks in `system <name> {}` (openapi, db), names the system `wrangler` emits, and is ignored with a warning for compose and k8s (k8s writes one `deploy` per namespace); `--service` (openapi) and `--database` (db) name the service or database the spec becomes; `--granularity` picks resource or operation (openapi), aggregate or table (db); `--emit-bindings` adds usecase → resource bindings and `--emit-crud-decoration` also marks each operation's CRUD verb (both only with `--granularity resource` for openapi or `aggregate` for db; other sources and granularities ignore them with a warning) |
-| `apply <file>` | Apply piped `.krs` from stdin — replace a node by id, else append |
+| `apply <file>` | Apply piped `.krs` from stdin: merge into a `system` the file has, replace any other block of the same kind and id, append the rest (see [below](#karasu-apply-what-happens-to-each-block)) |
 | `append <file>` | Append piped `.krs` from stdin as a new top-level block |
 | `insert <parent-id> <file>` | Insert piped `.krs` from stdin as the last child of a node |
 | `remove <node-id> <file>` | Remove a node by id from a `.krs` file in place |
@@ -190,6 +190,29 @@ the infrastructure side back into an existing model:
 # Translate a compose file and merge it into an existing deploy.krs
 karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
 ```
+
+## `karasu apply`: what happens to each block
+
+All of stdin ends up in the file, or the command says what does not and exits
+with 1.
+
+| In stdin | When the file has it | When it does not |
+|---|---|---|
+| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united; each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |
+| `service`, `client`, `domain`, `database`, `queue`, `storage` | Replaced whole, wherever it stands in the file. Without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
+| `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
+| `import`, `@import`, `legend` | Left as it is | Added |
+
+- An edge of a `system` is the same one when it has the same `#id`, or the same
+  ends, arrow and label. An edge written with its ends only adds nothing when the
+  file has any edge between them, so a label you added by hand stays.
+- A child or an edge of a `system` that stdin does not have stays. Use
+  `karasu remove` to take one out. A block that is replaced whole loses what
+  stdin does not have.
+- Nothing is written when stdin has an error, or when the result would have an
+  error that `karasu check` does not report on the file now.
+- A block that has no one place, because the file or stdin has it twice, is
+  reported and left out. The others are applied, and the exit status is 1.
 
 ## `karasu capabilities`: what this CLI accepts
 

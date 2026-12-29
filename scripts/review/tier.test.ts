@@ -460,6 +460,10 @@ describe("classifyChange", () => {
       "The importers of the CLI and the app's dialog. In the bundle for the packages they import and for top-level constants; no function calls them.",
       "packages/core/src/translate",
     ),
+    ...under(
+      "Edits `.krs` text for the CLI. In the bundle for its top-level constants; no function calls it.",
+      "packages/core/src/patch",
+    ),
     ...under("Message catalogs and their lookup.", "packages/i18n/src"),
   ];
 
