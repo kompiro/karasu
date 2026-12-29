@@ -1,6 +1,6 @@
 import { quoteString, emitDescription } from "../formatter/quote-string.js";
 import type { Translator, TranslatorContext } from "./translator.js";
-import { TableIds, deriveDbName } from "./db-ids.js";
+import { TableIds, deriveDbName, entityDomainId } from "./db-ids.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -541,10 +541,6 @@ function tableEdgesOf(
  * relations declared on the reference-holding entity. Soft-FK-only relations
  * carry the auto-assigned `[inferred]` tag.
  *
- * The domain is named after the database, except inside a `system`
- * (`--system`): there the two are siblings, which cannot share an id (KRS016),
- * so it is `<DbName>Domain` (#4432).
- *
  * Relations are always intra-domain (every entity lives in the one provisional
  * domain), so bare ids are correct. Naming, domain assignment, semantic labels,
  * and `[inferred]` curation are left to the reader (flagged by the TODO).
@@ -554,7 +550,7 @@ function emitEntityDomain(
   tables: Table[],
   parentOf: Map<string, string>,
   ids: TableIds,
-  inSystem: boolean,
+  domainId: string,
 ): string[] {
   const rootTables = tables.filter((t) => !parentOf.has(t.name));
   if (rootTables.length === 0) return [];
@@ -563,9 +559,7 @@ function emitEntityDomain(
   // same set the recorded table edges are emitted from.
   const relationsByRoot = collectRootRelations(tables, parentOf);
 
-  const lines: string[] = [];
-  lines.push("");
-  lines.push(`domain ${inSystem ? `${dbName}Domain` : dbName} {`);
+  const lines: string[] = ["", `domain ${domainId} {`];
   lines.push("  // TODO: provisional per-database domain from `translate --from db`.");
   lines.push("  // Rename/split this domain, move entities to their real domains, and give");
   lines.push("  // relations semantic labels. Delete `[inferred]` once a relation is confirmed.");
@@ -701,9 +695,10 @@ export class DbTranslator implements Translator {
 
     // In aggregate granularity, scaffold conceptual entities + relations into a
     // provisional per-database domain, giving a bottom-up starting point.
+    const domainId = entityDomainId(dbName, context.system);
     const entityLines =
       aggregateParentOf !== undefined
-        ? emitEntityDomain(dbName, tables, aggregateParentOf, ids, context.system !== undefined)
+        ? emitEntityDomain(dbName, tables, aggregateParentOf, ids, domainId)
         : [];
 
     const lines: string[] = [

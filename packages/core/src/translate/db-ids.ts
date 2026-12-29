@@ -64,3 +64,12 @@ function wordsOf(tableName: string): string {
 export function deriveDbName(inputName: string | undefined): string {
   return canonicalId(inputName) ?? "Database";
 }
+
+/**
+ * The id of the provisional `domain` that holds the entities. It is the
+ * database's, except inside a `system` (`--system`): there the two are
+ * siblings, which cannot share an id (KRS016, #4432).
+ */
+export function entityDomainId(dbName: string, system: string | undefined): string {
+  return system === undefined ? dbName : `${dbName}Domain`;
+}
