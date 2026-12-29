@@ -930,7 +930,7 @@ const MAX_CORRIDOR_TRIES = 8;
 
 /**
  * Attempt a route through a vertical corridor at `corridorX`, with each endpoint
- * attaching on the side that faces it. Unlike {@link tryGutterRoute} the two
+ * attaching on the side that faces it. Unlike {@link planGutterRoute} the two
  * ports may take opposite sides, which is what makes a corridor *between* the
  * endpoints usable. An endpoint whose own box straddles the corridor has no
  * facing side, so that corridor is rejected for this edge.
