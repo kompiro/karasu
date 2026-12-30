@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-10-12
 - **関連 Issue**: [#3026](https://github.com/kompiro/karasu/issues/3026)
 - **設計 (ADR)**: [ADR-3026](../adr/3026-same-row-channel-route.md)
-- **関連 ADR**: [ADR-968](../adr/968-orthogonal-edge-routing-skip-layer.md)、[ADR-2330](../adr/2330-ungrouped-routing-parity.md)、[ADR-2611](../adr/2611-layer-spanning-edge-columns.md)
+- **関連 ADR**: [ADR-968](../adr/968-orthogonal-edge-routing-skip-layer.md)、[ADR-2330](../adr/2330-ungrouped-routing-parity.md)、[ADR-2611](../adr/2611-layer-spanning-edge-columns.md)、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)
 - **Related TPLs**: [TPL-3026](../test-perspectives/TPL-3026-candidate-chain-covers-every-endpoint-relation.md), [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md), [TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md), [TPL-2598](../test-perspectives/TPL-2598-fence-corpus-must-reach-the-limit.md)
 - **対象ファイル**: `packages/core/src/renderer/edge-routing-channel-routes.ts`（`trySameRowChannelRoute` / `channelStub`）、`packages/core/src/renderer/edge-geometry.ts`（`countPolylineCrossings`）
 
@@ -37,7 +37,7 @@ fixture は、互いに両方向で依存する domain を 1 行に並べたも�
 
 ### AC-2: 上下の選び方
 
-- [x] AT-E: 両方向のエッジがある組は、行の上と下に分かれて 1 つのループになる（交差が同数のときの時計回り）。中央のカードが背の高い行でも同じで、下側のチャネルは 2 枚だけでなく、間に立つカードも含めた高さから測られる（2 枚の高さで測ると中央のカードに入り、両方とも上を回る）
+- [x] AT-E: 経路を決める段階では、両方向のエッジがある組は、行の上と下に分かれて 1 つのループになる（交差が同数のときの時計回り）。中央のカードが背の高い行でも同じで、下側のチャネルは 2 枚だけでなく、間に立つカードも含めた高さから測られる（2 枚の高さで測ると中央のカードに入り、両方とも上を回る）
 
   > ✅ Automated — `packages/core/src/renderer/routing-parity.test.ts` › `same-row pair around the card between (#3026, TPL-3026 / TPL-1927)` › `%s: the outer pair goes round the row on opposite sides, as one loop`
 
@@ -61,7 +61,7 @@ fixture は、互いに両方向で依存する domain を 1 行に並べたも�
 
 ## 手動確認
 
-判定に「読めるか」の目が要る 1 項目。app（https://karasu.kompiro.dev/）で下のモデルを `index.krs` として開き、`S › App` まで drill-down する（Group by: none）。
+判定に「読めるか」の目が要る 1 項目。app で下のモデルを `index.krs` として開き、`S › App` まで drill-down する（Group by: none）。`C --> A` だけを非同期にしてある。両方向とも同期にすると見た目が同じ組になり、両端に矢印のある 1 本の線にまとめられて（[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)）、ループにならない。
 
 ```krs
 system S {
@@ -75,11 +75,11 @@ system S {
       B -> C
     }
     domain C {
-      C -> A
+      C --> A
       C -> B
     }
   }
 }
 ```
 
-- [ ] 両端の 2 枚を結ぶ 2 本が、中央のカードを通らず、行の上と下を回る 1 つのループとして読める。矢印の向きで、どちらの線がどちら向きか分かる
+- [ ] 両端の 2 枚を結ぶ 2 本が、中央のカードを通らず、行の上（実線、A から C）と下（破線、C から A）を回る 1 つのループとして読める。矢印の向きで、どちらの線がどちら向きか分かる
