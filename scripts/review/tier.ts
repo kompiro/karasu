@@ -288,6 +288,44 @@ export function packageJsonTier(before: string | null, after: string | null): Ti
   return moved || lifecycleMoved ? "high" : "medium";
 }
 
+/** The function-length cap and pins (#3927), the one file under `scripts/lint/**` read by content. */
+const FUNCTION_BUDGET = "scripts/lint/function-budget.json";
+
+/** The cap and pins `text` holds, or null when it is anything but exactly those two. */
+function readFunctionBudget(text: string): { max: number; pins: Record<string, number> } | null {
+  let budget: unknown;
+  try {
+    budget = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const isObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  const isLineCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+  if (!isObject(budget) || Object.keys(budget).sort().join() !== "max,pins") return null;
+  const { max, pins } = budget;
+  if (!isLineCount(max) || !isObject(pins) || !Object.values(pins).every(isLineCount)) return null;
+  return { max, pins: pins as Record<string, number> };
+}
+
+/**
+ * Medium when the change only lowers or removes pins, High otherwise (Issue
+ * #4474). A function that shrinks must lower its pin in the same PR, so that
+ * edit only tightens the budget. Raising a pin, adding a line (a key rewritten
+ * for a rename is one) or moving the cap can loosen it, and a file added,
+ * removed or of another shape says nothing. Medium rather than Low: a change to
+ * the budget alone does not merge without a human.
+ */
+export function functionBudgetTier(before: string | null, after: string | null): Tier {
+  const a = before === null ? null : readFunctionBudget(before);
+  const b = after === null ? null : readFunctionBudget(after);
+  if (a === null || b === null || a.max !== b.max) return "high";
+  const onlyTightens = Object.entries(b.pins).every(
+    ([key, pin]) => Object.hasOwn(a.pins, key) && pin <= a.pins[key],
+  );
+  return onlyTightens ? "medium" : "high";
+}
+
 // ---------------------------------------------------------------------------
 // Diff parsing
 
@@ -449,7 +487,7 @@ export interface ChangedFile {
   path: string;
   status: FileStatus;
   hunks: Hunk[];
-  /** Both sides, for `package.json`, ADRs and AT records; `null` where the file does not exist. */
+  /** Both sides, for `package.json`, the function budget, ADRs and AT records; `null` where the file does not exist. */
   before?: string | null;
   after?: string | null;
 }
@@ -1464,9 +1502,14 @@ function fileTier(
   if (isPackageJson(f.path)) {
     return stricter(pathTier(f.path), packageJsonTier(f.before ?? null, f.after ?? null));
   }
+  // A mode-only change has no hunks, and its two texts would read as no change.
+  if (f.path === FUNCTION_BUDGET && f.hunks.length > 0) {
+    return functionBudgetTier(f.before ?? null, f.after ?? null);
+  }
   if (f.path.startsWith("docs/adr/")) return adrFileTier(f);
   const byPath = pathTier(f.path);
-  // Nothing below lowers a High path: the review machinery, rules and specs are
+  // Nothing below lowers a High path (the function budget, read above, is the one
+  // file that can be lighter than its path): the review machinery, rules and specs are
   // read by a human however small the change is.
   if (byPath === "high") return "high";
   if (isTestFile(f.path)) {
@@ -2301,6 +2344,7 @@ function changedFiles(base: string, head: string): ChangedFile[] {
     const f: ChangedFile = { path: d.path, status: d.status, hunks: d.hunks };
     if (
       isPackageJson(d.path) ||
+      d.path === FUNCTION_BUDGET ||
       ADR_RECORD.test(d.path) ||
       AT_RECORD.test(d.path) ||
       isTestFile(d.path) ||

@@ -26,6 +26,7 @@ import {
   lineInDiff,
   matchesAgreedText,
   outsideLinks,
+  functionBudgetTier,
   packageJsonTier,
   parseDiff,
   pathTier,
@@ -219,6 +220,79 @@ const readable = (f: ChangedFile): ChangedFile => ({
 });
 const TPL_DOC = "docs/test-perspectives/TPL-1-x.md";
 const tierOf = (...files: ChangedFile[]) => classifyChange({ files, author: "kompiro" }).tier;
+
+describe("functionBudgetTier (#4474)", () => {
+  const budget = (pins: Record<string, unknown>, max: unknown = 150) =>
+    JSON.stringify({ max, pins });
+  const BASE = { "a.ts::f": 300, "a.ts::g": 200 };
+
+  it.each([
+    ["a pin is lowered", { "a.ts::f": 290, "a.ts::g": 200 }],
+    ["a pin is removed", { "a.ts::f": 300 }],
+    ["one is lowered and another removed", { "a.ts::g": 160 }],
+    ["every pin is removed", {}],
+  ])("is Medium when %s", (_, pins) => {
+    expect(functionBudgetTier(budget(BASE), budget(pins))).toBe("medium");
+  });
+
+  it.each([
+    ["a pin is raised", { ...BASE, "a.ts::f": 301 }],
+    ["one is raised while another is lowered", { "a.ts::f": 301, "a.ts::g": 160 }],
+    ["a pin is added", { ...BASE, "a.ts::h": 160 }],
+    ["a key is rewritten for a rename", { "a.ts::f2": 300, "a.ts::g": 200 }],
+    ["a key names an Object.prototype member", { ...BASE, toString: 160 }],
+    ["a pin is not a line count", { ...BASE, "a.ts::f": "290" }],
+    ["a pin is negative", { ...BASE, "a.ts::f": -1 }],
+  ])("is High when %s", (_, pins) => {
+    expect(functionBudgetTier(budget(BASE), budget(pins))).toBe("high");
+  });
+
+  it.each([
+    ["the cap is raised", budget(BASE, 160)],
+    ["the cap is lowered", budget(BASE, 140)],
+    ["the cap is missing", JSON.stringify({ pins: BASE })],
+    ["another field appears", JSON.stringify({ max: 150, pins: BASE, skip: [] })],
+    ["the pins are a list", JSON.stringify({ max: 150, pins: [] })],
+    ["the JSON is broken", budget(BASE).slice(0, -1)],
+    ["it is not an object", "null"],
+  ])("is High when %s, on either side", (_, other) => {
+    expect(functionBudgetTier(budget(BASE), other)).toBe("high");
+    expect(functionBudgetTier(other, budget(BASE))).toBe("high");
+  });
+
+  it("is High when the file is added or deleted", () => {
+    expect(functionBudgetTier(null, budget(BASE))).toBe("high");
+    expect(functionBudgetTier(budget(BASE), null)).toBe("high");
+  });
+});
+
+describe("a change to the function budget in a PR (#4474)", () => {
+  const FILE = "scripts/lint/function-budget.json";
+  const text = (pin: number) => JSON.stringify({ max: 150, pins: { "a.ts::f": pin } });
+  const change = (from: number, to: number): ChangedFile => ({
+    path: FILE,
+    status: "modified",
+    hunks: [{ oldStart: 1, removed: [text(from)], newStart: 1, added: [text(to)] }],
+    before: text(from),
+    after: text(to),
+  });
+
+  it("leaves the tier to the PR's other changes when a pin only goes down", () => {
+    const shrunk = modified("packages/app/src/x.ts");
+    expect(tierOf(change(300, 290), shrunk)).toBe("medium");
+    expect(tierOf(change(300, 290), shrunk, modified("scripts/lint/x.ts"))).toBe("high");
+    expect(tierOf(change(300, 310), shrunk)).toBe("high");
+  });
+
+  it("does not let a PR of pins alone merge as Low", () => {
+    expect(tierOf(change(300, 290))).toBe("medium");
+  });
+
+  it("is High when the sides were not read, or only the mode changed", () => {
+    expect(tierOf({ ...change(300, 290), before: undefined })).toBe("high");
+    expect(tierOf({ ...change(300, 300), hunks: [] })).toBe("high");
+  });
+});
 
 /** An AT record as the tests below change it. */
 const AT_DOC = [
