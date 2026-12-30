@@ -185,11 +185,8 @@ export function layoutCrossSystemEdges(
   // two (#2917, TPL-1352 "decide the fallback").
   const byBareId = new Map<string, End | null>();
   const endByKey = new Map<string, End>();
-  const addEnd = (id: string, end: End): void => {
-    endByKey.set(end.key, end);
-    byBareId.set(id, byBareId.has(id) ? null : end);
-  };
-  // An edge between systems starts at a child of its system, never at a domain card.
+  // An edge between systems starts at a child of its system, never at a domain card,
+  // so those do not make an id ambiguous.
   const domainCards = new Set(
     viewSlice.systems.flatMap((sys, i) =>
       [...frameCardsOf(viewSlice, i).splicedCards.keys()].map((id) =>
@@ -197,9 +194,12 @@ export function layoutCrossSystemEdges(
       ),
     ),
   );
-  for (const [key, node] of allLayoutNodes) {
-    if (!domainCards.has(key)) addEnd(node.id, { key, rect: node, card: node });
-  }
+  const addEnd = (id: string, end: End): void => {
+    endByKey.set(end.key, end);
+    if (domainCards.has(end.key)) return;
+    byBareId.set(id, byBareId.has(id) ? null : end);
+  };
+  for (const [key, node] of allLayoutNodes) addEnd(node.id, { key, rect: node, card: node });
   for (const [key, rect] of expandedRects) addEnd(rect.nodeId ?? rect.id, { key, rect });
   const endIn = (systemId: string | undefined, id: string): End | undefined =>
     systemId !== undefined
