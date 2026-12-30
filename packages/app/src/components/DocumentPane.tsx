@@ -25,7 +25,7 @@ import { headingSlug, modelNodesOf, renderDocument } from "../utils/document-htm
 import { InjectedHtml } from "./InjectedHtml.js";
 
 const WIDTH_STORAGE_KEY = "karasu:document-pane-width";
-const DEFAULT_WIDTH = 420;
+const DEFAULT_WIDTH = 360;
 const MIN_WIDTH = 280;
 /** What the diagram keeps beside the pane. Below the two together, the pane covers it. */
 const MIN_DIAGRAM_WIDTH = 280;

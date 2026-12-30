@@ -208,8 +208,8 @@ describe("DocumentPane (#4479)", () => {
     const handle = await screen.findByRole("separator", { name: "Resize the document" });
     handle.focus();
     await user.keyboard("{ArrowLeft}{Shift>}{ArrowLeft}{/Shift}{ArrowRight}");
-    expect(handle.getAttribute("aria-valuenow")).toBe("484");
-    expect(localStorage.getItem("karasu:document-pane-width")).toBe("484");
+    expect(handle.getAttribute("aria-valuenow")).toBe("424");
+    expect(localStorage.getItem("karasu:document-pane-width")).toBe("424");
   });
 });
 
