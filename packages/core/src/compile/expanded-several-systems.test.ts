@@ -38,6 +38,7 @@ const compare = async (
   before: string,
   after: string,
   expandedContainers: ReadonlySet<string> = EXPANDED,
+  groupBy?: "team",
 ): Promise<string> => {
   const fs = new InMemoryFileSystemProvider();
   await fs.writeFile("/before.krs", before);
@@ -50,6 +51,7 @@ const compare = async (
     interactive: true,
     nodeControls: true,
     expandedContainers,
+    groupBy,
   });
   return result.svg;
 };
@@ -196,12 +198,35 @@ system Admin {
     expect(card[0]).toMatch(/data-node-key="Admin(\.Sales)?\/Order"/);
   });
 
-  it("stays closed under Group by, which has the frames", () => {
-    const result = compile(
-      `${SHOP}\nsystem Admin { service Console {} }\norganization O { team T { owns Order } }`,
-      { diagramType: "system", interactive: true, groupBy: "team", expandedContainers: EXPANDED },
-    );
-    expect("svg" in result && result.svg).not.toContain("data-expanded");
+  const GROUPED = `${SHOP}
+system Admin {
+  user Boss {}
+  service Sales { domain Lead {} }
+  Boss -> Sales "checks"
+}
+organization O { team T { owns Order owns Sales } }`;
+
+  const expectClosed = (svg: string) => {
+    expect(cardsOf(svg)).toEqual([
+      "Admin.Boss",
+      "Admin.Sales",
+      "Shop.Order",
+      "Shop.Stock",
+      "Shop.U",
+    ]);
+    expect(linesOf(svg)).toEqual(expect.arrayContaining(["buys", "checks"]));
+    expect(svg).not.toContain("data-expanded");
+  };
+  const expandedContainers = new Set([...EXPANDED, "Sales"]);
+
+  it.each(["team", "boundary"] as const)("stays a card under Group by %s", (groupBy) => {
+    const result = compile(GROUPED, { diagramType: "system", groupBy, expandedContainers });
+    if (result.diagramType !== "system") throw new Error("not a system diagram");
+    expectClosed(result.svg);
+  });
+
+  it("stays a card under Group by in a compare", async () => {
+    expectClosed(await compare(GROUPED, GROUPED, expandedContainers, "team"));
   });
 });
 

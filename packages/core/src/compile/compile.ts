@@ -250,7 +250,7 @@ function _compileFromPreparedInput(
     viewPath ?? [],
     [],
     [],
-    expandedContainers,
+    groupBy ? undefined : expandedContainers,
     physicalTargets,
   );
   diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges));

@@ -60,7 +60,9 @@ system Shop {
 
   > ✅ Automated — `packages/core/src/renderer/expand-render.test.ts` › `draws a ⊕ on the services of every system of the root, and none on a system page`
   >
-  > ✅ Automated — `packages/core/src/compile/expanded-several-systems.test.ts` › `stays closed under Group by, which has the frames`
+  > ✅ Automated — `packages/core/src/compile/expanded-several-systems.test.ts` › `stays a card under Group by %s`
+  >
+  > ✅ Automated — `packages/core/src/compile/expanded-several-systems.test.ts` › `stays a card under Group by in a compare`
 
 ## 手動確認
 
