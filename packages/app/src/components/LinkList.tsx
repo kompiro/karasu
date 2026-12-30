@@ -1,6 +1,7 @@
 import { isSafeLinkUrl, type LinkEntry } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { openDocument } from "../state/open-document.js";
+import { closedDocumentText, readableDocumentsOf } from "../utils/linked-documents.js";
 
 interface LinkListProps {
   links: readonly Pick<LinkEntry, "url" | "label" | "document">[];
@@ -19,28 +20,31 @@ interface LinkListProps {
 export function LinkList({ links, className }: LinkListProps) {
   return (
     <ul className={className}>
-      {links.map(({ url, label, document }) => {
-        if (document?.status === "found") {
+      {links.map((link) => {
+        const { url, label, document } = link;
+        const key = `${document?.path ?? url}\n${label ?? ""}`;
+        const [readable] = readableDocumentsOf([link]);
+        if (readable) {
           return (
-            <li key={url}>
+            <li key={key}>
               <Button
                 className="max-w-full whitespace-normal text-left"
-                onClick={() => openDocument(document.path)}
+                onClick={() => openDocument(readable.path)}
               >
-                📖 {label || url}
+                📖 {readable.title}
               </Button>
             </li>
           );
         }
         if (document) {
           return (
-            <li key={url} className="linked-document--closed">
-              📖 {label ? `${label} (${url})` : url}
+            <li key={key} className="linked-document--closed">
+              {closedDocumentText(link)}
             </li>
           );
         }
         return isSafeLinkUrl(url) ? (
-          <li key={url}>
+          <li key={key}>
             <a href={url} target="_blank" rel="noopener noreferrer">
               {label || url} ↗
             </a>

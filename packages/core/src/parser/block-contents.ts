@@ -215,14 +215,14 @@ export function parseBlockContentsWithProperties(
 
     // Implicit-source edge: -> or --> (source = parent node ID)
     if ((token.type === TokenType.Arrow || token.type === TokenType.DashedArrow) && parentId) {
-      const edge = parseEdge(ctx, parentId);
+      const edge = parseEdge(ctx, parentId, { documents: kind !== "entity" });
       if (edge) edges.push(edge);
       continue;
     }
 
     // Check for edge: Identifier/StringLiteral -> or -->
     if (isEdgeStart(ctx, token)) {
-      const edge = parseEdge(ctx);
+      const edge = parseEdge(ctx, undefined, { documents: kind !== "entity" });
       if (!edge) continue;
       if (parentId && edge.from !== parentId) {
         ctx.pushDiagnostic({

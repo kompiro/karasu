@@ -86,9 +86,13 @@ system Shop {
 
 ### AC-4: 文書の id から図へ移れる
 
-- [x] AT-D: 文書にコードとして書いた id を押すと、今の図のカードがハイライトされ、階層は変わらない。今の図に無い id では、その階層へ移ってハイライトされる。候補が 2 つある id はリンクにならない
+- [x] AT-D: 文書にコードとして書いた id を押すと、今の図のカードがハイライトされ、階層は変わらない。「関係」の画面が図を覆っていれば閉じる。今の図に無い id では、その階層へ移ってハイライトされる。候補が 2 つある id はリンクにならない
 
   > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `an id in a document lights its card, on this level or the one it is on (AT-D)`
+
+- [x] AT-L: 押した id のカードが折りたたんだグループの中にあれば、グループが開いてカードがハイライトされる。ほかの階層から押したときも同じ
+
+  > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `an id opens the folded group that has its card (AT-L)`
 
 ### AC-5: ペインの幅と取り込み
 

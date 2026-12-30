@@ -32,6 +32,7 @@ import { useTranslation } from "../i18n/index.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
+import { useUnfoldForReveal } from "../hooks/useUnfoldForReveal.js";
 
 interface PreviewPaneProps {
   svg: string;
@@ -220,6 +221,8 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
+  const drawnLevel = svgViewPath === undefined ? viewPath : svgViewPath;
+  useUnfoldForReveal({ svgRef, svg, svgViewPath: drawnLevel, onCategoryToggle, onGroupToggle });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031) over the diagram.
   const focusTrail = useFocusTrail(svg, systemIds);
@@ -239,7 +242,7 @@ export function PreviewPane({
     containerRef,
     svgRef,
     svg,
-    svgViewPath: svgViewPath === undefined ? viewPath : svgViewPath,
+    svgViewPath: drawnLevel,
     viewPath,
     nodeMetadata,
     nodeMetadataByPath,

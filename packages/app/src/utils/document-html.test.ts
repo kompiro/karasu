@@ -99,8 +99,12 @@ describe("renderDocument", () => {
 describe("nodeNamed", () => {
   it("reads two blocks of one system as one node", () => {
     const twice = modelNodesOf(
-      Parser.parse("system Shop { service A {} }\nsystem Shop { service B {} }").value.systems,
+      Parser.parse("system Shop { service A {} }\nsystem Shop { service A {} }").value.systems,
     );
-    expect(nodeNamed("Shop", twice)?.ref).toBe("Shop");
+    expect(nodeNamed("A", twice)?.ref).toBe("Shop.A");
+  });
+
+  it("names no system: it has no card to show", () => {
+    expect(nodeNamed("Shop", nodes)).toBeUndefined();
   });
 });

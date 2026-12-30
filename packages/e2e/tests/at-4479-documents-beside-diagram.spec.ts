@@ -77,7 +77,7 @@ test("the card, the panels, the drill-path row and the tree open the documents (
   const panel = page.locator(".node-detail-panel");
   await panel.getByRole("button", { name: "📖 Admin note" }).click();
   await expect(heading(page, "Admin")).toBeVisible();
-  await panel.getByRole("button", { name: "📖 ./notes/Orders.md" }).click();
+  await panel.getByRole("button", { name: "📖 notes/Orders.md" }).click();
   await expect(heading(page, "Orders")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(pane(page)).toHaveCount(0);
@@ -163,6 +163,16 @@ test("an id in a document lights its card, on this level or the one it is on (AT
     .click();
   await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
   await expect(card(page, "Shop.Orders")).toBeVisible();
+
+  // The canvas of the relations covers the diagram: the link uncovers it.
+  await card(page, "Shop.Orders").hover();
+  await page.locator(".node-focus-pill").click();
+  const canvas = page.locator(".focus-canvas");
+  await expect(canvas).toBeVisible();
+  await pane(page)
+    .locator("a", { has: page.locator("code", { hasText: "Admin" }) })
+    .click();
+  await expect(canvas).toHaveCount(0);
 
   await pane(page).getByRole("link", { name: "Pay" }).click();
   await expect(card(page, "Shop.Orders.Billing.Pay")).toHaveClass(/karasu-highlighted/);
@@ -252,4 +262,32 @@ test("an edit of the model finds a document that is there (AT-H)", async ({ page
   await replaceEditorContent(page, 'system Shop { service New { link "./notes/Mail.md" } }\n');
   await card(page, "Shop.New").locator("[data-document-button]").click();
   await expect(heading(page, "Mail")).toBeVisible();
+});
+
+test("an id opens the folded group that has its card (AT-L)", async ({ page }) => {
+  await replaceEditorContent(
+    page,
+    `system Shop {
+  service Orders { link "./notes/Orders.md" domain Billing { usecase Pay {} } }
+  service Admin {}
+}
+organization Org { team Ops { owns Admin } }
+`,
+  );
+  await page.getByLabel("Group by").selectOption("team");
+  const fold = page.locator(".krs-group-collapse").first();
+  await fold.click();
+  await expect(card(page, "Shop.Admin")).toHaveCount(0);
+  await card(page, "Shop.Orders").locator("[data-document-button]").click();
+  const admin = pane(page).locator("a", { has: page.locator("code", { hasText: "Admin" }) });
+  await admin.click();
+  await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
+
+  // Folded again, and asked for from another level.
+  await fold.click();
+  await expect(card(page, "Shop.Admin")).toHaveCount(0);
+  await pane(page).getByRole("link", { name: "Pay" }).click();
+  await expect(card(page, "Shop.Orders.Billing.Pay")).toHaveClass(/karasu-highlighted/);
+  await admin.click();
+  await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
 });

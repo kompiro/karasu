@@ -286,7 +286,8 @@ the toolbar made it wrap to a second row at ordinary window widths.
   swap the usecase view for the domain's entity view.
 - **📖 documents** (System view, while the level's node has documents to open) — opens
   one beside the diagram. Inside a node its own card is not drawn, so its documents are here;
-  at the top level, those of the systems.
+  at the top level, those of the systems. A document of a system that cannot be opened is
+  a name and a path.
 - **Tree View** (Org view) — swap the org grid for its tree rendering.
 - **Dependencies** (Org view, when the model declares an `organization`) — swap
   the org grid for the **derived** team-dependency graph: which teams depend on

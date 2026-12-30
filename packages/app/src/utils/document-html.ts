@@ -33,12 +33,13 @@ export function modelNodesOf(systems: readonly (KrsNode & SystemOfPath)[]): Mode
 
 /**
  * The one node that `text` names by the rule of `.krs` references: an id, or the
- * end of a path. `undefined` when there are several, rather than a guess.
+ * end of a path. `undefined` when there are several, rather than a guess, and for a
+ * system, which has no card to show.
  */
 export function nodeNamed(text: string, nodes: readonly ModelNode[]): ModelNode | undefined {
   const reference = parseNodePathRefId(text);
   const named = nodes.filter(({ path }) => nodePathMatchesSuffix(reference, path));
-  return named.length === 1 ? named[0] : undefined;
+  return named.length === 1 && named[0].kind !== "system" ? named[0] : undefined;
 }
 
 /** A heading as a link writes it after `#`: GitHub's spelling, of the raw text too. */

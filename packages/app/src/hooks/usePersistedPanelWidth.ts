@@ -110,10 +110,10 @@ export function usePersistedPanelWidth({
   const onMouseDown = useCallback(
     (e: MouseEvent) => {
       e.preventDefault();
-      dragStateRef.current = { startX: e.clientX, startWidth: width ?? measureStart(e) };
+      dragStateRef.current = { startX: e.clientX, startWidth: clamp(width ?? measureStart(e)) };
       setIsDragging(true);
     },
-    [width, measureStart],
+    [width, clamp, measureStart],
   );
 
   useEffect(() => {

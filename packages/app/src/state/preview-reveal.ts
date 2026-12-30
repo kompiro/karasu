@@ -96,7 +96,9 @@ type Pan = { scale: number; x: number; y: number };
  * pan is set from where the node sits with no pan (only a reveal moves it while
  * a request stands: a press or wheel in the pane, or "fit to screen", withdraws
  * the request), so the result does not depend on the steps the visitor took to
- * get here, and it never fights the user.
+ * get here, and it never fights the user. A document's request, which has a path,
+ * starts from the pan as it is instead: the reader placed the diagram, and a card
+ * already in view must not move under them (#4479).
  *
  * While a request stands it applies to whatever this pane shows, so a visitor
  * who switches tabs during a tour step sees the node kept in view there too.
@@ -138,16 +140,19 @@ export function useRevealNode(
     setTransform((prev) => {
       // The translate is in screen pixels, so taking it off gives the node's
       // box with no pan; the reveal's shift from there is the pan to set.
+      const from = nodePath === null ? { x: 0, y: 0 } : prev;
       const d = revealDelta(
         {
-          left: node.left - prev.x,
-          right: node.right - prev.x,
-          top: node.top - prev.y,
-          bottom: node.bottom - prev.y,
+          left: node.left - prev.x + from.x,
+          right: node.right - prev.x + from.x,
+          top: node.top - prev.y + from.y,
+          bottom: node.bottom - prev.y + from.y,
         },
         pane,
       );
-      return d.x === prev.x && d.y === prev.y ? prev : { ...prev, x: d.x, y: d.y };
+      const x = from.x + d.x;
+      const y = from.y + d.y;
+      return x === prev.x && y === prev.y ? prev : { ...prev, x, y };
     });
     // `svg` and `diagramKey` are triggers: a new diagram (or the transform
     // reset that comes with a new key) moves the node again. So is `scale`: a

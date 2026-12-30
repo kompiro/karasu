@@ -124,6 +124,24 @@ describe("DocumentPane (#4479)", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
+  it("tells apart two files that one spelling leads to from two folders", () => {
+    const written = (folder: string) => ({
+      url: "./README.md",
+      document: { path: `/projects/p/${folder}/README.md`, status: "found" as const },
+    });
+    render(<LinkList className="links" links={[written("a"), written("b")]} />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "📖 a/README.md",
+      "📖 b/README.md",
+    ]);
+  });
+
+  it("stays readable when the file in the editor is gone", async () => {
+    show({ currentFilePath: "" });
+    act(() => openDocument(A));
+    expect(await screen.findByRole("heading", { name: "A" })).toBeTruthy();
+  });
+
   it("follows a link by the keyboard to its heading, and goes back", async () => {
     const user = userEvent.setup();
     const scrolled = vi.fn<(text: string | null) => void>();
@@ -217,15 +235,20 @@ describe("LevelDocuments (#4479)", () => {
   it("offers the documents of the system at the root, and of the node inside it", async () => {
     const [shop] = structuredClone(systems);
     shop.properties.links = [document("notes/S.md", "found"), document("notes/x.md", "missing")];
+    const closed = () =>
+      [...window.document.querySelectorAll(".level-documents span")].map((s) => s.textContent);
     shop.children[0].properties.links = [document("notes/A.md", "found", "Orders note")];
     const at = (viewPath: string[]) =>
       show({ systemView: { systems: [shop], viewPath } } as unknown as PreviewContextValue);
     const names = () =>
       [...window.document.querySelectorAll(".level-documents button")].map((b) => b.textContent);
     const { unmount } = at([]);
-    expect(names()).toEqual(["📖 S.md"]);
+    expect(names()).toEqual(["📖 notes/S.md"]);
+    // A system has no panel that would name it.
+    expect(closed()).toEqual(["📖 notes/x.md"]);
     unmount();
     at(["Shop", "Orders"]);
     expect(names()).toEqual(["📖 Orders note"]);
+    expect(closed()).toEqual([]);
   });
 });

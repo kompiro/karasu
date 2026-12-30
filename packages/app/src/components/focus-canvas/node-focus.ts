@@ -97,10 +97,10 @@ export function edgeMarkHoverCss(svg: string): string {
   );
 }
 
-/** Where the card's own buttons start: the pill stays left of them. */
-function buttonLefts(card: Element): number[] {
-  const buttons = [...card.querySelectorAll(".krs-node-controls")];
-  return buttons.map((button) => button.getBoundingClientRect().left);
+/** Where the card's 📖 starts, if it has one: the pill stays left of it (#4479). */
+function documentButtonLeft(card: Element): number {
+  const button = card.querySelector("[data-document-button]");
+  return button?.getBoundingClientRect().left ?? Infinity;
 }
 
 /**
@@ -238,7 +238,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // crossing anything else, and clear of the card's own text. On a card that
     // runs past the pane, the same corner of the part on screen.
     const host = container.getBoundingClientRect();
-    const right = Math.min(box.right, host.right, ...buttonLefts(card)) - host.left;
+    const right = Math.min(box.right, host.right, documentButtonLeft(card)) - host.left;
     pill.style.left = `${Math.max(0, right - size.width - 8)}px`;
     const top = Math.min(box.top - host.top, host.height - size.height / 2);
     pill.style.top = `${Math.max(0, top - size.height / 2)}px`;

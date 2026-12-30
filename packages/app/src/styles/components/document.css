@@ -56,6 +56,10 @@
   user-select: none;
   cursor: col-resize;
 }
+/* The all-layers view is a frame, which would take the drag that enters it. */
+.document-split:has(.document-pane-handle[data-dragging]) iframe {
+  pointer-events: none;
+}
 .document-pane-bar {
   display: flex;
   align-items: center;

@@ -428,8 +428,8 @@ domain Gallery {
 - URL は `.md` で終わる相対パスで、`?`・`#`・`%`・`\` を含まない。空白や日本語の
   ファイル名はそのまま書く。`import` のパスと同じく、その行を書いた `.krs` ファイルからの
   相対パスで、`..` も使える。
-- `entity` を除くすべてのノード、エッジ、`facet` ブロックで使える。`entity`・
-  `organization`・`team`・`member`・`boundary` の `link` を出すパネルは無いので、そこに
+- `entity` を除くすべてのノード、エッジ、`facet` ブロックで使える。`entity` とその中に
+  書いた関連、`organization`・`team`・`member`・`boundary` の `link` を出すパネルは無いので、そこに
   書いたパスは `link-url-scheme-not-allowed` になる。
 - app は、カードのボタン、詳細パネル、パンくず、ファイルツリーから、ファイルを図の横に
   開く。ファイルはプロジェクトの中になければならない。外に出るパスと、ファイルが無い

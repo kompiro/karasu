@@ -2,11 +2,12 @@ import { resolveContainerChain, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core"
 import { Button } from "@/components/ui/button";
 import { openDocument } from "../state/open-document.js";
 import { usePreview } from "../state/preview-context.js";
-import { readableDocumentsOf } from "../utils/linked-documents.js";
+import { closedDocumentText, readableDocumentsOf } from "../utils/linked-documents.js";
 
 /**
  * The documents of the level on screen, on the drill-path row. Inside a node its own
- * card is not drawn, and a system never has one, so no card offers them there.
+ * card is not drawn, and a system never has one, so no card offers them there. A system
+ * has no detail panel either, so what cannot be opened is named here too.
  */
 export function LevelDocuments() {
   const { systemView } = usePreview();
@@ -20,13 +21,25 @@ export function LevelDocuments() {
       .flatMap((node) => readableDocumentsOf(node.properties.links))
       .map((document) => [document.path, document]),
   );
-  if (documents.size === 0) return null;
+  const closed = new Set(
+    level
+      .filter(({ kind }) => kind === "system")
+      .flatMap(({ properties }) => properties.links ?? [])
+      .filter(({ document }) => document && document.status !== "found")
+      .map(closedDocumentText),
+  );
+  if (documents.size === 0 && closed.size === 0) return null;
   return (
     <div className="level-documents">
       {[...documents.values()].map(({ path, title }) => (
         <Button key={path} onClick={() => openDocument(path)}>
           📖 {title}
         </Button>
+      ))}
+      {[...closed].map((text) => (
+        <span key={text} className="linked-document--closed">
+          {text}
+        </span>
       ))}
     </div>
   );

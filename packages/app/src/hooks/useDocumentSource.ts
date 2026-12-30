@@ -12,10 +12,11 @@ interface LoadedDocument {
 /**
  * The text of the document at `path`, read again when the file changes. Asks the host
  * first, as the compile does for a `link`: a document's own links lead anywhere too.
+ * It is asked about the project, not the file in the editor, which may be deleted.
  */
 export function useDocumentSource(
   path: string | undefined,
-  entryPath: string | null,
+  projectRoot: string | null,
 ): LoadedDocument | null {
   const { fs } = useAppContext();
   const [loaded, setLoaded] = useState<LoadedDocument | null>(null);
@@ -28,7 +29,8 @@ export function useDocumentSource(
       const turn = ++latest;
       let source: string | null = null;
       try {
-        const status = await fs.documentStatus?.(target, entryPath ?? target);
+        const status =
+          projectRoot && (await fs.documentStatus?.(target, `${projectRoot}/index.krs`));
         if (status === "found") source = await fs.readFile(target);
       } catch {
         // Gone between the two.
@@ -44,6 +46,6 @@ export function useDocumentSource(
       closed = true;
       watcher?.dispose();
     };
-  }, [fs, path, entryPath]);
+  }, [fs, path, projectRoot]);
   return loaded?.path === path ? loaded : null;
 }

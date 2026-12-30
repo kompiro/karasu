@@ -458,8 +458,8 @@ domain Gallery {
   relative to the `.krs` file that contains the line, as an `import` path is,
   and may use `..`.
 - It works on every node except `entity`, on an edge and in a `facet` block. On
-  an `entity`, `organization`, `team`, `member` or `boundary`, whose links no
-  panel shows, the path gets `link-url-scheme-not-allowed`.
+  an `entity` or a relation written in one, an `organization`, `team`, `member`
+  or `boundary`, whose links no panel shows, the path gets `link-url-scheme-not-allowed`.
 - The app opens the file beside the diagram, from a button on the card, the
   detail panel, the breadcrumb or the file tree. The file must be inside the
   project: a path that leads out of it, or to a file that is not there, gets a

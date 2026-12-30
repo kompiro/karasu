@@ -82,6 +82,8 @@ describe("a link to a document of the project (#4479)", () => {
 
     const refusals = [
       `domain D { entity E { ${link} } }`,
+      `domain D { entity E { -> F { ${link} } } entity F {} }`,
+      `domain D { entity E { E -> F { ${link} } } entity F {} }`,
       `organization O { ${link} }`,
       `organization O { team T { ${link} } }`,
       `organization O { team T { member M { ${link} } } }`,

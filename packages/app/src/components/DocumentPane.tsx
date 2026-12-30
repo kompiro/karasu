@@ -50,10 +50,10 @@ interface DocumentPaneProps {
 function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
   const { t } = useTranslation();
   const trail = useDocumentTrail();
-  const { systemView, currentFilePath, displayRoot } = usePreview();
+  const { systemView, displayRoot } = usePreview();
   const { systems } = systemView;
   const bodyRef = useRef<HTMLDivElement>(null);
-  const loaded = useDocumentSource(open.path, currentFilePath);
+  const loaded = useDocumentSource(open.path, displayRoot);
   const nodes = useMemo(() => modelNodesOf(systems), [systems]);
   const html = useMemo(
     () => (loaded?.source ? renderDocument(loaded.source, loaded.path, nodes) : ""),
@@ -81,7 +81,9 @@ function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
   const clamp = useCallback(
     (width: number) => {
       const split = splitRef.current?.clientWidth;
-      const max = split ? Math.max(split - MIN_DIAGRAM_WIDTH, MIN_WIDTH) : width;
+      if (!split) return Math.max(MIN_WIDTH, width);
+      const covers = split < MIN_WIDTH + MIN_DIAGRAM_WIDTH;
+      const max = covers ? split : split - MIN_DIAGRAM_WIDTH;
       return Math.max(MIN_WIDTH, Math.min(width, max));
     },
     [splitRef],
