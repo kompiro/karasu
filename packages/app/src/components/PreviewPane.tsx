@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- SPIKE #4447: not for merging */
 import { useRef, useState, useCallback, useEffect, useLayoutEffect, type MouseEvent } from "react";
 import type {
   Diagnostic,

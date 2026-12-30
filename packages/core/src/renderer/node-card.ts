@@ -21,8 +21,7 @@ import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
-import { projectNotePath } from "../parser/link-url.js";
-import { metaGlyph } from "./meta-glyphs.js";
+import { noteLinkOf, renderNoteButton } from "./note-button.js";
 import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
 import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
@@ -36,10 +35,6 @@ import { cardKey, cardNodeId, laneInsetOf, resolveNodeStyle, shapeNameOf } from 
 export function cardLinkKey(path: readonly string[]): string {
   return nodePathRefId(path);
 }
-
-/** The note a card's 📖 button opens (SPIKE #4447). */
-const noteLinkOf = (node: LayoutNode): string | undefined =>
-  node.properties.links?.find((link) => projectNotePath(link.url) !== null)?.url;
 
 export function renderNode(
   node: LayoutNode,
@@ -245,23 +240,7 @@ export function renderNode(
     );
   }
 
-  if (noteLink) {
-    const { cx, cy } = lane.buttons[btnSlot];
-    children.push(
-      el(
-        "g",
-        {
-          "data-note-button": noteLink,
-          class: "krs-node-controls",
-          style: "cursor: pointer",
-          "pointer-events": "all",
-        },
-        el("title", {}, "設計ノートを開く"),
-        el("circle", { cx, cy, r: 8, fill: palette.accent }),
-        metaGlyph("note", cx - 5, cy - 5, 10, "#ffffff"),
-      ),
-    );
-  }
+  if (noteLink) children.push(renderNoteButton(noteLink, lane.buttons[btnSlot], palette));
 
   // 縮退 tabs paint last so they sit on top of the card body (#2179).
   children.push(...renderDegradedTabs(node, style, palette, boundaryFrames));
