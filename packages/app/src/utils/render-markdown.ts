@@ -1,0 +1,47 @@
+import DOMPurify from "dompurify";
+import { Marked, TextRenderer, type Tokens } from "marked";
+
+/** Leaves the entities the Markdown wrote. */
+const escapeHtml = (text: string): string =>
+  text.replace(/&(?!#?\w+;)|[<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** An entity in a code span is the characters it is written with. */
+class AlternativeText extends TextRenderer {
+  codespan({ text }: Tokens.Codespan): string {
+    return text.replaceAll("&", "&amp;");
+  }
+}
+
+const markdown = new Marked({
+  async: false,
+  renderer: {
+    // An image reads as its alternative text: a description is text beside the diagram.
+    image({ text, tokens }) {
+      return escapeHtml(tokens ? this.parser.parseInline(tokens, new AlternativeText()) : text);
+    },
+    // A task list keeps its marks without a form control.
+    checkbox: ({ checked }) => (checked ? "☑ " : "☐ "),
+  },
+});
+
+/** What Markdown produces, and the inline HTML that has no Markdown of its own. */
+const ALLOWED_TAGS = [
+  ...["h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr", "blockquote", "pre", "code"],
+  ...["ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td"],
+  ...["a", "strong", "em", "del", "b", "i", "s", "sub", "sup", "kbd"],
+];
+const ALLOWED_ATTR = ["href", "title", "align", "start"];
+
+/**
+ * HTML for Markdown written in a `.krs` file, which may come from someone else
+ * (TPL-168). An allowlist, so an element or attribute that Markdown does not
+ * produce never reaches the app.
+ */
+export function renderMarkdown(source: string): string {
+  return DOMPurify.sanitize(markdown.parse(source) as string, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  });
+}
