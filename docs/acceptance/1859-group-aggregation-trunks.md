@@ -5,7 +5,7 @@
 - **PR**: (P2c-B — aggregation trunks)
 - **設計**: [ADR-1859](../adr/1859-system-view-p2c-grouped-edge-routing-and-marks.md)
 - **Related TPLs**: [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)（可読性検証は交差数と貫通数を両方測り、貫通は 0 を assert）, [TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md)（参照エッジ端点保持 / edge identity）
-- **対象**: `packages/core/src/renderer/edge-routing-groups.ts`（`aggregateGroupTrunks` 追加） / `layout.ts` / `layout-types.ts`
+- **対象**: `packages/core/src/renderer/edge-routing-trunks.ts`（`aggregateGroupTrunks` 追加） / `layout.ts` / `layout-types.ts`
 
 ## 概要
 

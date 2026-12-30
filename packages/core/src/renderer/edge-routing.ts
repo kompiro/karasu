@@ -205,7 +205,7 @@ export function renderEdge(
   // Hover and hit belong to every drawn edge: the wide invisible hit-line
   // behind the visible stroke keeps the pointer target practical on default
   // 1.5px edges without changing the diagram's visual weight, and
-  // `preview.css` keys the hover highlight and the peer dim (#1186) on
+  // `edge-hover.css` keys the hover highlight and the peer dim (#1186) on
   // `.krs-edge`. A reader can follow any edge they can see, whether or not the
   // author gave it an identity: deploy edges are derived from `realizes`, and
   // ghost edges never get a canonical id, and a base collision clears one.

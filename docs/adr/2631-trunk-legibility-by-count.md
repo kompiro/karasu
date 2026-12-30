@@ -14,7 +14,7 @@ assumptions:
   - "symbol: packages/core/src/renderer/crossing-marks.ts :: JUNCTION_CHIP_RADIUS"
   - "grep: packages/core/src/renderer/crossing-marks.ts :: HOP_RADIUS = 6"
   - "symbol: packages/core/src/renderer/edge-routing.ts :: ownLabelSegment"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: aggregateGroupSourceTrunks"
+  - "symbol: packages/core/src/renderer/edge-routing-trunks.ts :: aggregateGroupSourceTrunks"
   - "symbol: packages/core/src/renderer/layout-types.ts :: outTrunkId"
   - "symbol: packages/core/src/renderer/layout-types.ts :: TrunkBand"
 ---

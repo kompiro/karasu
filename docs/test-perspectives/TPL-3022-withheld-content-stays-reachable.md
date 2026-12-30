@@ -37,7 +37,7 @@ scope:
 karasu は「一度に見せる情報量を絞る」ために、俯瞰では畳み、詳細は次の操作に委ねる
 （`docs/concepts.ja.md`「集約 — 俯瞰時の情報量を絞る」）。この原則は **絞ることと、
 絞ったものへ辿り着けることが対になって** 初めて成り立つ。集約エッジは詳細パネルで
-内訳を出し（ADR-445 / ADR-463）、node の `description` は 50 文字に省略されるが
+内訳を出し（ADR-445 / ADR-463）、node の `description` は 1 行目だけがカードの行に収まる長さに省略されるが
 `NodeDetailPanel` が全文を出す。
 
 省略や保留を足す変更は、片側だけを実装しやすい。canvas から消す側は 1 箇所
@@ -117,7 +117,7 @@ authored な情報を省略・保留する PR で:
   `data-edge-label` が出ること。全文を運ぶ属性そのものを見ている。
 - `packages/app/src/components/PreviewPane.test.tsx`: context menu が `data-edge-label` の
   authored ラベルを表示すること。到達した先の 1 つを見ている。
-- `packages/core/src/renderer/description-summary.test.ts`: node の `description` の省略。
+- `packages/core/src/renderer/description-fills-card.test.ts`: node の `description` の省略。
   省略する側だけを見ており、全文への経路は見ていない。
 
 ## 派生元 spec

@@ -17,7 +17,7 @@ assumptions:
   - "grep: packages/core/src/renderer/edge-routing.ts :: data-edge-index"
   - "grep: packages/core/src/renderer/crossing-marks-svg.ts :: stroke-opacity"
   - "symbol: packages/app/src/components/focus-canvas/node-focus.ts :: EDGE_HOVER_TRIGGER"
-  - "grep: packages/app/src/styles/components/preview.css :: EDGE_HOVER_TRIGGER"
+  - "grep: packages/app/src/styles/components/edge-hover.css :: EDGE_HOVER_TRIGGER"
   - "file: packages/e2e/tests/at-3090-crossing-marks-follow-edge-focus.spec.ts"
   - "file: docs/acceptance/3090-crossing-marks-follow-edge-focus.md"
   - "file: docs/test-perspectives/TPL-3090-edge-decoration-follows-edge-emphasis.md"

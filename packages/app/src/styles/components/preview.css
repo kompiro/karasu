@@ -107,21 +107,14 @@
   box-shadow: var(--shadow-badge);
 }
 /* ── Edge hover affordance ─────────────────────────────────────────
-   Every drawn edge is hoverable (#2632). The renderer adds a wide
-   transparent hit-line behind the visible stroke of every edge, and the
-   hover-tinted stroke keys on `.krs-edge`, so a reader can follow an edge
-   whether or not the author gave it an identity (deploy edges, ghost
-   edges, edges whose id a base collision cleared).
+   The highlight and the peer dim are in `edge-hover.css`, which the
+   all-layers iframe reads too (#3253). Here is what only this pane has.
 
    Right-clickability is a separate capability. Only an edge with a
    canonical id carries `krs-edge--interactive`, and only that class gets
    `cursor: context-menu`: the direction menu writes an `edge#<id>`
    selector back to the .krs, so an edge without one has no menu to
-   advertise (#2543).
-
-   The stroke rule names `path` beside `line` and `polyline`: an edge that
-   hosts hop marks (#1859 P2c-C) is drawn as a gapped `<path>`. The
-   hit-line itself stays transparent; only its stroke widens the target. */
+   advertise (#2543). */
 .preview-container svg .krs-edge--interactive {
   cursor: context-menu;
 }
@@ -140,62 +133,6 @@
    TPL-3437). */
 .preview-container svg .krs-node-controls:hover {
   filter: brightness(1.4);
-}
-
-.preview-container svg .krs-edge:hover line:not(.krs-edge__hitline),
-.preview-container svg .krs-edge:hover polyline:not(.krs-edge__hitline),
-.preview-container svg .krs-edge:hover path:not(.krs-edge__hitline) {
-  stroke-width: 3;
-  filter: brightness(1.4);
-}
-
-.preview-container svg .krs-edge:hover text {
-  filter: brightness(1.4);
-}
-
-/* Progressive disclosure (#1186): when an edge is hovered, dim the other
-   edges so the focused one stands out. Pure CSS — no React state, no DOM
-   mutation — so it survives SVG re-renders and does not race with
-   useSystemView debouncing (see #1171).
-
-   Any edge triggers it (#2632). It used to be gated to edges with a
-   canonical id, on the reading that an edge without one has no domain
-   meaning; but the edges without one turned out to include every deploy
-   edge, which a reader follows as much as any other.
-
-   `!important` is used on both the focused-edge lift and the peer-dim so
-   the rules win against the diff-mode opacity rules below
-   (`[data-diff-state="unchanged"] { opacity: 0.55 }` and
-   `[data-diff-state="added"|"removed"|"changed"] { opacity: 1 !important }`).
-   Without this, hovering an unchanged edge in diff mode would leave it at
-   0.55 (focused edge fails to stand out), and added/removed/changed peers
-   would resist dimming — the focus effect would only partially work.
-
-   The crossing marks (hops, count chips, trunk bands) sit outside the edge
-   groups, so this rule cannot reach them. `focus-canvas/node-focus.ts` dims
-   them in JS on the same trigger (`EDGE_HOVER_TRIGGER`) and opacity: change
-   the two together (#3090). They fade at the edges' pace. */
-.preview-container svg .krs-edge,
-.preview-container svg [data-edges] {
-  transition: opacity 0.15s ease;
-}
-
-.preview-container svg .krs-edge:hover {
-  opacity: 1 !important;
-}
-
-.preview-container svg:has(.krs-edge:hover) .krs-edge:not(:hover) {
-  opacity: 0.25 !important;
-}
-
-/* A hovered edge inside the muted ghost group cannot lift itself: group
-   opacity composites, so `opacity: 1` on the child still renders at the
-   group's 0.3. That is every edge of the deploy view and the cross-service
-   ghost edges of a drilled-in view. Lift the group while it hosts the
-   hover; the rules above then dim its peers to the same 0.25 as anywhere
-   else (#2632). */
-.preview-container svg .ghost-edges:has(.krs-edge:hover) {
-  opacity: 1;
 }
 
 /* ── Node focus and the focus canvas (#3031) ─────────────────────
@@ -249,6 +186,8 @@
 
 .preview-container .focus-canvas__bar {
   display: flex;
+  /* The panel cuts off what overflows it: on a phone the buttons go below the title. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
@@ -265,8 +204,16 @@
   color: var(--text-secondary);
 }
 
-.preview-container .focus-canvas__close {
+.preview-container .focus-canvas__actions {
+  display: flex;
+  gap: 10px;
   margin-left: auto;
+}
+
+/* Once the reader zooms, the panel keeps this width until it closes: fitted to
+   the drawing, it would move the buttons with each press. */
+.preview-container .focus-canvas__panel[data-widened] {
+  width: 100%;
 }
 
 .preview-container .focus-canvas__body {
@@ -287,12 +234,16 @@
   user-select: text;
 }
 
-/* Natural size, like a map: a pane narrower than the drawing scrolls it
-   rather than shrinking the text or rearranging the picture. Undoes the
+/* Like a map: the pane sets how large the drawing is and how much of it is in
+   view (`focus-canvas/use-canvas-scale.ts`), never where things are. Undoes the
    main diagram's fit-to-pane rule (`.preview-container svg` in layout.css),
-   which would otherwise reach this SVG too. */
+   which would otherwise reach this SVG too. A drawing narrower than the panel
+   is in its middle. */
 .preview-container .focus-canvas .focus-canvas__svg {
   display: block;
+  width: var(--focus-canvas-width);
+  height: var(--focus-canvas-height);
+  margin-inline: auto;
   max-width: none;
   max-height: none;
   filter: none;

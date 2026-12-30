@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertStructureOnly, redact } from "./redact.js";
 import { REDACTION_RULES } from "./rules.js";
 
@@ -35,39 +35,73 @@ interface RuleContract {
 const FIXED_TEXT_BEFORE_SECRET = ["basic-auth-header"];
 
 /**
- * Whether scanning grows faster than the input, from two sizes four times apart:
- * a linear scan takes about 4x as long and a quadratic one about 16x. Wall-clock
- * clock time would depend on the machine, and a budget at `MAX_SUBMISSION_BYTES`
- * would make a quadratic rule run for minutes before it failed. A scan under
- * `NEGLIGIBLE_MS` at the large size passes, since the timing is noise down there.
+ * `linear`, or how scanning grows faster than the input, with its timings: two
+ * sizes four times apart, where a linear scan takes about 4x as long and a
+ * quadratic one about 16x. Wall-clock time would depend on the machine, and a
+ * budget at `MAX_SUBMISSION_BYTES` would make a quadratic rule run for minutes
+ * before it failed. A scan under `NEGLIGIBLE_MS` at the large size passes, since
+ * the timing is noise down there.
  */
 const SMALL_BYTES = 64 * 1024;
 const LARGE_BYTES = SMALL_BYTES * 4;
 const NEGLIGIBLE_MS = 30;
+const MAX_RATIO = 8;
+const FIRST_ROUNDS = 3;
+const MAX_ROUNDS = 7;
+/** Keeps a really quadratic scan, whose large reading can take seconds, to the first rounds. */
+const REMEASURE_BUDGET_MS = 1000;
 /** This test runs under Node; the package's types are for Workers, which have no `process`. */
 declare const process: {
   cpuUsage(previous?: { user: number; system: number }): { user: number; system: number };
 };
 
-function growsSuperLinearly(unit: string, scan: (input: string) => void): boolean {
+/** The upper one of an even count, so one more slow round cannot hide growth. */
+const median = (values: number[]): number =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+
+function growthOf(unit: string, scan: (input: string) => void): string {
   // CPU time, so a busy machine cannot read as growth: on the wall clock a short
-  // scan fits in one scheduler slice and a longer one gets preempted. The fastest
-  // of three takes out a garbage collection. Vitest runs each file in its own
-  // process here, so the count is this scan's.
-  const timed = (bytes: number): number => {
+  // scan fits in one scheduler slice and a longer one gets preempted. Vitest runs
+  // each file in its own process here, so the count is this scan's.
+  const reader = (bytes: number): (() => number) => {
     const input = unit.repeat(Math.ceil(bytes / unit.length));
-    return Math.min(
-      ...[0, 1, 2].map(() => {
-        const started = process.cpuUsage();
-        scan(input);
-        const { user, system } = process.cpuUsage(started);
-        return (user + system) / 1000;
-      }),
-    );
+    return () => {
+      const started = process.cpuUsage();
+      scan(input);
+      const { user, system } = process.cpuUsage(started);
+      return (user + system) / 1000;
+    };
   };
-  const small = timed(SMALL_BYTES);
-  const large = timed(LARGE_BYTES);
-  return large > NEGLIGIBLE_MS && large / Math.max(small, 1) > 8;
+  const readSmall = reader(SMALL_BYTES);
+  const readLarge = reader(LARGE_BYTES);
+  const small: number[] = [];
+  const large: number[] = [];
+  const ratio = (): number => median(large.map((ms, round) => ms / Math.max(small[round] ?? 0, 1)));
+  const grows = (): boolean => Math.min(...large) > NEGLIGIBLE_MS && ratio() > MAX_RATIO;
+
+  // A CI runner's CPU has two speeds, about 2x apart, and stays at one for many
+  // readings. Comparing the fastest reading of each size can compare the two
+  // speeds, and a linear scan then reads as 4 x 2 = 8x (#4434). So the sizes take
+  // turns, each round compares two neighbouring readings, and the median drops
+  // the rounds where the speed changed or a garbage collection ran. A ratio over
+  // the limit gets more rounds before it is believed.
+  let spent = 0;
+  while (
+    large.length < FIRST_ROUNDS ||
+    (grows() && large.length < MAX_ROUNDS && spent < REMEASURE_BUDGET_MS)
+  ) {
+    const before = readSmall();
+    const after = readLarge();
+    small.push(before);
+    large.push(after);
+    spent += before + after;
+  }
+  if (!grows()) return "linear";
+  const list = (readings: number[]): string => readings.map((ms) => ms.toFixed(1)).join(", ");
+  return (
+    `${JSON.stringify(unit)} grew ${ratio().toFixed(1)}x for 4x the size ` +
+    `(median round, limit ${MAX_RATIO}x); CPU ms at 64 KiB: ${list(small)}; at 256 KiB: ${list(large)}`
+  );
 }
 
 /** Separators worth repeating: each is a word boundary, a class member, or both. */
@@ -298,7 +332,63 @@ describe("names inside another name's value (#3879)", () => {
   );
 
   it.each(units)("scans a run of `%s` in linear time", (unit) => {
-    expect(growsSuperLinearly(unit, (input) => redact(`note:abcdefgh${input}`))).toBe(false);
+    expect(growthOf(unit, (input) => redact(`note:abcdefgh${input}`))).toBe("linear");
+  });
+});
+
+describe("the timing check itself (#4434)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Makes the scans take these CPU times, as `[64 KiB, 256 KiB]` rounds; the last one repeats. */
+  const replay = (...rounds: [number, number][]): void => {
+    const readings = rounds.flat();
+    let next = 0;
+    vi.spyOn(process, "cpuUsage").mockImplementation((previous) => {
+      if (previous === undefined) return { user: 0, system: 0 };
+      const ms = readings[next < readings.length ? next : readings.length - 2 + (next % 2)] ?? 0;
+      next += 1;
+      return { user: ms * 1000, system: 0 };
+    });
+  };
+  const verdict = (): string => growthOf("x", () => {});
+
+  it("passes a linear scan whose CPU slowed down after the first reading", () => {
+    replay([3.6, 30.6], [7.5, 30.4], [7.4, 30.2]);
+    expect(verdict()).toBe("linear");
+  });
+
+  it("measures again before it believes a ratio over the limit", () => {
+    replay([3.6, 30.6], [3.7, 30.4], [7.4, 30.2], [7.5, 30.1], [7.4, 30.3]);
+    expect(verdict()).toBe("linear");
+  });
+
+  it("fails a quadratic scan, and says what it measured", () => {
+    replay([5, 80]);
+    expect(verdict()).toBe(
+      '"x" grew 16.0x for 4x the size (median round, limit 8x); ' +
+        "CPU ms at 64 KiB: 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0; " +
+        "at 256 KiB: 80.0, 80.0, 80.0, 80.0, 80.0, 80.0, 80.0",
+    );
+  });
+
+  it("fails a quadratic scan though a slow small reading hides it in one round", () => {
+    replay([10, 80], [5, 80], [5, 80]);
+    expect(verdict()).toContain("grew 16.0x for 4x the size");
+  });
+
+  it("keeps measuring a quadratic scan while half its rounds are noisy", () => {
+    replay([5, 80], [5, 80], [10, 80], [10, 80], [5, 80]);
+    expect(verdict()).toContain("grew 16.0x for 4x the size");
+  });
+
+  it("passes a scan too short to time, whatever its ratio", () => {
+    replay([1, 20]);
+    expect(verdict()).toBe("linear");
+  });
+
+  it("stops after three rounds when the scan is slow enough to use up the budget", () => {
+    replay([400, 6400]);
+    expect(verdict()).toMatch(/at 256 KiB: 6400\.0, 6400\.0, 6400\.0$/);
   });
 });
 
@@ -355,7 +445,7 @@ describe("every redaction rule meets the detector contract (TPL-2287)", () => {
     });
 
     it("scans its hostile input in linear time", () => {
-      expect(growsSuperLinearly(contract().hostile, redact)).toBe(false);
+      expect(growthOf(contract().hostile, redact)).toBe("linear");
     });
 
     it("scans inputs built from its own secret in linear time", () => {
@@ -365,10 +455,10 @@ describe("every redaction rule meets the detector contract (TPL-2287)", () => {
         // Draining the matches is the work being timed.
         for (const _ of input.matchAll(new RegExp(rule.pattern.source, flags)));
       };
-      // `find`, so a regression fails on its first slow input.
-      expect(
-        stressUnits(contract().secret).find((unit) => growsSuperLinearly(unit, scan)),
-      ).toBeUndefined();
+      // One at a time, so a regression fails on its first slow input.
+      for (const unit of stressUnits(contract().secret)) {
+        expect(growthOf(unit, scan)).toBe("linear");
+      }
     });
   });
 });

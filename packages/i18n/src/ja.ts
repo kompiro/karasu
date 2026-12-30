@@ -121,6 +121,8 @@ export const ja: Partial<Translations> = {
   "focusCanvas.counts": ({ incoming, outgoing }) => `入 ${incoming} · 出 ${outgoing}`,
   "focusCanvas.back": "← 戻る",
   "focusCanvas.close": "✕ 閉じる",
+  "focusCanvas.smaller": "− 縮小",
+  "focusCanvas.larger": "＋ 拡大",
   "focusCanvas.region": "フォーカスキャンバス",
   "focusCanvas.drillDown": "↓ 下の階層へ",
   "nodeDetail.links.title": "🔗 リンク",

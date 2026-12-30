@@ -226,8 +226,8 @@ test.describe("AT-3031 focus canvas", () => {
     page,
     opfs,
   }) => {
-    // Like a map: the pane's width changes how much is in view, not where
-    // things are. The drawing is the same at any width, at its natural size.
+    // Like a map: the pane's width changes how large the drawing is (#3181) and
+    // how much of it is in view, not where things are.
     const drawn = async (width: number) => {
       await page.setViewportSize({ width, height: 900 });
       await openRelations(page, "Identity");
@@ -247,10 +247,12 @@ test.describe("AT-3031 focus canvas", () => {
       return result;
     };
     await openDenseCanvas(page, opfs);
-    const wide = await drawn(2400);
+    const wide = await drawn(3800);
     const narrow = await drawn(1100);
     expect(narrow.markup).toBe(wide.markup);
-    expect(narrow.size).toEqual(narrow.natural);
+    expect(wide.size).toEqual(wide.natural);
+    // The narrow pane stops shrinking it where its labels are 9 px.
+    expect(narrow.size).toEqual(narrow.natural.map((n) => Math.round(n * 0.75)));
 
     // The narrow pane opens scrolled to the node, which is in view.
     await openRelations(page, "Identity");
@@ -322,9 +324,12 @@ test.describe("AT-3031 focus canvas", () => {
     });
     expect(t).not.toBeNull();
     const held = await body.evaluate((el) => [el.scrollLeft, el.scrollTop]);
-    await page.mouse.move(t!.x + 2, t!.y + t!.height / 2);
+    // Whole pixels, as a mouse reports them: on text that is scaled, Chromium loses
+    // the start of a selection at some positions between two pixels.
+    const line = Math.round(t!.y + t!.height / 2);
+    await page.mouse.move(Math.round(t!.x + 2), line);
     await page.mouse.down();
-    await page.mouse.move(t!.x + t!.width - 2, t!.y + t!.height / 2, { steps: 6 });
+    await page.mouse.move(Math.round(t!.x + t!.width - 2), line, { steps: 6 });
     await page.mouse.up();
     expect(
       await page.evaluate(() => window.getSelection()?.toString().length ?? 0),

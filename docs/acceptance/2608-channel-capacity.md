@@ -12,7 +12,7 @@ type: product
   - `packages/core/src/renderer/edge-routing-lanes.ts`（資源キーの run 列挙・固定ピッチのレーン割り当て）
   - `packages/core/src/renderer/layout.ts`（1 回目の配線で測った需要を予約して 2 回目の配置を走らせる）
   - `packages/core/src/renderer/layer-layout-logics.ts`（行序数ごとの追加 gap と行構成の報告）
-  - `packages/core/src/renderer/edge-routing-groups.ts`（ガター fan-out を attachable span の上で行う）
+  - `packages/core/src/renderer/edge-routing-gutter-ports.ts`（ガター fan-out を attachable span の上で行う）
   - `packages/core/src/renderer/layout-edges.ts`（共有チェーンの配線順）
 
 > 層間チャネルの高さは `LAYER_GAP` / `NODE_GAP` の余りで、そこを何本のエッジが通るかは配置時点で誰も知らなかった。レーン割り当ては 18px の帯を N+1 分割し（31 本で 0.56px）、しかも waypoint がちょうど 2 個の経路しか対象にしていなかった。**レーンの対象を「内部 waypoint 間の水平 run」という資源で定義し、ピッチを固定し、1 回目の配線で数えた本数分の場所を行間に予約して 2 回目の配置を走らせる。** 既定の gap で足りる view は 2 回目を走らせず、出力は 1 バイトも変わらない。

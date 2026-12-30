@@ -157,7 +157,8 @@ export type {
 export { extractDeployView } from "./view/deploy-view-extract.js";
 
 export { applyKrsPatch } from "./patch/krs-patch.js";
-export { declarationEnd, unpairedBracket } from "./patch/declaration-end.js";
+export { applyKrs, type AppliedKrs, type RefusedBlock } from "./patch/apply-krs.js";
+export { declarationEnd, openAtEnd, unpairedBracket } from "./patch/declaration-end.js";
 export { assembleKrs } from "./patch/assemble-krs.js";
 export type { PatchOperation } from "./patch/krs-patch.js";
 

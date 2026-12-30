@@ -20,9 +20,14 @@ function endsHeader(token: Token): boolean {
  * unclosed list at a brace, where `parseTags` would read on to the next `]`.
  *
  * A deploy or organization node always has a block, so its `loc` ends at a `}`.
+ *
+ * Pass the `tokens` of `source` when asking for many nodes of one text.
  */
-export function declarationEnd(source: string, loc: SourceRange): number {
-  const tokens = new Lexer(source).tokenize();
+export function declarationEnd(
+  source: string,
+  loc: SourceRange,
+  tokens: readonly Token[] = new Lexer(source).tokenize(),
+): number {
   let next = tokens.findIndex((t) => t.loc.offset === loc.end.offset);
   if (next === -1) return loc.end.offset + 1;
   const cursor = {
@@ -52,7 +57,7 @@ export function declarationEnd(source: string, loc: SourceRange): number {
   return last.end?.offset ?? last.loc.offset + last.value.length;
 }
 
-function isAuthorId(token: Token): boolean {
+export function isAuthorId(token: Token): boolean {
   return token.type === TokenType.Identifier && /^#./.test(token.value);
 }
 
@@ -62,6 +67,18 @@ export function replaceDeclaration(source: string, loc: SourceRange, text: strin
   // A block ends in `}`; a node without one would run into the next word.
   const gap = /[}\s]$/.test(text) || /^(\s|$)/.test(after) ? "" : " ";
   return source.slice(0, loc.start.offset) + text + gap + after;
+}
+
+/**
+ * The comment or string that is still open at the end of `source`, or null. What
+ * is added after it would be a part of it, and the parser does not report a comment.
+ */
+export function openAtEnd(source: string): Token | null {
+  const last = new Lexer(`${source}\n}`)
+    .tokenizeWithComments()
+    .filter((t) => t.type !== TokenType.EOF)
+    .at(-1)!;
+  return last.loc.offset === source.length + 1 ? null : last;
 }
 
 /**

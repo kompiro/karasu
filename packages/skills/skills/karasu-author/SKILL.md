@@ -160,7 +160,10 @@ directly, or when replacing or removing a whole node:
 
 - `karasu append <file>`: add the `.krs` read from stdin as a new top-level block
 - `karasu insert <parent-id> <file>`: add it as the last child of a node
-- `karasu apply <file>`: replace the node with the same id, else append
+- `karasu apply <file>`: merge into the `system` with the same id, replace any other
+  block of the same kind and id, append the rest. A child that only the file's
+  `system` has stays, and a node without content keeps the file's. Exit 1 means that
+  part or all of it was not applied
 - `karasu remove <node-id> <file>`: remove a node
 
 For example, adding a domain to the `Storefront` service of the model below:

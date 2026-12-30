@@ -76,8 +76,8 @@ scope:
 ## 既知の対処パターン
 
 - **能力ごとに条件を分ける**（#2632）: `renderEdge` は hit-line を全エッジに描き、
-  `krs-edge--interactive` は canonical id を持つエッジにだけ付ける。`preview.css` の hover 強調と
-  減光は `.krs-edge`、`cursor: context-menu` は `.krs-edge--interactive` に置く。
+  `krs-edge--interactive` は canonical id を持つエッジにだけ付ける。`edge-hover.css` の hover 強調と
+  減光は `.krs-edge`、`preview.css` の `cursor: context-menu` は `.krs-edge--interactive` に置く。
 - **祖先グループを持ち上げる**: deploy view のエッジは `<g class="ghost-edges" opacity="0.3">` の
   中にあるので、`.ghost-edges:has(.krs-edge:hover) { opacity: 1 }` で焦点のエッジを実効 1 にする。
 - **parity テストで構造を固定する**: examples コーパスの全ファイルを system / deploy / drill-down /

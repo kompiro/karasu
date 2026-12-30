@@ -7,7 +7,8 @@ import { EDGE_HOVER_DIM, EDGE_HOVER_TRIGGER } from "./node-focus.js";
 /**
  * Edge hover has two halves (#1186, #3090): the app's CSS lights the hovered
  * edge and dims its peers with `:hover`, and `node-focus.ts` dims the peers'
- * crossing marks in JS, which `:hover` cannot reach. Both halves must fire on
+ * crossing marks, in JS for the preview and in generated CSS for the all-layers
+ * iframe (#3253). Both halves must fire on
  * the same edges, or the lines and their marks disagree (TPL-2632, TPL-3090).
  *
  * Every stylesheet under `src/` is read. A rule whose selector, together with
