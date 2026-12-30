@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Parser } from "../parser/parser.js";
 import type { SourceRange } from "../types/tokens.js";
-import { declarationEnd } from "./declaration-end.js";
+import { declarationEnd, openAtEnd } from "./declaration-end.js";
 
 /** What the first domain of `source` covers. */
 function covered(source: string): string {
@@ -54,4 +54,22 @@ describe("declarationEnd (#4331)", () => {
     const [node] = Parser.parse(text).value.domains[0].children[0].children;
     expect(text.slice(node.loc.start.offset, declarationEnd(text, node.loc))).toBe(resource);
   });
+});
+
+describe("openAtEnd (#4406)", () => {
+  it.each([
+    ["service A {}\n/* x\nservice B {}", 2],
+    ['service A {}\nservice B { label "x }', 2],
+    ['service A { description """\n  x }', 1],
+    ["/* x", 1],
+  ])("finds what %j leaves open", (source, line) => {
+    expect(openAtEnd(source)?.loc.line).toBe(line);
+  });
+
+  it.each(["", "service A {}", "service A {} // x", "/* x */", 'service A { label "x" }\n'])(
+    "finds nothing in %j",
+    (source) => {
+      expect(openAtEnd(source)).toBeNull();
+    },
+  );
 });

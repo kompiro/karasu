@@ -171,7 +171,7 @@ CI ステップの成否判定に使えます。すぐ使える GitHub Actions �
 | `tidy-style [files...]` | `.krs.style` を整える: 重複ルールをまとめ、プロパティを軸ごとにグループ化（CI 用 `--check`、パイプ用 `--stdin`。`--no-merge` は並べ替えだけ） |
 | `lint-style [files...]` | `.krs.style` のプロパティ値をスキーマに照らして lint（パイプ用 `--stdin`） |
 | `translate <file>` | インフラ設定や API 仕様を `.krs` スキャフォールドに変換（`--from compose` \| `k8s` \| `openapi` \| `db` \| `wrangler`）。`--map` で `karasu.map.yaml` を指し（compose・k8s）、`--system` は出力したブロックを `system <name> {}` で包み（openapi・db）、`wrangler` が出す system の名前を上書きし、compose と k8s では警告を出して無視する（k8s は namespace ごとに `deploy` を 1 つ書く）。`--service`（openapi）・`--database`（db）で仕様から作る service / database に名前を付け、`--granularity` で粒度（openapi は resource / operation、db は aggregate / table）を選ぶ。`--emit-bindings` で usecase → resource の対応を足し、`--emit-crud-decoration` は各 operation に CRUD の動詞も付ける（どちらも openapi の `--granularity resource` と db の `aggregate` でだけ効き、ほかの変換元と粒度では警告を出して無視する） |
-| `apply <file>` | stdin の `.krs` を適用 — 同 id のノードは置換、無ければ追記 |
+| `apply <file>` | stdin の `.krs` を適用。ファイルにある `system` には混ぜ、ほかのブロックは種類と id が同じものを置き換え、残りは追記する（[下記](#karasu-apply-ブロックごとの扱い)） |
 | `append <file>` | stdin の `.krs` を新しいトップレベルブロックとして末尾に追記 |
 | `insert <parent-id> <file>` | stdin の `.krs` を指定ノードの最後の子として挿入 |
 | `remove <node-id> <file>` | 指定 id のノードを `.krs` から in-place で削除 |
@@ -188,6 +188,37 @@ CI ステップの成否判定に使えます。すぐ使える GitHub Actions �
 # compose ファイルを変換して既存の deploy.krs にマージする
 karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
 ```
+
+## `karasu apply`: ブロックごとの扱い
+
+stdin の内容はすべてファイルに入ります。入らないものがあれば、それを知らせて
+終了コード 1 で終わります。
+
+コメントは例外です。ファイルにすでに中身があるとき、stdin のコメントが入るのは、丸ごと足す
+ブロック・edge・行のすぐ上か中にあるときと、ファイルの一部を置き換えるものの中にあるとき
+です。ほかのコメントは警告なしで省かれることがあり、それだけでは終了コードは変わりません。
+ファイルのコメントは、置き換えられる部分の隣にあれば残り、中にあれば一緒に消えます。
+
+| stdin のブロック | ファイルにあるとき | 無いとき |
+|---|---|---|
+| `system` | 混ぜる。`label` と `description` は stdin の値にし、タグ・アノテーション・`facets`・`link` は両方を残す（両方にあるアノテーションのパラメータは stdin のもの）。子・`boundary`・edge は 1 つずつ、置き換えるか足す。子は、種類によらず id で、その `system` の直下からだけ探す。ファイルにだけあるものは残る | 追記 |
+| `service`・`client`・`domain`・`database`・`queue`・`storage` と、`system` の中の `user` | 丸ごと置き換える。stdin のトップレベルにあればファイルのどこにあっても、`system` の子ならその `system` の中で置き換える。どちらでも、ファイルのものと種類が同じで、stdin のほうに子・edge・boundary が無ければ、ファイルの中身を残し、ノード自身について書いたことだけを混ぜる | 追記 |
+| `deploy`・`organization`・`boundary`・`facet` | 丸ごと置き換える | 追記 |
+| `import`・`@import`・`legend` | そのまま | 足す |
+
+- `system` の edge は、`#id` が同じか、両端・矢印・ラベルが同じなら、同じ edge と
+  みなします。両端だけを書いた edge は、その間に同じ矢印の edge がファイルに 1 本でもあれば何も
+  しません。手で足したラベルは残ります。
+- `system` の子や edge は、stdin に無くても残ります。子は `karasu remove` で、edge は手で消します。
+  丸ごと置き換えるブロックからは、stdin に無いものが消えます。
+- ファイルか stdin に閉じていない括弧・コメント・文字列があるとき、stdin に構文エラーなどのパースエラーがあるとき、
+  または結果に、いまのファイルへの `karasu check` では出ない
+  エラーが出るときは、何も書きません。
+- ファイルに 2 つあって置く場所を決められないブロックは、知らせて飛ばします。stdin に 2 つ
+  あるときは、後のほうを飛ばします。
+  ファイルの側のブロックに構文エラーがあって、終わりの位置が決まらないときも同じです。
+  ほかは反映し、終了コードは 1 です。ただし、stdin の中の重複にはパースエラーになるものがあり
+  （1 つの `system` の子どうしの id が同じ、同じ id の `facet` が 2 つ、など）、そのときは何も書きません。
 
 ## `karasu capabilities`: この CLI が受け付けるもの
 

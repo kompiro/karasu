@@ -1,9 +1,9 @@
+import { applyKrs } from "@karasu-tools/core";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { remove } from "./remove.js";
-import { applyIncoming } from "./apply.js";
 import { translate } from "./translate/index.js";
 
 // ── Capture helpers ───────────────────────────────────────────────────────────
@@ -143,7 +143,7 @@ paths:
     capture.restore();
 
     const targetPath = join(tmpDir, "arch.krs");
-    writeFileSync(targetPath, applyIncoming("", capture.stdout()), "utf-8");
+    writeFileSync(targetPath, applyKrs("", capture.stdout()).source, "utf-8");
 
     expect(readFileSync(targetPath, "utf-8")).toContain("service OrderService {");
 
@@ -191,13 +191,13 @@ paths:
     const cap1 = captureOutput();
     await translate(orderApiPath, { from: "openapi", service: "OrderService" });
     cap1.restore();
-    writeFileSync(targetPath, applyIncoming("", cap1.stdout()), "utf-8");
+    writeFileSync(targetPath, applyKrs("", cap1.stdout()).source, "utf-8");
 
     // Apply PaymentService
     const cap2 = captureOutput();
     await translate(paymentApiPath, { from: "openapi", service: "PaymentService" });
     cap2.restore();
-    const combined = applyIncoming(readFileSync(targetPath, "utf-8"), cap2.stdout());
+    const combined = applyKrs(readFileSync(targetPath, "utf-8"), cap2.stdout()).source;
     writeFileSync(targetPath, combined, "utf-8");
 
     expect(readFileSync(targetPath, "utf-8")).toContain("service OrderService {");
@@ -251,7 +251,7 @@ services:
 
     const targetPath = join(tmpDir, "deploy.krs");
     const translated = cap.stdout();
-    writeFileSync(targetPath, applyIncoming("", translated), "utf-8");
+    writeFileSync(targetPath, applyKrs("", translated).source, "utf-8");
 
     // Find the deploy block ID from the translated output
     const deployIdMatch = translated.match(/deploy "([^"]+)"/);

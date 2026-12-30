@@ -1,10 +1,10 @@
+import { applyKrs } from "@karasu-tools/core";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { append } from "./append.js";
-import { applyIncoming } from "./apply.js";
 import { translate } from "./translate/index.js";
 
 // ── Capture helpers ───────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ paths:
     await translate(paymentApiPath, { from: "openapi", service: "PaymentService" });
     cap.restore();
 
-    // Use applyIncoming (apply) to verify append differs: apply would replace if ID matches,
+    // Use applyKrs (apply) to verify append differs: apply would replace if ID matches,
     // append always adds. Here IDs differ so both should appear.
     const translated = cap.stdout().trim();
     restoreStdin = mockStdin(translated);
@@ -205,7 +205,7 @@ paths:
 
     const targetPath = join(tmpDir, "arch.krs");
     // First: apply (replaces/creates correctly)
-    writeFileSync(targetPath, applyIncoming("", translated), "utf-8");
+    writeFileSync(targetPath, applyKrs("", translated).source, "utf-8");
     expect(readFileSync(targetPath, "utf-8").match(/service OrderService \{/g)?.length).toBe(1);
 
     // Second: append (always adds — creates a duplicate)
