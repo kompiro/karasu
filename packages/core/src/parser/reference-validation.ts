@@ -43,6 +43,7 @@ import {
   collectDeclaredNodePaths,
   declaredNodePathsOnce,
   resolveDeclaredRef,
+  unresolvedRefKeys,
   type DeclaredNodePath,
   type DeclaredNodePaths,
 } from "./declared-node-paths.js";
@@ -656,16 +657,15 @@ export function buildTeamOwnership(file: KrsFile): Map<string, string[]> {
       const matches = resolveDeclaredRef(declared, ref).filter((m) =>
         OWNS_TARGET_KIND_SET.has(m.kind),
       );
-      // An unresolved ref keeps its claim under the ref as written, for the
-      // reason buildOwnerIndex spells out: an org-only file has no tree to
-      // resolve against, and a declared fact must survive until the merged
-      // rebuild can decide (TPL-2161). A ref that resolved only to
-      // non-ownable nodes is a different case — it was decided, and refused.
+      // An unresolved ref keeps its claim (`unresolvedRefKeys`), for the reason
+      // buildOwnerIndex spells out: an org-only file has no tree, and a declared
+      // fact must survive until the merged rebuild can decide (TPL-2161). A ref that
+      // resolved only to non-ownable nodes is another case: it was decided, and refused.
       const keys =
         matches.length > 0
-          ? matches.map((m) => nodePathRefId(m.path))
+          ? matches.map((m) => m.key)
           : resolveDeclaredRef(declared, ref).length === 0
-            ? [nodePathRefId(ref)]
+            ? unresolvedRefKeys(ref)
             : [];
       for (const key of keys) {
         const owners = ownership.get(key);

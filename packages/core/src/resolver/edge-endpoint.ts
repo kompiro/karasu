@@ -33,7 +33,11 @@
 // ---------------------------------------------------------------------------
 
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
-import { collectDeclaredNodePaths, type DeclaredNodePath } from "../parser/reference-validation.js";
+import {
+  collectDeclaredNodePaths,
+  type DeclaredNodePath,
+  type IndexedNodePath,
+} from "../parser/declared-node-paths.js";
 import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
@@ -74,7 +78,7 @@ interface NodeSet {
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
 export interface EdgeEndpointIndex {
   /** Every declared node keyed by bare id, each entry carrying its full path. */
-  readonly declared: Map<string, DeclaredNodePath[]>;
+  readonly declared: Map<string, IndexedNodePath[]>;
   /** Node instance -> its full path: the first one, for a block that several systems share. */
   pathOf(node: KrsNode): NodeIdPath;
   /** The identity key of a path the index holds, made once: many nodes may share an id. */
@@ -252,9 +256,9 @@ export interface EdgeEndpointResolution {
   /** The reference as segments. */
   ref: NodeIdPath;
   /** Every suffix match in the model, before the scope filter. */
-  matches: DeclaredNodePath[];
+  matches: IndexedNodePath[];
   /** The matches the declaring scope can actually reach. */
-  inScope: DeclaredNodePath[];
+  inScope: IndexedNodePath[];
   /**
    * Set when {@link inScope} holds 2+ matches that are NOT uniform in
    * (kind, depth) — the shared #2088 discriminator. A uniform multi-match is
