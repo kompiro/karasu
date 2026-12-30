@@ -4,7 +4,7 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#3932](https://github.com/kompiro/karasu/issues/3932)（面の重なり方）、[#3058](https://github.com/kompiro/karasu/issues/3058)（線の説明とリンク）
-  - 関連 ADR: [ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas。決定 7 の「詳細パネルを開く edge は今までどおりパネルを開く」は**変えない**。「残した問い」の 2 つ目に答える）、[ADR-607](../adr/607-single-detail-panel-at-a-time.md)（詳細パネルは 1 つだけ。変えない）、[ADR-463](../adr/463-implicit-edge-detail-panel.md)・[ADR-2209](../adr/2209-edge-property-block.md)・[ADR-2632](../adr/2632-edge-hover-affordance.md)（線のクリックで `EdgeDetailPanel` を開く。変えない）、[ADR-1468](../adr/1468-overlay-z-index-scale.md)（`--z-*`）、[ADR-3059](../adr/3059-focus-canvas-drill-down.md)
+  - 関連 ADR: [ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas。**決定 6 の一部を変える**: Esc と背景のクリックは canvas を閉じ、中のカードや行のクリックは移動するとしているが、canvas から開いた詳細パネルが出ている間は、どれもパネルだけを閉じる。決定 7 の「詳細パネルを開く edge は今までどおりパネルを開く」は**変えない**。「残した問い」の 2 つ目に答える）、[ADR-607](../adr/607-single-detail-panel-at-a-time.md)（詳細パネルは 1 つだけ。変えない）、[ADR-463](../adr/463-implicit-edge-detail-panel.md)・[ADR-2209](../adr/2209-edge-property-block.md)・[ADR-2632](../adr/2632-edge-hover-affordance.md)（線のクリックで `EdgeDetailPanel` を開く。変えない）、[ADR-1468](../adr/1468-overlay-z-index-scale.md)（`--z-*`）、[ADR-3059](../adr/3059-focus-canvas-drill-down.md)
   - 関連 TPL: [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)、[TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)、[TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)、[TPL-3437](../test-perspectives/TPL-3437-tap-target-needs-its-own-pressability-cue.md)
   - コード: `packages/app/src/components/PreviewPane.tsx`、`packages/app/src/components/focus-canvas/`、`packages/app/src/components/EdgeDetailPanel.tsx`、`packages/app/src/components/NodeDetailPanel.tsx`
 
@@ -250,7 +250,9 @@ Issue ごとに 1 本ずつ、次の順の PR にする。1 本目だけでも�
    - 既存の AT（`edge-label-focus-canvas.md`、`edge-property-block.md`、`0053`、`0059`、`2632`、`1186`）と `docs/spec`・
      `docs/concepts` の「クリックで詳細パネルが開く」は、正しいまま残る
    - `docs/tools/app.md`・`app.ja.md` の「edge を焦点に」に、両方向の入口を書く
-3. ADR 昇格: 両方の実装後に `docs/adr/3932-preview-layers-and-edge-details.md` とし、本書は同じ PR で削除する
+3. ADR 昇格: 両方の実装後に `docs/adr/3932-preview-layers-and-edge-details.md` とし、本書は同じ PR で削除する。
+   ADR-3022 の決定 6 の一部を変えることを新しい ADR に書き、frontmatter の `related_to` から ADR-3022 にリンクする。
+   ADR-3022 は accepted のままで、本文は変えない
 
 ### 影響範囲・マイグレーション
 
