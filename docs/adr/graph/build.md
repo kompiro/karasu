@@ -166,6 +166,7 @@ flowchart TD
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
     ADR_3923["ADR-3923<br/>実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す"]
+    ADR_3927["ADR-3927<br/>いちばん外側の関数に行数の上限を設け、超えている関数は関数ごとに pin する"]
     ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
@@ -416,6 +417,7 @@ flowchart TD
   class ADR_3915 accepted
   class ADR_3920 superseded
   class ADR_3923 accepted
+  class ADR_3927 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted

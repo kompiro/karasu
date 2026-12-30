@@ -11,7 +11,7 @@ import {
 import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
 import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
-import type { UseHistoryNavigationArgs } from "./history-navigation-args.js";
+import { awaitsOtherFile, type UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
 export function useHistoryNavigation({
@@ -49,12 +49,12 @@ export function useHistoryNavigation({
   // When true, state changes are caused by popstate — skip pushing another history entry
   const isProgrammaticNavRef = useRef(false);
 
-  // nodeId extracted from the initial hash, resolved once the relevant path index is ready
+  // nodeId extracted from the initial hash, resolved once the opened file's compile has settled
   const pendingNodeIdRef = useRef<string | null>(null);
   // activeView associated with the pending nodeId (determines which index to use)
   const pendingActiveViewRef = useRef<ActiveView>("system");
-  // highlight extracted from the initial hash, re-applied once the model-derived
-  // index is ready (Issue #1842). On a shared open, the project-seed effect's
+  // highlight extracted from the initial hash, re-applied once the opened file's
+  // compile has settled (Issue #1842). On a shared open, the project-seed effect's
   // SELECT_FILE → VIEW_RESET runs *after* effect ① and wipes the highlight it
   // dispatched on mount. This deferral mirrors the node re-resolution so the
   // selected node stays focus-highlighted.
@@ -66,8 +66,8 @@ export function useHistoryNavigation({
   // SET_ACTIVE_VIEW, so it would read the view being left, not the one the
   // hash names, and overwrite the attribute effect ① set.
   const pendingHighlightAttributeRef = useRef<HighlightAttribute>("data-node-id");
-  // The non-system view the initial hash names, re-applied once the index is
-  // ready (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
+  // The non-system view the initial hash names, re-applied once that compile
+  // has settled (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
   // effect ① restored the tab, the same wipe as the highlight above (TPL-1842:
   // every restored field needs the deferral, not only the node). `system` is
   // what the reset leaves, so it has nothing to restore.
@@ -94,8 +94,7 @@ export function useHistoryNavigation({
   }>({});
   // The drill of a hash move that arrived before the open file's path index
   // (#4145), held until that file's compile settles. It is not part of the
-  // cold-boot restoration above, which waits on an empty index for as long as
-  // it takes: this one is applied or dropped the moment the compile settles.
+  // cold-boot restoration above: Back and Forward end that one.
   const pendingMoveRef = useRef<{
     nodeId: string | null;
     activeView: ActiveView;
@@ -128,7 +127,7 @@ export function useHistoryNavigation({
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
 
   // The visitor's own navigation ends the restoration (#3598): what the hash
-  // could not resolve yet (an empty buffer, a parse error) is dropped rather
+  // could not resolve yet (a file still being read or compiled) is dropped rather
   // than applied later over where they went, and their move is pushed.
   const endRestoreRef = useRef(() => {
     pendingActiveViewRestoreRef.current = null;
@@ -176,7 +175,7 @@ export function useHistoryNavigation({
     // The file load is async; downstream restoration (viewPath, etc.) still
     // proceeds with the parsed values — SELECT_FILE resets viewPath in the
     // reducer, but the deferred-resolution effect ② re-applies the parsed
-    // nodeId once the path index is ready.
+    // nodeId once that file's compile has settled.
     const file = parsed.filePath;
     const inRoot = fileRoot === null || file?.startsWith(`${fileRoot}/`);
     if (file && inRoot && onFileChangeRef.current) {
@@ -199,7 +198,7 @@ export function useHistoryNavigation({
     }
     // Stash the highlight for deferred re-application in effect ②. The immediate
     // dispatch below sets it on mount, but the seed's VIEW_RESET wipes it; the
-    // pending ref restores it once the index is ready (Issue #1842).
+    // pending ref restores it once the compile has settled (Issue #1842).
     if (parsed.highlightNodeId !== null) {
       pendingHighlightRef.current = parsed.highlightNodeId;
       pendingHighlightAttributeRef.current = hashHighlightAttribute(parsed.activeView);
@@ -235,36 +234,42 @@ export function useHistoryNavigation({
     } else {
       pendingNodeIdRef.current = parsed.nodeId;
       pendingActiveViewRef.current = parsed.activeView;
-      // Resolution is deferred to effect ② once the relevant path index is populated
+      // Resolution is deferred to effect ②, for the path index of the file that opens
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
+  // The app's own switch cleared a highlight dispatched before it, and one still
+  // pending for the System tab names nothing on the tab it chose (#3285). A switch
+  // in the file open before the hash's own counts only if that file fails to open.
+  // Before effect ②, whose highlight of this commit is still to land.
+  useEffect(() => {
+    const switched = autoSwitches !== prevAutoSwitchesRef.current || fileWaitEnded;
+    if (!switched || activeViewRef.current === "system") return;
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
+    delete restoreTargetRef.current.highlightedNodeId;
+    if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
+  }, [autoSwitches, currentFilePath, fileWaitEnded, activeViewRef]);
+
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
-  // pending highlight once the relevant path index is available.
+  // pending highlight once the opened file's compile has settled.
   useEffect(() => {
     // Not before the hash's file is in, and its own index with it (#3598):
     // its SELECT_FILE resets the view and the drill, so values applied over
     // another file would not last, and the index lags the switch.
-    const fileTarget = restoreTargetRef.current.filePath;
-    if (fileTarget !== undefined && fileTarget !== currentFilePath) return;
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
+    // The file is open and compiled once this passes, so its VIEW_RESET has run.
+    // An empty index is an answer too: the model has nothing to drill into (#3285).
     if (pathIndexState === "compiling") return;
     // A compile that settled with errors keeps the previous file's index: the
     // tab and the highlight still apply, and the drill, which only that stale
     // index could resolve, is dropped so the restoration can end.
     const compileFailed = pathIndexState === "failed";
-    // Gate on a populated index: it derives from the seeded file content, so a
-    // non-empty one proves the seed's SELECT_FILE (and its VIEW_RESET) has run.
-    const indexReady =
-      compileFailed ||
-      (!!nodePathIndex && nodePathIndex.size > 0) ||
-      (!!orgPathIndex && orgPathIndex.size > 0);
 
     // The view first (#3208): SET_ACTIVE_VIEW clears viewPath and the
     // highlight, so the node and highlight below must land after it, and an
     // org drill must resolve against the org index of the restored tab.
     if (pendingActiveViewRestoreRef.current !== null) {
-      if (!indexReady) return;
       const view = pendingActiveViewRestoreRef.current;
       pendingActiveViewRestoreRef.current = null;
       restoreTargetRef.current.activeView = view;
@@ -283,21 +288,15 @@ export function useHistoryNavigation({
     if (nodeId !== null && compileFailed) {
       pendingNodeIdRef.current = null;
     } else if (nodeId !== null) {
-      if (!index || index.size === 0) return;
-      const resolvedPath = index.get(nodeId) ?? [];
+      const resolvedPath = index?.get(nodeId) ?? [];
       pendingNodeIdRef.current = null;
       restoreTargetRef.current.viewPath = resolvedPath;
       dispatch({ type: "SET_VIEW_PATH", path: resolvedPath });
     }
 
-    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842).
-    // Gate on a populated index so this lands *after* the SELECT_FILE that
-    // cleared it — the index derives from the seeded file content, so a
-    // non-empty index proves the reset has already happened. This also covers
-    // the highlight-only-at-root case (no pending node), which effect ① could
-    // not defer on its own.
+    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842),
+    // also when it is all the hash names (no pending node).
     if (pendingHighlightRef.current !== null) {
-      if (!indexReady) return;
       const highlight = pendingHighlightRef.current;
       pendingHighlightRef.current = null;
       restoreTargetRef.current.highlightedNodeId = highlight;
@@ -436,7 +435,8 @@ export function useHistoryNavigation({
       } else {
         nav.push(newHash);
       }
-      openedHashRef.current = null;
+      // While restoring, this is still the entry the file opened on (#3285).
+      openedHashRef.current = restoringDeepLinkRef.current ? nav.hash() : null;
     }
     if (openedOther) openedHashRef.current = nav.hash();
     else if (tabSettled) openedHashRef.current = null;

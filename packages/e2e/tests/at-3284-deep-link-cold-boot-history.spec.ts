@@ -104,10 +104,11 @@ test("a cold boot on a link naming another file than index.krs adds one history 
   await expect.poll(() => page.url()).toBe(linkedFrom);
 });
 
-// A missing file opens as an empty buffer (the selection lands) whose index
-// stays empty, so the link's Deploy tab stays pending; leaving the file is the
-// visitor's navigation and must end the restoration. A file that does not open
-// at all is the unit test's `stops waiting for the named file when it does not open`.
+// A missing file opens as an empty buffer (the selection lands), and the link's
+// Deploy tab opens with nothing in it (#3285); leaving the file is then the
+// visitor's navigation. Leaving before the file has compiled is the unit test's
+// `ends the restoration when the visitor leaves a named file that still compiles`.
+// A file that does not open at all is the unit test's `stops waiting for the named file when it does not open`.
 test("after a link naming a file the project does not have, a file switch is a new entry (AT-G)", async ({
   page,
   opfs,
@@ -118,7 +119,7 @@ test("after a link naming a file the project does not have, a file switch is a n
   });
   const missing = file("/projects/shop/missing.krs");
   await opfs.gotoApp(`/#krs-deploy${missing}`);
-  // The tab cannot be restored on an empty buffer; the entry keeps the file.
+  await expect(page.getByRole("tab", { name: "Deploy", selected: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toContain(missing);
   const indexItem = page.locator(".file-tree-item", { hasText: "index.krs" }).first();
   await expect(indexItem).toBeVisible();

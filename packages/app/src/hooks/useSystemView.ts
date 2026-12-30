@@ -115,10 +115,10 @@ function decodeXmlEntities(s: string): string {
  * ADR-2120 (`docs/adr/2120-group-by-bulk-collapse.md`).
  *
  * `serviceIds` are every in-place-expandable service (`data-expand-node`,
- * #1921/#1923) — the renderer emits it only in the single-system, ungrouped view
- * (both on a collapsed `⊕` box and an expanded `⊖` frame), so this is the full
- * set the bulk "Expand all" acts on and is naturally empty under Group-by team /
- * multi-system. See ADR-1955 (#1955).
+ * #1921/#1923) — the renderer emits it only in the ungrouped top view, in every
+ * system frame (both on a collapsed `⊕` box and an expanded `⊖` frame), so this is
+ * the full set the bulk "Expand all" acts on and is naturally empty under Group by
+ * and on drill-down pages. See ADR-1955 (#1955) and ADR-4096.
  */
 function extractCollapsibles(svg: string): {
   groupIds: string[];

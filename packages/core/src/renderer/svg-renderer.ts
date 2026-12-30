@@ -198,10 +198,10 @@ export function render(
     serviceIdsWithDeploy,
     displayMode,
     childLevelLinks,
-    // Expansion controls only make sense on the single-system root, where view
-    // extraction actually derives expansion (#1921). Drill-down levels have an
-    // empty `systems` list and no service nodes, so they never draw one either.
-    { ...options, expandable: viewSlice.systems.length <= 1 },
+    // Expansion controls only make sense on the root, where view extraction actually
+    // derives expansion (#1921), in every system frame (#4096). Drill-down levels have
+    // an empty `systems` list.
+    { ...options, expandable: viewSlice.systems.length > 0 },
   );
 }
 
@@ -423,11 +423,9 @@ export function renderFromLayout(
       options.emptyLabels,
     );
     if (groupControls) parts.push(groupControls);
-    // In-place expansion is orthogonal to Group by: team and Phase 1 targets the
-    // ungrouped, single-system view (view extraction only derives expansion for
-    // the single-system root — #1921), so the ⊕/⊖ controls only appear there.
-    // `render()` sets `expandable` from the slice's system count; a multi-system
-    // root gets no expand affordance (the ⊕ would be a no-op there).
+    // In-place expansion is orthogonal to Group by and targets the ungrouped root
+    // (view extraction only derives expansion there, #1921), so the ⊕/⊖ controls
+    // only appear there. `render()` sets `expandable` from the slice.
     if (!options?.groupBy && options?.expandable) {
       const expandControls = renderExpandControls(layoutResult, palette, options.emptyLabels);
       if (expandControls) parts.push(expandControls);

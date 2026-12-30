@@ -125,6 +125,7 @@ export const ja: Partial<Translations> = {
   "focusCanvas.larger": "＋ 拡大",
   "focusCanvas.region": "フォーカスキャンバス",
   "focusCanvas.drillDown": "↓ 下の階層へ",
+  "focusCanvas.details": ({ name }) => `${name} の詳細`,
   "nodeDetail.links.title": "🔗 リンク",
   "nodeDetail.openDeployView": "🚀 Deploy 図で確認 →",
   "nodeDetail.jumpToEditor": "↗ エディタへジャンプ",

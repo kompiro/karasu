@@ -48,3 +48,5 @@ pnpm vitest run --config scripts/vitest.config.ts scripts/lint/line-budget.test.
 - 数えるのはいちばん外側の関数だけで、中の関数の行は外側の行数に入る。コメントと空行も数える
 - `eslint-disable` / `oxlint-disable` のコメントはこの検査には効かない
 - 上限の値と、対象から外すファイルの範囲を変えるときは、#3927 の決定を変えることなので、先に Issue を起こす
+- pin を下げるか消すだけの変更は、この表を理由に PR を High にしない（この表は Medium に数え、PR の段階はほかの変更で決まる）。
+  pin を上げる、行を足す（rename・移動でのキーの書き換えを含む）、上限を変える変更は High になる（#4474）
