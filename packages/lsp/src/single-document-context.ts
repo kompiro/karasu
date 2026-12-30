@@ -154,7 +154,11 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
       "falls through to unresolved-edge-endpoint and is dropped with it.",
   ),
   "edge-target-ambiguous": UNDER("Needs every candidate for the endpoint in this document."),
-  "cyclic-dependency": UNDER("Needs every edge of the cycle in this document."),
+  "cyclic-dependency": UNDER(
+    "Needs every edge of the cycle in this document. An imported file may hold the edge between " +
+      "two services that replaces those of their domains, so a document with imports does not " +
+      "count the latter (#4417).",
+  ),
   "delivers-target-not-client": DECLINES(
     "Reports a delivers target that is not a client in the model it was handed.",
   ),

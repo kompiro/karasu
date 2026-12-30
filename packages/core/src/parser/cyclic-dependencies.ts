@@ -2,6 +2,7 @@ import type { KrsEdge, KrsFile, KrsNode, NodeIdPath, SystemNode } from "../types
 import { krsPath } from "../formatter/quote-id.js";
 import { ORIGIN_SCOPED_KINDS } from "../resolver/edge-endpoint.js";
 import { childEnd, holdsPath } from "../resolver/edge-target.js";
+import { targetsMayBeImported } from "../resolver/import-coupled.js";
 import type { Warning, WarningParamsByKind } from "../types/warnings.js";
 import { containerCanvasEdges, edgesPastPeers } from "../view/anchored-edges.js";
 import { gatheredDomainEdges } from "../view/derived-edges.js";
@@ -19,7 +20,7 @@ import { isUnassignedSystem, synthesizeUnassignedSystem } from "../view/unassign
  * ER shapes.
  *
  * Between the nodes of a frame, an edge that reaches into one of them counts as
- * well ({@link edgesIntoNodes}, #4417). Of a cycle further down only the edges
+ * well ({@link domainEdgesBetweenServices}, {@link edgesIntoNodes}, #4417). Of a cycle further down only the edges
  * between the children of one block count, so one that runs through several blocks
  * is not looked for.
  *
@@ -38,7 +39,13 @@ export function findCyclicDependencies(file: KrsFile): Warning[] {
     for (const child of block.children) walk(child, [...path, child.id]);
   };
   for (const { frame, path } of framesOf(file)) {
-    const ends = [...edgesBetweenChildren(frame, path), ...edgesIntoNodes(frame, path)];
+    const ends = [
+      ...edgesBetweenChildren(frame, path),
+      // An edge written between two services takes the place of their domain edges,
+      // and it may be in a file that is not here.
+      ...(targetsMayBeImported(file) ? [] : domainEdgesBetweenServices(frame, path)),
+      ...edgesIntoNodes(frame),
+    ];
     warnings.push(...cycleWarnings(ends));
     for (const child of frame.children) walk(child, [...path, child.id]);
   }
@@ -169,26 +176,33 @@ function edgesBetweenChildren(block: KrsNode, path: NodeIdPath): Ends[] {
 }
 
 /**
- * The sync edges that make one node of `frame` depend on another without being
- * written between the two (#4417): from a domain of a service to a domain of
- * another, which the view gathers into a line between the services, and from a node
- * of a system into the inside of another one. "Unassigned" has none of the second
- * kind, whose target settles on no node there. The lines that the views derive from
- * a `resource` or from `delivers` are not calls and are not counted.
+ * The sync edges from a domain of a service in `frame` to a domain of another, which
+ * the view gathers into a line between the two services. The lines it derives from a
+ * `resource` or from `delivers` are not calls and are not counted.
  */
-function edgesIntoNodes(frame: SystemNode, path: NodeIdPath): Ends[] {
+function domainEdgesBetweenServices(frame: SystemNode, path: NodeIdPath): Ends[] {
   const services = frame.children.filter((c) => c.kind === "service");
   const written = new Set(containerCanvasEdges(frame, path).map(edgeKey));
+  return gatheredDomainEdges(services, written, path)
+    .filter(({ edge }) => edge.kind === "sync")
+    .map(({ edge, from, to }) => ({
+      edge,
+      from: from.service.id,
+      to: to.service.id,
+      via: {
+        from: krsPath([from.service.id, from.domain.id]),
+        to: krsPath([to.service.id, to.domain.id]),
+      },
+    }));
+}
+
+/**
+ * The sync edges from a node of a system into the inside of another one. The target
+ * of one in "Unassigned" settles on no node, so there are none there.
+ */
+function edgesIntoNodes(frame: SystemNode): Ends[] {
+  if (isUnassignedSystem(frame)) return [];
   const found: Ends[] = [];
-  for (const { edge, from, to } of gatheredDomainEdges(services, written, path)) {
-    if (edge.kind !== "sync") continue;
-    const via = {
-      from: krsPath([from.service.id, from.domain.id]),
-      to: krsPath([to.service.id, to.domain.id]),
-    };
-    found.push({ edge, from: from.service.id, to: to.service.id, via });
-  }
-  if (isUnassignedSystem(frame)) return found;
   const childIds = new Set(frame.children.map((c) => c.id));
   for (const edge of edgesPastPeers(frame)) {
     const { from, target } = edge;
