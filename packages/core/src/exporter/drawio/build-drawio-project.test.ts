@@ -165,7 +165,7 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     const root = page(system("service Pay [external] {}\nservice Web {}"), "system");
     expect(badges(root, "Pay", "service")).toBe("external");
     expect(badges(root, "Web", "service")).toBe("");
-    // The layout tags the card of `Db.items` as a table. The model does not.
+    // The view tags the card of `Db.items` as a table, for the styles. The model does not.
     const basket = page(system(LOOSE), "system_Cart_Basket");
     expect(cells(basket)).toContain("Db.items");
     expect(basket).not.toContain("data-karasu-tags");
@@ -231,6 +231,35 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     }`);
     expect(badges(page(kinds, "system_S_Foo"), "X", "domain")).toBe("x1");
     expect(badges(page(kinds, "system_S_Foo_X"), "U", "usecase")).toBe("u1");
+  });
+
+  it("gives a ghost and a resource their own badges, not those of a node with their path or id", () => {
+    const ghost = system(`system S {
+      service B { domain X [x1] { label "X1"  -> X } }
+      service B { domain X [x2] { label "X2" } }
+    }`);
+    expect(page(ghost, "system_S_B")).toContain('#x1&lt;/span&gt;&lt;br/&gt;X1"');
+    expect(page(ghost, "system_S_B")).toContain('#x2&lt;/span&gt;&lt;br/&gt;X2"');
+
+    const ghostSystem = system(`
+      system Shop { service A { domain D {}  -> Pay.Gate } }
+      system Pay [external] { service Gate {}  service Pay [internal] {} }
+    `);
+    expect(badges(page(ghostSystem, "system_Shop_A"), "Pay", "container")).toBe("external");
+
+    const resources = system(`
+      system S { service A {
+        domain D { usecase Place { resource Order [r0] {} }  entity Order [e1] {} }
+        domain D1 { usecase U1 { resource Db.items [r1] } }
+        domain D2 { usecase U2 { resource Db.items [r2] } }
+        domain D3 { usecase U3 { resource Db.items } }
+      } }
+      database Db { table items {} }
+    `);
+    const tagsOn = (id: string) =>
+      badges(page(resources, `system_S_A_${id}`), "Db.items", "resource");
+    expect(badges(page(resources, "system_S_A_D"), "Order", "resource")).toBe("r0");
+    expect([tagsOn("D1"), tagsOn("D2"), tagsOn("D3")]).toEqual(["r1", "r2", ""]);
   });
 
   it("keeps the badges of a deploy container whose id is qualified", () => {

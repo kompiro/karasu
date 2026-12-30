@@ -20,7 +20,7 @@ import { collectModelWarnings } from "../../resolver/model-warnings.js";
 import { getBuiltinStyleSheet } from "../../builtins/default-style.js";
 import { exportDrawio, type DrawioNodeMeta, type DrawioPage } from "./drawio-exporter.js";
 import { layoutOrganization } from "./org-layout.js";
-import { physicalTargetsOf } from "../../spec/infra-index.js";
+import { physicalTargetsOf, type PhysicalTargetIndex } from "../../spec/infra-index.js";
 
 /**
  * The top-level nodes of the model, each with the system whose frame it stands in
@@ -57,38 +57,14 @@ function metaOfNode(node: KrsNode): DrawioNodeMeta {
  */
 function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, DrawioNodeMeta> {
   const byPath = new Map<string, DrawioNodeMeta>();
-  for (const { system, node, path } of rootsOf(systems)) setMetaOfTree(byPath, system, node, path);
-  return byPath;
-}
-
-/** Set the entries of `node` and of what stands below it; `path` starts at `system`. */
-function setMetaOfTree(
-  byPath: Map<string, DrawioNodeMeta>,
-  system: KrsNode,
-  node: KrsNode,
-  path: readonly string[],
-): void {
-  byPath.set(nodePathRefId(modelPathIn(system, path)), metaOfNode(node));
-  for (const child of node.children) setMetaOfTree(byPath, system, child, [...path, child.id]);
-}
-
-/**
- * `byPath` for the page of the last node of `chain`. Where two nodes have one path,
- * the entry is that of the node below this page's own nodes, the nearest one first:
- * the cards of the page are drawn from it.
- */
-function metaByPathOnPage(
-  byPath: ReadonlyMap<string, DrawioNodeMeta>,
-  chain: readonly KrsNode[],
-): Map<string, DrawioNodeMeta> {
-  const onPage = new Map(byPath);
-  const ids = chain.map((n) => n.id);
-  for (const [i, node] of chain.entries()) {
-    for (const child of node.children) {
-      setMetaOfTree(onPage, chain[0]!, child, [...ids.slice(0, i + 1), child.id]);
-    }
+  for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
+    const walk = (node: KrsNode, path: readonly string[]): void => {
+      byPath.set(nodePathRefId(modelPathIn(system, path)), metaOfNode(node));
+      for (const child of node.children) walk(child, [...path, child.id]);
+    };
+    walk(root, rootPath);
   }
-  return onPage;
+  return byPath;
 }
 
 /**
@@ -105,22 +81,41 @@ function logicalMetaById(
 
 /**
  * The metadata of each frame, from the node it is drawn from: the last of one of
- * `chains`. Two nodes can have one path, such as two `system` blocks of one id, and a
- * map by path holds one of them. Their frames come in the order of the blocks.
+ * `chains`, or a system of `ghosts`. Two nodes can have one path, such as two `system`
+ * blocks of one id, and a map by path holds one of them. The first page draws their
+ * frames in the order of the blocks. The frame of a ghost system has no path.
  */
 function metaOfFrames(
   frames: readonly ContainerRect[],
   chains: readonly (readonly KrsNode[])[],
+  ghosts: readonly KrsNode[],
 ): Map<ContainerRect, DrawioNodeMeta> {
   const left = chains.map((c) => ({ key: nodePathRefId(chainPathOf(c)), node: c.at(-1)! }));
   const byFrame = new Map<ContainerRect, DrawioNodeMeta>();
   for (const frame of frames) {
-    if (frame.path === undefined) continue;
-    const key = nodePathRefId(frame.path);
-    const at = left.findIndex((l) => l.key === key);
-    if (at >= 0) byFrame.set(frame, metaOfNode(left.splice(at, 1)[0]!.node));
+    const { path } = frame;
+    if (path !== undefined) {
+      const at = left.findIndex((l) => l.key === nodePathRefId(path));
+      if (at >= 0) byFrame.set(frame, metaOfNode(left.splice(at, 1)[0]!.node));
+    } else if (frame.ghost) {
+      const node = ghosts.find((g) => g.id === frame.id && (g.label ?? g.id) === frame.label);
+      if (node) byFrame.set(frame, metaOfNode(node));
+    }
   }
   return byFrame;
+}
+
+/**
+ * What the names of a model point at, without the kinds of the tables, queues and
+ * buckets. The view tags the card of an untagged resource by that kind, for the
+ * styles that draw.io does not carry, and a card would show it as the author's tag.
+ */
+function targetsWithoutKinds(krsFile: KrsFile): PhysicalTargetIndex {
+  const targets = physicalTargetsOf(krsFile);
+  const infra = [...targets.infra].map(
+    ([id, block]) => [id, { ...block, leafKinds: new Map<string, string>() }] as const,
+  );
+  return { ...targets, infra: new Map(infra) };
 }
 
 /** Which karasu views to emit as draw.io pages. Defaults to all supported views. */
@@ -194,6 +189,7 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
   const pages: DrawioPage[] = [];
   const metadataByPath = collectLogicalMetaByPath(systems);
   const metadata = logicalMetaById(metadataByPath, krsFile);
+  const targets = targetsWithoutKinds(krsFile);
 
   /**
    * `chain` holds the nodes `viewPath` resolves to, the ones the frames are drawn from,
@@ -204,30 +200,24 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
     chain: readonly KrsNode[],
     labels: readonly string[],
   ): void => {
-    const slice = extractView(
-      systems,
-      [...viewPath],
-      [],
-      [],
-      undefined,
-      physicalTargetsOf(krsFile),
-    );
+    const slice = extractView(systems, [...viewPath], [], [], undefined, targets);
     // As in the SVG, no page for a view without a card: a domain of entities only.
     if (viewPath.length > 0 && slice.childNodes.length === 0) return;
     const layoutResult = layout(slice, { ownerIndex: krsFile.ownerTeamKeys });
     if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) return;
     const id = viewPath.length === 0 ? "system" : `system:${viewPath.join(".")}`;
     const name = ["System", ...labels].join(" ▸ ");
+    const ghosts = [...slice.callerGhostSystems, ...slice.ghostSystems].map((g) => g.systemNode);
     // The first page has a frame for each system.
     const chains =
       chain.length > 0 ? chain.map((_, i) => chain.slice(0, i + 1)) : systems.map((s) => [s]);
-    const frameMetadata = metaOfFrames(layoutResult.containers, chains);
+    const frameMetadata = metaOfFrames(layoutResult.containers, chains, ghosts);
     pages.push({
       id,
       name,
       layout: layoutResult,
       metadata,
-      metadataByPath: metaByPathOnPage(metadataByPath, chain),
+      metadataByPath,
       frameMetadata,
     });
   };

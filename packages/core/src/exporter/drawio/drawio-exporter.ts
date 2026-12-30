@@ -213,7 +213,8 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     const nodeKind = node.kind as NodeKind;
     const meta = metaOf(node.id, node.path ?? node.sourcePath);
     const annotations = node.annotations ?? meta?.annotations;
-    const tags = meta?.tags;
+    // A card carries the tags of the node it is drawn from. Another node can have its path.
+    const tags = node.tags ?? meta?.tags;
     cells.push({
       id,
       parent: parentCellId(enclosing),
