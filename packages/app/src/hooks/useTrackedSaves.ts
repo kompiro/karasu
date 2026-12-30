@@ -11,11 +11,11 @@ interface TrackedSave {
 export interface TrackedSaves {
   /** Runs a save, which lasts until the question it led to is answered. */
   track: (path: string, run: (save: TrackedSave) => Promise<SaveOutcome>) => Promise<SaveOutcome>;
-  /** Resolves once the saves under way have ended: `replaced` when one of them was. */
-  settleSaves: () => Promise<SaveOutcome>;
+  /** Resolves once the saves under way have ended. */
+  settleSaves: () => Promise<void>;
   /**
    * Tracks `run` as a save too, which begins once those under way have ended. It
-   * does not when one of them was replaced: it was asked for on that edit.
+   * does not when one of them for `path` was replaced: it was asked for on that edit.
    */
   trackAfterSaves: (path: string, run: () => Promise<SaveOutcome>) => Promise<SaveOutcome>;
   hasSaves: () => boolean;
@@ -38,17 +38,22 @@ export function useTrackedSaves(): TrackedSaves {
     }
   }, []);
 
-  const settleSaves = useCallback(async (): Promise<SaveOutcome> => {
-    const ended = await Promise.allSettled(savesRef.current.values());
-    const replaced = ended.some((save) => save.status === "fulfilled" && save.value === "replaced");
-    return replaced ? "replaced" : "saved";
+  const settleSaves = useCallback(async () => {
+    await Promise.allSettled(savesRef.current.values());
   }, []);
 
   const trackAfterSaves = useCallback<TrackedSaves["trackAfterSaves"]>(
     (path, run) => {
-      // Before `track`, or it would wait for itself.
-      const before = settleSaves();
-      return track(path, async () => ((await before) === "replaced" ? "replaced" : run()));
+      // Both before `track`, or it would wait for itself.
+      const settled = settleSaves();
+      const before = [...savesRef.current].filter(([save]) => save.path === path);
+      return track(path, async () => {
+        await settled;
+        for (const [, ended] of before) {
+          if ((await ended.catch(() => "saved")) === "replaced") return "replaced";
+        }
+        return run();
+      });
     },
     [track, settleSaves],
   );

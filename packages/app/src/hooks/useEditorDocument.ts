@@ -172,7 +172,7 @@ export function useEditorDocument({
   useEffect(() => {
     if (!exposedSavesRef) return;
     exposedSavesRef.current = {
-      settle: async () => void (await settleSaves()),
+      settle: settleSaves,
       settleBeforeMove,
       moved: (from, to) => store?.moveInStep(from, to),
       saveBuffer: async () => void (await persist(fileContent, false)),

@@ -18,6 +18,13 @@ const settle = () => wait(80);
 /** Past the time in which a press is ignored after the difference changed. */
 const pastGuard = () => wait(520);
 
+/** `given` resolves when `give` is called. */
+const signal = () => {
+  let give = () => {};
+  const given = new Promise<void>((resolve) => (give = resolve));
+  return { given, give };
+};
+
 /** Reads and writes take a while, as they do on OPFS. Another tab writes here directly. */
 class SlowDisk extends InMemoryFileSystemProvider {
   failing: "readFile" | "writeFile" | null = null;
@@ -562,6 +569,23 @@ describe("a file that another tab changed (#4075)", () => {
     expect(t.asked()).toBe(0);
   });
 
+  it("keeps a direction picked in one file when the edit of another is given up", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    const saved = t.type("mine");
+    await t.result.current.selectFile(B);
+    await settle();
+    expect(t.change()).toMatchObject({ path: A });
+    const picked = t.result.current.pick("a->b", "right");
+    await t.answer("outside");
+    expect(await saved).toBe("replaced");
+    await picked;
+    await settle();
+    expect(await t.disk.readFile(A)).toBe("outside");
+    expect(await t.disk.readFile(B)).toBe('@import "other.krs.style"\nb');
+    expect(await t.disk.exists("/p/other.krs.style")).toBe(true);
+  });
+
   // Wherever the pick is by then: reading, writing the import, or writing the rule.
   describe.each([0, 5, 10, 15, 20, 25])("%i ms after a pick in a file left", (ms) => {
     const pickAndLeave = async () => {
@@ -596,21 +620,36 @@ describe("a file that another tab changed (#4075)", () => {
 
   it("leaves the newer text alone when the file is opened again during the pick", async () => {
     const t = await setup();
+    const leftTheFile = signal();
+    const oldRead = signal();
+    const changed = signal();
+    const write = t.disk.writeFile.bind(t.disk);
+    vi.spyOn(t.disk, "writeFile").mockImplementationOnce(async (path, content) => {
+      await leftTheFile.given;
+      await write(path, content);
+    });
+    const read = t.disk.readFile.bind(t.disk);
+    vi.spyOn(t.disk, "readFile").mockImplementation(async (path) => {
+      const content = await read(path);
+      if (content === "typed") {
+        oldRead.give();
+        await changed.given;
+      }
+      return content;
+    });
     const saved = t.type("typed");
     await wait(0);
     const picked = t.result.current.pick("a->b", "right");
     await t.result.current.selectFile(B);
-    const read = t.disk.readFile.bind(t.disk);
-    vi.spyOn(t.disk, "readFile").mockImplementationOnce(async (path) => {
-      const old = await read(path);
-      await wait(40);
-      return old;
-    });
+    await settle();
+    leftTheFile.give();
     await saved;
-    await wait(10);
+    await oldRead.given;
     // The pick's read is out with the old text. The file changes and is opened again.
-    await t.disk.writeFile(A, "newer");
-    await t.result.current.selectFile(A);
+    await write(A, "newer");
+    const opened = t.result.current.selectFile(A);
+    changed.give();
+    await opened;
     await picked;
     await settle();
     expect(await t.disk.readFile(A)).toBe('@import "index.krs.style"\nnewer');
