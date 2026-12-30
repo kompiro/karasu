@@ -48,8 +48,7 @@ function metaOfNode(node: KrsNode): DrawioNodeMeta {
  * Walk the logical node trees of `systems` and collect tags/annotations for every
  * node, keyed by its full path under `nodePathRefId` — the encoding a deploy
  * container's id already uses when it is qualified (#2549) or quoted (#2714).
- * Used so the draw.io exporter can show badges on both leaf nodes (LayoutNode)
- * and containers (ContainerRect) that do not carry these fields directly.
+ * Used for the badges of the deploy containers, which do not carry these fields.
  *
  * The bare-id map cannot serve those containers: two same-named services
  * collide in it, so the last one walked would hand its tags to both. Keying by
@@ -70,7 +69,7 @@ function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, D
 /**
  * The bare-id view of {@link collectLogicalMetaByPath}: one entry per id, the
  * `nodePathRanking` winner's where two nodes share it (#2934), for the lookups
- * that only have an id (ghost cards, broadcast deploy containers).
+ * that only have an id (broadcast deploy containers).
  */
 function logicalMetaById(
   byPath: ReadonlyMap<string, DrawioNodeMeta>,
@@ -239,7 +238,7 @@ function buildDeployPage(krsFile: KrsFile): DrawioPage | null {
   if (krsFile.deploys.length === 0) return null;
   const slice = extractModelDeployView(krsFile);
   const layoutResult = layoutDeploy(slice);
-  // The exporter looks metadata up by the container's id, which is not always
+  // The metadata of a container is looked up by its id below, which is not always
   // the realized node's id — it is quoted when a segment carries the path
   // separator (#2714) and qualified when two containers share a bare id
   // (#2549). Give each such container an entry under the id the lookup uses. The
