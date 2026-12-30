@@ -19,16 +19,23 @@ export function useEditorInstance(
     (instance: editor.IStandaloneCodeEditor) => {
       onEditorReady?.(instance);
       instanceRef.current = instance;
+      let ending: ReturnType<typeof setTimeout> | undefined;
       const end = () => {
         composingRef.current = false;
       };
+      const endSoon = () => {
+        clearTimeout(ending);
+        ending = setTimeout(end);
+      };
       instance.onDidCompositionStart(() => {
+        // One key can end a composition and start the next.
+        clearTimeout(ending);
         composingRef.current = true;
       });
       // `EditorPane` hands over the composed text in a microtask after the event.
-      instance.onDidCompositionEnd(() => void setTimeout(end));
+      instance.onDidCompositionEnd(endSoon);
       // A file switch or a closed editor can end a composition without an event.
-      instance.onDidChangeModel(() => void setTimeout(end));
+      instance.onDidChangeModel(endSoon);
       instance.onDidDispose(() => {
         end();
         if (instanceRef.current === instance) instanceRef.current = null;

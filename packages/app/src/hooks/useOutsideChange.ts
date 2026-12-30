@@ -39,7 +39,7 @@ interface UseOutsideChangeResult {
   drop: (path: string) => void;
 }
 
-/** A press this soon after the difference changed was aimed at the one before. */
+/** A press this soon after a difference came up was aimed at what was there before. */
 const NEW_DIFFERENCE_GUARD_MS = 500;
 
 /**
@@ -92,6 +92,8 @@ export function useOutsideChange(
         answered,
         resolve,
       });
+      if (asksRef.current.size === 1)
+        guardedUntilRef.current = Date.now() + NEW_DIFFERENCE_GUARD_MS;
       showFirst();
       return answered;
     },
@@ -110,12 +112,19 @@ export function useOutsideChange(
       };
       busyRef.current = true;
       try {
-        const result: SaveResult | "unchanged" =
+        let result: SaveResult | "unchanged" =
           keep === "mine"
             ? await store.save(path, mine, outside)
             : await store.takeOutside(path, outside, mine);
+        // An edit that joined meanwhile, such as the end of a composition.
+        for (let saved = mine; result === "saved" && saved !== asked.change.mine;) {
+          saved = asked.change.mine;
+          result = await store.save(path, saved);
+        }
         if (asksRef.current.get(path) !== asked) return;
-        if (result === "unchanged") {
+        if (result === "unchanged" && asked.change.mine !== mine) {
+          stay({});
+        } else if (result === "unchanged") {
           store.setInStep(path, outside);
           showContent(path, outside);
           close(path, "replaced");

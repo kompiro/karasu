@@ -51,6 +51,8 @@ async function collide(page: Page, opfs: OpfsFixture) {
   await typeAndSave(tabs.other, opfs, "// other");
   await pasteAtEditorEnd(page, "// mine");
   await expect(dialog(page)).toContainText('"index.krs" was changed outside this tab');
+  // A press in the first 500 ms is ignored: it was aimed at what was there before.
+  await page.waitForTimeout(600);
   return tabs;
 }
 
@@ -77,6 +79,27 @@ test("the other tab's edit is there on coming back, and typing on keeps both (AT
 
   expect(await opfs.read(FILE)).toBe(`${KRS}// other and mine`);
   await expect(dialog(page)).toHaveCount(0);
+});
+
+test("the cursor stays where it was when the other tab's edit is loaded (AT-A)", async ({
+  page,
+  opfs,
+}) => {
+  const { other } = await openTwice(page, opfs);
+  await focusEditor(page);
+  await editor(page).press("Control+Home");
+  await editor(page).press("End");
+  await focusEditor(other);
+  for (const key of ["Control+Home", "ArrowDown", "End", "z"]) await editor(other).press(key);
+  await expect.poll(() => opfs.read(FILE)).toContain("service S0 {}z");
+
+  await comeBack(page);
+  await expect(lines(page)).toContainText("S0 {}z");
+  await editor(page).press("x");
+
+  await expect
+    .poll(() => opfs.read(FILE))
+    .toBe(KRS.replace("Shop {", "Shop {x").replace("S0 {}", "S0 {}z"));
 });
 
 for (const [name, kept, lost] of [
@@ -149,11 +172,13 @@ test("the dialog shows both contents, and a change of indentation only (AT-D)", 
 test("no key answers, also from inside the difference (AT-E)", async ({ page, opfs }) => {
   await collide(page, opfs);
   await expect.poll(() => side(page, "modified")).toContain("// other");
-  const keys = ["Enter", "Space", "Escape", "x", "Backspace"];
+  // The last one opens the command palette elsewhere.
+  const keys = ["Enter", "Space", "Escape", "x", "Backspace", "Control+Shift+P"];
   for (const key of keys) await page.keyboard.press(key);
   await sideLines(page, "modified").click();
   for (const key of [...keys, "Control+Z", "Control+X"]) await page.keyboard.press(key);
 
+  await expect(page.getByRole("combobox", { name: "Search commands" })).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
   expect(await side(page, "modified")).toContain("// other");
   expect(await opfs.read(FILE)).toBe(`${KRS}// other`);

@@ -3,15 +3,14 @@ import type { FileSystemProvider } from "@karasu-tools/core";
 import type { editor } from "monaco-editor";
 import { isEditorStore } from "../fs/editor-store.js";
 import type { AppAction, AppState } from "../state/app-reducer.js";
-import { isAtOrBelow } from "../utils/path-scope.js";
 import { useEditorExternalRefresh } from "./useEditorExternalRefresh.js";
 import { useEditorInstance } from "./useEditorInstance.js";
-import { useLatestRef } from "./useLatestRef.js";
 import {
   useOutsideChange,
   type OutsideChangeQuestion,
   type SaveOutcome,
 } from "./useOutsideChange.js";
+import { useSettleBeforeMove } from "./useSettleBeforeMove.js";
 import { useSourceFormatting } from "./useSourceFormatting.js";
 import { useTrackedSaves } from "./useTrackedSaves.js";
 
@@ -41,6 +40,10 @@ interface UseEditorDocumentArgs {
   recompile: () => void;
   /** What the last selection of a file brought (`AppState.loadedFile`). */
   loadedFile?: AppState["loadedFile"];
+  /** Set where no editor is shown: then nobody can be asked about outside changes. */
+  hideEditor?: boolean;
+  /** Told of an edit that could not be saved. */
+  onSaveFailed?: (path: string, error: unknown) => void;
   onEditorReady?: (instance: editor.IStandaloneCodeEditor) => void;
   savesRef?: RefObject<EditorSaves | null>;
 }
@@ -88,10 +91,12 @@ export function useEditorDocument({
   dispatch,
   recompile,
   loadedFile = null,
+  hideEditor = false,
+  onSaveFailed,
   onEditorReady,
   savesRef: exposedSavesRef,
 }: UseEditorDocumentArgs): EditorDocument {
-  const store = useMemo(() => (isEditorStore(fs) ? fs : null), [fs]);
+  const store = useMemo(() => (!hideEditor && isEditorStore(fs) ? fs : null), [fs, hideEditor]);
   const editCountsRef = useRef(new Map<string, number>());
   const { handleEditorReady, composingRef, focusEditor } = useEditorInstance(onEditorReady);
 
@@ -137,12 +142,13 @@ export function useEditorDocument({
         // The disk keeps an older save. Counting the failure drops a read that
         // is about to return it, so what was typed stays in the editor.
         countEdit();
+        onSaveFailed?.(path, e);
         throw e;
       }
       recompile();
       return outcome;
     },
-    [currentFilePath, fs, store, dispatch, recompile, track, ask, settle],
+    [currentFilePath, fs, store, dispatch, recompile, track, ask, settle, onSaveFailed],
   );
   const handleEditorChange = useCallback((value: string) => persist(value, true), [persist]);
 
@@ -157,12 +163,14 @@ export function useEditorDocument({
     dispatch,
     onRefresh: recompile,
     editCountsRef,
-    outside: {
-      composingRef,
-      isAsking,
-      onConflict: (path, mine, disk) =>
-        void track(path, () => ask(path, mine, disk)).then(recompile),
-    },
+    outside: store
+      ? {
+          composingRef,
+          isAsking,
+          onConflict: (path, mine, disk) =>
+            void track(path, () => ask(path, mine, disk)).then(recompile),
+        }
+      : undefined,
   });
 
   // The checks of the time the question was open were skipped.
@@ -173,19 +181,13 @@ export function useEditorDocument({
     wasAskingRef.current = asking;
   }, [asking, checkOutside]);
 
-  const openPathRef = useLatestRef(currentFilePath);
-  const settleBeforeMove = useCallback(
-    async (from: string) => {
-      for (;;) {
-        await settleSaves();
-        const open = openPathRef.current;
-        if (!open || !isAtOrBelow(open, from)) return;
-        await checkOutside();
-        if (!hasSaves()) return;
-      }
-    },
-    [settleSaves, checkOutside, hasSaves, openPathRef],
-  );
+  const settleBeforeMove = useSettleBeforeMove({
+    currentFilePath,
+    composingRef,
+    settleSaves,
+    hasSaves,
+    checkOutside,
+  });
 
   useEffect(() => {
     if (!exposedSavesRef) return;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
 import { isEditorStore } from "../fs/editor-store.js";
@@ -23,7 +24,10 @@ interface UseEditorExternalRefreshArgs {
    * without editor auto-save can omit it.
    */
   editCountsRef?: RefObject<ReadonlyMap<string, number>>;
-  /** What the editor needs on top to follow writes from other tabs (#4075). */
+  /**
+   * What the editor needs on top to follow writes from other tabs (#4075).
+   * Without it they are not looked for.
+   */
   outside?: {
     composingRef: RefObject<boolean>;
     /** A question about `path`, or about any file, is open. The buffer stays until the answer. */
@@ -94,7 +98,7 @@ export function useEditorExternalRefresh({
     latestRef.current = { path: currentFilePath, fileContent, editCount, dispatch, onRefresh };
   }, [currentFilePath, fileContent, editCountsRef, dispatch, onRefresh]);
 
-  const store = isEditorStore(fs) ? fs : null;
+  const store = outside && isEditorStore(fs) ? fs : null;
   const outsideRef = useRef(outside);
   useLayoutEffect(() => {
     outsideRef.current = outside;
@@ -106,7 +110,10 @@ export function useEditorExternalRefresh({
       const latest = latestRef.current;
       latestRef.current = { ...latest, fileContent: fresh, editCount };
       store?.setInStep(path, fresh);
-      latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh });
+      // Committed at once: a rename that waited for this saves the buffer next.
+      flushSync(() =>
+        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh }),
+      );
       latest.onRefresh?.();
     },
     [store],

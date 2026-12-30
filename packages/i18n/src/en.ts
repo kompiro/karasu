@@ -65,6 +65,7 @@ export const en: Translations = {
   "project.error.import": ({ detail }) => `⚠ Import failed: ${detail}`,
   "project.error.openExample": ({ detail }) => `⚠ Could not open the example: ${detail}`,
   ...partsEn,
+  "project.error.save": ({ file, detail }) => `⚠ Failed to save ${file}: ${detail}`,
   "project.error.snapshot": ({ detail }) => `⚠ Failed to capture snapshot: ${detail}`,
   "project.error.dismiss": "✕ Dismiss",
   "serve.error.fileNotFound": ({ file }) => `File not found: ${file}`,

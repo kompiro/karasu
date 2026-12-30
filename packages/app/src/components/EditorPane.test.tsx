@@ -33,7 +33,14 @@ let compositionEndListener: (() => void) | undefined;
 /** Stands in for what Monaco does while KarasuEditor switches its model. */
 let onModelSwitch: (() => void) | undefined;
 
-const makeModel = () => ({ dispose: vi.fn<() => void>() });
+const makeModel = () => ({
+  dispose: vi.fn<() => void>(),
+  getPositionAt: (offset: number) => ({
+    lineNumber: 1,
+    column: offset + 1,
+    isBefore: (other: { column: number }) => offset + 1 < other.column,
+  }),
+});
 let currentModel = makeModel();
 
 const fakeEditor: editor.IStandaloneCodeEditor = {
@@ -42,7 +49,15 @@ const fakeEditor: editor.IStandaloneCodeEditor = {
   // What the visitor has typed is in the buffer before the app renders it.
   getValue: () => typedValue ?? appliedValue ?? "",
   pushUndoStop: () => {
-    undoStops.push(appliedValue);
+    undoStops.push(fakeEditor.getValue());
+    return true;
+  },
+  getPosition: () => null,
+  executeEdits: (_source: string, [edit]: editor.IIdentifiedSingleEditOperation[]) => {
+    const text = fakeEditor.getValue();
+    const { startColumn, endColumn } = edit.range;
+    typedValue = text.slice(0, startColumn - 1) + edit.text + text.slice(endColumn - 1);
+    lastChange?.(typedValue);
     return true;
   },
   // biome-ignore lint/suspicious/noExplicitAny: minimal Monaco shim for tests
@@ -255,17 +270,19 @@ describe("EditorPane model per document", () => {
 });
 
 describe("EditorPane undo (#4075)", () => {
+  const onChange = vi.fn<(value: string) => void>();
   const withValue = (value: string) => (
     <ThemeProvider initialTheme="dark">
-      <EditorPane documentKey="/index.krs" value={value} onChange={() => {}} />
+      <EditorPane documentKey="/index.krs" value={value} onChange={onChange} />
     </ThemeProvider>
   );
 
-  it("ends the undo step before content from outside is put in", () => {
+  it("puts content from outside in as one undo step, which is no edit", () => {
     const { rerender } = render(withValue("typed"));
     undoStops = [];
     rerender(withValue("from outside"));
-    expect(undoStops).toEqual(["typed"]);
+    expect(undoStops).toEqual(["typed", "from outside"]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not split what is being typed", () => {

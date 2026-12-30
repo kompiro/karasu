@@ -47,6 +47,8 @@ export function OutsideChangeDialog({ question, focusEditor }: OutsideChangeDial
           }}
           onEscapeKeyDown={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
+          // The app's shortcuts listen on the document, and none is for now.
+          onKeyDown={(event) => event.stopPropagation()}
         >
           <Question key={change.path} change={change} answer={answer} />
         </DialogContent>

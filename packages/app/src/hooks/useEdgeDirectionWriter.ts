@@ -18,6 +18,8 @@ interface UseEdgeDirectionWriterArgs {
   handleEditorChange: (value: string) => Promise<SaveOutcome>;
   /** Resolves once the editor's saves have ended, with how. */
   settleSaves: () => Promise<SaveOutcome>;
+  /** Told of a rule that could not be written. */
+  onSaveFailed?: (path: string, error: unknown) => void;
   /** Re-run compile after the rule write so the new direction renders. */
   recompile: () => void;
 }
@@ -40,6 +42,7 @@ export function useEdgeDirectionWriter({
   fileContent,
   handleEditorChange,
   settleSaves,
+  onSaveFailed,
   recompile,
 }: UseEdgeDirectionWriterArgs): EdgeDirectionWriter {
   const styleTargetPath = useMemo(
@@ -56,7 +59,8 @@ export function useEdgeDirectionWriter({
       if ((await settleSaves()) === "replaced") return;
       // The buffer may have gone on meanwhile, or belong to another file by now.
       const open = openRef.current;
-      const activeContent = (open.path === currentFilePath ? open.content : fileContent) ?? "";
+      const activeContent =
+        open.path === currentFilePath ? open.content : await fs.readFile(currentFilePath);
       let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
       if (!targetPath) {
         // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
@@ -69,10 +73,15 @@ export function useEdgeDirectionWriter({
           if ((await handleEditorChange(updated)) === "replaced") return;
         }
       }
-      await upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction);
+      try {
+        await upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction);
+      } catch (e) {
+        onSaveFailed?.(targetPath, e);
+        throw e;
+      }
       recompile();
     },
-    [currentFilePath, fileContent, fs, handleEditorChange, settleSaves, recompile, openRef],
+    [currentFilePath, fs, handleEditorChange, settleSaves, onSaveFailed, recompile, openRef],
   );
 
   return { onPickEdgeDirection, styleTargetPath };

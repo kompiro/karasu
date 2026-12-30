@@ -62,6 +62,8 @@ interface AppShellProps {
   recompileRef?: RefObject<(() => void) | null>;
   /** Receives the editor's saves, for an operation that moves or removes files (#4082). */
   editorSavesRef?: RefObject<EditorSaves | null>;
+  /** Told of an edit, or a rule picked on the diagram, that could not be saved. */
+  onSaveFailed?: (path: string, error: unknown) => void;
   /**
    * When set, the diff banner renders a "View pasted" button that invokes
    * this callback to re-display the pasted blob (Issue #739).
@@ -119,6 +121,7 @@ export function AppShell({
   hideEditor,
   recompileRef,
   editorSavesRef,
+  onSaveFailed,
   onViewPasted,
   onFileChange,
   onRevealNode,
@@ -326,6 +329,8 @@ export function AppShell({
     dispatch,
     recompile,
     loadedFile,
+    hideEditor,
+    onSaveFailed,
     onEditorReady,
     savesRef: editorSavesRef,
   });
@@ -341,6 +346,7 @@ export function AppShell({
     fileContent,
     handleEditorChange,
     settleSaves,
+    onSaveFailed,
     recompile,
   });
 

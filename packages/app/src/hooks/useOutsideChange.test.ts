@@ -45,6 +45,8 @@ async function setup(files: Record<string, string> = { [A]: "base", [B]: "b" }, 
   /** How many times the question was put. */
   let asked = 0;
   let asking = false;
+  const failed: string[] = [];
+  const onSaveFailed = (path: string) => void failed.push(path);
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const { currentFilePath, fileContent, loadedFile } = state;
@@ -57,6 +59,7 @@ async function setup(files: Record<string, string> = { [A]: "base", [B]: "b" }, 
       loadedFile,
       dispatch,
       recompile,
+      onSaveFailed,
       savesRef,
     });
     const tracking = useOpenFileTracking({
@@ -82,6 +85,7 @@ async function setup(files: Record<string, string> = { [A]: "base", [B]: "b" }, 
       fileContent,
       handleEditorChange: doc.handleEditorChange,
       settleSaves: doc.settleSaves,
+      onSaveFailed,
       recompile,
     });
     const { change } = doc.outsideChange;
@@ -99,7 +103,25 @@ async function setup(files: Record<string, string> = { [A]: "base", [B]: "b" }, 
     buffer: () => result.current.state.fileContent,
     change: () => result.current.change,
     type: (content: string) => result.current.doc.handleEditorChange(content),
-    answer: (keep: "mine" | "outside") => result.current.doc.outsideChange.answer(keep),
+    /** A press at once, whether or not the difference has been up for long enough. */
+    press: (keep: "mine" | "outside") => result.current.doc.outsideChange.answer(keep),
+    answer: async (keep: "mine" | "outside") => {
+      await pastGuard();
+      await result.current.doc.outsideChange.answer(keep);
+    },
+    /** What Monaco would call, once the editor is ready. */
+    compose: () => {
+      const listeners: Record<string, () => void> = {};
+      const on = (name: string) => (listener: () => void) => void (listeners[name] = listener);
+      result.current.doc.handleEditorReady({
+        onDidCompositionStart: on("start"),
+        onDidCompositionEnd: on("end"),
+        onDidChangeModel: on("model"),
+        onDidDispose: on("dispose"),
+      } as unknown as editor.IStandaloneCodeEditor);
+      return listeners;
+    },
+    failed,
     focus: async () => {
       window.dispatchEvent(new Event("focus"));
       await settle();
@@ -190,6 +212,7 @@ describe("a file that another tab changed (#4075)", () => {
     const t = await setup();
     t.disk.failing = "writeFile";
     await expect(t.type("mine")).rejects.toThrow("no space");
+    expect(t.failed).toEqual([A]);
     t.disk.failing = null;
     await t.disk.writeFile(A, "outside");
     await t.focus();
@@ -199,16 +222,15 @@ describe("a file that another tab changed (#4075)", () => {
 
   it("is not loaded while text is being composed", async () => {
     const t = await setup();
-    const listeners: Record<string, () => void> = {};
-    const on = (name: string) => (listener: () => void) => void (listeners[name] = listener);
-    t.result.current.doc.handleEditorReady({
-      onDidCompositionStart: on("start"),
-      onDidCompositionEnd: on("end"),
-      onDidChangeModel: on("model"),
-      onDidDispose: on("dispose"),
-    } as unknown as editor.IStandaloneCodeEditor);
+    const listeners = t.compose();
     await t.disk.writeFile(A, "outside");
     listeners.start();
+    await t.focus();
+    expect(t.buffer()).toBe("base");
+    // The same key ends one composition and starts the next.
+    listeners.end();
+    listeners.start();
+    await settle();
     await t.focus();
     expect(t.buffer()).toBe("base");
     listeners.end();
@@ -249,18 +271,82 @@ describe("a file that another tab changed (#4075)", () => {
     });
   });
 
+  it("is not looked at by a read that an edit has overtaken", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    window.dispatchEvent(new Event("focus"));
+    // The read is out, and this save waits behind it.
+    void t.type("mine");
+    await settle();
+    expect(t.asked()).toBe(1);
+    expect(t.buffer()).toBe("mine");
+  });
+
+  it("does not put a read of the file left into the next one", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    vi.spyOn(t.disk, "readFile").mockImplementationOnce(async () => {
+      await wait(40);
+      return "outside";
+    });
+    window.dispatchEvent(new Event("focus"));
+    await t.result.current.selectFile(B);
+    await settle();
+    expect(t.result.current.state).toMatchObject({ currentFilePath: B, fileContent: "b" });
+  });
+
+  it("reports a direction whose style file cannot be read, and leaves the file alone", async () => {
+    const krs = '@import "look.krs.style"\nbase';
+    const t = await setup({ [A]: krs, "/p/look.krs.style": "/* mine */" });
+    t.disk.failing = "readFile";
+    await expect(t.result.current.pick("a->b", "right")).rejects.toThrow("busy");
+    t.disk.failing = null;
+    expect(t.failed).toEqual(["/p/look.krs.style"]);
+    expect(await t.disk.readFile("/p/look.krs.style")).toBe("/* mine */");
+  });
+
   describe("what the disk has when a button is pressed", () => {
+    it("is not decided by a press that was under way when the question came", async () => {
+      const t = await setup();
+      await t.collide();
+      await t.press("mine");
+      expect(t.change()).toMatchObject({ mine: "mine", outside: "outside" });
+      expect(await t.disk.readFile(A)).toBe("outside");
+    });
+
+    it("gets the edit that joins while the answer is carried out", async () => {
+      const t = await setup();
+      const { saved } = await t.collide();
+      await pastGuard();
+      const late = t.type("mine and late");
+      await t.press("mine");
+      expect(await Promise.all([saved, late])).toEqual(["saved", "saved"]);
+      await settle();
+      expect(t.buffer()).toBe("mine and late");
+      expect(await t.disk.readFile(A)).toBe("mine and late");
+    });
+
+    it("does not replace an edit that joins while the other is being taken", async () => {
+      const t = await setup();
+      await t.collide();
+      await pastGuard();
+      void t.type("mine and late");
+      await t.press("outside");
+      await settle();
+      expect(t.change()).toMatchObject({ mine: "mine and late", outside: "outside" });
+      expect(t.buffer()).toBe("mine and late");
+    });
+
     it("is new: it is shown, and asked about again", async () => {
       const t = await setup();
       const { saved } = await t.collide();
       await t.disk.writeFile(A, "outside 2");
       await t.answer("mine");
       // The second press of a double click.
-      await t.answer("mine");
+      await t.press("mine");
       await settle();
       expect(t.change()).toMatchObject({ outside: "outside 2", notice: "changed" });
       expect(await t.disk.readFile(A)).toBe("outside 2");
-      await pastGuard();
       await t.answer("outside");
       expect(await saved).toBe("replaced");
       await settle();
@@ -270,7 +356,8 @@ describe("a file that another tab changed (#4075)", () => {
     it("takes the first of two presses that come together", async () => {
       const t = await setup();
       const { saved } = await t.collide();
-      await Promise.all([t.answer("outside"), t.answer("mine")]);
+      await pastGuard();
+      await Promise.all([t.press("outside"), t.press("mine")]);
       expect(await saved).toBe("replaced");
       await settle();
       expect(t.buffer()).toBe("outside");
@@ -321,7 +408,6 @@ describe("a file that another tab changed (#4075)", () => {
       expect(t.change()).toMatchObject({ mine: "mine", outside: "outside", notice: "failed" });
       t.disk.failing = null;
       expect(await t.disk.readFile(A)).toBe("outside");
-      await pastGuard();
       await t.answer(keep);
       expect(await saved).toBe(keep === "mine" ? "saved" : "replaced");
       expect(await t.disk.readFile(A)).toBe(keep);
@@ -390,6 +476,48 @@ describe("a file that another tab changed (#4075)", () => {
         keep === "mine" ? '@import "index.krs.style"\nmine' : "outside",
       );
     });
+  });
+
+  it("adds the import to the last text of a file left right after the pick", async () => {
+    const t = await setup();
+    void t.type("one");
+    await wait(0);
+    const picked = t.result.current.pick("a->b", "right");
+    void t.type("one two");
+    await wait(0);
+    await t.result.current.selectFile(B);
+    await picked;
+    await settle();
+    expect(await t.disk.readFile(A)).toBe('@import "index.krs.style"\none two');
+    expect(t.buffer()).toBe("b");
+    expect(t.asked()).toBe(0);
+  });
+
+  it("goes along with a rename, also when it came after the copy", async () => {
+    const t = await setup();
+    const write = t.disk.writeFile.bind(t.disk);
+    vi.spyOn(t.disk, "writeFile").mockImplementation(async (path, content) => {
+      await write(path, content);
+      if (path === "/p/new.krs" && content === "base") await write(A, "outside");
+    });
+    await t.result.current.ops.renameItem(A, "new.krs", "file");
+    await settle();
+    expect(t.buffer()).toBe("outside");
+    expect(await t.disk.readFile("/p/new.krs")).toBe("outside");
+  });
+
+  it("keeps a rename waiting for the end of a composition", async () => {
+    const t = await setup();
+    const listeners = t.compose();
+    listeners.start();
+    const renamed = t.result.current.ops.renameItem(A, "new.krs", "file");
+    await settle();
+    expect(await t.disk.exists(A)).toBe(true);
+    listeners.end();
+    await t.type("composed");
+    await renamed;
+    await settle();
+    expect(await t.disk.readFile("/p/new.krs")).toBe("composed");
   });
 
   it("is loaded into the editor before a rename moves the file", async () => {

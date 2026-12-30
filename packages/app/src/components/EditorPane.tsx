@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
 import { KRS_LANGUAGE_ID, editorThemeFor, registerKrsLanguage } from "./krs-editor-language.js";
+import { replaceChangedRange } from "./replace-changed-range.js";
 
 interface EditorPaneProps {
   /**
@@ -81,13 +82,17 @@ export function EditorPane({
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [documentKey, endComposition]);
 
-  // Content from outside replaces the buffer as one undo step of its own. Without
-  // the stop it would join what was typed just before, and one undo would take
-  // both back (#4075). A layout effect, to come before KarasuEditor puts it in.
+  // Content that did not come from typing. A layout effect, to come before
+  // KarasuEditor, which would replace the whole buffer.
+  const replacingRef = useRef(false);
   useLayoutEffect(() => {
     const instance = editorRef.current;
-    if (instance?.getModel() === modelRef.current && instance?.getValue() !== value) {
-      instance?.pushUndoStop();
+    if (!instance || instance.getModel() !== modelRef.current) return;
+    replacingRef.current = true;
+    try {
+      replaceChangedRange(instance, value);
+    } finally {
+      replacingRef.current = false;
     }
   }, [value]);
 
@@ -126,6 +131,7 @@ export function EditorPane({
 
   const handleChange = useCallback(
     (newValue: string | undefined) => {
+      if (replacingRef.current) return;
       const next = newValue ?? "";
       if (isComposingRef.current) {
         pendingRef.current = { value: next, onChange };

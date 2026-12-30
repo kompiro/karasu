@@ -20,7 +20,7 @@ type: product
 
 ### AC-1: 未保存の編集が無ければ、聞かずに読み直す
 
-- [x] AT-A: 外で編集してからここに戻ると、聞かれずに新しい内容がエディタに出る。続けて打つと、両方の編集がファイルに残る
+- [x] AT-A: 外で編集してからここに戻ると、聞かれずに新しい内容がエディタに出る。続けて打つと、両方の編集がファイルに残る。カーソルは、読み直しても元の場所にある
 
   > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `the other tab's edit is there on coming back, and typing on keeps both (AT-A)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `is loaded without a question when the window gets the focus`
 
