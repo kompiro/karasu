@@ -22,6 +22,8 @@ interface NodeDetailPanelProps {
   anchorX: number;
   anchorY: number;
   onClose: () => void;
+  /** Opened from the focus canvas: it stands over the canvas (`.claude/rules/app-layers.md`). */
+  isOverCanvas?: boolean;
   /** Opened from the keyboard: focus moves in, and back on close (#3083). */
   focus?: PanelFocus;
   /** Called when user navigates to deploy view from this panel */
@@ -68,6 +70,7 @@ export function NodeDetailPanel({
   anchorX,
   anchorY,
   onClose,
+  isOverCanvas,
   focus,
   onNavigateToDeploy,
   onNavigateToOrg,
@@ -112,12 +115,7 @@ export function NodeDetailPanel({
         top: anchorY,
         maxWidth: 360,
         maxHeight: 400,
-        zIndex: "var(--z-floating-panel)",
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        onClose();
+        zIndex: isOverCanvas ? "var(--z-canvas-panel)" : "var(--z-floating-panel)",
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
