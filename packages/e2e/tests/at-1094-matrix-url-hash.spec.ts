@@ -13,6 +13,9 @@ import { openViewTab } from "../fixtures/tabs.js";
  * hash booted into System; the same cases for `#krs-deploy` and
  * `#krs-org-root` are checked here, since they share the restoration.
  *
+ * A model with no systems and no teams, whose path indexes stay empty, waited
+ * forever for the restoration and lost the tab (#3285).
+ *
  * The hash carries `?file=` in OPFS mode (#811), so the view token is matched
  * as a prefix.
  */
@@ -42,6 +45,11 @@ organization Acme {
   team Orders {
     owns OrderService
   }
+}
+`;
+
+const DEPLOY_ONLY_KRS = `deploy Prod {
+  oci "api" {}
 }
 `;
 
@@ -122,6 +130,36 @@ test.describe("AT-1094 CRUD matrix tab in the URL hash", () => {
 
       await expect(page.getByRole("tab", { name: tab, selected: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => location.hash)).toMatch(pattern);
+    });
+  }
+
+  // AT-I (#3285)
+  for (const [model, content, hash, tab] of [
+    ["an empty file", "", "#krs-matrix", "CRUD"],
+    ["an empty file", "", "#krs-deploy", "Deploy"],
+    ["an empty file", "", "#krs-org-root", "Org"],
+    ["a deploy-only file", DEPLOY_ONLY_KRS, "#krs-matrix", "CRUD"],
+    ["a deploy-only file", DEPLOY_ONLY_KRS, "#krs-org-root", "Org"],
+  ] as const) {
+    test(`a cold boot of ${model} at ${hash} lands on the ${tab} tab (AT-I)`, async ({
+      page,
+      opfs,
+    }) => {
+      await opfs.seed({
+        projects: [{ id: "bare", name: "Bare", files: { "index.krs": content } }],
+        lastProjectId: "bare",
+      });
+      await opfs.gotoApp(`/${hash}`);
+      await expect(page.getByRole("tab", { name: tab, selected: true })).toBeVisible();
+      const settledHash = `${hash}?file=`;
+      await expect.poll(() => page.evaluate(() => location.hash)).toContain(settledHash);
+
+      // The restoration has ended: a tab the visitor opens is an entry of its own.
+      const entries = await page.evaluate(() => history.length);
+      await openViewTab(page, "System");
+      await expect.poll(() => page.evaluate(() => history.length)).toBe(entries + 1);
+      await page.goBack();
+      await expect(page.getByRole("tab", { name: tab, selected: true })).toBeVisible();
     });
   }
 });

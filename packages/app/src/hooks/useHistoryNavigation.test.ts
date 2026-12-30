@@ -563,37 +563,59 @@ function makeOptions(overrides: Partial<Parameters<typeof useHistoryNavigation>[
 }
 
 /**
+ * For a test that starts with an empty index and swaps in a filled one when the
+ * opened file's compile lands. The hook takes the state and not the size as the
+ * signal: `current` with an empty index is a model with nothing to drill into (#3285).
+ */
+const compiledWith = (index: Map<string, string[]>) =>
+  index.size > 0 ? ("current" as const) : ("compiling" as const);
+
+/**
  * The hook on the real `appReducer`, with a node-path index that is empty
  * until a file is loaded. With `withSeed` the index fills in the seed's own
  * render; without it, only after `indexNow()` (a model compiled a render
- * later).
+ * later). An empty `index` is a model with nothing to drill into. With `switches`
+ * the app has a tab to choose for the file, from `switchNow()` on.
  */
 function renderWithReducer(
   withSeed: boolean,
   index: Map<string, string[]> = new Map([["A", ["A"]]]),
   anchorIds?: readonly string[],
+  switches = false,
 ) {
   let indexed = false;
+  let switchDue = false;
   const hook = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, initialState);
-    const nodePathIndex =
-      state.fileContent && (withSeed || indexed) ? index : new Map<string, string[]>();
+    const compiled = state.currentFilePath !== null && (withSeed || indexed);
+    const nodePathIndex = compiled ? index : new Map<string, string[]>();
     useHistoryNavigation(
       makeOptions({
         dispatch,
         nodePathIndex: anchorIds ? anchorPathIndex(nodePathIndex, anchorIds) : nodePathIndex,
+        pathIndexState: compiled ? "current" : "compiling",
+        autoSwitches: state.autoSwitches,
+        tabSettled: !switches || state.autoSwitches > 0,
         activeView: state.activeView,
         viewPath: state.viewPath,
         currentFilePath: state.currentFilePath,
         highlightedNodeId: state.highlightedNodeId,
       }),
     );
+    // Declared after the hook, as `useAutoSwitchView` is in the app.
+    useEffect(() => {
+      if (switchDue && state.autoSwitches === 0)
+        dispatch({ type: "AUTO_SWITCH_VIEW", activeView: "deploy" });
+    });
     return { state, dispatch };
   });
   return {
     ...hook,
     indexNow: () => {
       indexed = true;
+    },
+    switchNow: () => {
+      switchDue = true;
     },
   };
 }
@@ -656,7 +678,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
 
       // nodePathIndex empty — no SET_VIEW_PATH yet (except for pending)
@@ -680,7 +704,14 @@ describe("useHistoryNavigation", () => {
       let orgPathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, activeView: "org", orgPathIndex })),
+        useHistoryNavigation(
+          makeOptions({
+            dispatch,
+            activeView: "org",
+            orgPathIndex,
+            pathIndexState: compiledWith(orgPathIndex),
+          }),
+        ),
       );
 
       dispatch.mockClear();
@@ -703,7 +734,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
 
       dispatch.mockClear();
@@ -737,7 +770,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
 
       // Effect ① restored the tab; the seed's VIEW_RESET (not modeled here)
@@ -760,11 +795,13 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
       dispatch.mockClear();
 
-      // Still empty: re-applying now would land before the seed's reset.
+      // Still compiling: re-applying now would land before the seed's reset.
       await act(async () => {
         rerender();
       });
@@ -792,7 +829,9 @@ describe("useHistoryNavigation", () => {
       let orgPathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, orgPathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, orgPathIndex, pathIndexState: compiledWith(orgPathIndex) }),
+        ),
       );
       dispatch.mockClear();
 
@@ -813,7 +852,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
       dispatch.mockClear();
 
@@ -836,7 +877,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
       dispatch.mockClear();
 
@@ -871,6 +914,7 @@ describe("useHistoryNavigation", () => {
             makeOptions({
               dispatch,
               nodePathIndex,
+              pathIndexState: compiledWith(nodePathIndex),
               activeView: state.activeView,
               viewPath: state.viewPath,
               currentFilePath: state.currentFilePath,
@@ -1003,6 +1047,83 @@ describe("useHistoryNavigation", () => {
     });
   });
 
+  // #3285: a model with no systems and no teams (an empty file, a deploy-only
+  // one) compiles to an empty index. The restoration waited for a filled one,
+  // so the hash's tab was lost, and jumped in once a service was typed.
+  describe("a file whose path index stays empty (#3285)", () => {
+    const NOTHING = new Map<string, string[]>();
+    const seed: AppAction = { type: "SELECT_FILE", path: "/index.krs", content: "" };
+
+    it.each([
+      ["#krs-deploy", "deploy"],
+      ["#krs-org-root", "org"],
+      ["#krs-matrix", "matrix"],
+      ["#krs-deploy:X", "deploy"],
+    ] as const)("opens the tab of %s once it has compiled", async (hash, view) => {
+      history.replaceState(null, "", hash);
+      const pushState = vi.spyOn(history, "pushState");
+      const { result, rerender, indexNow } = renderWithReducer(false, NOTHING);
+      await act(async () => result.current.dispatch(seed));
+      expect(result.current.state.activeView).toBe("system");
+
+      indexNow();
+      await act(async () => rerender());
+      expect(result.current.state.activeView).toBe(view);
+      expect(location.hash).toBe(`${hash}?file=%2Findex.krs`);
+      expect(pushState).not.toHaveBeenCalled();
+
+      // The restoration has ended: the visitor's move is an entry of its own.
+      await act(async () =>
+        result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "system" }),
+      );
+      expect(pushState).toHaveBeenCalledTimes(1);
+      pushState.mockRestore();
+    });
+
+    it("opens the top level for a drill the model cannot have", async () => {
+      history.replaceState(null, "", "#krs-org-backend");
+      const { result, rerender, indexNow } = renderWithReducer(false, NOTHING);
+      await act(async () => result.current.dispatch(seed));
+      indexNow();
+      await act(async () => rerender());
+      expect(result.current.state).toMatchObject({ activeView: "org", viewPath: [] });
+      expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
+    });
+
+    // The highlight ends the restoration and changes the hash of the entry, and
+    // the app's switch then leaves that entry: it is still the one the link opened.
+    describe.each(["#krs-system-root:X", "#krs-system-root:編集"])(
+      "the app's own tab switch after %s",
+      (hash) => {
+        it.each([
+          ["after the highlight", ["index", "switch"]],
+          ["in the commit of the highlight", ["both"]],
+          ["before the index", ["switch", "index"]],
+        ])("adds no history entry when it comes %s", async (_when, steps) => {
+          history.replaceState(null, "", hash);
+          const pushState = vi.spyOn(history, "pushState");
+          const hook = renderWithReducer(false, NOTHING, undefined, true);
+          const { result, rerender } = hook;
+          await act(async () => result.current.dispatch(seed));
+          for (const step of steps) {
+            if (step !== "switch") hook.indexNow();
+            if (step !== "index") hook.switchNow();
+            await act(async () => rerender());
+          }
+          expect(result.current.state.activeView).toBe("deploy");
+          expect(location.hash).toMatch(/^#krs-deploy/);
+          expect(pushState).not.toHaveBeenCalled();
+
+          await act(async () =>
+            result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "matrix" }),
+          );
+          expect(pushState).toHaveBeenCalledTimes(1);
+          pushState.mockRestore();
+        });
+      },
+    );
+  });
+
   // #4138: `#krs-system-__` named no node, so a reload fell back to the root;
   // and the hash the hook builds never equals the encoded one it reads back.
   describe("a drill into a non-ASCII id (#4138)", () => {
@@ -1111,6 +1232,7 @@ describe("useHistoryNavigation", () => {
             makeOptions({
               dispatch,
               orgPathIndex: state.fileContent ? PATHS : new Map<string, string[]>(),
+              pathIndexState: state.fileContent ? "current" : "compiling",
               activeView: state.activeView,
               viewPath: state.viewPath,
               currentFilePath: state.currentFilePath,
@@ -2032,7 +2154,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
 
       // Effect ① fires the initial highlight; the seed's VIEW_RESET (not modeled
@@ -2059,7 +2183,9 @@ describe("useHistoryNavigation", () => {
       let nodePathIndex = new Map<string, string[]>();
 
       const { rerender } = renderHook(() =>
-        useHistoryNavigation(makeOptions({ dispatch, nodePathIndex })),
+        useHistoryNavigation(
+          makeOptions({ dispatch, nodePathIndex, pathIndexState: compiledWith(nodePathIndex) }),
+        ),
       );
 
       // Empty index — no deferred re-application yet (would land before the

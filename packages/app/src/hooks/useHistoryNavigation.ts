@@ -94,8 +94,7 @@ export function useHistoryNavigation({
   }>({});
   // The drill of a hash move that arrived before the open file's path index
   // (#4145), held until that file's compile settles. It is not part of the
-  // cold-boot restoration above, which waits on an empty index for as long as
-  // it takes: this one is applied or dropped the moment the compile settles.
+  // cold-boot restoration above: Back and Forward end that one.
   const pendingMoveRef = useRef<{
     nodeId: string | null;
     activeView: ActiveView;
@@ -241,30 +240,25 @@ export function useHistoryNavigation({
   }, []);
 
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
-  // pending highlight once the relevant path index is available.
+  // pending highlight once the opened file's compile has settled.
   useEffect(() => {
     // Not before the hash's file is in, and its own index with it (#3598):
     // its SELECT_FILE resets the view and the drill, so values applied over
     // another file would not last, and the index lags the switch.
     const fileTarget = restoreTargetRef.current.filePath;
     if (fileTarget !== undefined && fileTarget !== currentFilePath) return;
+    // The file is open and compiled once this passes, so its VIEW_RESET has run.
+    // An empty index is an answer too: the model has nothing to drill into (#3285).
     if (pathIndexState === "compiling") return;
     // A compile that settled with errors keeps the previous file's index: the
     // tab and the highlight still apply, and the drill, which only that stale
     // index could resolve, is dropped so the restoration can end.
     const compileFailed = pathIndexState === "failed";
-    // Gate on a populated index: it derives from the seeded file content, so a
-    // non-empty one proves the seed's SELECT_FILE (and its VIEW_RESET) has run.
-    const indexReady =
-      compileFailed ||
-      (!!nodePathIndex && nodePathIndex.size > 0) ||
-      (!!orgPathIndex && orgPathIndex.size > 0);
 
     // The view first (#3208): SET_ACTIVE_VIEW clears viewPath and the
     // highlight, so the node and highlight below must land after it, and an
     // org drill must resolve against the org index of the restored tab.
     if (pendingActiveViewRestoreRef.current !== null) {
-      if (!indexReady) return;
       const view = pendingActiveViewRestoreRef.current;
       pendingActiveViewRestoreRef.current = null;
       restoreTargetRef.current.activeView = view;
@@ -283,21 +277,15 @@ export function useHistoryNavigation({
     if (nodeId !== null && compileFailed) {
       pendingNodeIdRef.current = null;
     } else if (nodeId !== null) {
-      if (!index || index.size === 0) return;
-      const resolvedPath = index.get(nodeId) ?? [];
+      const resolvedPath = index?.get(nodeId) ?? [];
       pendingNodeIdRef.current = null;
       restoreTargetRef.current.viewPath = resolvedPath;
       dispatch({ type: "SET_VIEW_PATH", path: resolvedPath });
     }
 
-    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842).
-    // Gate on a populated index so this lands *after* the SELECT_FILE that
-    // cleared it — the index derives from the seeded file content, so a
-    // non-empty index proves the reset has already happened. This also covers
-    // the highlight-only-at-root case (no pending node), which effect ① could
-    // not defer on its own.
+    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842),
+    // also when it is all the hash names (no pending node).
     if (pendingHighlightRef.current !== null) {
-      if (!indexReady) return;
       const highlight = pendingHighlightRef.current;
       pendingHighlightRef.current = null;
       restoreTargetRef.current.highlightedNodeId = highlight;
@@ -436,7 +424,8 @@ export function useHistoryNavigation({
       } else {
         nav.push(newHash);
       }
-      openedHashRef.current = null;
+      // While restoring, this is still the entry the file opened on (#3285).
+      openedHashRef.current = restoringDeepLinkRef.current ? nav.hash() : null;
     }
     if (openedOther) openedHashRef.current = nav.hash();
     else if (tabSettled) openedHashRef.current = null;
@@ -446,6 +435,8 @@ export function useHistoryNavigation({
       // not only the pending refs, and the next commit's write is replaced
       // too. A target already equal to the state matches here and now.
       const target = restoreTargetRef.current;
+      // The app's switch in the commit of the highlight cleared it (#3285).
+      if (autoSwitched) delete target.highlightedNodeId;
       const pending =
         pendingActiveViewRestoreRef.current !== null ||
         pendingNodeIdRef.current !== null ||
