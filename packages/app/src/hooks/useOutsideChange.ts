@@ -31,6 +31,11 @@ interface UseOutsideChangeResult {
   question: OutsideChangeQuestion;
   /** Asks which content to keep. An edit made before the answer joins the question. */
   ask: (path: string, mine: string, outside: string) => Promise<SaveOutcome>;
+  /**
+   * An edit made while the question about `path` may be open: the answer is about
+   * it from now on, also one that is being carried out.
+   */
+  join: (path: string, mine: string) => void;
   /** Whether a question is open, about `path` when it is given. */
   isAsking: (path?: string) => boolean;
   /** The disk and the last edit of `path` agree: nothing is left to ask. */
@@ -77,12 +82,21 @@ export function useOutsideChange(
     [showFirst],
   );
 
+  const join = useCallback(
+    (path: string, mine: string) => {
+      const asked = asksRef.current.get(path);
+      if (!asked) return;
+      asked.change = { ...asked.change, mine };
+      showFirst();
+    },
+    [showFirst],
+  );
+
   const ask = useCallback(
     (path: string, mine: string, outside: string) => {
       const asked = asksRef.current.get(path);
       if (asked) {
-        asked.change = { ...asked.change, mine };
-        showFirst();
+        join(path, mine);
         return asked.answered;
       }
       let resolve: Ask["resolve"] = () => {};
@@ -97,7 +111,7 @@ export function useOutsideChange(
       showFirst();
       return answered;
     },
-    [showFirst],
+    [showFirst, join],
   );
 
   const answer = useCallback(
@@ -166,5 +180,5 @@ export function useOutsideChange(
     return () => window.removeEventListener("beforeunload", warn);
   }, [asking]);
 
-  return { question: { change, answer }, ask, isAsking, settle, drop };
+  return { question: { change, answer }, ask, join, isAsking, settle, drop };
 }

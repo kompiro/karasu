@@ -69,6 +69,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   writeFile(path: string, content: string): Promise<void> {
     return this.queueFor(path).run(async () => {
       // Read only where the editor compares: the write itself replaces the file anyway.
+      // After a failed read the content kept stays, so the editor's next save asks.
       const compared = this.inStep.has(normalizePath(path));
       const disk = compared ? await this.readOrMissing(path).catch(() => undefined) : undefined;
       const existed = disk !== undefined || (await this.delegate.exists(path).catch(() => false));

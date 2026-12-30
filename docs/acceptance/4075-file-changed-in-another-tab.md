@@ -76,6 +76,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useOutsideChange.test.ts` › `a direction is picked, %s is kept` ／ `gives up a direction for a style file that is there, with the edit`
 
+## 手動確認
+
+N/A — 自動テストですべて覆っている
+
 ## 対象外
 
 - 開いていないファイル（ファイルツリー、`@import` 先）の追従は [#4478](https://github.com/kompiro/karasu/issues/4478) で扱う

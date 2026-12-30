@@ -110,7 +110,7 @@ export function useEditorDocument({
     (path: string, content: string) => dispatch({ type: "UPDATE_FILE_CONTENT", path, content }),
     [dispatch],
   );
-  const { question, ask, isAsking, settle, drop } = useOutsideChange(store, showContent);
+  const { question, ask, join, isAsking, settle, drop } = useOutsideChange(store, showContent);
 
   const { track, settleSaves, hasSaves, dropSaves } = useTrackedSaves();
 
@@ -124,6 +124,7 @@ export function useEditorDocument({
         counts.set(path, (counts.get(path) ?? 0) + 1);
       };
       countEdit();
+      join(path, value);
       let outcome: SaveOutcome;
       try {
         outcome = await track(path, async (save) => {
@@ -148,7 +149,7 @@ export function useEditorDocument({
       recompile();
       return outcome;
     },
-    [currentFilePath, fs, store, dispatch, recompile, track, ask, settle, onSaveFailed],
+    [currentFilePath, fs, store, dispatch, recompile, track, ask, join, settle, onSaveFailed],
   );
   const handleEditorChange = useCallback((value: string) => persist(value, true), [persist]);
 

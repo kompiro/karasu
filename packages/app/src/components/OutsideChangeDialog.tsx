@@ -31,7 +31,8 @@ export function OutsideChangeDialog({ question, focusEditor }: OutsideChangeDial
   const { change, answer } = question;
   const contentRef = useRef<HTMLDivElement>(null);
   return (
-    <Dialog open={change !== null}>
+    // Only an answer closes it.
+    <Dialog open={change !== null} onOpenChange={() => {}}>
       {change && (
         <DialogContent
           ref={contentRef}

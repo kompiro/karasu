@@ -64,10 +64,10 @@ export function useEdgeDirectionWriter({
       if ((await settleSaves()) === "replaced") return;
       // The buffer may have gone on meanwhile, or belong to another file by now.
       const open = openRef.current;
-      const activeContent =
-        open.path === currentFilePath
-          ? open.content
-          : await reported(currentFilePath, fs.readFile(currentFilePath));
+      const inEditor = open.path === currentFilePath;
+      const activeContent = inEditor
+        ? open.content
+        : await reported(currentFilePath, fs.readFile(currentFilePath));
       let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
       if (!targetPath) {
         // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
@@ -75,9 +75,15 @@ export function useEdgeDirectionWriter({
         // upsertEdgeDirectionRule create the style file on its first write.
         targetPath = deriveStyleFilePath(currentFilePath);
         const styleFileName = basename(targetPath);
-        const updated = injectStyleImport(activeContent, styleFileName);
+        const inject = (content: string) => injectStyleImport(content, styleFileName);
+        const updated = inject(activeContent);
         if (updated !== activeContent) {
-          if ((await handleEditorChange(updated)) === "replaced") return;
+          if (!inEditor) {
+            // Into what the file has by then: it may be written, or opened, meanwhile.
+            const write =
+              fs.update?.(currentFilePath, inject) ?? fs.writeFile(currentFilePath, updated);
+            await reported(currentFilePath, write);
+          } else if ((await handleEditorChange(updated)) === "replaced") return;
         }
       }
       await reported(targetPath, upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction));

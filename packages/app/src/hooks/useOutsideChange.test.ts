@@ -327,12 +327,35 @@ describe("a file that another tab changed (#4075)", () => {
       expect(await t.disk.readFile(A)).toBe("mine and late");
     });
 
+    it("gets an edit made during the answer, though the save of its own fails", async () => {
+      const t = await setup();
+      await t.collide();
+      await pastGuard();
+      const write = t.disk.writeFile.bind(t.disk);
+      let writes = 0;
+      vi.spyOn(t.disk, "writeFile").mockImplementation(async (path, content) => {
+        // The answer's own, the edit's, and the one the answer makes for the edit.
+        if (++writes === 2) throw new Error("no space");
+        await wait(20);
+        await write(path, content);
+      });
+      const answered = t.press("mine");
+      await wait(5);
+      const late = t.type("mine and late");
+      await expect(late).rejects.toThrow("no space");
+      await answered;
+      await settle();
+      expect(t.buffer()).toBe("mine and late");
+      expect(await t.disk.readFile(A)).toBe("mine and late");
+    });
+
     it("does not replace an edit that joins while the other is being taken", async () => {
       const t = await setup();
       await t.collide();
       await pastGuard();
+      const answered = t.press("outside");
       void t.type("mine and late");
-      await t.press("outside");
+      await answered;
       await settle();
       expect(t.change()).toMatchObject({ mine: "mine and late", outside: "outside" });
       expect(t.buffer()).toBe("mine and late");
@@ -498,6 +521,28 @@ describe("a file that another tab changed (#4075)", () => {
     expect(await t.disk.readFile(A)).toBe('@import "index.krs.style"\none two');
     expect(t.buffer()).toBe("b");
     expect(t.asked()).toBe(0);
+  });
+
+  it("leaves the newer text alone when the file is opened again during the pick", async () => {
+    const t = await setup();
+    const saved = t.type("typed");
+    await wait(0);
+    const picked = t.result.current.pick("a->b", "right");
+    await t.result.current.selectFile(B);
+    const read = t.disk.readFile.bind(t.disk);
+    vi.spyOn(t.disk, "readFile").mockImplementationOnce(async (path) => {
+      const old = await read(path);
+      await wait(40);
+      return old;
+    });
+    await saved;
+    await wait(10);
+    // The pick's read is out with the old text. The file changes and is opened again.
+    await t.disk.writeFile(A, "newer");
+    await t.result.current.selectFile(A);
+    await picked;
+    await settle();
+    expect(await t.disk.readFile(A)).toBe('@import "index.krs.style"\nnewer');
   });
 
   it("goes along with a rename, also when it came after the copy", async () => {
