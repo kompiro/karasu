@@ -127,11 +127,16 @@
 
 | ファイル | 書く側 | 中身 |
 | --- | --- | --- |
-| `requests/<送り手の名前>.json` | `verify-<N>`・`impl-<N>` | 依頼 1 件。依頼ごとに新しい id、種類、PR の番号、head、問い |
+| `requests/<送り手の名前>-pr-<M>.json`（PR がまだ無ければ `-issue.json`） | `verify-<N>`・`impl-<N>` | 依頼 1 件。依頼ごとに新しい id、種類、PR の番号、head、問い |
 | `state.json` | `war-room` | 外出中か在席中か、後に回した問いの一覧、処理し終えた依頼の id |
 
-- 1 つのセッションが待つ依頼は 1 件だけにする。新しい依頼は前のものを置き換える。答えを受けたときに依頼の id が変わって
-  いれば、会議室はその答えを使わず、新しい依頼で聞き直す
+- 依頼は送り手と PR の組ごとに 1 件とする。1 つの `verify-<N>` が 2 つの PR を続けて検証しても、先の PR の依頼は消えない。
+  同じ組の新しい依頼だけが、前のものを置き換える
+- 答えを受けたときに、依頼の id が変わっているか、PR の head が進んでいれば、会議室はその答えを聞いたときの head を付けて PR に
+  残すが、マージや続きには使わない。その答えがまだ有効かは、やり直した検証が今の規則で判定する
+- ファイルだけにある内容は、失われても困らないものに限る。`verify-<N>` の依頼は PR にある問いを言い直したもので、
+  `/pr-verify` を実行し直せば作れる。`impl-<N>` の問いと止まった理由は作り直せないので、先に PR（無ければ Issue）のコメントに
+  書き、ファイルにはその URL も入れる
 - `/war-room` は、始めたときと要約のあとに `requests/` と `state.json` を読み、処理していない依頼から続ける。会議室が落ちて
   いるあいだに渡された依頼も、これで失われない
 - 会議室を始め直さないなら、kompiro が `verify-<N>` で `/pr-verify <M>` を打つ。今の手順に戻る
@@ -167,15 +172,16 @@
 2. 答えを PR に記録する。変更を選んだ答えがあれば、今の差し戻しと同じコメントを PR に残し、`impl-<N>` に `hand-back` を送る
 3. 残りの問いが無ければ、マージするかを聞く。今と同じく、未決事項が残る PR ではマージを聞かない。draft と Low の PR でも聞かない
 4. OK なら、会議室が gate を実行し直し、確かめた head を `--match-head-commit` で固定してマージする
-5. マージしたら `merged PR #<M>` を `impl-<N>` に送る。Design PR なら Issue のラベルを `status: designed` にし、`impl-<N>` は同じ
-   セッションで実装を始める。`impl-<N>` がいなければ、会議室が `/impl <N>` のボタンを出す
+5. マージしたら `merged PR #<M>` を `impl-<N>` に送る。Design PR なら Issue のラベルを `status: designed` にする。
+   実装は、1 節の本数の上限と同じファイルの決まりを満たしたときに始める。会議室が `start #<N>` を `impl-<N>` に送り、
+   `impl-<N>` は同じセッションで実装を始める。`impl-<N>` がいなければ、会議室が `/impl <N>` のボタンを出す
 
 答えの記録とローカルレビューの記録の書き換えは、subagent に任せてよい。**聞くことと `gh pr merge` は、会議室が自分で行う。**
 
 **PR の head が変わっていたら、会議室は聞くのもマージするのもやめ、検証をやり直させる。** 依頼を受けたとき、答えを受けた
 とき、後に回した問いを聞く前、マージの直前に確かめる。
 
-- 受け取った答えは、聞いたときの head を付けて PR に残す。やり直した検証が、まだ有効かを今の規則で判定する
+- 受け取った答えの扱いは 1 節のとおり
 - `verify-<N>` に `reverify PR #<M> head=<今の sha>` を送る。`verify-<N>` は `war-room` からのこのメッセージを受けて
   `/pr-verify <M>` を始める。`verify-<N>` がいなければボタンを出す
 - その PR に差し戻しの対応が残っているあいだは送らない。`impl-<N>` が直し終えたときに `ready-for-verify` を送る
@@ -222,7 +228,7 @@
 
 `/coderabbit-converge` が kompiro の判断待ちで止まったときなど、`impl-<N>` の問いも会議室で聞く。
 
-- `impl-<N>` は、4 節の形の問いを依頼のファイルに書き、`needs-kompiro #<N>` を送る。PR があれば、番号と head をファイルに書く。
+- `impl-<N>` は、4 節の形の問いを PR（無ければ Issue）のコメントと依頼のファイルに書き、`needs-kompiro #<N>` を送る。PR があれば、番号と head をファイルに書く。
   会議室は、送り手の名前と、PR があれば紐付きと head を 2 節と同じに確かめる
 - 会議室は答えを、1 行目が `Decisions by kompiro (via /war-room) head=<sha>:` のコメントで PR に残し、`answered #<N> <コメントの URL>` を
   返す。`scripts/review/decision-agreement.ts` と `pr-verify` の手順 3 に、この 1 行目を読ませる
@@ -232,6 +238,12 @@
   依頼の id が自分の待っているものと同じことを確かめ、選ばれた選択肢で続ける
 - **この経路で運べるのは、`impl-<N>` が挙げた選択肢からの選択だけである。** 権限の確認、マージ、Issue やブランチを消すこと、
   外部への公開は運ばず、そのセッションで直接聞く。kompiro は、案1 の設定で届く通知から答える
+
+**選択肢を出せずに止まるときも、会議室に伝える。** 差し戻しを直せない、`declined` を受けた、PR が `N` に紐付かない、
+head が食い違う、`verify-<N>` が 2 つある、`/coderabbit-converge` が `timeout` か `limit_budget_exceeded` で終わった、のように
+今は `impl-<N>` が kompiro に知らせて止まる場面では、理由をコメントとファイルに書き、`impl-stopped #<N>` を送る。会議室は理由を
+kompiro に伝え、どう進めるかの返事を `needs-kompiro` と同じ形で残して `answered` を返す。直せない差し戻しでは `reverify` も
+送られないので、この知らせが無いと PR が止まったままになる。
 
 ### 7. メッセージの一覧
 
@@ -243,8 +255,10 @@
 | `verify-stopped PR #<M>` | `verify-<N>` → `war-room` | ファイルの理由を kompiro に伝える |
 | `reverify PR #<M> head=<sha>` | `war-room` → `verify-<N>` | `/pr-verify <M>` を始める |
 | `needs-kompiro #<N>` | `impl-<N>` → `war-room` | 問いを聞き、答えを PR か Issue に残す |
+| `impl-stopped #<N>` | `impl-<N>` → `war-room` | 止まった理由を kompiro に伝え、返事を PR か Issue に残す |
 | `answered #<N> <URL>` | `war-room` → `impl-<N>` | コメントを確かめ、選ばれた選択肢で続ける |
-| `merged PR #<M>` | `war-room` → `impl-<N>` | マージを PR で確かめ、実装か片付けに進む |
+| `merged PR #<M>` | `war-room` → `impl-<N>` | マージを PR で確かめる。実装 PR なら片付けに進み、Design PR なら `start` を待つ |
+| `start #<N>` | `war-room` → `impl-<N>` | Issue が `status: designed` で、Design PR がマージ済みなのを確かめ、実装を始める |
 | `verify-button PR #<M> head=<sha>` | `impl-<N>` → `war-room` | ファイルと PR の head を確かめ、`verify-<N>` を開くボタンを出す |
 | `started #<N>` / `done #<N>` | `impl-<N>` → `war-room` | 進み具合の一覧を直す。`done` なら次のボタンを出す |
 
