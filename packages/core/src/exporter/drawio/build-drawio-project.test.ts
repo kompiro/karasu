@@ -99,6 +99,12 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
       .map((m) => m[1]!)
       .sort();
 
+  /** The tags on the cells of a page that have this id and kind. */
+  const badges = (xml: string, id: string, kind: string) =>
+    [...xml.matchAll(new RegExp(`data-karasu-id="${id}" data-karasu-kind="${kind}"([^>]*)`, "g"))]
+      .map((m) => /data-karasu-tags="([^"]*)"/.exec(m[1]!)?.[1] ?? "")
+      .join("|");
+
   it("draws them in the Unassigned frame, with a page for each that has a view", () => {
     const xml = system(LOOSE);
     expect(pageNames(xml)).toEqual([
@@ -130,13 +136,16 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
   });
 
   it("keeps the badges of a node outside every system", () => {
-    expect(page(system(LOOSE), "system")).toMatch(/data-karasu-id="Payment"[^>]*deprecated/);
+    // A tag reaches a card only through the metadata of the page.
+    const root = page(system("service Pay [external] {}\nservice Web {}"), "system");
+    expect(badges(root, "Pay", "service")).toBe("external");
+    expect(badges(root, "Web", "service")).toBe("");
   });
 
   it("tells a node from the system that has its id, on pages and badges", () => {
     const xml = system(`
-      system Web { label "The system"  service Api { domain Inner {} } }
-      service Web @deprecated { label "The service"  domain Outer {} }
+      system Web [internal] { label "The system"  service Api { domain Inner {} } }
+      service Web [external] { label "The service"  domain Outer {} }
     `);
     expect(pageNames(xml)).toEqual([
       "System",
@@ -147,6 +156,46 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     const pages = xml.split("<diagram ").slice(1);
     expect(cells(pages[1]!)).toContain("Api");
     expect(cells(pages[3]!)).toContain("Outer");
+    expect(badges(pages[0]!, "Web", "container")).toBe("internal");
+    expect(badges(pages[0]!, "Web", "service")).toBe("external");
+    expect(badges(pages[2]!, "Web", "container")).toBe("internal");
+    expect(badges(pages[3]!, "Web", "container")).toBe("external");
+  });
+
+  it("gives a path that two nodes have one page, the first one's", () => {
+    const loose = system(`
+      service Foo [external] { label "The service"  domain InService {} }
+      domain Foo [internal] { label "The domain"  usecase InDomain {} }
+    `);
+    expect(pageNames(loose)).toEqual(["System", "System ▸ The service"]);
+    expect(cells(page(loose, "system_Foo"))).toEqual(["InService"]);
+    expect(badges(page(loose, "system_Foo"), "Foo", "container")).toBe("external");
+
+    const twice = system(`
+      system S { label "S1"  service A { domain D {} } }
+      system S { label "S2"  service B { domain E {} } }
+    `);
+    expect(pageNames(twice)).toEqual([
+      "System",
+      "System ▸ S1",
+      "System ▸ S1 ▸ A",
+      "System ▸ S2 ▸ B",
+    ]);
+  });
+
+  it("keeps the badges of a deploy container whose id is qualified", () => {
+    const xml = buildDrawio(
+      parse(`
+        service Foo [loose] {}
+        system S { service Q {} }
+        deploy P {
+          oci c { realizes Foo }
+          oci d { realizes Nope.Foo }
+        }
+      `),
+      { view: "deploy" },
+    );
+    expect(badges(xml, "__unassigned__.Foo", "container")).toBe("loose");
   });
 
   it("gives a model with nothing to draw no page", () => {

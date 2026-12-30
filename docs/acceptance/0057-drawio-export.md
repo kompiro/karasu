@@ -56,8 +56,8 @@ node packages/cli/dist/index.js render examples/ja/ec-platform/05-multifile/syst
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins an edge between two systems to the cards of each (#4139)`、`packages/core/src/exporter/drawio/drawio-edges-corpus.test.ts` › `exports every edge the layout draws, on every page of every example`
 - [x] どの `system` にも入らない node も、System ページの「Unassigned」の枠に、SVG の system の図と同じカードと線で出力される。中を持つ service・domain・usecase には、それぞれのドリルダウンのページがある（[#4484](https://github.com/kompiro/karasu/issues/4484)）
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `draws them in the Unassigned frame, with a page for each that has a view` / `draws the same cards and lines on its first page as the system view, beside a system too`
-- [x] 同じ id の node が 2 つあっても、各ページの名前は自分の node の表示名になる（#4484）
-  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `names a page after its own node where another one has the same id`
+- [x] 同じ id の node が別の場所にあっても、各ページの名前は自分の node の表示名になり、枠のタグとアノテーションも自分の node のものになる（#4484）
+  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `names a page after its own node where another one has the same id` / `tells a node from the system that has its id, on pages and badges`
 
 > manual / visual review — 第三者ツール（draw.io / diagrams.net）での描画結果の検証は外部ツールに依存するため自動化対象外。
 

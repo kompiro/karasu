@@ -38,9 +38,9 @@ export interface DrawioPage {
    */
   metadata?: Map<string, DrawioNodeMeta>;
   /**
-   * The same keyed by full path (`nodePathRefId`). A card that knows its path
-   * reads its own node's entry here first, so two cards sharing an id do not
-   * share one entry's badges (#2934).
+   * The same keyed by full path (`nodePathRefId`). A card or frame that knows its
+   * path reads its own node's entry here first, so two that share an id do not
+   * share one entry's badges (#2934, #4484).
    */
   metadataByPath?: Map<string, DrawioNodeMeta>;
 }
@@ -153,7 +153,9 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     (a, b) => b.width * b.height - a.width * a.height,
   );
 
-  const metadata = page.metadata ?? new Map<string, DrawioNodeMeta>();
+  const metaOf = (id: string, path: readonly string[] | undefined): DrawioNodeMeta | undefined =>
+    (path !== undefined ? page.metadataByPath?.get(nodePathRefId(path)) : undefined) ??
+    page.metadata?.get(id);
 
   // By container, not by its id: a service can be named after the system around it.
   const containerCellIds = new Map<ContainerRect, string>();
@@ -171,7 +173,7 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     containerCellIds.set(container, id);
     addEnd({ key: container.id, cellId: id, rect: container });
 
-    const meta = metadata.get(container.id);
+    const meta = metaOf(container.id, container.path);
     const style = buildContainerStyle({
       ghost: container.ghost,
       ghostBand: container.ghostBand !== undefined,
@@ -207,10 +209,7 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
-    const path = node.path ?? node.sourcePath;
-    const meta =
-      (path !== undefined ? page.metadataByPath?.get(nodePathRefId(path)) : undefined) ??
-      metadata.get(node.id);
+    const meta = metaOf(node.id, node.path ?? node.sourcePath);
     const annotations = node.annotations ?? meta?.annotations;
     const tags = meta?.tags;
     cells.push({

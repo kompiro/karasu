@@ -11,6 +11,7 @@ import {
   modelPathIn,
   withUnassignedSystem,
 } from "../../view/unassigned-system.js";
+import { resolveContainerChain } from "../../view/view-path.js";
 import { layout } from "../../renderer/layout.js";
 import { layoutDeploy } from "../../renderer/deploy-layout.js";
 import { collectModelWarnings } from "../../resolver/model-warnings.js";
@@ -49,10 +50,14 @@ function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, D
   const byPath = new Map<string, DrawioNodeMeta>();
   for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
     const walk = (node: KrsNode, path: readonly string[]): void => {
-      byPath.set(nodePathRefId(modelPathIn(system, path)), {
-        tags: node.tags.length > 0 ? [...node.tags] : undefined,
-        annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
-      });
+      const key = nodePathRefId(modelPathIn(system, path));
+      // Two nodes can have one path; a path is read as its first node.
+      if (!byPath.has(key)) {
+        byPath.set(key, {
+          tags: node.tags.length > 0 ? [...node.tags] : undefined,
+          annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
+        });
+      }
       for (const child of node.children) walk(child, [...path, child.id]);
     };
     walk(root, rootPath);
@@ -63,7 +68,7 @@ function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, D
 /**
  * The bare-id view of {@link collectLogicalMetaByPath}: one entry per id, the
  * `nodePathRanking` winner's where two nodes share it (#2934), for the lookups
- * that only have an id (containers, ghost cards).
+ * that only have an id (ghost cards, broadcast deploy containers).
  */
 function logicalMetaById(
   byPath: ReadonlyMap<string, DrawioNodeMeta>,
@@ -134,7 +139,8 @@ export async function buildDrawioProject(
  * nodes outside every system in the "Unassigned" frame (#4484); for every system /
  * service / domain / usecase that has children, a further page is emitted showing
  * that container's inner view. The frame has no page of its own, and a page below it
- * is named from the node, as in the SVG.
+ * is named from the node, as in the SVG. Where two nodes have one path, the page is
+ * the first one's.
  */
 function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
   const systems = withUnassignedSystem(krsFile);
@@ -168,7 +174,11 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
     const walk = (node: KrsNode, path: readonly string[], above: readonly string[]): void => {
       if (!isDrillable(node.kind) || node.children.length === 0) return;
       const labels = [...above, node.label ?? node.id];
-      emit(modelPathIn(system, path), labels);
+      const viewPath = modelPathIn(system, path);
+      // Where another node has this path and comes first, the view is that one's.
+      if (resolveContainerChain(systems, [...viewPath])?.ancestorChain.at(-1) === node) {
+        emit(viewPath, labels);
+      }
       for (const child of node.children) walk(child, [...path, child.id], labels);
     };
     walk(root, rootPath, []);
@@ -195,15 +205,14 @@ function buildDeployPage(krsFile: KrsFile): DrawioPage | null {
   // tree provides their tags/annotations.
   const metadata = logicalMetaById(metaByPath, krsFile);
   for (const container of slice.containers) {
-    // A qualified id IS the node's path under the same encoding, so it finds
-    // its own node's metadata rather than whichever same-named node the
-    // bare-keyed walk happened to finish on.
+    // The node's path finds its own metadata rather than a same-named node's. A
+    // broadcast ref has none, and takes the entry of the id it names.
     const meta =
-      container.nodeId === undefined
-        ? metaByPath.get(container.serviceId)
-        : container.nodeId === container.serviceId
-          ? undefined // already keyed by that id
-          : metadata.get(container.nodeId);
+      container.nodePath !== undefined
+        ? metaByPath.get(nodePathRefId(container.nodePath))
+        : container.nodeId !== undefined
+          ? metadata.get(container.nodeId)
+          : undefined;
     if (meta) metadata.set(container.serviceId, meta);
   }
   return { id: "deploy", name: "Deploy", layout: layoutResult, metadata };
