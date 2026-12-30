@@ -444,7 +444,9 @@ export function useSystemView(
     if (allCollapsed) {
       collapseGroupsAll();
       collapseCategoriesAll();
-      replaceExpansions(serviceIds); // expand every drillable service in place (#1955)
+      // Expand every drillable service in place (#1955). A canvas that has none leaves
+      // the set as it is, for the canvas that draws it again (#4096).
+      if (serviceIds.length > 0) replaceExpansions(serviceIds);
     } else {
       collapseGroupsAll(groupIds);
       collapseCategoriesAll(categoryIds);

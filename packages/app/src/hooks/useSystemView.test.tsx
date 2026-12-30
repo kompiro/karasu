@@ -365,6 +365,10 @@ boundary cluster {
     act(() => result.current.toggleCategory("external"));
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(true);
+    // Expand all opens the band, and forgets no service it cannot open here.
+    act(() => result.current.onCollapseAllToggle());
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.allCollapsed).toBe(false);
 
     await edit(SHOP);
     expect(result.current.svg).toContain('data-node-id="DA"');
