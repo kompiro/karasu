@@ -10,7 +10,7 @@ export interface DrawnNodes {
 }
 
 /** A canvas the reader opened, with the path of each card it is about. */
-interface Visit {
+export interface Visit {
   focus: Focus;
   /** Path by card key. A card with no path of its own is absent. */
   paths: ReadonlyMap<string, string>;
@@ -102,7 +102,7 @@ const nodesOf = (source: FocusSource, systems: ReadonlySet<string>): DrawnNodes 
   systems,
 });
 
-function visitOf(source: FocusSource, focus: Focus, systems: ReadonlySet<string>): Visit {
+export function visitOf(source: FocusSource, focus: Focus, systems: ReadonlySet<string>): Visit {
   const paths = new Map<string, string>();
   for (const key of keysOf(focus)) {
     const path = source.cards.get(key)?.path;
@@ -138,6 +138,16 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
 
 const sameFocus = (a: Focus, b: Focus) => keysOf(a).join("\n") === keysOf(b).join("\n");
 
+/** `visit` on the diagram of `source`; null when that cannot draw it. */
+export function followVisit(
+  source: FocusSource,
+  visit: Visit,
+  systems: ReadonlySet<string>,
+): Visit | null {
+  const focus = focusOn(source, visit, systems);
+  return focus !== null && canFocus(source, focus) ? visitOf(source, focus, systems) : null;
+}
+
 /**
  * `visits` on the diagram of `source`, less the ones whose card is gone, and
  * a canvas that then follows itself. They stay as they
@@ -148,10 +158,7 @@ function follow(
   visits: readonly Visit[],
   systems: ReadonlySet<string>,
 ): readonly Visit[] {
-  const now = visits.map((visit) => {
-    const focus = focusOn(source, visit, systems);
-    return focus !== null && canFocus(source, focus) ? visitOf(source, focus, systems) : null;
-  });
+  const now = visits.map((visit) => followVisit(source, visit, systems));
   if (now.at(-1) == null) return visits;
   return now
     .filter((visit) => visit !== null)

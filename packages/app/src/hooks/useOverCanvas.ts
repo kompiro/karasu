@@ -5,41 +5,37 @@ import type { PanelFocus } from "./usePanelFocus.js";
 /** `id` is another one for each panel that is opened. */
 export type OpenedFocus = PanelFocus & { id: number };
 
-/** Over the canvas `overCanvas`, beside `at`, the copy of the card there. */
+/** Over the canvas `overCanvas`, beside `at`, the copy of the card there or the ⓘ of a line. */
 export interface PlaceOnCanvas {
   at: Element;
   overCanvas: number | null;
 }
 
-interface UseOpenOverCanvasArgs {
+interface UseOverCanvasArgs {
   containerRef: RefObject<HTMLElement | null>;
   canvas: number | null;
-  /** The key of the open panel's card. */
-  cardKey: string | undefined;
+  /** Which ⓘ is that of the open panel (its `data-focus-info`), now. */
+  infoKey: string | undefined;
   focusRequestsRef: RefObject<number>;
-  open: (nodeId: string, card: Element, focus: OpenedFocus, place: PlaceOnCanvas) => void;
 }
 
 /**
- * Opens the details of a card of the main canvas over the focus canvas (#3932), from
- * `info`, the ⓘ of its copy there, and says where focus goes when they close.
+ * For a panel that opens over the focus canvas from `info`, the ⓘ of a card (#3932) or a
+ * line (#3058): where it goes, and where focus goes when it closes.
  */
-export function useOpenOverCanvas({
+export function useOverCanvas({
   containerRef,
   canvas,
-  cardKey,
+  infoKey,
   focusRequestsRef,
-  open,
-}: UseOpenOverCanvasArgs) {
+}: UseOverCanvasArgs) {
   // Kept for the panel that has just closed.
-  const lastCardKey = useRef("");
+  const lastKey = useRef("");
   useEffect(() => {
-    if (cardKey !== undefined) lastCardKey.current = cardKey;
-  }, [cardKey]);
+    if (infoKey !== undefined) lastKey.current = infoKey;
+  }, [infoKey]);
   return useCallback(
-    (card: Element, info: Element, byKey: boolean) => {
-      const nodeId = card.getAttribute("data-node-id");
-      if (nodeId === null) return;
+    (info: Element, byKey: boolean): { focus: OpenedFocus; place: PlaceOnCanvas } => {
       focusRequestsRef.current += 1;
       const side = info.getAttribute("data-focus-side");
       const focus = {
@@ -50,15 +46,17 @@ export function useOpenOverCanvas({
         // An edit may have redrawn the ⓘ or taken it away.
         giveBack: () => {
           const root = containerRef.current?.querySelector(".focus-canvas__panel");
-          const ofCard = `[data-focus-info="${CSS.escape(lastCardKey.current)}"]`;
-          const again = [...(root?.querySelectorAll(ofCard) ?? [])];
+          const again = [...(root?.querySelectorAll("[data-focus-info]") ?? [])].filter(
+            (el) => el.getAttribute("data-focus-info") === lastKey.current,
+          );
           const same = again.find((el) => el.getAttribute("data-focus-side") === side) ?? again[0];
           return (byKey && takesFocus(same)) || takesFocus(root);
         },
       };
-      // The card's copy is drawn just before its ⓘ.
-      open(nodeId, card, focus, { at: info.previousElementSibling ?? info, overCanvas: canvas });
+      // A card's copy is drawn just before its ⓘ. The group of a line reaches across the canvas.
+      const at = info.hasAttribute("data-focus-edge") ? info : info.previousElementSibling;
+      return { focus, place: { at: at ?? info, overCanvas: canvas } };
     },
-    [canvas, containerRef, focusRequestsRef, open],
+    [canvas, containerRef, focusRequestsRef],
   );
 }

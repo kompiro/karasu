@@ -68,6 +68,25 @@ function collisions(d: FocusDrawing): string[] {
       found.push(`button of ${id} outside the canvas`);
     }
   });
+  d.infos.forEach(({ edge, box }, i) => {
+    for (const c of d.cards) {
+      if (overlaps(box, c.box)) found.push(`ⓘ of edge ${edge} on card ${c.id}`);
+    }
+    for (const l of labels) {
+      // Its press area may reach the text it stands in front of, and not another's.
+      const glyph = { x: box.x + 4, y: box.y + 4, width: 16, height: 16 };
+      if (overlaps(glyph, l.box))
+        found.push(`ⓘ of edge ${edge} on label ${l.lane.from}->${l.lane.to}`);
+    }
+    for (const other of [...d.infos.slice(i + 1), ...d.drills]) {
+      if (overlaps(box, other.box)) found.push(`ⓘ of edge ${edge} on another button`);
+    }
+    for (const lane of d.lanes) {
+      if (lane.points.some((p) => inside(p, box, 0))) {
+        found.push(`line ${lane.from}->${lane.to} through ⓘ of edge ${edge}`);
+      }
+    }
+  });
   for (const lane of d.lanes) {
     for (const { lane: owner, box } of labels) {
       if (lane.points.some((p) => inside(p, box, 0))) {
@@ -118,6 +137,19 @@ describe("readFocusSource", () => {
 <line x1="0" y1="0" x2="10" y2="0" stroke="#94A3B8"/>
 <text fill="#94A3B8"><tspan class="krs-edge__cue">→ </tspan>W</text></g></svg>`;
     expect(readFocusSource(svg).edges.map((e) => e.label)).toEqual(["W"]);
+  });
+
+  it("reads the text and the breakdown of an aggregated edge, and its authored label in full (#3058)", () => {
+    const edge = (attributes: string) => `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-edge-from="Api" data-edge-to="Store" ${attributes} class="krs-edge">
+<line x1="0" y1="0" x2="10" y2="0" stroke="#D97706"/>
+<g data-domain-edges="[]"><rect width="120" height="18"/><text fill="#D97706"><tspan class="krs-edge__cue">→ </tspan>2 domain edges</text></g></g></svg>`;
+    const [plain] = readFocusSource(edge("")).edges;
+    expect(plain.label).toBe("2 domain edges");
+    expect(plain.details).toEqual({ domainEdges: [] });
+    const [both] = readFocusSource(edge('data-edge-label="reserves stock"')).edges;
+    expect(both.label).toBe("reserves stock");
+    expect(both.details?.edge?.label).toBe("reserves stock");
   });
 
   it("returns an empty source for markup that is not a diagram", () => {
@@ -356,6 +388,58 @@ boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
 // #3180: a lane that opens the edge focus took a press only on its 1.5px stroke
 // and on the glyphs of its label; between two words, or two lines, of a label
 // the press fell through to the background.
+describe("the ⓘ of a line with details (#3058)", () => {
+  const info = { has: () => false, name: (subject: string) => `Details of ${subject}` };
+  // Every other edge has a description, and every third has no label.
+  let n = 0;
+  const detailed = denseSvg.replace(/<g data-edge-from="[^>]*>/g, (g) => {
+    n += 1;
+    const plain = n % 3 === 0 ? g.replace(/ data-edge-label="[^"]*"/, ' data-edge-label=""') : g;
+    return n % 2 === 0 ? plain.replace("<g ", '<g data-edge-description="Why." ') : plain;
+  });
+  const source = readFocusSource(detailed);
+  const detailsAt = (id: string) =>
+    source.edges.filter((e) => e.details && (e.from === id || e.to === id)).length;
+
+  it("is on the lines with details only, and collides with nothing on any canvas", () => {
+    expect(source.edges.filter((e) => e.details)).toHaveLength(20);
+    expect(source.edges.filter((e) => e.details && !e.label).length).toBeGreaterThan(3);
+    for (const id of source.cards.keys()) {
+      const d = buildFocusCanvas(source, { kind: "node", id }, { info });
+      expect({ id, found: collisions(d) }).toEqual({ id, found: [] });
+      expect({ id, infos: d.infos.length }).toEqual({ id, infos: detailsAt(id) });
+    }
+    for (const { from, to } of source.edges) {
+      const d = buildFocusCanvas(source, { kind: "edge", from, to }, { info });
+      expect({ from, to, found: collisions(d) }).toEqual({ from, to, found: [] });
+    }
+  });
+
+  it("wraps the labels as without it, and leaves the lines without details where they were", () => {
+    const focus: Focus = { kind: "node", id: "Identity" };
+    const lines = (d: FocusDrawing) => d.lanes.map((l) => l.lines);
+    expect(lines(buildFocusCanvas(source, focus, { info }))).toEqual(
+      lines(buildFocusCanvas(source, focus)),
+    );
+    const plain = readFocusSource(denseSvg);
+    expect(buildFocusCanvas(plain, focus, { info }).svg).toBe(buildFocusCanvas(plain, focus).svg);
+  });
+
+  it("takes a press on 24 × 24, as a button beside the line's own", () => {
+    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, { info });
+    expect(d.infos.every(({ box }) => box.width === 24 && box.height === 24)).toBe(true);
+    const doc = new DOMParser().parseFromString(d.svg, "image/svg+xml");
+    const buttons = [...doc.querySelectorAll("[data-focus-edge]")];
+    expect(buttons).toHaveLength(d.infos.length);
+    for (const b of buttons) {
+      expect(b.parentElement!.closest('[role="button"]')).toBeNull();
+      // Tab reaches it right after its line.
+      const lane = b.previousElementSibling!;
+      expect(b.getAttribute("aria-label")).toBe(`Details of ${lane.getAttribute("aria-label")}`);
+    }
+  });
+});
+
 describe("lane hit areas (#3180)", () => {
   const source = readFocusSource(denseSvg);
   const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml");

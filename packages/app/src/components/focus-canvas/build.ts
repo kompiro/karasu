@@ -23,14 +23,19 @@ import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
 import { cardPathOf } from "../../utils/node-card.js";
 import { cardBox } from "./card-box.js";
 import { drillButton, drillRoom, readDrill } from "./drill-button.js";
-import { infoButton, readInfo, type InfoOptions } from "./info-button.js";
-import { LABEL_FONT, escapeXml, labelRoom, labelDrawnWidth, wrapLabel } from "./label.js";
+import {
+  infoButton,
+  lineInfoButton,
+  lineInfoKey,
+  readInfo,
+  type InfoOptions,
+} from "./info-button.js";
+import { readEdgeDetails } from "../../utils/edge-detail.js";
+import { LABEL_FONT, escapeXml, labelDrawnWidth } from "./label.js";
+import { LINE_HEIGHT, laneOf, lanesHeight, roomOf, stackLanes, type Lane } from "./lane.js";
 import { levelLane, type Point } from "./lane-path.js";
 
 const PAD = 28;
-const LINE_HEIGHT = 16;
-/** A lane is its label block plus this much above it and below its line. */
-const LANE_PAD = 10;
 /** Label block top, below the lane top. */
 const LABEL_TOP = 4;
 const ROW_GAP = 18;
@@ -63,6 +68,8 @@ export interface FocusDrawing {
   cards: { id: string; box: Box }[];
   /** The buttons that open the level of a card, each by its card. */
   drills: { id: string; box: Box }[];
+  /** The buttons that open the details of a line, by its place in the source's edges. */
+  infos: { edge: number; box: Box }[];
   lanes: DrawnLane[];
   /** Edges into the focused node, and out of it. Both 0 for an edge focus. */
   incoming: number;
@@ -129,12 +136,15 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   const edges: FocusEdge[] = [];
   for (const g of root.querySelectorAll(CARD_EDGE)) {
     const line = g.querySelector(":scope > :is(path, line, polyline):not(.krs-edge__hitline)");
-    const text = g.querySelector(":scope > text");
+    // An aggregated edge has its text in a group of its own, the one a click opens.
+    const text = g.querySelector(":scope > text, :scope > [data-domain-edges] > text");
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";
     const cue = text?.querySelector(".krs-edge__cue")?.textContent?.length ?? 0;
     edges.push({
       from: edgeEndOf(g, "from") ?? "",
       to: edgeEndOf(g, "to") ?? "",
+      kind: g.getAttribute("data-edge-kind") === "async" ? "async" : "sync",
+      details: readEdgeDetails(g),
       // A synthetic label (`W`, `N domain edges`) is not on the group as an attribute
       // (ADR-1554): read what the canvas drew, less a paired half's arrow (#3027).
       label: g.getAttribute("data-edge-label") ?? (text?.textContent ?? "").slice(cue),
@@ -173,22 +183,15 @@ export function edgesOf(
   };
 }
 
+/** The edges an edge focus draws: every one between the two cards, in either direction. */
+export const edgesBetween = (source: FocusSource, a: string, b: string): FocusEdge[] =>
+  source.edges.filter((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+
 /** How many edges a node's focus canvas draws: the number the `Relations` entries show. */
 export function relationsCount(source: FocusSource, id: string): number {
   const { incoming, outgoing } = edgesOf(source, id);
   return incoming.length + outgoing.length;
 }
-
-interface Lane {
-  edge: FocusEdge;
-  lines: string[];
-  height: number;
-}
-
-const laneOf = (edge: FocusEdge): Lane => {
-  const lines = edge.label ? wrapLabel(edge.label) : [];
-  return { edge, lines, height: lines.length * LINE_HEIGHT + LANE_PAD * 2 };
-};
 
 /** One neighbour, with every edge between it and the focused node in one direction. */
 interface Row {
@@ -200,7 +203,6 @@ interface Row {
   cardHeight: number;
 }
 
-const lanesHeight = (lanes: Lane[]) => lanes.reduce((sum, l) => sum + l.height, 0);
 const laneCount = (rows: Row[]) => rows.reduce((sum, r) => sum + r.lanes.length, 0);
 const stackHeight = (rows: Row[]) =>
   rows.reduce((sum, r) => sum + r.height, 0) + Math.max(0, rows.length - 1) * ROW_GAP;
@@ -210,7 +212,7 @@ function rowsOf(
   source: FocusSource,
   edges: FocusEdge[],
   neighbour: (e: FocusEdge) => string,
-  drillLabel: string | null,
+  controls: CardControls,
 ): Row[] {
   const rows = new Map<string, Row>();
   for (const edge of edges) {
@@ -221,32 +223,22 @@ function rowsOf(
       lanes: [],
       height: 0,
       size: card.box,
-      cardHeight: card.box.height + drillRoom(card, drillLabel),
+      cardHeight: card.box.height + drillRoom(card, controls.drillLabel),
     };
-    row.lanes.push(laneOf(edge));
+    row.lanes.push(laneOf(edge, controls.info !== null));
     rows.set(id, row);
   }
   for (const row of rows.values()) row.height = Math.max(row.cardHeight, lanesHeight(row.lanes));
   return [...rows.values()];
 }
 
-/** The top of each lane and the y of its line, for lanes stacked from `top`. */
-function stackLanes(lanes: Lane[], top: number): { top: number; y: number }[] {
-  let t = top;
-  return lanes.map((lane) => {
-    const placed = { top: t, y: t + lane.height - LANE_PAD };
-    t += lane.height;
-    return placed;
-  });
-}
-
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
-/** The controls that stand on the cards. */
+/** The controls that stand on the cards, and beside the lines. */
 interface CardControls {
   /** What the one that opens a card's own level says; null for none. */
   drillLabel: string | null;
-  /** Null when no card opens its details. */
+  /** Null when nothing opens its details. */
   info: InfoOptions | null;
 }
 
@@ -254,6 +246,8 @@ class Canvas {
   readonly parts: string[] = [];
   readonly cards: { id: string; box: Box }[] = [];
   readonly drills: { id: string; box: Box }[] = [];
+  readonly infos: { edge: number; box: Box }[] = [];
+  private readonly infoKeys: string[] = [];
   readonly lanes: DrawnLane[] = [];
   private readonly markers = new Map<string, string>();
 
@@ -285,8 +279,9 @@ class Canvas {
     this.parts.push(button.markup);
   }
 
-  lane(lane: Lane, line: { d: string; points: Point[] }, labelX: number, top: number): void {
+  lane(lane: Lane, line: { d: string; points: Point[] }, start: number, top: number): void {
     const { edge, lines } = lane;
+    const labelX = start + lane.indent;
     const marker = this.marker(edge.stroke);
     const dash = edge.dash ? ` stroke-dasharray="${escapeXml(edge.dash)}"` : "";
     let text = "";
@@ -308,11 +303,10 @@ class Canvas {
       text = `<text class="focus-canvas__label" fill="${escapeXml(edge.textFill)}" font-size="${LABEL_FONT}px" font-family="sans-serif">${spans}</text>`;
     }
     this.lanes.push({ from: edge.from, to: edge.to, label, lines, points: line.points });
-    const name = (id: string) => this.source.cards.get(id)?.name ?? id;
+    const nameOf = (id: string) => this.source.cards.get(id)?.name ?? id;
+    const name = `${nameOf(edge.from)} → ${nameOf(edge.to)}${edge.label ? `: ${edge.label}` : ""}`;
     const control = this.lanesAct
-      ? ` tabindex="0" role="button" aria-label="${escapeXml(
-          `${name(edge.from)} → ${name(edge.to)}${edge.label ? `: ${edge.label}` : ""}`,
-        )}"`
+      ? ` tabindex="0" role="button" aria-label="${escapeXml(name)}"`
       : "";
     // SVG hit-tests a `fill="none"` path on its 1.5px stroke and a text on its
     // glyphs, so a lane that acts took a press only there: between two words
@@ -331,6 +325,19 @@ class Canvas {
         `<path d="${line.d}" fill="none" stroke="${escapeXml(edge.stroke)}" stroke-width="1.5"${dash} marker-end="url(#${marker})"/>` +
         `${text}</g>`,
     );
+    if (lane.indent > 0)
+      this.lineInfo(edge, { x: start, y: top + LABEL_TOP + LINE_HEIGHT / 2 }, name);
+  }
+
+  private lineInfo(edge: FocusEdge, at: Point, name: string): void {
+    const index = this.source.edges.indexOf(edge);
+    const key = lineInfoKey(edge);
+    const nth = this.infoKeys.filter((k) => k === key).length;
+    this.infoKeys.push(key);
+    const label = this.controls.info!.name(name);
+    const { box, markup } = lineInfoButton(edge, index, nth, at, label);
+    this.infos.push({ edge: index, box });
+    this.parts.push(markup);
   }
 
   /** One arrowhead per line colour, 8 times the 1.5px line whatever CSS widens it to (#3495). */
@@ -364,6 +371,7 @@ class Canvas {
       height: h,
       cards: this.cards,
       drills: this.drills,
+      infos: this.infos,
       lanes: this.lanes,
       incoming,
       outgoing,
@@ -380,18 +388,16 @@ function drawEdge(
   controls: CardControls,
 ): FocusDrawing {
   const { drillLabel } = controls;
-  const between = source.edges.filter(
-    (e) => (e.from === from && e.to === to) || (e.from === to && e.to === from),
-  );
+  const between = edgesBetween(source, from, to);
   // The clicked direction first.
   between.sort((a, b) => Number(b.from === from) - Number(a.from === from));
-  const lanes = between.map(laneOf);
+  const lanes = between.map((edge) => laneOf(edge, controls.info !== null));
   const cardA = source.cards.get(from)!;
   const cardB = source.cards.get(to)!;
   const [a, b] = [cardA.box, cardB.box];
   const aHeight = a.height + drillRoom(cardA, drillLabel);
   const bHeight = b.height + drillRoom(cardB, drillLabel);
-  const zone = EASE * 2 + labelRoom(lanes.flatMap((l) => l.lines));
+  const zone = EASE * 2 + roomOf(lanes);
   const height = Math.max(aHeight, bHeight, lanesHeight(lanes)) + PAD * 2;
   // Both cards move to their node; the lanes are this pair already.
   const canvas = new Canvas(source, idPrefix, null, false, controls);
@@ -430,8 +436,7 @@ function drawEdge(
   return canvas.finish(PAD * 2 + a.width + zone + b.width, height, 0, 0);
 }
 
-const zoneWidth = (rows: Row[]) =>
-  NEAR + labelRoom(rows.flatMap((r) => r.lanes.flatMap((l) => l.lines))) + FAN;
+const zoneWidth = (rows: Row[]) => NEAR + roomOf(rows.flatMap((r) => r.lanes)) + FAN;
 
 /** The width of a node focus for these rows. */
 function columnsWidth(centre: Box, ins: Row[], outs: Row[]): number {
@@ -537,12 +542,12 @@ function drawColumns(
 function nodeRows(
   source: FocusSource,
   id: string,
-  drillLabel: string | null,
+  controls: CardControls,
 ): { ins: Row[]; outs: Row[] } {
   const { incoming, outgoing } = edgesOf(source, id);
   return {
-    ins: rowsOf(source, incoming, (e) => e.from, drillLabel),
-    outs: rowsOf(source, outgoing, (e) => e.to, drillLabel),
+    ins: rowsOf(source, incoming, (e) => e.from, controls),
+    outs: rowsOf(source, outgoing, (e) => e.to, controls),
   };
 }
 
@@ -551,7 +556,7 @@ export interface FocusDrawingOptions {
   idPrefix?: string;
   /** The text of the control on a card with children; without it no card has one. */
   drillLabel?: string | null;
-  /** Which cards open their details from their ⓘ; without it none does. */
+  /** Which cards open their details from their ⓘ, as every line with details does; without it none does. */
   info?: InfoOptions | null;
 }
 
@@ -563,6 +568,6 @@ export function buildFocusCanvas(
 ): FocusDrawing {
   const controls = { drillLabel, info };
   if (focus.kind === "edge") return drawEdge(source, focus.from, focus.to, idPrefix, controls);
-  const { ins, outs } = nodeRows(source, focus.id, drillLabel);
+  const { ins, outs } = nodeRows(source, focus.id, controls);
   return drawColumns(source, focus.id, ins, outs, idPrefix, controls);
 }
