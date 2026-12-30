@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { EditorStore } from "../fs/editor-store.js";
 import type { AppAction } from "../state/app-reducer.js";
@@ -39,6 +39,7 @@ export function usePersistEdit({
   track,
   onSaveFailed,
 }: UsePersistEditArgs): (value: string, compare: boolean) => Promise<SaveOutcome> {
+  const lastEditsRef = useRef(new Map<string, string>());
   return useCallback(
     async (value: string, compare: boolean): Promise<SaveOutcome> => {
       dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: value });
@@ -50,6 +51,7 @@ export function usePersistEdit({
       };
       countEdit();
       const edit = editCountsRef.current.get(path);
+      lastEditsRef.current.set(path, value);
       join(path, value);
       let outcome: SaveOutcome;
       try {
@@ -62,7 +64,8 @@ export function usePersistEdit({
               if (save.dropped) return "replaced";
               const undone = value === store.contentInStep(path) && !composingRef.current;
               if (!undone || isAsking(path) || editCountsRef.current.get(path) !== edit) {
-                return ask(path, value, result.conflict);
+                // Not `value`: the save of what was typed since may fail, and not get here.
+                return ask(path, lastEditsRef.current.get(path) ?? value, result.conflict);
               }
               // Typed, and taken back: nothing here is unsaved.
               store.setInStep(path, result.conflict);

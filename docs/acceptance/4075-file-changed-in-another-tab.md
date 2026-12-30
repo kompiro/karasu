@@ -28,7 +28,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useOutsideChange.test.ts` › `types on while the saves take their time, and gets the focus in between` ／ `picks a direction in the open style file, and types after it`
 
-- [x] AT-N: 打った文字を消して、元の内容に戻っているときも、聞かれずに読み直す
+- [x] AT-N: 変換を取り消すなどして、保存しようとした内容が元のままなら、聞かれずに読み直す
 
   > ✅ Automated — `packages/app/src/hooks/useOutsideChange.test.ts` › `is loaded without a question when what was typed is taken back`
 

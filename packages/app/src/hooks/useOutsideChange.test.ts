@@ -221,6 +221,23 @@ describe("a file that another tab changed (#4075)", () => {
     expect(await t.disk.readFile(A)).toBe("outside");
   });
 
+  it("is asked about with the last text typed, though the save of that failed", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    const read = t.disk.readFile.bind(t.disk);
+    vi.spyOn(t.disk, "readFile")
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error("busy"));
+    void t.type("m");
+    await expect(t.type("mi")).rejects.toThrow("busy");
+    await settle();
+    expect(t.change()).toMatchObject({ mine: "mi", outside: "outside" });
+    await t.answer("mine");
+    await settle();
+    expect(t.buffer()).toBe("mi");
+    expect(await t.disk.readFile(A)).toBe("mi");
+  });
+
   it("asks at the next save, though the diagram has read the change before", async () => {
     const t = await setup();
     await t.disk.writeFile(A, "outside");
