@@ -39,8 +39,8 @@ scope:
 同じ「図」なのに触れる操作が面ごとに違う、という形で壊れる。
 
 操作系（フィット・ズーム・パン・詳細パネル）は 1 つのコンポーネントに
-実装され、そのコンポーネントを**通った図だけ**がそれを得る。サブモードを
-`dangerouslySetInnerHTML` で素の `<div>` に流し込むのは書くのが一番速いので、
+実装され、そのコンポーネントを**通った図だけ**がそれを得る。サブモードの
+SVG を `InjectedHtml` で素の入れ物に流し込むのは書くのが一番速いので、
 サブモードが増えるたびにコピーされる。**追加したサブモードがどのコンポーネントを
 通っているかは、機能のテスト（「entity が描かれているか」）では検出できない** —
 描かれてはいるからである。
@@ -66,7 +66,7 @@ scope:
 図を描く新しい描画面・サブモードを追加するとき:
 
 - [ ] その面は共有ビューアコンポーネントを通っているか（アプリ内で
-      `dangerouslySetInnerHTML` を検索し、新しい呼び出しが増えていないか確認する）。
+      `<InjectedHtml` と `srcDoc=` を検索し、図を流し込む箇所が増えていないか確認する）。
       CI の `pnpm run lint`（oxlint）が、`InjectedHtml` 以外の流し込み、`AllLayersFrame` 以外の `srcDoc`、
       `.oxlintrc.json` の許可リストに無いファイルからの `InjectedHtml` の import を拒む（`srcdoc` の代入と
       `React.createElement` も拒む） [guard: `.github/workflows/ci.yml`]
@@ -113,7 +113,7 @@ scope:
 
 ## 到達状態
 
-アプリ内で図を描く面は 2 経路だけで、どちらも理由が記録されている:
+アプリ内で図を描く面は 3 経路だけで、どれも理由が記録されている:
 
 - **`PreviewPane`** — system / deploy / org の各ビューと、entity・org tree・
   team dependencies の 3 サブモード。#2799 のマージ時点で、サブモードが素の
@@ -121,13 +121,17 @@ scope:
 - **All Layers の `<iframe srcDoc>`** — 意図的な例外。全階層を縦積みした SVG 文書の
   ハッシュリンクを親ページの URL に漏らさず、表示とエクスポートを同じ文字列にする
   ために iframe で隔離している（[ADR-22](../adr/22-svg-export-two-phase.md)）
+- **focus canvas**（`packages/app/src/components/focus-canvas/FocusCanvas.tsx`） — 意図的な
+  例外。選んだエッジかノードの周りだけをラベル全文で描き直す 2 枚目の canvas
+  （[ADR-3022](../adr/3022-edge-label-disclosure.md)）で、移動（同 ADR の決定 10）と
+  開く倍率（[ADR-3181](../adr/3181-fit-focus-canvas.md)）は自分で持つ
 
-確認は両方の注入経路を検索する。`dangerouslySetInnerHTML` だけを検索すると
-`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・チャットの
+確認は両方の注入経路を検索する。`InjectedHtml` だけを検索すると
+`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・リファレンスの
 テキストとアイコン（pictogram）で、図ではない。
 
 ```
-grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
+grep -rn "<InjectedHtml\|srcDoc=" packages/app/src --include=*.tsx --exclude=*.test.tsx
 ```
 
 ## 関連テスト
