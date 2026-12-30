@@ -23,7 +23,7 @@ const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
 /** Movement under which a press is a click, as on the main canvas (`PreviewPane`). */
 const CLICK_THRESHOLD = 3;
 
-export interface CanvasDetails {
+interface CanvasDetails {
   /** Whether the card has details to open. */
   has: (card: Element) => boolean;
   /** Opens them from `info`, the ⓘ of the card's copy. `byKey` when a key pressed it. */
