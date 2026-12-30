@@ -755,7 +755,7 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 
 /**
  * Style a slice's edges under the spelling the view gave their ends (#3655). The last
- * written edge decides an entry; a derived one gives way to it, but not to an edge of
+ * written edge decides an entry; a derived one gives way to any before it, but not to one of
  * another page (#4413). An implicit one also has its own entry ({@link edgeStyleKey}).
  */
 function styleSliceEdges(
@@ -767,12 +767,12 @@ function styleSliceEdges(
   const onSlice = new Set<string>();
   for (const edge of edges) {
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    for (const kind of [edge.kind, undefined]) {
-      const key = edgeStyleKey(edge.from, edge.to, kind);
-      if (edge.target !== undefined || !onSlice.has(key)) edgeStyles.set(key, style);
-      onSlice.add(key);
-      if (edge.tags.includes("implicit"))
-        edgeStyles.set(edgeStyleKey(edge.from, edge.to, kind, true), style);
+    for (const own of edge.tags.includes("implicit") ? [false, true] : [false]) {
+      for (const kind of [edge.kind, undefined]) {
+        const key = edgeStyleKey(edge.from, edge.to, kind, own);
+        if (edge.target !== undefined || !onSlice.has(key)) edgeStyles.set(key, style);
+        onSlice.add(key);
+      }
     }
   }
 }

@@ -124,4 +124,23 @@ system Shop {
     expect(shopApi).toBeLessThan(shopWeb);
     expect(adminApi).toBeGreaterThan(adminWeb);
   });
+
+  it("and its direction, when a second line of another kind is derived on the pair", () => {
+    const top = (svg: string, id: string) =>
+      Number(svg.slice(svg.indexOf(`data-node-id="${id}"`)).match(/ y="([\d.]+)"/)?.[1]);
+    const svg = svgOf(
+      `
+system S {
+  service A {
+    domain a1 {
+      a1 -> b1 "sync"
+      a1 --> b2 "async"
+    }
+  }
+  service B { domain b1 {} domain b2 {} }
+}`,
+      { styleSource: "edge[sync] { direction: up; }" },
+    );
+    expect(top(svg, "A")).toBeGreaterThan(top(svg, "B"));
+  });
 });

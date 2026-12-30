@@ -8,8 +8,8 @@ import type { ViewSlice } from "../view/view-slice.js";
  * the same system (`Api -> Shop.Web.Catalog`) ends on the card that holds the
  * node, so `to` is that card and every pass places, routes and folds the edge
  * like any other. `writtenTo` keeps the target the model spells. It tells the
- * edge from the others between the two cards, so style and compare-mode state
- * are read by it ({@link writtenEdgeKey}). Unset where `to` is what the model names.
+ * edge from the others between the two cards, so style, `direction`
+ * and compare-mode state are read by it. Unset where `to` is what the model names.
  */
 export interface CardEdge extends KrsEdge {
   writtenTo?: string;
