@@ -259,7 +259,11 @@ function buildDeployPage(krsFile: KrsFile): DrawioPage | null {
           : undefined;
     if (meta) metadata.set(container.serviceId, meta);
   }
-  return { id: "deploy", name: "Deploy", layout: layoutResult, metadata };
+  // By frame only: a unit can have the id of the service it realizes.
+  const frameMetadata = new Map(
+    layoutResult.containers.map((c) => [c, metadata.get(c.id) ?? {}] as const),
+  );
+  return { id: "deploy", name: "Deploy", layout: layoutResult, frameMetadata };
 }
 
 function buildOrgPages(krsFile: KrsFile): DrawioPage[] {
