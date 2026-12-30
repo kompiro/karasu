@@ -168,7 +168,9 @@ The three dimensions behind System / Deploy / Org are explained in
   it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
-  **Esc** closes. This canvas, like an edge's, opens as large as the panel's width
+  **Esc** closes. The **ⓘ** on a node there opens its details over the canvas, which
+  stays as it is: **Esc**, or a click on the drawing or beside it, closes the details first,
+  and the next one acts on the canvas. This canvas, like an edge's, opens as large as the panel's width
   allows, down to three quarters of full size, and scrolls to the rest. **− Smaller**,
   **＋ Larger** and `Ctrl/Cmd` + wheel change its size until you move to another. A node
   that has children carries **↓ Drill down** on its lower
@@ -177,7 +179,7 @@ The three dimensions behind System / Deploy / Org are explained in
   **⇄ Relations** in its panel; from the keyboard, select the node in the
   **Outline** and run **Show Relations of Highlighted Node** from the command
   palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes, their
-  **↓ Drill down** and the edges, and **Enter** or **Space** presses the one in focus.
+  ⓘ and **↓ Drill down**, and the edges, and **Enter** or **Space** presses the one in focus.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

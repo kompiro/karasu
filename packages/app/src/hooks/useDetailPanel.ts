@@ -6,11 +6,22 @@ import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { cardAt, pathNow, type DrawnNodes } from "../components/focus-canvas/use-focus-trail.js";
 import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
-import type { PanelFocus } from "./usePanelFocus.js";
+import { useOpenOverCanvas, type OpenedFocus, type PlaceOnCanvas } from "./useOpenOverCanvas.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
+/** What every detail panel has; `overCanvas` when it was opened from the focus canvas. */
+interface PanelPlace {
+  anchorX: number;
+  anchorY: number;
+  /**
+   * The canvas it stands over (`step` of `useFocusTrail`), which it closes with; null
+   * for a panel opened from the diagram.
+   */
+  overCanvas: number | null;
+}
+
 type DetailPanelState =
-  | {
+  | ({
       kind: "node";
       nodeId: string;
       nodePath: string | null;
@@ -23,13 +34,11 @@ type DetailPanelState =
        * service that is expanded in place, which has a frame and no card.
        */
       drawn: DrawnNodes;
-      /** Set when the keyboard opened it (#3083); the pointer moves no focus. */
-      focus?: PanelFocus & { id: number };
-      anchorX: number;
-      anchorY: number;
-    }
-  | { kind: "edge"; domainEdges: DomainEdgeDetail[]; anchorX: number; anchorY: number }
-  | { kind: "single-edge"; edge: SingleEdgeDetail; anchorX: number; anchorY: number };
+      /** Set when the keyboard opened it (#3083), or the ⓘ of the focus canvas. */
+      focus?: OpenedFocus;
+    } & PanelPlace)
+  | ({ kind: "edge"; domainEdges: DomainEdgeDetail[] } & PanelPlace)
+  | ({ kind: "single-edge"; edge: SingleEdgeDetail } & PanelPlace);
 
 type NodePanelState = Extract<DetailPanelState, { kind: "node" }>;
 
@@ -63,6 +72,8 @@ interface UseDetailPanelArgs {
   request: NodeDetailsRequest | null | undefined;
   highlightedNodeId: string | null | undefined;
   highlightedNodePath: string | null;
+  /** The focus canvas on screen (`step` of `useFocusTrail`); null while it is closed. */
+  canvas: number | null;
   /** Clears what would cover a panel that the keyboard opens. */
   uncover: () => void;
 }
@@ -83,6 +94,7 @@ export function useDetailPanel({
   request,
   highlightedNodeId,
   highlightedNodePath,
+  canvas,
   uncover,
 }: UseDetailPanelArgs) {
   const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
@@ -97,18 +109,38 @@ export function useDetailPanel({
     setDetailPanel(followed(nodePanel, svg, drawn));
   }
 
+  // It closes with the canvas it stands over, and with a move of it.
+  if (detailPanel && detailPanel.overCanvas !== null && detailPanel.overCanvas !== canvas) {
+    setDetailPanel(null);
+  }
+  const closeDetailPanel = useCallback(() => setDetailPanel(null), []);
+
   const calcAnchor = useCallback(
-    (target: Element) => containerRef.current && panelAnchor(target, containerRef.current),
+    (target: Element) =>
+      containerRef.current && {
+        ...panelAnchor(target, containerRef.current),
+        overCanvas: null as number | null,
+      },
     [containerRef],
   );
 
   const openDetailPanel = useCallback(
-    (nodeId: string, target: Element, focus?: PanelFocus & { id: number }) => {
+    (nodeId: string, target: Element, focus?: OpenedFocus, place?: PlaceOnCanvas) => {
       const nodePath = detailsPathOf(target, nodeMetadataByPath);
-      const anchor = nodePath === undefined ? null : calcAnchor(target);
+      const anchor = nodePath === undefined ? null : calcAnchor(place?.at ?? target);
       if (nodePath === undefined || !anchor) return setDetailPanel(null);
       const cardKey = cardKeyOf(target) ?? nodeId;
-      setDetailPanel({ kind: "node", nodeId, nodePath, cardKey, svg, drawn, focus, ...anchor });
+      setDetailPanel({
+        kind: "node",
+        nodeId,
+        nodePath,
+        cardKey,
+        svg,
+        drawn,
+        focus,
+        ...anchor,
+        ...(place && { overCanvas: place.overCanvas }),
+      });
     },
     [calcAnchor, drawn, nodeMetadataByPath, svg],
   );
@@ -120,18 +152,34 @@ export function useDetailPanel({
     [nodeMetadata, nodeMetadataByPath],
   );
 
+  /** Whether `card` has details to open here. */
+  const hasDetails = useCallback(
+    (card: Element) => {
+      const nodeId = card.getAttribute("data-node-id");
+      const nodePath = detailsPathOf(card, nodeMetadataByPath);
+      return nodeId !== null && nodePath !== undefined && !!metadataAt(nodeId, nodePath);
+    },
+    [metadataAt, nodeMetadataByPath],
+  );
+
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");
-      const nodePath = detailsPathOf(card, nodeMetadataByPath);
-      if (nodeId === null || nodePath === undefined || !metadataAt(nodeId, nodePath)) return false;
+      if (nodeId === null || !hasDetails(card)) return false;
       uncover();
       focusRequests.current += 1;
       openDetailPanel(nodeId, card, { id: focusRequests.current, returnTo });
       return true;
     },
-    [metadataAt, nodeMetadataByPath, openDetailPanel, uncover],
+    [hasDetails, openDetailPanel, uncover],
   );
+  const openOverCanvas = useOpenOverCanvas({
+    containerRef,
+    canvas,
+    cardKey: nodePanel?.cardKey,
+    focusRequestsRef: focusRequests,
+    open: openDetailPanel,
+  });
   useAnswerDetailsRequest({
     request,
     svgRef,
@@ -163,7 +211,12 @@ export function useDetailPanel({
 
   return {
     detailPanel,
+    /** Whether the pane shows it: a node's panel waits while an edit has its details away. */
+    isShown: detailPanel !== null && (nodePanel === null || nodePanelMetadata !== undefined),
     setDetailPanel,
+    closeDetailPanel,
+    hasDetails,
+    openOverCanvas,
     openDetailPanel,
     calcAnchor,
     nodePanel,

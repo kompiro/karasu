@@ -2,8 +2,9 @@
 const places = new WeakMap<Element, Element | null>();
 
 /** Focuses `place`; `false` when it is gone, or hidden (the edit area in Focus mode). */
-function takesFocus(place: Element | null | undefined): boolean {
-  if (!(place instanceof HTMLElement) || place === document.body) return false;
+export function takesFocus(place: Element | null | undefined): boolean {
+  if (!(place instanceof HTMLElement || place instanceof SVGElement)) return false;
+  if (place === document.body) return false;
   place.focus();
   return document.activeElement === place;
 }

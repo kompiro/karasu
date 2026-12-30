@@ -9,6 +9,7 @@ import { useLatestRef } from "../hooks/useLatestRef.js";
 import { useTranslation } from "../i18n/index.js";
 import { errorDetail } from "../utils/error-detail.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
+import { useDismissMenu } from "./file-tree/use-dismiss-menu.js";
 import type {
   ContextMenuState,
   FileTreeNode,
@@ -115,20 +116,10 @@ export function FileTree({
     return () => disposable?.dispose();
   }, [fs, rootPath, reload]);
 
-  // Close the context menu on outside click or Escape.
-  useEffect(() => {
-    if (!contextMenu) return;
-    const handleClick = () => setContextMenu(null);
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setContextMenu(null);
-    };
-    document.addEventListener("click", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("click", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [contextMenu]);
+  useDismissMenu(
+    contextMenu !== null,
+    useCallback(() => setContextMenu(null), []),
+  );
 
   const toggleDir = useCallback(
     (node: FileTreeNode) => {

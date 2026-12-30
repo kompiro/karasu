@@ -16,6 +16,14 @@ export interface CardDrill {
   tabbed: boolean;
 }
 
+/** What the ⓘ of a card needs of the card. */
+export interface CardInfo {
+  /** The card of the main canvas, as it was read: its attributes name its details. */
+  card: Element;
+  /** Where the ⓘ is, in the same coordinates as the card's own box. */
+  box: Box;
+}
+
 /** A card of the main canvas, ready to be placed on a focus canvas. */
 export interface FocusCard {
   /** What the edges call the card (`cardKeyOf`), the path of its node (`cardPathOf`), and its label. */
@@ -23,6 +31,8 @@ export interface FocusCard {
   path: string | null;
   /** The level a click on the card opens on the main canvas; null for one without children, and for a ghost. */
   drill: CardDrill | null;
+  /** The ⓘ the card draws; null for one without. */
+  info: CardInfo | null;
   /** Whether a compare draws the card as removed. */
   removed: boolean;
   name: string;
