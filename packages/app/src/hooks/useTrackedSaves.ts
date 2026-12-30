@@ -8,7 +8,7 @@ interface TrackedSave {
   dropped: boolean;
 }
 
-interface TrackedSaves {
+export interface TrackedSaves {
   /** Runs a save, which lasts until the question it led to is answered. */
   track: (path: string, run: (save: TrackedSave) => Promise<SaveOutcome>) => Promise<SaveOutcome>;
   /** Resolves once the saves under way have ended: `replaced` when one of them was. */

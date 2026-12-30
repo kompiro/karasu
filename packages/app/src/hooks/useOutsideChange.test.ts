@@ -199,6 +199,28 @@ describe("a file that another tab changed (#4075)", () => {
     expect(t.asked()).toBe(1);
   });
 
+  it("is loaded without a question when what was typed is taken back", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    expect(await t.type("base")).toBe("replaced");
+    await settle();
+    expect(t.buffer()).toBe("outside");
+    expect(t.asked()).toBe(0);
+    await t.type("outside, and more");
+    expect(await t.disk.readFile(A)).toBe("outside, and more");
+    expect(t.asked()).toBe(0);
+  });
+
+  it("asks when more was typed after it was taken back", async () => {
+    const t = await setup();
+    await t.disk.writeFile(A, "outside");
+    void t.type("base");
+    void t.type("mine");
+    await settle();
+    expect(t.change()).toMatchObject({ mine: "mine", outside: "outside" });
+    expect(await t.disk.readFile(A)).toBe("outside");
+  });
+
   it("asks at the next save, though the diagram has read the change before", async () => {
     const t = await setup();
     await t.disk.writeFile(A, "outside");

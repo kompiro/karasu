@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { editor } from "monaco-editor";
 import { isEditorStore } from "../fs/editor-store.js";
@@ -10,6 +11,7 @@ import {
   type OutsideChangeQuestion,
   type SaveOutcome,
 } from "./useOutsideChange.js";
+import { usePersistEdit } from "./usePersistEdit.js";
 import { useSettleBeforeMove } from "./useSettleBeforeMove.js";
 import { useSourceFormatting } from "./useSourceFormatting.js";
 import { useTrackedSaves } from "./useTrackedSaves.js";
@@ -107,50 +109,29 @@ export function useEditorDocument({
   }, [store, loadedFile]);
 
   const showContent = useCallback(
-    (path: string, content: string) => dispatch({ type: "UPDATE_FILE_CONTENT", path, content }),
+    // Committed at once: a key pressed before would save the old text over it.
+    (path: string, content: string) =>
+      flushSync(() => dispatch({ type: "UPDATE_FILE_CONTENT", path, content })),
     [dispatch],
   );
-  const { question, ask, join, isAsking, settle, drop } = useOutsideChange(store, showContent);
+  const outside = useOutsideChange(store, showContent);
+  const { question, ask, isAsking, drop } = outside;
 
   const { track, settleSaves, hasSaves, dropSaves } = useTrackedSaves();
 
-  const persist = useCallback(
-    async (value: string, compare: boolean): Promise<SaveOutcome> => {
-      dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: value });
-      if (!currentFilePath) return "saved";
-      const path = currentFilePath;
-      const countEdit = () => {
-        const counts = editCountsRef.current;
-        counts.set(path, (counts.get(path) ?? 0) + 1);
-      };
-      countEdit();
-      join(path, value);
-      let outcome: SaveOutcome;
-      try {
-        outcome = await track(path, async (save) => {
-          if (!store) await fs.writeFile(path, value);
-          else if (!compare) await store.saveUnchecked(path, value);
-          else {
-            const result = await store.save(path, value);
-            if (result !== "saved") {
-              return save.dropped ? "replaced" : ask(path, value, result.conflict);
-            }
-            settle(path);
-          }
-          return "saved";
-        });
-      } catch (e) {
-        // The disk keeps an older save. Counting the failure drops a read that
-        // is about to return it, so what was typed stays in the editor.
-        countEdit();
-        onSaveFailed?.(path, e);
-        throw e;
-      }
-      recompile();
-      return outcome;
-    },
-    [currentFilePath, fs, store, dispatch, recompile, track, ask, join, settle, onSaveFailed],
-  );
+  const persist = usePersistEdit({
+    fs,
+    store,
+    currentFilePath,
+    dispatch,
+    recompile,
+    editCountsRef,
+    composingRef,
+    outside,
+    showContent,
+    track,
+    onSaveFailed,
+  });
   const handleEditorChange = useCallback((value: string) => persist(value, true), [persist]);
 
   // External writes (GUI direction append, AI translate, snapshot writes, …)
