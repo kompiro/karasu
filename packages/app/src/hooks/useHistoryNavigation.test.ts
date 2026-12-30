@@ -2161,6 +2161,41 @@ describe("useHistoryNavigation", () => {
       pushState.mockRestore();
     });
 
+    // The file open before the named one has a tab of its own to switch to (#3285).
+    const switchTab: AppAction = { type: "AUTO_SWITCH_VIEW", activeView: "deploy" };
+
+    it("keeps the highlight when the file before switches tabs as the named file opens", async () => {
+      history.replaceState(null, "", "#krs-system-root:X?file=%2Fplanned.krs");
+      const { result, open } = renderOnIndexKrs(true);
+      await act(async () => {
+        result.current.dispatch(switchTab);
+        await open("/planned.krs", "opened");
+      });
+      expect(result.current.state).toMatchObject({
+        currentFilePath: "/planned.krs",
+        activeView: "system",
+        highlightedNodeId: "X",
+      });
+      expect(location.hash).toBe("#krs-system-root:X?file=%2Fplanned.krs");
+    });
+
+    it("drops the highlight when the file before switched tabs and the named file fails", async () => {
+      history.replaceState(null, "", "#krs-system-root:X?file=%2Fbroken.krs");
+      const pushState = vi.spyOn(history, "pushState");
+      const { result, open } = renderOnIndexKrs(true);
+      await act(async () => result.current.dispatch(switchTab));
+      await open("/broken.krs", "failed");
+      expect(result.current.state).toMatchObject({ activeView: "deploy", highlightedNodeId: null });
+      expect(location.hash).toBe("#krs-deploy?file=%2Findex.krs");
+      expect(pushState).not.toHaveBeenCalled();
+
+      await act(async () =>
+        result.current.dispatch({ type: "SET_ACTIVE_VIEW", activeView: "org" }),
+      );
+      expect(pushState).toHaveBeenCalledTimes(1);
+      pushState.mockRestore();
+    });
+
     it("stops waiting for the named file when it does not open", async () => {
       history.replaceState(null, "", "#krs-system-root?file=%2Fbroken.krs");
       const pushState = vi.spyOn(history, "pushState");

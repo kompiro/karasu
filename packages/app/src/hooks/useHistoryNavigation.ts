@@ -240,15 +240,16 @@ export function useHistoryNavigation({
   }, []);
 
   // The app's own switch cleared a highlight dispatched before it, and one still
-  // pending for the System tab names nothing on the tab it chose (#3285). Before
-  // effect ②, whose highlight of this commit is still to land.
+  // pending for the System tab names nothing on the tab it chose (#3285). A switch
+  // in the file open before the hash's own counts only if that file fails to open.
+  // Before effect ②, whose highlight of this commit is still to land.
   useEffect(() => {
-    if (autoSwitches === prevAutoSwitchesRef.current) return;
-    // A switch in the file open before the hash's own says nothing about it.
+    const switched = autoSwitches !== prevAutoSwitchesRef.current || fileWaitEnded;
+    if (!switched || activeViewRef.current === "system") return;
     if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
     delete restoreTargetRef.current.highlightedNodeId;
     if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
-  }, [autoSwitches, currentFilePath]);
+  }, [autoSwitches, currentFilePath, fileWaitEnded, activeViewRef]);
 
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
   // pending highlight once the opened file's compile has settled.
