@@ -647,6 +647,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   formatMatrixAsMarkdown: "serializes the CRUD matrix",
   formatMatrixAsCsv: "serializes the CRUD matrix",
   // deploy-view-extract.ts
+  deployStyleSystems: "adds synthesizeUnassignedSystem's pseudo-system to the system list",
   extractModelDeployView:
     "calls extractDeployView with a file's deploys, wrapped systems and model-wide target index (#3794)",
   extractDeployView:

@@ -15,7 +15,11 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { modelPathIn, withUnassignedSystem } from "./unassigned-system.js";
+import {
+  modelPathIn,
+  synthesizeUnassignedSystem,
+  withUnassignedSystem,
+} from "./unassigned-system.js";
 import { isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
@@ -107,6 +111,18 @@ export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): D
     selectedId,
     physicalTargetsOf(krsFile),
   );
+}
+
+/**
+ * The systems whose edges give the lines of the deploy view their style: those of
+ * the file, and "Unassigned", as a line may stand for an edge outside every
+ * system (#4446). It comes first. Edge styles are held by the ids of the two ends,
+ * the last system to have the pair wins, and an edge outside must not take over the
+ * style of a system's own.
+ */
+export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
+  const unassigned = synthesizeUnassignedSystem(krsFile);
+  return unassigned ? [unassigned, ...krsFile.systems] : krsFile.systems;
 }
 
 /**
