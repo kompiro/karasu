@@ -52,6 +52,8 @@ for (const width of [1280, 1900]) {
     expect(drawn.cut).toBe(0);
 
     // A pane beside the editor can have a fraction of a pixel in its width.
+    // Without a scrollbar at the side, whose own width hides it.
+    await page.setViewportSize({ width, height: 900 });
     for (const less of [0.2, 0.5, 0.8]) {
       await page.locator(".focus-canvas").evaluate((el: HTMLElement, px) => {
         el.style.right = `${px}px`;
