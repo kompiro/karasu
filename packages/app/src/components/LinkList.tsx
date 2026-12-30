@@ -18,11 +18,14 @@ interface LinkListProps {
  * gate, not just defense in depth (#1525).
  */
 export function LinkList({ links, className }: LinkListProps) {
+  // One block can write a link twice.
+  const rows = new Map(
+    links.map((link) => [`${link.document?.path ?? link.url}\n${link.label ?? ""}`, link]),
+  );
   return (
     <ul className={className}>
-      {links.map((link) => {
+      {[...rows].map(([key, link]) => {
         const { url, label, document } = link;
-        const key = `${document?.path ?? url}\n${label ?? ""}`;
         const [readable] = readableDocumentsOf([link]);
         if (readable) {
           return (

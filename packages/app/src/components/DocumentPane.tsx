@@ -123,6 +123,7 @@ function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
       leaveDocument();
     } else if (e.key === "Enter" && follow(e.target)) {
       e.preventDefault();
+      e.stopPropagation();
     }
   };
 

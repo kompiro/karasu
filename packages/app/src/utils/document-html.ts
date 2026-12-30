@@ -89,12 +89,13 @@ const PANE_ATTRIBUTES = [
  */
 export function renderDocument(source: string, path: string, nodes: readonly ModelNode[]): string {
   return renderMarkdownWith(source, PANE_ATTRIBUTES, (body) => {
-    const used = new Map<string, number>();
+    const used = new Set<string>();
     for (const heading of body.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
       const slug = headingSlug(heading.textContent ?? "");
-      const before = used.get(slug) ?? 0;
-      used.set(slug, before + 1);
-      heading.setAttribute("data-heading", before === 0 ? slug : `${slug}-${before}`);
+      let name = slug;
+      for (let n = 1; used.has(name); n++) name = `${slug}-${n}`;
+      used.add(name);
+      heading.setAttribute("data-heading", name);
     }
     for (const link of body.querySelectorAll("a")) {
       const href = link.getAttribute("href") ?? "";

@@ -134,21 +134,29 @@ export function useFileSelection(
     [fs, dispatch],
   );
 
-  const keepOpenFile = useCallback(() => {
+  /** A later click wins over a file that is still being read. */
+  const dropPending = useCallback(() => {
     latestSelectionRef.current++;
     inFlightRef.current = null;
+  }, []);
+
+  const keepOpenFile = useCallback(() => {
+    dropPending();
     // The click asks for the root: a drill still pending must not land over it.
     endDeepLinkRestore();
     dispatch({ type: "RESET_FILE_VIEW" });
-  }, [dispatch]);
+  }, [dispatch, dropPending]);
 
   const clickFile = useCallback(
     (path: string, openFilePath: string | null) => {
-      if (path.endsWith(".md")) openDocument(path);
-      else if (path === openFilePath) keepOpenFile();
+      if (path.endsWith(".md")) {
+        // The editor keeps its file, once it has one.
+        if (openFilePath) dropPending();
+        openDocument(path);
+      } else if (path === openFilePath) keepOpenFile();
       else void selectFile(path);
     },
-    [selectFile, keepOpenFile],
+    [selectFile, keepOpenFile, dropPending],
   );
 
   const followFileChange = useCallback(

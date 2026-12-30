@@ -1,5 +1,5 @@
 import { readFile, writeFile, readdir, realpath, stat } from "node:fs/promises";
-import { dirname, extname, isAbsolute, relative, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import type { FileSystemProvider, DirEntry, DocumentStatus } from "@karasu-tools/core";
 
 /**
@@ -41,21 +41,31 @@ export class NodeFileSystemProvider implements FileSystemProvider {
    */
   async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
     if (entryPath === this.withoutDocuments) return undefined;
-    let real: string;
-    try {
-      real = await realpath(path);
-    } catch {
-      return isInside(projectRoot(process.cwd(), entryPath), path) ? "missing" : "outside";
-    }
+    const real = await realpathOfExisting(path);
     const root = projectRoot(await realpath(process.cwd()), await realpath(entryPath));
     if (!isInside(root, real)) return "outside";
-    return extname(real) === ".md" && (await stat(real)).isFile() ? "found" : "missing";
+    if (extname(real) !== ".md") return "missing";
+    const isFile = await stat(real).then(
+      (stats) => stats.isFile(),
+      () => false,
+    );
+    return isFile ? "found" : "missing";
   }
   async delete(): Promise<void> {
     throw new Error("delete not supported");
   }
   async mkdir(): Promise<void> {
     throw new Error("mkdir not supported");
+  }
+}
+
+/** `path` after symlinks, of which the part that exists is followed when the file does not. */
+async function realpathOfExisting(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(await realpathOfExisting(parent), basename(path));
   }
 }
 

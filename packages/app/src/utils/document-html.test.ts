@@ -70,11 +70,14 @@ describe("renderDocument", () => {
   });
 
   it("numbers the headings of one name", () => {
-    const headings = render("# Why, two?\n\n## 流れ\n\n## 流れ").querySelectorAll("[data-heading]");
+    const headings = render("# Why, two?\n\n## 流れ\n\n## 流れ\n\n## 流れ-1").querySelectorAll(
+      "[data-heading]",
+    );
     expect([...headings].map((h) => h.getAttribute("data-heading"))).toEqual([
       "why-two",
       "流れ",
       "流れ-1",
+      "流れ-1-1",
     ]);
   });
 

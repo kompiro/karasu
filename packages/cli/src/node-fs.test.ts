@@ -72,6 +72,9 @@ describe("NodeFileSystemProvider", () => {
       vi.spyOn(process, "cwd").mockReturnValue(project);
       expect(await status("notes/escape.md")).toBe("outside");
       expect(await status("notes/disguised.md")).toBe("missing");
+      await symlink(join(project, ".."), join(project, "up"));
+      expect(await status("up/none.md")).toBe("outside");
+      expect(await status("up/project/none.md")).toBe("missing");
     });
 
     it("takes the folder of an entry outside the working directory", async () => {

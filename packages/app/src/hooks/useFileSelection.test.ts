@@ -7,6 +7,7 @@ import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 import { useFileSelection, type FileSelectionStatus } from "./useFileSelection.js";
+import { closeDocument } from "../state/open-document.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
@@ -25,6 +26,21 @@ function makeFs(overrides: Partial<FileSystemProvider> = {}): FileSystemProvider
 }
 
 describe("useFileSelection", () => {
+  it("drops a file still being read when a document is clicked after it (#4479)", async () => {
+    let finishRead = (_content: string): void => {};
+    const read = new Promise<string>((resolve) => {
+      finishRead = resolve;
+    });
+    const dispatch = vi.fn<() => void>();
+    const fs = makeFs({ readFile: () => read });
+    const { result } = renderHook(() => useFileSelection(fs, dispatch));
+    act(() => result.current.clickFile("/projects/p/b.krs", "/projects/p/a.krs"));
+    act(() => result.current.clickFile("/projects/p/notes/A.md", "/projects/p/a.krs"));
+    await act(async () => finishRead("system B {}"));
+    expect(dispatch).not.toHaveBeenCalled();
+    act(closeDocument);
+  });
+
   describe("keepOpenFile (TPL-1535)", () => {
     it("resets the view without reading the file", () => {
       const fs = makeFs();

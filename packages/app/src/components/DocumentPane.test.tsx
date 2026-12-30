@@ -129,7 +129,7 @@ describe("DocumentPane (#4479)", () => {
       url: "./README.md",
       document: { path: `/projects/p/${folder}/README.md`, status: "found" as const },
     });
-    render(<LinkList className="links" links={[written("a"), written("b")]} />);
+    render(<LinkList className="links" links={[written("a"), written("b"), written("a")]} />);
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "📖 a/README.md",
       "📖 b/README.md",
