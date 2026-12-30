@@ -186,6 +186,8 @@
 
 .preview-container .focus-canvas__bar {
   display: flex;
+  /* The panel cuts off what overflows it: on a phone the buttons go below the title. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
@@ -202,8 +204,16 @@
   color: var(--text-secondary);
 }
 
-.preview-container .focus-canvas__close {
+.preview-container .focus-canvas__actions {
+  display: flex;
+  gap: 10px;
   margin-left: auto;
+}
+
+/* Once the reader zooms, the panel keeps this width until it closes: fitted to
+   the drawing, it would move the buttons with each press. */
+.preview-container .focus-canvas__panel[data-widened] {
+  width: 100%;
 }
 
 .preview-container .focus-canvas__body {
@@ -224,12 +234,16 @@
   user-select: text;
 }
 
-/* Natural size, like a map: a pane narrower than the drawing scrolls it
-   rather than shrinking the text or rearranging the picture. Undoes the
+/* Like a map: the pane sets how large the drawing is and how much of it is in
+   view (`focus-canvas/use-canvas-scale.ts`), never where things are. Undoes the
    main diagram's fit-to-pane rule (`.preview-container svg` in layout.css),
-   which would otherwise reach this SVG too. */
+   which would otherwise reach this SVG too. A drawing narrower than the panel
+   is in its middle. */
 .preview-container .focus-canvas .focus-canvas__svg {
   display: block;
+  width: var(--focus-canvas-width);
+  height: var(--focus-canvas-height);
+  margin-inline: auto;
   max-width: none;
   max-height: none;
   filter: none;
