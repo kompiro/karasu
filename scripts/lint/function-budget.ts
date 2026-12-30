@@ -1,7 +1,8 @@
 /* eslint-disable no-console -- CLI entry point; stdout/stderr reporting is the whole job */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { type Node, ROOT, parseFile, trackedFiles, walk } from "../ci/source-ast.js";
+import { type Node, ROOT, parseFile, walk } from "../ci/source-ast.js";
 
 // Fails when a function in `packages/*/src` is longer than the cap, or than its
 // pin (Issue #3927). The file budget (`max-lines`, #3344) counts whole files, so
@@ -130,11 +131,39 @@ export function check(functions: readonly FunctionLength[], { max, pins }: Budge
   return problems;
 }
 
+/**
+ * Reads the budget file. A limit that is not a line count would compare false
+ * with every length, so the check would pass without checking.
+ */
+export function parseBudget(text: string): Budget {
+  const { max, pins } = JSON.parse(text) as Partial<Budget>;
+  const isLineCount = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
+  if (max === undefined || !isLineCount(max)) {
+    throw new Error(`${BUDGET_FILE}: "max" must be a line count`);
+  }
+  if (typeof pins !== "object" || pins === null || Array.isArray(pins)) {
+    throw new Error(`${BUDGET_FILE}: "pins" must map "<file>::<function>" to a line count`);
+  }
+  for (const [key, pin] of Object.entries(pins)) {
+    if (!isLineCount(pin))
+      throw new Error(`${BUDGET_FILE}: the pin of ${key} must be a line count`);
+  }
+  return { max, pins };
+}
+
+/**
+ * The files git tracks, and the new ones it does not track yet: oxlint reads
+ * those too, so `pnpm lint` has one answer before and after `git add`.
+ */
+function sourceFiles(): string[] {
+  const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "packages"];
+  const stdout = execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+  return [...new Set(stdout.split("\0"))];
+}
+
 function main(): number {
-  const budget = JSON.parse(readFileSync(resolve(ROOT, BUDGET_FILE), "utf8")) as Budget;
-  const files = trackedFiles(["packages"]).filter(
-    (file) => isBudgeted(file) && existsSync(resolve(ROOT, file)),
-  );
+  const budget = parseBudget(readFileSync(resolve(ROOT, BUDGET_FILE), "utf8"));
+  const files = sourceFiles().filter((file) => isBudgeted(file) && existsSync(resolve(ROOT, file)));
   const problems = check(files.flatMap(functionLengths), budget);
   if (problems.length === 0) {
     console.log(`Function budget: ${files.length} files, all functions within ${BUDGET_FILE}.`);

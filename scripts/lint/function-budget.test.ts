@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { check, functionLengths, isBudgeted } from "./function-budget.js";
+import { check, functionLengths, isBudgeted, parseBudget } from "./function-budget.js";
 
 const dir = mkdtempSync(join(tmpdir(), "function-budget-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -87,6 +87,22 @@ describe("check", () => {
     expect(check([], { max: 150, pins: { "a.ts::gone": 200 } })).toEqual([
       expect.stringContaining("a.ts::gone is pinned but does not exist"),
     ]);
+  });
+});
+
+describe("parseBudget", () => {
+  it("reads the cap and the pins", () => {
+    const budget = { max: 150, pins: { "a.ts::f": 200 } };
+    expect(parseBudget(JSON.stringify(budget))).toEqual(budget);
+  });
+
+  it.each([
+    ["a misspelled cap", { maxx: 150, pins: {} }],
+    ["a cap that is not a number", { max: "150", pins: {} }],
+    ["no pins", { max: 150 }],
+    ["a pin that is not a number", { max: 150, pins: { "a.ts::f": "TODO" } }],
+  ])("rejects %s", (_, budget) => {
+    expect(() => parseBudget(JSON.stringify(budget))).toThrow("function-budget.json");
   });
 });
 
