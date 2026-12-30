@@ -37,7 +37,7 @@ fixture は、互いに両方向で依存する domain を 1 行に並べたも�
 
 ### AC-2: 上下の選び方
 
-- [x] AT-E: 両方向のエッジがある組は、行の上と下に分かれて 1 つのループになる（交差が同数のときの時計回り）。中央のカードが背の高い行でも同じで、下側のチャネルは 2 枚だけでなく、間に立つカードも含めた高さから測られる（2 枚の高さで測ると中央のカードに入り、両方とも上を回る）
+- [x] AT-E: 経路を決める段階では、両方向のエッジがある組は、行の上と下に分かれて 1 つのループになる（交差が同数のときの時計回り）。中央のカードが背の高い行でも同じで、下側のチャネルは 2 枚だけでなく、間に立つカードも含めた高さから測られる（2 枚の高さで測ると中央のカードに入り、両方とも上を回る）
 
   > ✅ Automated — `packages/core/src/renderer/routing-parity.test.ts` › `same-row pair around the card between (#3026, TPL-3026 / TPL-1927)` › `%s: the outer pair goes round the row on opposite sides, as one loop`
 
@@ -61,7 +61,7 @@ fixture は、互いに両方向で依存する domain を 1 行に並べたも�
 
 ## 手動確認
 
-判定に「読めるか」の目が要る 1 項目。app（https://karasu.kompiro.dev/）で下のモデルを `index.krs` として開き、`S › App` まで drill-down する（Group by: none）。`C --> A` だけを非同期にしてある。両方向とも同期にすると見た目が同じ組になり、両端に矢印のある 1 本の線にまとめられて（[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)）、ループにならない。
+判定に「読めるか」の目が要る 1 項目。app で下のモデルを `index.krs` として開き、`S › App` まで drill-down する（Group by: none）。`C --> A` だけを非同期にしてある。両方向とも同期にすると見た目が同じ組になり、両端に矢印のある 1 本の線にまとめられて（[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)）、ループにならない。
 
 ```krs
 system S {
