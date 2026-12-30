@@ -12,20 +12,20 @@ import type { LayoutEdge } from "./layout-types.js";
 
 /**
  * The resolved style an edge is drawn with. Prefers the kind-qualified entry so
- * parallel sync/async edges between the same pair keep their own stroke style;
+ * parallel sync/async edges between the same pair keep their own stroke style, and
+ * the entry of its own that an implicit edge has (#4413);
  * falls back to the bare key for synthetic layout edges (delivers, owns,
  * aggregated domain edges).
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind">,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "implicit">,
 ): ResolvedEdgeStyle {
   const to = edge.writtenTo ?? edge.to;
-  return (
-    styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
-    styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
-    styles.defaultEdgeStyle
-  );
+  const entry = (implicit: boolean) =>
+    styles.edges.get(edgeStyleKey(edge.from, to, edge.kind, implicit)) ??
+    styles.edges.get(edgeStyleKey(edge.from, to, undefined, implicit));
+  return (edge.implicit ? entry(true) : undefined) ?? entry(false) ?? styles.defaultEdgeStyle;
 }
 
 /**
