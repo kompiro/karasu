@@ -4,7 +4,7 @@ title: プレビューの図の上のドラッグは文字を選択せず、Rela
 status: accepted
 date: 2026-12-21
 topic: app-ui
-related_to: [ADR-3883, ADR-3022]
+related_to: [ADR-3883, ADR-3022, ADR-3181]
 scope:
   packages: [app, core]
 assumptions:
