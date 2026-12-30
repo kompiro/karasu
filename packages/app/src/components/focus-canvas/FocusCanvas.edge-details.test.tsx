@@ -262,6 +262,24 @@ describe("from a line of the focus canvas to its details", () => {
     expect(document.activeElement).toBe(v.info(inside));
   });
 
+  it("shows a description of several lines as the panel opened from the diagram does", () => {
+    const prose = '"""\nRetried:\n\n- twice\n- then "parked"\n"""';
+    const v = open(
+      svgOf(`system Shop {
+  service Web {}
+  service Orders {}
+  Web -> Orders "places" { description ${prose} }
+}`),
+    );
+    const html = () => v.root.querySelector(".node-detail-description")!.innerHTML;
+    v.press(v.edge("Web", "Orders"));
+    const fromDiagram = html();
+    expect(fromDiagram.match(/<li>/g)).toHaveLength(2);
+    v.press(v.button()!);
+    v.press(v.info(PLACES)!);
+    expect(html()).toBe(fromDiagram);
+  });
+
   it("offers no way to the canvas the reader is on, from a line the other way either", () => {
     const v = open(
       svgOf(`system Shop {

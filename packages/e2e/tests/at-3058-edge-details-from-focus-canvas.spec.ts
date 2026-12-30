@@ -49,6 +49,31 @@ test("an edge's panel opens the canvas of its two nodes (AC-1)", async ({ page }
   await expect(page.locator(".focus-canvas__lane")).toHaveCount(2);
 });
 
+test("the button is in reach below a long breakdown, on the diagram too (AC-1)", async ({
+  page,
+  opfs,
+}) => {
+  const domains = Array.from({ length: 14 }, (_, i) => `D${i}`);
+  await bootProjectApp(
+    page,
+    opfs,
+    `system Shop {
+  service Orders { ${domains.map((d) => `domain ${d} { ${d} -> Counting "holds" }`).join("\n")} }
+  service Stock { domain Counting {} }
+}
+`,
+  );
+  await page.locator(".preview-zoom-layer [data-domain-edges] text").click();
+  await expect(panel(page).getByRole("listitem")).toHaveCount(14);
+  await panel(page).hover();
+  await page.mouse.wheel(0, 2000);
+  const button = panel(page).getByRole("button", { name: "⇄ Relations 1" });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(panel(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+  await button.click();
+  await expect(title(page)).toHaveText("Orders → Stock");
+});
+
 test("the ⓘ of a line shows its description and links over the canvas (AC-2)", async ({ page }) => {
   await openOrders(page);
   await info(page).click();

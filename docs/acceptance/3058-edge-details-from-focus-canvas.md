@@ -19,6 +19,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3058-edge-details-from-focus-canvas.spec.ts` › `an edge's panel opens the canvas of its two nodes (AC-1)`
 
+- [x] 内訳が長くてパネルに収まらないときは、パネルをスクロールして押せる
+
+  > ✅ Automated — `packages/e2e/tests/at-3058-edge-details-from-focus-canvas.spec.ts` › `the button is in reach below a long breakdown, on the diagram too (AC-1)`
+
 - [x] 集約された線の内訳のパネルにもある。開いた canvas の行には `N domain edges` が描かれる
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › is on the panel of an aggregated edge too, whose text its lane has`
@@ -60,6 +64,14 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › `the ⓘ of a line with details (#3058) › is on the lines with details only, and collides with nothing on any canvas`
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › `the ⓘ of a line with details (#3058) › wraps the labels as without it, and leaves the lines without details where they were`
+
+- [x] 何行にもわたる説明は、図の線から開いたときと同じ形（段落や箇条書き）で出る
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › shows a description of several lines as the panel opened from the diagram does`
+
+- [x] `ⓘ` の付いた長いラベルも、ブラウザーが描いた幅で測って、隣のカードに重ならない
+
+  > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone, at its own size, after an ⓘ`
 
 - [x] 許可していない scheme のリンクはパネルに出ない。それしか無い線には `ⓘ` が付かない
 

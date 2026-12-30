@@ -104,7 +104,12 @@ export function readFocusSource(svgMarkup: string): FocusSource {
     background: null,
   };
   if (!svgMarkup.trimStart().startsWith("<svg")) return empty;
-  const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+  // XML reads a line break in an attribute as a space, which would run the Markdown of a
+  // description together. The page, which reads the diagram as HTML, keeps them.
+  const markup = svgMarkup.replace(/ data-edge-description="[^"]*"/g, (attribute) =>
+    attribute.replace(/\r?\n/g, "&#10;").replaceAll("\t", "&#9;"),
+  );
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
   const root = doc.documentElement;
   if (root.nodeName !== "svg") return empty;
   const serializer = new XMLSerializer();

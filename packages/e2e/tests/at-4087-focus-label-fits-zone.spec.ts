@@ -34,47 +34,51 @@ for (const [name, width, scale] of [
   ["its own size", 2400, 1],
   ["0.75", 1100, 0.75],
 ] as const) {
-  test(`AT-4087 a long label on the focus canvas stays inside the label zone, at ${name}`, async ({
-    page,
-    opfs,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await bootProjectApp(page, opfs, MODEL);
-    await page.locator('.preview-container svg [data-node-id="App"]').first().hover();
-    await page.locator(".node-focus-pill").click();
-    await expect(page.locator(".focus-canvas .focus-canvas__label")).toHaveCount(2);
+  for (const details of ["", ' { description "Why." }'])
+    test(`AT-4087 a long label on the focus canvas stays inside the label zone, at ${name}${details && ", after an ⓘ"}`, async ({
+      page,
+      opfs,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await bootProjectApp(page, opfs, MODEL.replaceAll(/"$/gm, `"${details}`));
+      // The ⓘ of a line with details takes room in front of its label (#3058).
 
-    const drawn = await page.locator(".focus-canvas").evaluate((canvas) => {
-      const rect = (el: Element) => el.getBoundingClientRect();
-      const svg = canvas.querySelector(".focus-canvas__svg")!;
-      const drawnAt = rect(svg).width / Number(svg.getAttribute("width"));
-      const cards = [...canvas.querySelectorAll(".focus-canvas__card")].map(rect);
-      const lines = [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
-        const r = rect(t);
-        return {
-          text: t.textContent ?? "",
-          width: (t as SVGTextContentElement).getComputedTextLength(),
-          under: cards.some(
-            (c) => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom,
-          ),
-        };
+      await page.locator('.preview-container svg [data-node-id="App"]').first().hover();
+      await page.locator(".node-focus-pill").click();
+      await expect(page.locator(".focus-canvas .focus-canvas__label")).toHaveCount(2);
+      await expect(page.locator(".focus-canvas [data-focus-edge]")).toHaveCount(details ? 2 : 0);
+
+      const drawn = await page.locator(".focus-canvas").evaluate((canvas) => {
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const svg = canvas.querySelector(".focus-canvas__svg")!;
+        const drawnAt = rect(svg).width / Number(svg.getAttribute("width"));
+        const cards = [...canvas.querySelectorAll(".focus-canvas__card")].map(rect);
+        const lines = [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
+          const r = rect(t);
+          return {
+            text: t.textContent ?? "",
+            width: (t as SVGTextContentElement).getComputedTextLength(),
+            under: cards.some(
+              (c) => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom,
+            ),
+          };
+        });
+        return { scale: drawnAt, cards: cards.length, lines };
       });
-      return { scale: drawnAt, cards: cards.length, lines };
+
+      expect(drawn.scale).toBeCloseTo(scale, 2);
+      // App and its two neighbours: the overlap check below has cards to miss.
+      expect(drawn.cards).toBe(3);
+
+      // Both labels were wrapped, and every character of them is drawn.
+      expect(drawn.lines.length).toBeGreaterThan(4);
+      const squeeze = (s: string) => s.replace(/\s+/g, "");
+      expect(squeeze(drawn.lines.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
+      for (const line of drawn.lines) {
+        expect(line.width, line.text).toBeLessThanOrEqual(LABEL_WIDTH);
+        expect(line.under, line.text).toBe(false);
+      }
     });
-
-    expect(drawn.scale).toBeCloseTo(scale, 2);
-    // App and its two neighbours: the overlap check below has cards to miss.
-    expect(drawn.cards).toBe(3);
-
-    // Both labels were wrapped, and every character of them is drawn.
-    expect(drawn.lines.length).toBeGreaterThan(4);
-    const squeeze = (s: string) => s.replace(/\s+/g, "");
-    expect(squeeze(drawn.lines.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
-    for (const line of drawn.lines) {
-      expect(line.width, line.text).toBeLessThanOrEqual(LABEL_WIDTH);
-      expect(line.under, line.text).toBe(false);
-    }
-  });
 }
 
 test("AT-4087 a short label in capitals or digits stays off the card beside it", async ({
