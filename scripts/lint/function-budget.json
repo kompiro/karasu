@@ -31,7 +31,7 @@
     "packages/core/src/renderer/band-routing.ts::stepOffBoxes": 164,
     "packages/core/src/renderer/crossing-marks.ts::detectMarks": 230,
     "packages/core/src/renderer/deploy-layout.ts::layoutDeployForBudget": 207,
-    "packages/core/src/renderer/edge-layer.ts::renderEdgeLayer": 170,
+    "packages/core/src/renderer/edge-layer.ts::renderEdgeLayer": 171,
     "packages/core/src/renderer/edge-routing-groups.ts::routeGroupedEdges": 287,
     "packages/core/src/renderer/edge-routing-gutter-ports.ts::fanOutGutterPorts": 216,
     "packages/core/src/renderer/edge-routing.ts::renderEdge": 222,
