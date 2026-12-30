@@ -2,11 +2,15 @@ import type { FileSystemProvider } from "../../fs/types.js";
 import { ImportResolver } from "../../fs/import-resolver.js";
 import type { Diagnostic } from "../../types/ast.js";
 import type { Warning } from "../../types/warnings.js";
-import type { KrsFile, KrsNode, OrganizationBlock, TeamNode } from "../../types/ast.js";
+import type { KrsFile, KrsNode, OrganizationBlock, SystemNode, TeamNode } from "../../types/ast.js";
 import { extractView } from "../../view/view-extract.js";
 import { extractModelDeployView } from "../../view/deploy-view-extract.js";
 import { bareIdView, nodePathRefId } from "../../parser/node-path.js";
-import { withUnassignedSystem } from "../../view/unassigned-system.js";
+import {
+  isUnassignedSystem,
+  modelPathIn,
+  withUnassignedSystem,
+} from "../../view/unassigned-system.js";
 import { layout } from "../../renderer/layout.js";
 import { layoutDeploy } from "../../renderer/deploy-layout.js";
 import { collectModelWarnings } from "../../resolver/model-warnings.js";
@@ -16,8 +20,23 @@ import { layoutOrganization } from "./org-layout.js";
 import { physicalTargetsOf } from "../../spec/infra-index.js";
 
 /**
- * Walk the logical node tree and collect tags/annotations for every node,
- * keyed by its full path under `nodePathRefId` — the encoding a deploy
+ * The top-level nodes of the model, each with the system whose frame it stands in
+ * and its path from there. The "Unassigned" frame is no node of the model, so what
+ * it holds are roots.
+ */
+function rootsOf(
+  systems: readonly SystemNode[],
+): { system: SystemNode; node: KrsNode; path: readonly string[] }[] {
+  return systems.flatMap((system) =>
+    isUnassignedSystem(system)
+      ? system.children.map((node) => ({ system, node, path: [system.id, node.id] }))
+      : [{ system, node: system, path: [system.id] }],
+  );
+}
+
+/**
+ * Walk the logical node trees of `systems` and collect tags/annotations for every
+ * node, keyed by its full path under `nodePathRefId` — the encoding a deploy
  * container's id already uses when it is qualified (#2549) or quoted (#2714).
  * Used so the draw.io exporter can show badges on both leaf nodes (LayoutNode)
  * and containers (ContainerRect) that do not carry these fields directly.
@@ -26,21 +45,19 @@ import { physicalTargetsOf } from "../../spec/infra-index.js";
  * collide in it, so the last one walked would hand its tags to both. Keying by
  * path makes the container's own id the lookup key, with no aliasing needed.
  */
-function collectLogicalMetaByPath(
-  nodes: KrsNode[],
-  prefix: readonly string[],
-  into: Map<string, DrawioNodeMeta>,
-): void {
-  for (const node of nodes) {
-    const path = [...prefix, node.id];
-    into.set(nodePathRefId(path), {
-      tags: node.tags.length > 0 ? [...node.tags] : undefined,
-      annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
-    });
-    if (node.children.length > 0) {
-      collectLogicalMetaByPath(node.children, path, into);
-    }
+function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, DrawioNodeMeta> {
+  const byPath = new Map<string, DrawioNodeMeta>();
+  for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
+    const walk = (node: KrsNode, path: readonly string[]): void => {
+      byPath.set(nodePathRefId(modelPathIn(system, path)), {
+        tags: node.tags.length > 0 ? [...node.tags] : undefined,
+        annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
+      });
+      for (const child of node.children) walk(child, [...path, child.id]);
+    };
+    walk(root, rootPath);
   }
+  return byPath;
 }
 
 /**
@@ -113,24 +130,25 @@ export async function buildDrawioProject(
 }
 
 /**
- * Emit a page per drill-down level. The top-level page shows all systems;
- * for every system / service / domain / usecase that has children, a further
- * page is emitted showing that container's inner view.
+ * Emit a page per drill-down level. The top-level page shows all systems, and the
+ * nodes outside every system in the "Unassigned" frame (#4484); for every system /
+ * service / domain / usecase that has children, a further page is emitted showing
+ * that container's inner view. The frame has no page of its own, and a page below it
+ * is named from the node, as in the SVG.
  */
 function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
-  if (krsFile.systems.length === 0) return [];
+  const systems = withUnassignedSystem(krsFile);
+  if (systems.length === 0) return [];
   const pages: DrawioPage[] = [];
-  const metadataByPath = new Map<string, DrawioNodeMeta>();
-  collectLogicalMetaByPath(krsFile.systems, [], metadataByPath);
+  const metadataByPath = collectLogicalMetaByPath(systems);
   const metadata = logicalMetaById(metadataByPath, krsFile);
-  const labelById = new Map<string, string>();
-  collectLogicalLabels(krsFile.systems, labelById);
 
-  const emit = (viewPath: string[]): void => {
+  /** `labels` are those of the nodes on `viewPath` that the model declares. */
+  const emit = (viewPath: readonly string[], labels: readonly string[]): void => {
     const slice = extractView(
-      krsFile.systems,
-      viewPath,
-      krsFile.domains,
+      systems,
+      [...viewPath],
+      [],
       [],
       undefined,
       physicalTargetsOf(krsFile),
@@ -138,26 +156,23 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
     const layoutResult = layout(slice, { ownerIndex: krsFile.ownerTeamKeys });
     if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) return;
     const id = viewPath.length === 0 ? "system" : `system:${viewPath.join(".")}`;
-    const name =
-      viewPath.length === 0
-        ? "System"
-        : `System ▸ ${viewPath.map((segId) => labelById.get(segId) ?? segId).join(" ▸ ")}`;
+    const name = ["System", ...labels].join(" ▸ ");
     pages.push({ id, name, layout: layoutResult, metadata, metadataByPath });
   };
 
   // Top-level view
-  emit([]);
+  emit([], []);
 
   // Recursively emit drill-down pages for drillable kinds that have children.
-  const walk = (nodes: KrsNode[], viewPath: string[]): void => {
-    for (const node of nodes) {
-      if (!isDrillable(node.kind) || node.children.length === 0) continue;
-      const nextPath = [...viewPath, node.id];
-      emit(nextPath);
-      walk(node.children, nextPath);
-    }
-  };
-  walk(krsFile.systems, []);
+  for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
+    const walk = (node: KrsNode, path: readonly string[], above: readonly string[]): void => {
+      if (!isDrillable(node.kind) || node.children.length === 0) return;
+      const labels = [...above, node.label ?? node.id];
+      emit(modelPathIn(system, path), labels);
+      for (const child of node.children) walk(child, [...path, child.id], labels);
+    };
+    walk(root, rootPath, []);
+  }
 
   return pages;
 }
@@ -166,27 +181,16 @@ function isDrillable(kind: string): boolean {
   return kind === "system" || kind === "service" || kind === "domain" || kind === "usecase";
 }
 
-function collectLogicalLabels(nodes: KrsNode[], into: Map<string, string>): void {
-  for (const node of nodes) {
-    into.set(node.id, node.label ?? node.id);
-    if (node.children.length > 0) collectLogicalLabels(node.children, into);
-  }
-}
-
 function buildDeployPage(krsFile: KrsFile): DrawioPage | null {
   if (krsFile.deploys.length === 0) return null;
-  // Orphan-wrap so `realizes` targets pointing at top-level (unassigned)
-  // services/domains resolve to their declared labels, and so the metadata
-  // map below picks up the orphans' tags/annotations.
-  const effectiveSystems = withUnassignedSystem(krsFile);
   const slice = extractModelDeployView(krsFile);
   const layoutResult = layoutDeploy(slice);
   // The exporter looks metadata up by the container's id, which is not always
   // the realized node's id — it is quoted when a segment carries the path
   // separator (#2714) and qualified when two containers share a bare id
-  // (#2549). Give each such container an entry under the id the lookup uses.
-  const metaByPath = new Map<string, DrawioNodeMeta>();
-  collectLogicalMetaByPath(effectiveSystems, [], metaByPath);
+  // (#2549). Give each such container an entry under the id the lookup uses. The
+  // nodes outside every system are in the map too.
+  const metaByPath = collectLogicalMetaByPath(withUnassignedSystem(krsFile));
   // Deploy containers are keyed by the realized service id, so the logical
   // tree provides their tags/annotations.
   const metadata = logicalMetaById(metaByPath, krsFile);

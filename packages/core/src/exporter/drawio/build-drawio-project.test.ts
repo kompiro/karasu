@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Parser } from "../../parser/parser.js";
 import type { KrsFile } from "../../types/ast.js";
 import { loadExampleCorpus } from "../../renderer/fixtures/example-corpus.js";
+import { compile } from "../../compile/compile.js";
 import { buildDrawio } from "./build-drawio-project.js";
 
 function parse(src: string): KrsFile {
@@ -56,6 +57,100 @@ describe("buildDrawio — system drill-down", () => {
     expect(xml).toContain(`name="System ▸ ECプラットフォーム"`);
     expect(xml).toContain(`name="System ▸ ECプラットフォーム ▸ Checkout Service"`);
     expect(xml).toContain(`name="System ▸ ECプラットフォーム ▸ Checkout Service ▸ 受注"`);
+  });
+});
+
+it("names a page after its own node where another one has the same id (#4484)", () => {
+  const xml = buildDrawio(
+    parse(`system Shop {
+      service Old { domain Order { label "Orders (old)"  usecase A {} } }
+      service New { domain Order { label "Orders (new)"  usecase B {} } }
+    }`),
+    { view: "system" },
+  );
+  expect(xml).toContain('id="system_Shop_Old_Order" name="System ▸ Shop ▸ Old ▸ Orders (old)"');
+  expect(xml).toContain('id="system_Shop_New_Order" name="System ▸ Shop ▸ New ▸ Orders (new)"');
+});
+
+describe("buildDrawio: nodes outside every system (#4484)", () => {
+  const LOOSE = `
+    service Cart {
+      label "カート"
+      -> Payment "charge"
+      domain Basket {
+        usecase Add { resource Db.items { operations write } }
+      }
+    }
+    service Payment @deprecated {
+      domain Billing { -> Basket }
+    }
+    domain Audit { usecase Trace {} }
+    database Db { table items {} }
+    queue Jobs {}
+    storage Files {}
+  `;
+  const system = (src: string) => buildDrawio(parse(src), { view: "system" });
+  const pageNames = (xml: string) =>
+    [...xml.matchAll(/<diagram id="[^"]*" name="([^"]*)"/g)].map((m) => m[1]!);
+  const page = (xml: string, id: string) =>
+    xml.split("<diagram ").find((p) => p.startsWith(`id="${id}"`))!;
+  const cells = (xml: string) =>
+    [...xml.matchAll(/data-karasu-id="([^"]*)" data-karasu-kind="(?!container)/g)]
+      .map((m) => m[1]!)
+      .sort();
+
+  it("draws them in the Unassigned frame, with a page for each that has a view", () => {
+    const xml = system(LOOSE);
+    expect(pageNames(xml)).toEqual([
+      "System",
+      "System ▸ カート",
+      "System ▸ カート ▸ Basket",
+      "System ▸ カート ▸ Basket ▸ Add",
+      "System ▸ Payment",
+      "System ▸ Audit",
+    ]);
+    const root = page(xml, "system");
+    expect(root).toContain("Unassigned");
+    expect(cells(root)).toEqual(["Audit", "Cart", "Db", "Files", "Jobs", "Payment"]);
+    expect(root).toContain("charge");
+    expect(cells(page(xml, "system_Cart"))).toContain("Basket");
+  });
+
+  it("draws the same cards and lines on its first page as the system view, beside a system too", () => {
+    const shop = "system Shop { service Web { domain Pages {} } }";
+    for (const src of [LOOSE, `${shop}\n${LOOSE}`, `${LOOSE}\n${shop}`, shop]) {
+      const { svg } = compile(src, { diagramType: "system" });
+      const drawn = [...svg.matchAll(/data-node-id="([^"]*)"/g)].map((m) => m[1]!);
+      const root = page(system(src), "system");
+      expect(cells(root)).toEqual([...new Set(drawn)].sort());
+      expect(root.match(/ edge="1"/g)?.length ?? 0).toBe(
+        svg.match(/data-edge-from="/g)?.length ?? 0,
+      );
+    }
+  });
+
+  it("keeps the badges of a node outside every system", () => {
+    expect(page(system(LOOSE), "system")).toMatch(/data-karasu-id="Payment"[^>]*deprecated/);
+  });
+
+  it("tells a node from the system that has its id, on pages and badges", () => {
+    const xml = system(`
+      system Web { label "The system"  service Api { domain Inner {} } }
+      service Web @deprecated { label "The service"  domain Outer {} }
+    `);
+    expect(pageNames(xml)).toEqual([
+      "System",
+      "System ▸ The system",
+      "System ▸ The system ▸ Api",
+      "System ▸ The service",
+    ]);
+    const pages = xml.split("<diagram ").slice(1);
+    expect(cells(pages[1]!)).toContain("Api");
+    expect(cells(pages[3]!)).toContain("Outer");
+  });
+
+  it("gives a model with nothing to draw no page", () => {
+    expect(diagramIds(system("client App {}"))).toEqual([]);
   });
 });
 
