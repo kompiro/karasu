@@ -5,13 +5,14 @@ type: product
 # AT: focus canvas（edge ラベルの段階的開示の段 3）（#3031）
 
 - **日付**: 2026-10-04
-- **関連 Issue**: [#3031](https://github.com/kompiro/karasu/issues/3031)（slice B）（親: [#3022](https://github.com/kompiro/karasu/issues/3022)）、[#3059](https://github.com/kompiro/karasu/issues/3059)（AC-7）
-- **Related TPLs**: [TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)（押せる要素は描いた線と文字の形ではなく、押せる領域を持つ）, [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)（canvas が省略・保留したラベルの全文に、pointer が届く経路で辿り着ける）, [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)（衝突は数値で数える）, [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)（overlay の重なり順は `--z-*` スケールから）
+- **関連 Issue**: [#3031](https://github.com/kompiro/karasu/issues/3031)（slice B）（親: [#3022](https://github.com/kompiro/karasu/issues/3022)）、[#3059](https://github.com/kompiro/karasu/issues/3059)（AC-7）、[#3181](https://github.com/kompiro/karasu/issues/3181)（AC-8）
+- **Related TPLs**: [TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)（押せる要素は描いた線と文字の形ではなく、押せる領域を持つ）, [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)（canvas が省略・保留したラベルの全文に、pointer が届く経路で辿り着ける）, [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md)（衝突は数値で数える）, [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)（overlay の重なり順は `--z-*` スケールから）, [TPL-1537](../test-perspectives/TPL-1537-react-passive-event-preventdefault-noop.md)（wheel は native の non-passive なリスナーで受ける）
 - **関連 ADR**: [ADR-3059](../adr/3059-focus-canvas-drill-down.md)
 - **対象ファイル**:
   - `packages/app/src/components/focus-canvas/build.ts`（focus canvas の組み立て。純粋関数）
   - `packages/app/src/components/focus-canvas/drill-button.ts`（card の下の階層を開くボタン）
   - `packages/app/src/components/focus-canvas/FocusCanvas.tsx`（overlay）
+  - `packages/app/src/components/focus-canvas/scale.ts`・`use-canvas-scale.ts`（絵を表示する倍率）
   - `packages/app/src/components/focus-canvas/node-focus.ts`（card hover の dim と `Relations`）
   - `packages/app/src/components/PreviewPane.tsx`（edge クリックと overlay の配線）
 
@@ -55,7 +56,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › buildFocusCanvas on the dense canvas › separates dependents from dependencies
 
-- [x] 並べ方は preview の幅で変わらない。狭い preview では同じ絵を原寸のままスクロールし、開いたときは対象の node が見えている
+- [x] 並べ方は preview の幅で変わらない。狭い preview では同じ絵を 0.75 倍まで縮め、残りはスクロールする。開いたときは対象の node が見えている
 
   > ✅ Automated — `packages/e2e/tests/at-3031-focus-canvas.spec.ts` › AT-3031 focus canvas › a narrow preview keeps the same picture and scrolls, opening on the node
 
@@ -192,6 +193,48 @@ type: product
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › goes below a boundary tab, and gives the row and the canvas its height
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › the drill-down button › stands across the lower border of a card without a tab, one with a `◇ planned` badge too
+
+### AC-8: パネルに収まる大きさで開き、拡大と縮小ができる（#3181）
+
+- [x] 1280 px の窓でエディタを隠し、`getting-started` の `ECommerce` を開くと、すべての接続先の card がパネルの中に見える
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › with the editor hidden, every neighbour is inside the panel (AT-A)
+
+- [x] エディタを出した狭いパネルでは 0.75 倍で止まり、対象の node が中央に見える
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › a narrow panel stops at 0.75, and opens on the node (AT-B)
+
+- [x] `− 縮小` / `＋ 拡大` はパネルの中央を動かさずに 1.25 倍ずつ変え、1 倍をまたぐときは 1 倍で止まる。2 倍と、絵の全体が収まる倍率で押せなくなる。押してもボタンの位置は変わらない
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › the buttons zoom around the middle of the panel, and end at both ends (AT-C)
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/scale.test.ts` › a zoom of the reader's › goes by 1.25, and stops at the drawing's own size on its way past it
+
+- [x] `Ctrl` + ホイールはカーソルの下の点を動かさずに大きさを変える。ホイールだけならスクロールする
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › Ctrl + wheel zooms at the pointer, and the wheel alone scrolls (AT-D)
+
+- [x] 読み手が変えた倍率とスクロールの位置は、編集しても残る。別の node か組へ移るか `← Back` で戻ると、倍率は決め直される
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › an edit keeps the reader's zoom and place, and a move forgets them (AT-E)
+
+- [x] 窓を広げると、縮んでいた絵が大きくなる。読み手が倍率を変えていれば、そのまま
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › a wider window enlarges a fitted canvas, and leaves a zoomed one (AT-F)
+
+- [x] 縦に長い絵では、スクロールバーの幅を引いて収める。縮めた絵でも、原寸でパネルより狭い絵でも、横のスクロールは出ない
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-focus-canvas-scrollbar.spec.ts` › a scrollbar takes no room from a tall canvas at 1280 px (AT-G)
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-focus-canvas-scrollbar.spec.ts` › a scrollbar takes no room from a tall canvas at 1900 px (AT-G)
+
+- [x] スマートフォンの幅でも、見出しの帯のボタンがすべてパネルの中にある
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › on a phone, every button of the bar is inside the panel (AT-H)
+
+- [x] ラベルの欄は、その側でいちばん長いラベルの幅だけを取る
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › buildFocusCanvas on the dense canvas › gives the labels of a side no more room than the longest of them needs (#3181)
 
 ## 手動確認
 

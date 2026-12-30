@@ -126,6 +126,8 @@ export type Translations = {
   "focusCanvas.counts": (params: { incoming: number; outgoing: number }) => string;
   "focusCanvas.back": string;
   "focusCanvas.close": string;
+  "focusCanvas.smaller": string;
+  "focusCanvas.larger": string;
   "focusCanvas.region": string;
   "focusCanvas.drillDown": string;
   "nodeDetail.links.title": string;

@@ -123,6 +123,8 @@ export const en: Translations = {
   "focusCanvas.counts": ({ incoming, outgoing }) => `${incoming} in · ${outgoing} out`,
   "focusCanvas.back": "← Back",
   "focusCanvas.close": "✕ Close",
+  "focusCanvas.smaller": "− Smaller",
+  "focusCanvas.larger": "＋ Larger",
   "focusCanvas.region": "Focus canvas",
   "focusCanvas.drillDown": "↓ Drill down",
   "nodeDetail.links.title": "🔗 Links",

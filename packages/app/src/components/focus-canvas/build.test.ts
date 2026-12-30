@@ -133,6 +133,30 @@ describe("buildFocusCanvas on the dense canvas", () => {
     ...new Map(source.edges.map((e) => [[e.from, e.to].sort().join("|"), e] as const)).values(),
   ];
 
+  it("gives the labels of a side no more room than the longest of them needs (#3181)", () => {
+    for (const id of ids) {
+      const d = buildFocusCanvas(source, { kind: "node", id });
+      const centre = d.cards.at(-1)!.box;
+      for (const side of [
+        d.lanes.filter((l) => l.to === id && l.label!.x < centre.x),
+        d.lanes.filter((l) => l.from === id && l.label!.x > centre.x),
+      ]) {
+        if (side.length === 0) continue;
+        const widest = Math.max(...side.map((l) => l.label!.width));
+        const left = Math.min(...side.map((l) => l.label!.x));
+        const neighbours = d.cards.slice(0, -1).map((c) => c.box);
+        // The labels, 18 px from the card beside them, and the 84 px the lanes fan out in.
+        const zone =
+          left < centre.x
+            ? centre.x -
+              Math.max(...neighbours.filter((b) => b.x < centre.x).map((b) => b.x + b.width))
+            : Math.min(...neighbours.filter((b) => b.x > centre.x).map((b) => b.x)) -
+              (centre.x + centre.width);
+        expect(zone).toBeCloseTo(Math.ceil(widest) + 18 + 84, 3);
+      }
+    }
+  });
+
   it("draws every node with nothing colliding", () => {
     for (const id of ids) {
       const d = buildFocusCanvas(source, { kind: "node", id });
