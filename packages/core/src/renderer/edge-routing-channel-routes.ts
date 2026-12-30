@@ -227,14 +227,14 @@ function channelStub(
  * channel run (TPL-1954).
  *
  * Of the two sides, the one whose route crosses fewer of the settled routes
- * wins (see `settledRoutes` in `edge-routing-groups.ts`). A run along a
- * channel crosses every edge that drops through it, so the busier channel costs crossings the chord used
- * to hide under the card. Measured on four reverse-engineered models, no fixed side
- * was the cheaper one on all of them, and this choice added the fewest
- * crossings over the four (131, against 151 to 361 for a fixed side). A tie
- * goes clockwise (rightward above, leftward below), so a pair drawn both ways
- * between two quiet cards forms one loop instead of nesting. Applied only when
- * the whole polyline is clear (AC-1).
+ * wins (see `settledRoutes` in `edge-routing-groups.ts`). A run along a channel
+ * crosses every edge that drops through it, so the busier channel costs
+ * crossings the chord used to hide under the card. Measured on four
+ * reverse-engineered models, no fixed side was the cheaper one on all of them,
+ * and this choice added the fewest crossings over the four (131, against 151 to
+ * 361 for a fixed side). A tie goes clockwise (rightward above, leftward
+ * below), so a pair drawn both ways between two quiet cards forms one loop
+ * instead of nesting. Applied only when the whole polyline is clear (AC-1).
  *
  * `seats` is how far each stub may step from its card's centre (see
  * {@link StubSeats}). The chain asks with `near-centre` first; only an edge no
