@@ -101,7 +101,9 @@ deploy Production {
 ```
 
 - [x] どの `system` にも入らない node の間の循環も、`cyclic` マークされ、警告が 1 件出る。system の図、deploy の図、すべての図をまとめた書き出しで赤く描かれる（[#4446](https://github.com/kompiro/karasu/issues/4446)）
-> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `is marked and gives one warning, at the edge that closes it`、`in the system view and in the deploy view`、`in both of them in the export of every view`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `is marked and gives one warning, at the edge that closes it`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `in the system view and in the deploy view`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `in both of them in the export of every view`
 
 - [x] 2 つの service を `system` で囲んでも、マークと警告は変わらない
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `a random model gives the same marks and groups as it does inside a system`
