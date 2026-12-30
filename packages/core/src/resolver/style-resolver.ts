@@ -754,12 +754,10 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style the edges of a view slice. An edge the model wrote gets its entry under
- * the spelling the view gave its end, so `A -> S.B` is styled like `A -> B`
- * (#3655); where several share an entry the last one decides. An edge a view
- * derives (implicit service edges, entity relations projected onto a store
- * canvas) only takes an entry the map lacks, so an authored edge on the same
- * pair keeps its own style.
+ * Style the edges of a view slice under the spelling the view gave their ends, so
+ * `A -> S.B` is styled like `A -> B` (#3655). The last written edge decides an entry.
+ * A derived one gives way to it, but not to an edge of another page, where the two ids
+ * may name other nodes (#4413). An implicit one also has its own ({@link edgeStyleKey}).
  */
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
@@ -767,12 +765,15 @@ function styleSliceEdges(
   edges: readonly RespelledEdge[],
   cyclicTag = true,
 ): void {
+  const onSlice = new Set<string>();
   for (const edge of edges) {
-    const keys = [edge.kind, undefined].map((kind) => edgeStyleKey(edge.from, edge.to, kind));
-    if (edge.target === undefined && edgeStyles.has(keys[0])) continue;
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    for (const key of keys) {
-      if (edge.target !== undefined || !edgeStyles.has(key)) edgeStyles.set(key, style);
+    for (const kind of [edge.kind, undefined]) {
+      const key = edgeStyleKey(edge.from, edge.to, kind);
+      if (edge.target !== undefined || !onSlice.has(key)) edgeStyles.set(key, style);
+      onSlice.add(key);
+      if (edge.tags.includes("implicit"))
+        edgeStyles.set(edgeStyleKey(edge.from, edge.to, kind, true), style);
     }
   }
 }

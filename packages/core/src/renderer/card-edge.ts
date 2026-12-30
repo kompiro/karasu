@@ -1,5 +1,6 @@
 import type { KrsEdge } from "../types/ast.js";
-import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
+import type { EdgeDirection } from "../types/style.js";
+import { edgeDiffKey, edgeKey, edgeStyleKey } from "../view/edge-key.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /**
@@ -24,8 +25,19 @@ export interface FrameEnd {
 }
 
 /** The {@link edgeKey} of the edge the model wrote. */
-export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
+function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
   return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
+}
+
+/** The `direction` hint of an edge, from the map keyed like the style map (`edgeStyleKey`). */
+export function edgeDirectionOf(
+  directions: ReadonlyMap<string, EdgeDirection> | undefined,
+  edge: CardEdge,
+): EdgeDirection | undefined {
+  const to = edge.writtenTo ?? edge.to;
+  return directions?.get(
+    edgeStyleKey(edge.from, to, undefined, edge.tags?.includes("implicit") === true),
+  );
 }
 
 /**
