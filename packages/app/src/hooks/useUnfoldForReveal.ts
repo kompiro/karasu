@@ -1,6 +1,6 @@
 import { parseNodePathRefId, type CategoryId } from "@karasu-tools/core";
-import { useEffect, useRef, type RefObject } from "react";
-import { useRevealRequest, type RevealRequest } from "../state/preview-reveal.js";
+import { useEffect, type RefObject } from "react";
+import { takeUnfold, useRevealRequest } from "../state/preview-reveal.js";
 import { findNodeCards } from "../utils/node-card.js";
 import { levelOfNode } from "./useCrossNavigation.js";
 
@@ -32,12 +32,11 @@ export function useUnfoldForReveal({
   onGroupToggle,
 }: UnfoldForRevealArgs): void {
   const reveal = useRevealRequest();
-  const answered = useRef<RevealRequest | null>(null);
   useEffect(() => {
     const root = svgRef.current;
-    if (!root || !svgViewPath || !reveal?.nodePath || answered.current === reveal) return;
+    if (!root || !svgViewPath || !reveal?.nodePath) return;
     if (!drawsLevel(svgViewPath, levelOfNode(parseNodePathRefId(reveal.nodePath)))) return;
-    answered.current = reveal;
+    if (!takeUnfold(reveal)) return;
     if (findNodeCards(root, reveal.nodeId, "data-node-id", reveal.nodePath).length > 0) return;
     const folded = (selector: string, attribute: string) =>
       new Set([...root.querySelectorAll(selector)].map((el) => el.getAttribute(attribute) ?? ""));

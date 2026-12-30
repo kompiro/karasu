@@ -264,7 +264,7 @@ test("an edit of the model finds a document that is there (AT-H)", async ({ page
   await expect(heading(page, "Mail")).toBeVisible();
 });
 
-test("an id opens the folded group that has its card (AT-L)", async ({ page }) => {
+test("an id opens the folded group that has its card (AT-M)", async ({ page }) => {
   await replaceEditorContent(
     page,
     `system Shop {

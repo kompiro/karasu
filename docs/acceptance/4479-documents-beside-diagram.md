@@ -90,9 +90,9 @@ system Shop {
 
   > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `an id in a document lights its card, on this level or the one it is on (AT-D)`
 
-- [x] AT-L: 押した id のカードが折りたたんだグループの中にあれば、グループが開いてカードがハイライトされる。ほかの階層から押したときも同じ
+- [x] AT-M: 押した id のカードが折りたたんだグループの中にあれば、グループが開いてカードがハイライトされる。ほかの階層から押したときも同じ
 
-  > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `an id opens the folded group that has its card (AT-L)`
+  > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `an id opens the folded group that has its card (AT-M)`
 
 ### AC-5: ペインの幅と取り込み
 

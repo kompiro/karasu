@@ -23,17 +23,34 @@ export interface RevealRequest {
 
 let current: RevealRequest | null = null;
 let nextSeq = 1;
+/** The request that has had its chance to open folded groups; a pane that mounts later asks here. */
+let unfoldTaken: RevealRequest | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** Asks the preview to keep `nodeId` in view, or withdraws the request (`null`). */
-export function requestReveal(nodeId: string | null, nodePath: string | null = null): void {
+/**
+ * Asks the preview to keep `nodeId` in view, or withdraws the request (`null`). `folds` is
+ * false for a node that no folded group can hold.
+ */
+export function requestReveal(
+  nodeId: string | null,
+  nodePath: string | null = null,
+  { folds = true }: { folds?: boolean } = {},
+): void {
   if (nodeId === null && current === null) return;
   current = nodeId === null ? null : { nodeId, nodePath, seq: nextSeq++ };
+  if (!folds) unfoldTaken = current;
   emit();
+}
+
+/** Whether `request` may open folded groups: once, however often the pane is mounted (#4479). */
+export function takeUnfold(request: RevealRequest): boolean {
+  if (unfoldTaken === request) return false;
+  unfoldTaken = request;
+  return true;
 }
 
 /** Withdraws the current request: the user has panned or zoomed themselves. */

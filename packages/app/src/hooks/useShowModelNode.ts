@@ -42,7 +42,7 @@ export function useShowModelNode(
         if (isEntityViewOpen !== (kind === "entity")) onEntityViewToggle();
         onGhostClick?.(ref);
       }
-      requestReveal(nodeId, ref);
+      requestReveal(nodeId, ref, { folds: kind !== "entity" });
     },
     [
       diagramRef,
