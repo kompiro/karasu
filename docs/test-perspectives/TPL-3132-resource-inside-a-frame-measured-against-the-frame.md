@@ -14,7 +14,7 @@ discovered_from:
   - issue: "#3132"
   - issue: "#3154"
   - root_cause_file: "packages/core/src/renderer/edge-routing-lanes.ts"
-  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-group-parts.ts:contentBounds"
 related_to:
   - TPL-219
   - TPL-2598
