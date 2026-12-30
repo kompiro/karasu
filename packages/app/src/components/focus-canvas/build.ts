@@ -22,7 +22,7 @@ import type { Box, CardBox, Focus, FocusCard, FocusEdge, FocusSource } from "./f
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
 import { cardPathOf } from "../../utils/node-card.js";
 import { drillButton, drillRoom, readDrill } from "./drill-button.js";
-import { LABEL_FONT, LABEL_WIDTH, escapeXml, labelTextWidth, wrapLabel } from "./label.js";
+import { LABEL_FONT, escapeXml, labelRoom, labelTextWidth, wrapLabel } from "./label.js";
 import { levelLane, type Point } from "./lane-path.js";
 
 const PAD = 28;
@@ -507,7 +507,6 @@ class Canvas {
     const h = Math.ceil(height);
     const background = this.source.background ?? "transparent";
     const svg =
-      // Drawn at its natural size whatever the pane's width: the panel scrolls.
       `<svg xmlns="http://www.w3.org/2000/svg" class="focus-canvas__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">` +
       `<defs>${defs}</defs><rect width="${w}" height="${h}" fill="${escapeXml(background)}"/>` +
       this.parts.join("") +
@@ -544,7 +543,7 @@ function drawEdge(
   const [a, b] = [cardA.box, cardB.box];
   const aHeight = a.height + drillRoom(cardA, drillLabel);
   const bHeight = b.height + drillRoom(cardB, drillLabel);
-  const zone = EASE * 2 + LABEL_WIDTH;
+  const zone = EASE * 2 + labelRoom(lanes.flatMap((l) => l.lines));
   const height = Math.max(aHeight, bHeight, lanesHeight(lanes)) + PAD * 2;
   // Both cards move to their node; the lanes are this pair already.
   const canvas = new Canvas(source, idPrefix, null, false, drillLabel);
@@ -583,15 +582,16 @@ function drawEdge(
   return canvas.finish(PAD * 2 + a.width + zone + b.width, height, 0, 0);
 }
 
-const ZONE = NEAR + LABEL_WIDTH + FAN;
+const zoneWidth = (rows: Row[]) =>
+  NEAR + labelRoom(rows.flatMap((r) => r.lanes.flatMap((l) => l.lines))) + FAN;
 
 /** The width of a node focus for these rows. */
 function columnsWidth(centre: Box, ins: Row[], outs: Row[]): number {
   return (
     PAD * 2 +
     centre.width +
-    (ins.length > 0 ? columnWidth(ins) + ZONE : 0) +
-    (outs.length > 0 ? columnWidth(outs) + ZONE : 0)
+    (ins.length > 0 ? columnWidth(ins) + zoneWidth(ins) : 0) +
+    (outs.length > 0 ? columnWidth(outs) + zoneWidth(outs) : 0)
   );
 }
 
@@ -671,14 +671,14 @@ function drawColumns(
   const cardHeight = c.height + drillRoom(card, drillLabel);
   const height = Math.max(stackHeight(ins), stackHeight(outs), cardHeight) + PAD * 2;
   const canvas = new Canvas(source, idPrefix, id, true, drillLabel);
-  const inWidth = ins.length > 0 ? columnWidth(ins) + ZONE : 0;
+  const inWidth = ins.length > 0 ? columnWidth(ins) + zoneWidth(ins) : 0;
   const centre = { ...c, x: PAD + inWidth, y: (height - cardHeight) / 2 };
   drawColumn(canvas, ins, "in", PAD, (height - stackHeight(ins)) / 2, centre);
   drawColumn(
     canvas,
     outs,
     "out",
-    centre.x + c.width + ZONE,
+    centre.x + c.width + zoneWidth(outs),
     (height - stackHeight(outs)) / 2,
     centre,
   );

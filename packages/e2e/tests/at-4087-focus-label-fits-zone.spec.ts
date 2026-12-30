@@ -25,44 +25,54 @@ const MODEL = `system Shop {
 }
 `;
 
-/** `LABEL_WIDTH` in `focus-canvas/label.ts`. */
-const LABEL_WIDTH = 300;
+/** What a label of ordinary words wraps at (`LABEL_WIDTH` in `focus-canvas/label.ts`): 16 characters of 12 px. */
+const LABEL_WIDTH = 200;
 
-test("AT-4087 a long label on the focus canvas stays inside the label zone", async ({
-  page,
-  opfs,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await bootProjectApp(page, opfs, MODEL);
-  await page.locator('.preview-container svg [data-node-id="App"]').first().hover();
-  await page.locator(".node-focus-pill").click();
-  await expect(page.locator(".focus-canvas .focus-canvas__label")).toHaveCount(2);
+// Drawn at its own size, and at 0.75, the smallest it opens at (#3181): some fonts
+// round each glyph to whole pixels of the screen, so the text does not shrink by as much.
+for (const [name, width, scale] of [
+  ["its own size", 2400, 1],
+  ["0.75", 1100, 0.75],
+] as const) {
+  test(`AT-4087 a long label on the focus canvas stays inside the label zone, at ${name}`, async ({
+    page,
+    opfs,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await bootProjectApp(page, opfs, MODEL);
+    await page.locator('.preview-container svg [data-node-id="App"]').first().hover();
+    await page.locator(".node-focus-pill").click();
+    await expect(page.locator(".focus-canvas .focus-canvas__label")).toHaveCount(2);
 
-  const drawn = await page.locator(".focus-canvas").evaluate((canvas) => {
-    const rect = (el: Element) => el.getBoundingClientRect();
-    const cards = [...canvas.querySelectorAll(".focus-canvas__card")].map(rect);
-    const lines = [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
-      const r = rect(t);
-      return {
-        text: t.textContent ?? "",
-        width: (t as SVGTextContentElement).getComputedTextLength(),
-        under: cards.some(
-          (c) => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom,
-        ),
-      };
+    const drawn = await page.locator(".focus-canvas").evaluate((canvas) => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const svg = canvas.querySelector(".focus-canvas__svg")!;
+      const drawnAt = rect(svg).width / Number(svg.getAttribute("width"));
+      const cards = [...canvas.querySelectorAll(".focus-canvas__card")].map(rect);
+      const lines = [...canvas.querySelectorAll(".focus-canvas__label tspan")].map((t) => {
+        const r = rect(t);
+        return {
+          text: t.textContent ?? "",
+          width: (t as SVGTextContentElement).getComputedTextLength(),
+          under: cards.some(
+            (c) => r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom,
+          ),
+        };
+      });
+      return { scale: drawnAt, cards: cards.length, lines };
     });
-    return { cards: cards.length, lines };
+
+    expect(drawn.scale).toBeCloseTo(scale, 2);
+    // App and its two neighbours: the overlap check below has cards to miss.
+    expect(drawn.cards).toBe(3);
+
+    // Both labels were wrapped, and every character of them is drawn.
+    expect(drawn.lines.length).toBeGreaterThan(4);
+    const squeeze = (s: string) => s.replace(/\s+/g, "");
+    expect(squeeze(drawn.lines.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
+    for (const line of drawn.lines) {
+      expect(line.width, line.text).toBeLessThanOrEqual(LABEL_WIDTH);
+      expect(line.under, line.text).toBe(false);
+    }
   });
-
-  // App and its two neighbours: the overlap check below has cards to miss.
-  expect(drawn.cards).toBe(3);
-
-  // Both labels were wrapped, and every character of them is drawn.
-  expect(drawn.lines.length).toBeGreaterThan(4);
-  const squeeze = (s: string) => s.replace(/\s+/g, "");
-  expect(squeeze(drawn.lines.map((l) => l.text).join(""))).toBe(squeeze(JA + EN));
-  for (const line of drawn.lines) {
-    expect(line.width, line.text).toBeLessThanOrEqual(LABEL_WIDTH);
-    expect(line.under, line.text).toBe(false);
-  }
-});
+}

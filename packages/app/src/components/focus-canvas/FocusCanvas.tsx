@@ -15,6 +15,7 @@ import { useTranslation } from "../../i18n/index.js";
 import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
+import { useCanvasScale } from "./use-canvas-scale.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
 const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
@@ -67,6 +68,9 @@ export function FocusCanvas({
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const smallerRef = useRef<HTMLButtonElement>(null);
+  const largerRef = useRef<HTMLButtonElement>(null);
   // An edit redraws the canvas without a move: the card or lane that had
   // focus is replaced with the drawing. Keep focus in the canvas then, but
   // only if it was there: an edit typed in the editor keeps the editor's.
@@ -172,8 +176,8 @@ export function FocusCanvas({
     setPanning(true);
   };
 
-  // One layout at its natural size, whatever the pane's width: the panel
-  // scrolls instead of the picture rearranging.
+  // One layout, whatever the pane's width: the pane changes the scale it is
+  // shown at (below), and never rearranges the picture.
   const drillLabel = onDrillDown ? t("focusCanvas.drillDown") : null;
   const drawing = useMemo(
     () => buildFocusCanvas(source, focus, { drillLabel }),
@@ -182,6 +186,22 @@ export function FocusCanvas({
   // The string, not an object: `InjectedHtml` replaces the DOM exactly when it
   // changes, so the effects below that act on the drawing key on it too.
   const svg = drawing.svg;
+  const { stepBy, isZoomed, ...shown } = useCanvasScale({
+    overlayRef,
+    panelRef,
+    bodyRef,
+    drawing,
+    step,
+  });
+
+  const onZoomButton = (direction: "in" | "out") => {
+    const pressed = direction === "in" ? largerRef : smallerRef;
+    const other = direction === "in" ? smallerRef : largerRef;
+    const next = stepBy(direction);
+    // At the end of the range the button is disabled, and would take the keyboard's place with it.
+    const isLast = direction === "in" ? next >= shown.range.max : next <= shown.range.min;
+    if (isLast && document.activeElement === pressed.current) other.current?.focus();
+  };
 
   useEffect(() => {
     const active = document.activeElement;
@@ -211,7 +231,8 @@ export function FocusCanvas({
   // shows the subject first and scrolls to the rest.
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    if (!body) return;
+    // A reader who zoomed is looking at a part of their choice: an edit leaves it there.
+    if (!body || isZoomed) return;
     const centre =
       focus.kind === "node"
         ? body.querySelector(`[data-focus-node="${CSS.escape(focus.id)}"]`)
@@ -221,10 +242,10 @@ export function FocusCanvas({
     const view = body.getBoundingClientRect();
     body.scrollLeft += target.left - view.left - (view.width - target.width) / 2;
     body.scrollTop += target.top - view.top - (view.height - target.height) / 2;
-    // `svg` is a trigger, not a value this body reads: each new drawing
-    // replaces the body's content, so the scroll has to be set again.
+    // The rest are triggers, not values this body reads: a new drawing replaces
+    // the body's content and a new scale its size, so the scroll has to be set again.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [svg, focus]);
+  }, [svg, focus, step, isZoomed, shown.scale, shown.fittedTo]);
 
   const name = (id: string) => source.cards.get(id)?.name ?? id;
   const title = focus.kind === "edge" ? `${name(focus.from)} → ${name(focus.to)}` : name(focus.id);
@@ -277,6 +298,7 @@ export function FocusCanvas({
 
   return (
     <div
+      ref={overlayRef}
       className="focus-canvas"
       // The pane's wheel zoom is a native listener; this is how a subtree that
       // scrolls on its own opts out of it (#1537).
@@ -300,6 +322,7 @@ export function FocusCanvas({
         role="region"
         aria-label={t("focusCanvas.region")}
         data-focus={focus.kind}
+        data-widened={shown.isWidened ? "" : undefined}
       >
         <div className="focus-canvas__bar">
           {canGoBack && (
@@ -323,6 +346,17 @@ export function FocusCanvas({
               {t("focusCanvas.counts", { incoming: drawing.incoming, outgoing: drawing.outgoing })}
             </span>
           )}
+          <Button
+            ref={smallerRef}
+            className="focus-canvas__smaller"
+            disabled={!shown.canShrink}
+            onClick={() => onZoomButton("out")}
+          >
+            {t("focusCanvas.smaller")}
+          </Button>
+          <Button ref={largerRef} disabled={!shown.canEnlarge} onClick={() => onZoomButton("in")}>
+            {t("focusCanvas.larger")}
+          </Button>
           <Button className="focus-canvas__close" onClick={onClose}>
             {t("focusCanvas.close")}
           </Button>
@@ -330,6 +364,8 @@ export function FocusCanvas({
         <InjectedHtml
           ref={bodyRef}
           className="focus-canvas__body"
+          // The drawing's own colour, for the room beside one that is narrower than the panel.
+          style={{ ...shown.sizeStyle, backgroundColor: source.background ?? undefined }}
           data-panning={panning ? "" : undefined}
           onMouseDown={onBodyMouseDown}
           onClick={onBodyClick}

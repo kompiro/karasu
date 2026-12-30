@@ -9,7 +9,9 @@
 import { estimateTextWidth } from "@karasu-tools/core";
 
 /** Width the label text wraps at. */
-export const LABEL_WIDTH = 300;
+const LABEL_WIDTH = 200;
+/** How far a longer word widens that, before it is cut. */
+const LABEL_WIDTH_MAX = 300;
 export const LABEL_FONT = 12;
 /**
  * A label code point's width: 0.6 em Latin, 1 em CJK, 1.25 em for an emoji or a
@@ -56,14 +58,35 @@ function isClusterGlue(ch: string | undefined): boolean {
   );
 }
 
+/** The least room for labels beside a card, so a lane with a short one or none still runs level. */
+const MIN_LABEL_ROOM = 40;
+
+/** The width of the column these lines are written in: that of the widest. */
+export const labelRoom = (lines: string[]): number =>
+  Math.ceil(Math.max(MIN_LABEL_ROOM, ...lines.map(labelTextWidth)));
+
+/** Whether `text` has a character, other than a symbol, that `estimateTextWidth` takes as a CJK one. */
+const hasCjk = (text: string) =>
+  Array.from(text).some((ch) => !isSymbol(ch.codePointAt(0)!) && estimateTextWidth(ch, 0, 1) > 0);
+
 /**
- * Greedy word wrap at {@link LABEL_WIDTH}. A token wider than the line (a
+ * The width `text` wraps at: {@link LABEL_WIDTH}, or that of its longest word up
+ * to {@link LABEL_WIDTH_MAX}, so an identifier stays whole. A token with CJK in it
+ * is not a word but a sentence without spaces, and can be cut anywhere.
+ */
+function wrapWidthOf(text: string): number {
+  const words = text.split(/\s+/).filter((token) => !hasCjk(token));
+  return Math.min(LABEL_WIDTH_MAX, Math.max(LABEL_WIDTH, ...words.map(labelTextWidth)));
+}
+
+/**
+ * Greedy word wrap at {@link wrapWidthOf}. A token wider than the line (a
  * path, a sentence written without spaces) is cut by code point, never inside a
  * cluster: not before a mark, a variation selector or a skin tone, and not on
  * either side of a joiner. (Code points rather than `Intl.Segmenter`, as core's
  * `displayEdgeLabel` cuts: the same label breaks the same way in every runtime.)
  */
-export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
+export function wrapLabel(text: string, width = wrapWidthOf(text)): string[] {
   const lines: string[] = [];
   let line = "";
   for (const token of text.split(/\s+/).filter(Boolean)) {

@@ -26,9 +26,9 @@ scope:
 
 karasu の描画は、ブラウザに測らせずに文字幅を見積もって配置を決める（どの実行環境でも同じ入力が同じ配置になるようにするため）。見積もりが描かれる幅より短いと、折り返した行が決めた領域からはみ出し、隣の要素に重なる。
 
-見積もりを使う関数を、同じ見積もりで測るテストは、この誤りを見つけられない。見積もりが短くても、テストも同じだけ短く測るので、必ず通る。誤りを見つけるのは、ブラウザが描いた幅（`getComputedTextLength()`・`getBoundingClientRect()`）を測るテストか、見積もりと独立に決めた数（「12 px の CJK 文字は 25 文字で 300 px」）で確かめるテストである。
+見積もりを使う関数を、同じ見積もりで測るテストは、この誤りを見つけられない。見積もりが短くても、テストも同じだけ短く測るので、必ず通る。誤りを見つけるのは、ブラウザが描いた幅（`getComputedTextLength()`・`getBoundingClientRect()`）を測るテストか、見積もりと独立に決めた数（「12 px の CJK 文字は 16 文字で 192 px」）で確かめるテストである。
 
-発見事例（#4087）: focus canvas はラベルを 300 px で折り返す。core の edge ラベルの見積もりは、12 px の CJK 文字を 10.8 px、Latin 文字を 5.76 px と数えていた。描かれる幅は CJK が 12 px、Latin が 6 px 台なので、行いっぱいの日本語のラベルは約 323 px で描かれ、隣のカードの下に入った。`wrapLabel` の単体テストは同じ `labelTextWidth` で行の幅を測っていたので通っていた。
+発見事例（#4087）: focus canvas は当時、ラベルを 300 px で折り返していた。core の edge ラベルの見積もりは、12 px の CJK 文字を 10.8 px、Latin 文字を 5.76 px と数えていた。描かれる幅は CJK が 12 px、Latin が 6 px 台なので、行いっぱいの日本語のラベルは約 323 px で描かれ、隣のカードの下に入った。`wrapLabel` の単体テストは同じ `labelTextWidth` で行の幅を測っていたので通っていた。
 
 ## 想定される失敗モード
 
@@ -51,6 +51,6 @@ karasu の描画は、ブラウザに測らせずに文字幅を見積もって�
 
 ## 関連テスト
 
-- `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone`: 日本語と英語の長いラベルの各行が、描かれた幅で 300 px 以下で、どのカードとも重ならない。修正前のツリーでは日本語の行が 306 px になって落ちる
-- `packages/app/src/components/focus-canvas/label.test.ts` › `wrapLabel`: CJK 文字は 1 行に 25 文字、Latin 文字は 41 文字、絵文字と記号は 20 文字
+- `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone, at its own size`・`…, at 0.75`: 日本語と英語の長いラベルの各行が、描かれた幅で 200 px 以下で、どのカードとも重ならない。原寸と 0.75 倍で確かめる
+- `packages/app/src/components/focus-canvas/label.test.ts` › `wrapLabel`: CJK 文字は 1 行に 16 文字、長い Latin の単語は 41 文字、絵文字と記号は 20 文字
 - `packages/e2e/tests/at-3035-description-fills-card.spec.ts`: カードの長い description の各行を、日本語と英語で、ブラウザが描いた幅で測る
