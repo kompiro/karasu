@@ -7,13 +7,17 @@ import {
   resolveOrDeriveStyleAppendTarget,
   resolveStyleAppendTarget,
 } from "../lib/append-style-rule.js";
+import { useLatestRef } from "./useLatestRef.js";
+import type { SaveOutcome } from "./useOutsideChange.js";
 
 interface UseEdgeDirectionWriterArgs {
   fs: FileSystemProvider;
   currentFilePath: string | null;
   fileContent: string;
   /** Persist an edit to the `.krs` source (used to inject the style `@import`). */
-  handleEditorChange: (value: string) => Promise<void>;
+  handleEditorChange: (value: string) => Promise<SaveOutcome>;
+  /** Resolves once the editor's saves have ended, with how. */
+  settleSaves: () => Promise<SaveOutcome>;
   /** Re-run compile after the rule write so the new direction renders. */
   recompile: () => void;
 }
@@ -35,6 +39,7 @@ export function useEdgeDirectionWriter({
   currentFilePath,
   fileContent,
   handleEditorChange,
+  settleSaves,
   recompile,
 }: UseEdgeDirectionWriterArgs): EdgeDirectionWriter {
   const styleTargetPath = useMemo(
@@ -42,10 +47,16 @@ export function useEdgeDirectionWriter({
     [fileContent, currentFilePath],
   );
 
+  const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
+
   const onPickEdgeDirection = useCallback(
     async (canonicalId: string, direction: EdgeDirection) => {
       if (!currentFilePath) return;
-      const activeContent = fileContent ?? "";
+      // The direction was picked on the diagram of the edit given up (#4075).
+      if ((await settleSaves()) === "replaced") return;
+      // The buffer may have gone on meanwhile, or belong to another file by now.
+      const open = openRef.current;
+      const activeContent = (open.path === currentFilePath ? open.content : fileContent) ?? "";
       let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
       if (!targetPath) {
         // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
@@ -55,13 +66,13 @@ export function useEdgeDirectionWriter({
         const styleFileName = basename(targetPath);
         const updated = injectStyleImport(activeContent, styleFileName);
         if (updated !== activeContent) {
-          await handleEditorChange(updated);
+          if ((await handleEditorChange(updated)) === "replaced") return;
         }
       }
       await upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction);
       recompile();
     },
-    [currentFilePath, fileContent, fs, handleEditorChange, recompile],
+    [currentFilePath, fileContent, fs, handleEditorChange, settleSaves, recompile, openRef],
   );
 
   return { onPickEdgeDirection, styleTargetPath };

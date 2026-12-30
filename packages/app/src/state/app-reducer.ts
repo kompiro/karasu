@@ -31,6 +31,8 @@ export interface AppState {
    */
   documentKey: string;
   fileContent: string;
+  /** What the last `SELECT_FILE` brought from the store. A new object each time (#4075). */
+  loadedFile: { path: string; content: string } | null;
   fileTree: DirEntry[];
   /**
    * Last `.krs` file the user opened (Issue #811). Used as the preview entry
@@ -102,6 +104,7 @@ export const initialState: AppState = {
   currentFilePath: null,
   documentKey: "",
   fileContent: "",
+  loadedFile: null,
   fileTree: [],
   lastKrsFilePath: null,
   viewPath: [],
@@ -217,6 +220,11 @@ function documentKeyFor({ currentFilePath, documentKey }: AppState, path: string
   return path === documentKey ? `${path}/` : path;
 }
 
+function entryAfterOpening(path: string, entry: string | null): string | null {
+  if (path === "") return null;
+  return isKrsFile(path) ? path : entry;
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "SET_PROJECTS":
@@ -243,8 +251,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         currentFilePath: action.path,
         documentKey: documentKeyFor(state, action.path),
         fileContent: action.content,
-        lastKrsFilePath:
-          action.path === "" ? null : isKrsFile(action.path) ? action.path : state.lastKrsFilePath,
+        loadedFile: { path: action.path, content: action.content },
+        lastKrsFilePath: entryAfterOpening(action.path, state.lastKrsFilePath),
       };
 
     case "RESET_FILE_VIEW":

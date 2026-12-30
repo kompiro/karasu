@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
-import { AppShell, type EditorSaves } from "./components/AppShell.js";
+import { AppShell } from "./components/AppShell.js";
 import { PasteCompareDialog } from "./components/PasteCompareDialog.js";
 import { ErrorBanner } from "./components/ErrorBanner.js";
 import { FirstRunExperience } from "./components/first-run/FirstRunExperience.js";
@@ -21,6 +21,7 @@ import { useTranslation } from "./i18n/index.js";
 import { ProjectManager } from "./fs/project-manager.js";
 import { SnapshotManager } from "./fs/snapshot-manager.js";
 import { useProjectNavigation, type DecideInitialHash } from "./hooks/useProjectNavigation.js";
+import type { EditorSaves } from "./hooks/useEditorDocument.js";
 import { useFileSelection } from "./hooks/useFileSelection.js";
 import { useOpenFileTracking } from "./hooks/useOpenFileTracking.js";
 import { useProjectInitialization } from "./hooks/useProjectInitialization.js";
@@ -189,7 +190,6 @@ export function ProjectModeApp() {
   );
 
   const editorSavesRef = useRef<EditorSaves | null>(null);
-  const saveBuffer = useCallback(async () => editorSavesRef.current?.saveBuffer(), []);
   const settleSaves = useCallback(async () => editorSavesRef.current?.settle(), []);
   const { handleFileRenameStart, handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
     currentFilePath,
@@ -197,7 +197,7 @@ export function ProjectModeApp() {
     dispatch,
     followFileChange,
     readAfterCopy,
-    saveBuffer,
+    editorSavesRef,
   });
 
   const handleSelectProject = useCallback(

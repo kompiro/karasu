@@ -7,6 +7,8 @@ import type { editor } from "monaco-editor";
 afterEach(() => {
   cleanup();
   onModelSwitch = undefined;
+  typedValue = undefined;
+  undoStops = [];
 });
 
 type ChangeHandler = (value: string | undefined) => void;
@@ -22,6 +24,9 @@ interface MonacoMockProps {
 let lastPath: string | undefined;
 /** The `value` KarasuEditor's effects last saw, which is what it writes into the buffer. */
 let appliedValue: string | undefined;
+let typedValue: string | undefined;
+/** The buffer at each undo stop. */
+let undoStops: (string | undefined)[] = [];
 let lastChange: ChangeHandler | undefined;
 let compositionStartListener: (() => void) | undefined;
 let compositionEndListener: (() => void) | undefined;
@@ -34,6 +39,12 @@ let currentModel = makeModel();
 const fakeEditor: editor.IStandaloneCodeEditor = {
   // biome-ignore lint/suspicious/noExplicitAny: minimal Monaco shim for tests
   getModel: (() => currentModel) as any,
+  // What the visitor has typed is in the buffer before the app renders it.
+  getValue: () => typedValue ?? appliedValue ?? "",
+  pushUndoStop: () => {
+    undoStops.push(appliedValue);
+    return true;
+  },
   // biome-ignore lint/suspicious/noExplicitAny: minimal Monaco shim for tests
   addCommand: vi.fn<() => void>() as any,
   // biome-ignore lint/suspicious/noExplicitAny: minimal Monaco shim for tests
@@ -240,5 +251,28 @@ describe("EditorPane model per document", () => {
     const spaced = decodeURIComponent(lastPath ?? "");
     rerender(pane(vi.fn<(value: string) => void>(), "/a%20b.krs"));
     expect(decodeURIComponent(lastPath ?? "")).not.toBe(spaced);
+  });
+});
+
+describe("EditorPane undo (#4075)", () => {
+  const withValue = (value: string) => (
+    <ThemeProvider initialTheme="dark">
+      <EditorPane documentKey="/index.krs" value={value} onChange={() => {}} />
+    </ThemeProvider>
+  );
+
+  it("ends the undo step before content from outside is put in", () => {
+    const { rerender } = render(withValue("typed"));
+    undoStops = [];
+    rerender(withValue("from outside"));
+    expect(undoStops).toEqual(["typed"]);
+  });
+
+  it("does not split what is being typed", () => {
+    const { rerender } = render(withValue("t"));
+    undoStops = [];
+    typedValue = "ty";
+    rerender(withValue("ty"));
+    expect(undoStops).toEqual([]);
   });
 });
