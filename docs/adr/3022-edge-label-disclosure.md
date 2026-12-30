@@ -14,6 +14,7 @@ related_to:
   - ADR-3883
   - ADR-4135
   - ADR-3059
+  - ADR-3181
 scope:
   packages: [core, app]
 assumptions:
