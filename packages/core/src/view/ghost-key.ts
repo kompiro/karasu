@@ -64,12 +64,23 @@ export interface GhostKeys {
   readonly taken: Set<string>;
   /** The key of each user, by its path and its place among the users of that path. */
   readonly users: Map<string, string>;
+  /** The keys of each system frame of a root canvas, by `systemFrameKey`. */
+  readonly frames: ReadonlyMap<string, FrameKeys>;
+}
+
+/**
+ * The keys given out in one system frame of the root canvas, whose cards the canvas
+ * knows by one id. The two sides of a compare share those of a frame as well.
+ */
+export interface FrameKeys {
+  /** The ids and keys no further card of the frame may have. */
+  readonly taken: Set<string>;
   /** The key of each domain of a service expanded in place, by its path (#4383). */
   readonly domains: Map<string, string>;
   /**
    * In a compare, the services either side can expand in place. The other side may
-   * have the service with no domain left: it is expanded there too, so the canvas has
-   * its frame alone and not a card beside the frame (#4383).
+   * have the service with no domain left: it is expanded there too, so the frame has
+   * the service's frame alone and not a card beside it (#4383).
    */
   readonly expandable: ReadonlySet<string>;
 }
@@ -77,7 +88,15 @@ export interface GhostKeys {
 /** Keys for one canvas, on which cards with `cardIds` are drawn too. */
 export function createGhostKeys(
   cardIds: Iterable<string> = [],
-  expandable: ReadonlySet<string> = new Set(),
+  frames: ReadonlyMap<string, FrameKeys> = new Map(),
 ): GhostKeys {
-  return { taken: new Set(cardIds), users: new Map(), domains: new Map(), expandable };
+  return { taken: new Set(cardIds), users: new Map(), frames };
+}
+
+/** Keys for one system frame, on which cards with `cardIds` are drawn too. */
+export function createFrameKeys(
+  cardIds: Iterable<string> = [],
+  expandable: ReadonlySet<string> = new Set(),
+): FrameKeys {
+  return { taken: new Set(cardIds), domains: new Map(), expandable };
 }

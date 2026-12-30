@@ -2,21 +2,8 @@ import { nodePathIdentityKey } from "../parser/node-path.js";
 import type { KrsNode } from "../types/ast.js";
 import { nodeId } from "./anchored-edges.js";
 import { applyInferredTags } from "./resource-promotion.js";
-import { createGhostKeys, freeCardKey, type GhostKeys } from "./ghost-key.js";
-import type { ExpandedFrame, SplicedCard } from "./view-slice.js";
-
-/**
- * The services to expand on a root canvas of `systemCount` system frames: the ones the
- * viewer asked for on a canvas of one, none on a canvas of several. Only the single
- * canvas draws the frame of an expanded service, its lines and its ⊖ button. The app
- * keeps the set through an edit that adds a system (#4096).
- */
-export function expansionOnRoot(
-  systemCount: number,
-  expandedContainers: ReadonlySet<string> | undefined,
-): ReadonlySet<string> | undefined {
-  return systemCount > 1 ? undefined : expandedContainers;
-}
+import { createFrameKeys, freeCardKey, type FrameKeys } from "./ghost-key.js";
+import type { ExpandedFrame, FrameCards, SplicedCard } from "./view-slice.js";
 
 /**
  * Among `allChildren`, find every service named in `expandedContainers`
@@ -51,10 +38,10 @@ export function resolveExpandedServices(
  * services, with an expanded service, or with a domain of another one gets a key.
  * The domain gives way, as the edges of the rest spell their ends by id (#4383).
  */
-export function domainCardIds(
+function domainCardIds(
   allChildren: KrsNode[],
   expandedServices: ReadonlyMap<string, KrsNode>,
-  keys: GhostKeys = createGhostKeys(),
+  keys: FrameKeys,
 ): (service: KrsNode, domain: KrsNode) => string {
   for (const child of allChildren) keys.taken.add(nodeId(child));
   for (const service of expandedServices.values()) {
@@ -78,16 +65,12 @@ export function domainCardIds(
  * into the sibling grid in place of the service node, and record the frame
  * band the layout draws around each contiguous member band.
  */
-export function spliceExpandedFrames(
+function spliceExpandedFrames(
   allChildren: KrsNode[],
   expandedServices: Map<string, KrsNode>,
   resourceInferredTagsMap: ReadonlyMap<string, string>,
   cardIdOf: (service: KrsNode, domain: KrsNode) => string,
-): {
-  childNodes: KrsNode[];
-  expandedFrames: ExpandedFrame[];
-  splicedCards: ReadonlyMap<string, SplicedCard>;
-} {
+): FrameCards {
   const splicedCards = new Map<string, SplicedCard>();
   const expandedFrames: ExpandedFrame[] = [];
   const childNodes: KrsNode[] = [];
@@ -117,4 +100,34 @@ export function spliceExpandedFrames(
     }
   }
   return { childNodes, expandedFrames, splicedCards };
+}
+
+/**
+ * In-place expansion of one system frame (#1921, #4096): the services named in
+ * `expandedContainers` that have domains give way to them, and the edge derivation
+ * learns which card each domain has. Every frame of the root goes through here.
+ */
+export function expandInFrame(
+  children: KrsNode[],
+  expandedContainers: ReadonlySet<string> | undefined,
+  resourceInferredTagsMap: ReadonlyMap<string, string>,
+  keys: FrameKeys = createFrameKeys(),
+): {
+  cards: FrameCards;
+  expandedSet: ReadonlySet<string> | undefined;
+  domainCardIdOf: (service: KrsNode, domain: KrsNode) => string;
+} {
+  const { expandedServices, expandedSet } = resolveExpandedServices(
+    children,
+    expandedContainers,
+    keys.expandable,
+  );
+  const domainCardIdOf = domainCardIds(children, expandedServices, keys);
+  const cards = spliceExpandedFrames(
+    children,
+    expandedServices,
+    resourceInferredTagsMap,
+    domainCardIdOf,
+  );
+  return { cards, expandedSet, domainCardIdOf };
 }

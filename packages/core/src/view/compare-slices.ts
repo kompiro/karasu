@@ -1,8 +1,8 @@
-import type { KrsFile, SystemNode } from "../types/ast.js";
+import type { KrsFile, KrsNode, SystemNode } from "../types/ast.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import { nodeId } from "./anchored-edges.js";
-import { expansionOnRoot, resolveExpandedServices } from "./expanded-services.js";
-import { createGhostKeys } from "./ghost-key.js";
+import { resolveExpandedServices } from "./expanded-services.js";
+import { createFrameKeys, createGhostKeys, type FrameKeys } from "./ghost-key.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
 import { extractView } from "./view-extract.js";
 import { resolveContainerChain } from "./view-path.js";
@@ -26,11 +26,33 @@ function withPrimaryFirst<T extends { id: string }>(
   return i <= 0 ? systems : [systems[i], ...systems.slice(0, i), ...systems.slice(i + 1)];
 }
 
-/** The ids of the cards inside the frame that `path` opens; on the root, the first system's. */
+/** The ids of the cards inside the frame that `path` opens; none on the root ({@link frameKeysOf}). */
 function cardIdsAt(systems: SystemNode[], path: ViewPath): string[] {
-  const container =
-    path.length === 0 ? systems[0] : resolveContainerChain(systems, path)?.ancestorChain.at(-1);
+  const container = resolveContainerChain(systems, path)?.ancestorChain.at(-1);
   return container?.children.filter((c) => c.kind !== "entity").map(nodeId) ?? [];
+}
+
+/**
+ * The keys of each system frame of the root, which draws the cards both sides have in
+ * it. A service either side can expand is expanded on both.
+ */
+function frameKeysOf(
+  sides: readonly SystemNode[][],
+  expandedContainers: ReadonlySet<string> | undefined,
+): ReadonlyMap<string, FrameKeys> {
+  const children = new Map<string, KrsNode[]>();
+  for (const systems of sides) {
+    for (const [i, system] of systems.entries()) {
+      const key = systemFrameKey(systems, i);
+      children.set(key, [...(children.get(key) ?? []), ...system.children]);
+    }
+  }
+  return new Map(
+    [...children].map(([key, nodes]) => {
+      const { expandedSet } = resolveExpandedServices(nodes, expandedContainers);
+      return [key, createFrameKeys(nodes.map(nodeId), expandedSet)];
+    }),
+  );
 }
 
 /**
@@ -48,28 +70,16 @@ export function extractComparedViews(
 ): { before: ComparedSide; after: ComparedSide } {
   const beforeSystems = withUnassignedSystem(before);
   const afterSystems = withUnassignedSystem(after);
-  // The root's primary frame is built from the first system and carries the
-  // in-place expansion (#1921). Put after's first system first on the before
-  // side too, so both sides build that frame from the same system the same way
-  // and the diff pairs it by id (#3126, TPL-3126).
+  // The root's primary frame is built from the first system. Put after's first system
+  // first on the before side too, so both sides build that frame from the same system
+  // the same way and the diff pairs it by id (#3126, TPL-3126).
   const beforeOrdered = withPrimaryFirst(beforeSystems, afterSystems[0]?.id);
-  // The canvas has a frame for each system of either side, so one system each is
-  // still a canvas of two when they are not the same one (#4096).
-  const frames = new Set(
-    [beforeOrdered, afterSystems].flatMap((systems) =>
-      systems.map((_, i) => systemFrameKey(systems, i)),
-    ),
-  );
-  const expanded = expansionOnRoot(frames.size, expandedContainers);
-  const expandable = [beforeOrdered, afterSystems].flatMap((systems) => [
-    ...resolveExpandedServices(systems[0]?.children ?? [], expanded).expandedServices.keys(),
-  ]);
   const ghostKeys = createGhostKeys(
     [...cardIdsAt(beforeOrdered, path), ...cardIdsAt(afterSystems, path)],
-    new Set(expandable),
+    frameKeysOf([beforeOrdered, afterSystems], expandedContainers),
   );
   const sliceOf = (systems: SystemNode[], file: KrsFile) =>
-    extractView(systems, path, [], [], expanded, physicalTargetsOf(file), ghostKeys);
+    extractView(systems, path, [], [], expandedContainers, physicalTargetsOf(file), ghostKeys);
 
   // The after side takes its keys first, so a removed user is the one that gives way.
   const afterSlice = sliceOf(afterSystems, after);

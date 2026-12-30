@@ -100,9 +100,9 @@ system S {
     expect(r.svg).toContain('data-node-id="C"');
   });
 
-  it("does not draw expand controls in a multi-system root", () => {
-    // Regression for #1921 review finding 2: expansion is only derived for the
-    // single-system root, so a multi-system view must not show a dead ⊕.
+  it("draws a ⊕ on the services of every system of the root, and none on a system page", () => {
+    // Expansion is derived for every frame of the root (#4096) and for no drill-down
+    // level, where a ⊕ would do nothing (#1921).
     const MULTI = `
 system A {
   service Svc { domain Dom { usecase U } }
@@ -111,9 +111,13 @@ system B {
   service Other { domain D2 { usecase U2 } }
 }
 `;
-    const r = compile(MULTI, { diagramType: "system", interactive: true });
-    if (r.diagramType !== "system") throw new Error("expected system diagram");
-    expect(r.svg).not.toContain("data-expand-node");
+    const controls = (viewPath: string[]) => {
+      const r = compile(MULTI, { diagramType: "system", interactive: true, viewPath });
+      if (r.diagramType !== "system") throw new Error("expected system diagram");
+      return [...r.svg.matchAll(/data-expand-node="([^"]*)"/g)].map((m) => m[1]);
+    };
+    expect(controls([])).toEqual(["Svc", "Other"]);
+    expect(controls(["A"])).toEqual([]);
   });
 
   it("renders the expanded frame prominently (solid accent border, not a muted dashed team frame)", () => {

@@ -262,17 +262,14 @@ the toolbar made it wrap to a second row at ordinary window widths.
   collapsible — team boundary frames **or** the external / infra layer bands —
   this button folds or unfolds all of them at once, reaching the compact overview
   ("collapse by default, open what you need"). It appears even when you are not
-  grouping, as long as there are external / infra bands to fold. In a single,
-  un-grouped system its **Expand all** direction also expands every service in
-  place at once (each service's domains shown in a boundary frame) — the bulk
+  grouping, as long as there are external / infra bands to fold. Without
+  grouping, its **Expand all** direction also expands every service of every
+  system in place at once (each service's domains shown in a boundary frame) — the bulk
   complement to Collapse all. Because the toggle is all-or-nothing, a model that
   has external / infra bands (they start open) reads "Collapse all" first, so you
   reach the fully-expanded state with Collapse all → Expand all; a model with no
   bands expands in one click. Opening many services deliberately trips the
-  overload hint; Collapse all is the one-click way back to the overview. While the
-  top system view draws several system frames (the "Unassigned" frame of nodes
-  outside a system counts as one), every service is drawn closed there; the ones
-  you had opened open again when one frame is left.
+  overload hint; Collapse all is the one-click way back to the overview.
 - **Entities** (System view, while drilled into a domain that has entities) —
   swap the usecase view for the domain's entity view.
 - **Tree View** (Org view) — swap the org grid for its tree rendering.

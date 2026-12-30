@@ -3,10 +3,12 @@ import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { cardPathIn, modelPathIn } from "../view/unassigned-system.js";
 import {
+  frameCardsOf,
   splicedPath,
   systemFrameKey,
   type DomainEdgeDetail,
   type ExpandedFrame,
+  type FrameCards,
   type GhostUser,
   type SystemFrameEdges,
   type ViewSlice,
@@ -109,11 +111,13 @@ function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
 /**
  * The full path the layout stamps on a card of a non-primary system frame on
  * the multi-system root: the system plus the child id, in the form of the
- * indexes (`modelPathIn`). The same rule
- * as `layoutMultipleSystems`' `framePathOf`.
+ * indexes (`modelPathIn`). The same rule as `layoutMultipleSystems`' `framePathOf`.
  */
-function frameCardPathOf(system: KrsNode): (id: string) => string[] {
-  return (id) => modelPathIn(system, [system.id, id]);
+function frameCardPathOf(
+  system: KrsNode,
+  expanded: Pick<ViewSlice, "splicedCards">,
+): (id: string) => string[] {
+  return (id) => modelPathIn(system, [system.id, ...splicedPath(expanded, id)]);
 }
 
 /**
@@ -132,6 +136,29 @@ function unionExpandedFrames(
     union.set(frame.containerId, { ...(kept ?? frame), memberIds });
   }
   return [...union.values()];
+}
+
+const NO_CARDS: FrameCards = { childNodes: [], expandedFrames: [], splicedCards: new Map() };
+
+/** The cards `slice` has in the frame `key` (`systemFrameKey`), none when it has no such frame. */
+function cardsInFrame(slice: ViewSlice, key: string): FrameCards {
+  const index = slice.systems.findIndex((_, i) => systemFrameKey(slice.systems, i) === key);
+  return index < 0 ? NO_CARDS : frameCardsOf(slice, index);
+}
+
+/** The cards of both sides in one frame, each one's state recorded under its path. */
+function diffFrameCards(
+  before: FrameCards,
+  after: FrameCards,
+  record: (cards: Pick<ViewSlice, "splicedCards">) => (id: string, meta: NodeDiffMeta) => void,
+): FrameCards {
+  // A domain of an expanded service that only before has is a card here as well.
+  const splicedCards = new Map([...before.splicedCards, ...after.splicedCards]);
+  return {
+    childNodes: diffNodeArray(before.childNodes, after.childNodes, record({ splicedCards })),
+    expandedFrames: unionExpandedFrames(before.expandedFrames, after.expandedFrames),
+    splicedCards,
+  };
 }
 
 function diffNodeArray(
@@ -403,6 +430,7 @@ function diffSystemFrames(
   before: ViewSlice,
   after: ViewSlice,
   edgeDiff: Map<string, EdgeDiffMeta>,
+  cardsOf: ReadonlyMap<string, FrameCards>,
 ): ReadonlyMap<string, SystemFrameEdges> | undefined {
   const b = before.systemEdges;
   const a = after.systemEdges;
@@ -437,6 +465,7 @@ function diffSystemFrames(
       edges,
       implicitEdgeDetails,
       edgeDiffState: new Map([...frameDiff].map(([key, meta]) => [key, meta.state])),
+      cards: cardsOf.get(frame),
     });
   }
   return merged;
@@ -491,42 +520,38 @@ export function diffSystemViewSlices(
   const beforeSystems = byFrame(before.systems);
   const afterSystems = byFrame(after.systems);
 
-  // The primary frame stays in `childNodes`, which carries in-place expansion
-  // (#1921). Its before side is the same system's: `before.childNodes` only when
-  // before's first system is that system too. Keyed by the path the layout will
-  // stamp on each card of the union slice, whose canvas scope and expanded
-  // frames are the after side's (see `slice` below), so a removed card is keyed
-  // the way it is drawn.
+  // The primary frame stays in the slice itself. Its before side is the same system's,
+  // which need not be before's first one. A card is keyed by the path the layout will
+  // stamp on it, whose canvas scope is the after side's (see `slice` below). When after
+  // has no system at all, that scope says nothing about the primary: the multi-system
+  // layout then scopes it by its system, as it does every frame.
   const primary = unionSystems[0];
-  const beforePrimaryChildren =
-    primary === undefined || before.systems[0]?.id === primary.id
-      ? before.childNodes
-      : (beforeSystems.get(primary.id)?.children ?? []);
-  // When after has no system at all (the whole model was deleted), the primary
-  // is a before-only system and after's canvas scope says nothing about it. The
-  // multi-system layout then scopes the frame by the system, as it does every
-  // frame; a lone system goes through the single-canvas layout, which scopes it
-  // by after's (empty) container like any other card.
-  // A domain of an expanded service that only before has is a card here as well.
-  const splicedCards = new Map([...(before.splicedCards ?? []), ...(after.splicedCards ?? [])]);
-  const primaryPathOf =
-    primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary)
-      : canvasCardPathOf({ ...after, splicedCards });
-  const childNodes = diffNodeArray(
-    beforePrimaryChildren,
-    after.childNodes,
-    recordCard(primaryPathOf),
+  const primaryCards = diffFrameCards(
+    primary === undefined
+      ? frameCardsOf(before, 0)
+      : cardsInFrame(before, systemFrameKey(unionSystems, 0)),
+    frameCardsOf(after, 0),
+    ({ splicedCards }) =>
+      recordCard(
+        primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
+          ? frameCardPathOf(primary, { splicedCards })
+          : canvasCardPathOf({ ...after, splicedCards }),
+      ),
   );
-  // Every other frame: the layout places `sys.children`, so the union system
-  // node carries the union of the frame's children, removed ones included.
+  // Every other frame by itself. The union system node carries the children of both
+  // sides, as an expanded service is no card and still a node of its system.
+  const frameCards = new Map<string, FrameCards>();
   const systems = unionSystems.map((sys, i) => {
     if (i === 0) return sys;
     const key = systemFrameKey(unionSystems, i);
+    const cards = diffFrameCards(cardsInFrame(before, key), cardsInFrame(after, key), (spliced) =>
+      recordCard(frameCardPathOf(sys, spliced)),
+    );
+    frameCards.set(key, cards);
     const children = diffNodeArray(
       beforeSystems.get(key)?.children ?? [],
       afterSystems.get(key)?.children ?? [],
-      recordCard(frameCardPathOf(sys)),
+      () => {},
     );
     return { ...sys, children };
   });
@@ -545,7 +570,7 @@ export function diffSystemViewSlices(
 
   const slice: ViewSlice = {
     containerNode: after.containerNode,
-    childNodes,
+    ...primaryCards,
     childEdges,
     ancestorChain: after.ancestorChain,
     ghostUsers,
@@ -568,9 +593,7 @@ export function diffSystemViewSlices(
       edgeDiff,
       [...childEdges, ...crossSystemEdges, ...ghostUserEdges],
     ),
-    systemEdges: diffSystemFrames(before, after, edgeDiff),
-    expandedFrames: unionExpandedFrames(before.expandedFrames, after.expandedFrames),
-    splicedCards,
+    systemEdges: diffSystemFrames(before, after, edgeDiff, frameCards),
   };
 
   return { slice, nodes: nodeDiff, nodesByPath: nodeDiffByPath, edges: edgeDiff };

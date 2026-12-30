@@ -160,7 +160,7 @@ export function renderEdgeLayer(
   // A service expanded in place has a frame and no card (#4383).
   const expandedFramePaths = new Map(
     layoutResult.containers.flatMap((c) =>
-      c.nodeId && c.nodePath ? [[c.nodeId, c.nodePath]] : [],
+      c.nodeId && c.nodePath ? [[c.nodeKey ?? c.nodeId, c.nodePath]] : [],
     ),
   );
   let edgeIndex = 0;
@@ -186,8 +186,9 @@ export function renderEdgeLayer(
       const id = edgeLayout[side];
       const { frameEnd } = edgeLayout;
       if (frameEnd?.side === side) return facetsFor(id, id, frameEnd.path);
-      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(id);
+      const key = edgeLayout[`${side}Key`] ?? id;
+      const card = layoutResult.nodes.get(key);
+      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(key);
       return facetsFor(card?.id ?? id, id, path);
     };
     const endOf = (side: "from" | "to"): EdgeEnd => {

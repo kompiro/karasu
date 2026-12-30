@@ -99,22 +99,27 @@ describe("root compare mode diffs every system frame by system id (#3126)", () =
 
   it("keys a changed child of the first system by its system-scoped path", async () => {
     // The first frame's cards are keyed through after's canvas scope, which on
-    // the root is `systems[0]`: `Shop.Web`. An unscoped key would leave it
+    // the root is `systems[0]`: `Shop.Web`, and `Shop.Api.Orders` for a domain
+    // spliced in under its expanded service. An unscoped key would leave both
     // drawn without a state.
     const MODEL = (description: string) => `system Shop {
+  service Api {
+    domain Orders { description "${description}" }
+  }
   service Web { description "${description}" }
 }
 system Admin {
   service Console {}
 }
 `;
-    const r = await diff(MODEL("v1"), MODEL("v2"));
+    const r = await diff(MODEL("v1"), MODEL("v2"), { expandedContainers: new Set(["Api"]) });
     expect(cardStates(r.svg)).toEqual({
+      "Shop.Api.Orders": "changed",
       "Shop.Web": "changed",
       "Admin.Console": "unchanged",
     });
     expect([...r.nodeDiffByPath.keys()]).toEqual(
-      expect.arrayContaining(["Shop.Web", "Admin.Console"]),
+      expect.arrayContaining(["Shop.Api.Orders", "Shop.Web", "Admin.Console"]),
     );
   });
 
@@ -216,8 +221,8 @@ organization Org {
 
   it("builds the first frame the same way on both sides when it was not before's first", async () => {
     // Before's first system is Admin; after drops it, so Shop becomes the first
-    // frame. After alone would expand Api, but the canvas still has Admin's frame,
-    // so neither side does (#4096), or Api reads as removed next to its own frame.
+    // frame and carries the in-place expansion of Api. Before's Shop must be
+    // expanded too, or its Api reads as removed next to its own frame.
     const SHOP = `system Shop {
   service Api {
     domain Orders {}
@@ -229,9 +234,26 @@ organization Org {
       expandedContainers: new Set(["Api"]),
     });
     expect(cardStates(r.svg)).toEqual({
-      "Shop.Api": "unchanged",
+      "Shop.Api.Orders": "unchanged",
       "Shop.Web": "unchanged",
       "Admin.Console": "removed",
+    });
+  });
+
+  it("keeps another frame's card on its own path when it shares an expanded member's id", async () => {
+    const MODEL = (description: string) => `system Shop {
+  service Api {
+    domain Orders {}
+  }
+}
+system Admin {
+  service Orders { description "${description}" }
+}
+`;
+    const r = await diff(MODEL("v1"), MODEL("v2"), { expandedContainers: new Set(["Api"]) });
+    expect(cardStates(r.svg)).toEqual({
+      "Shop.Api.Orders": "unchanged",
+      "Admin.Orders": "changed",
     });
   });
 
