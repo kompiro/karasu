@@ -197,15 +197,15 @@ All of stdin ends up in the file, or the command says what does not and exits
 with 1.
 
 Comments are the exception. When the file already has content, a comment goes in
-only with what is added (above it, on its last line, or inside it) and inside
-what replaces a part of the file. Any other comment in stdin is left out without
-a warning, which does not change the exit status. A comment of the file beside a
-replaced part stays; one inside it goes with it.
+when it is right above or inside a block, edge or line that is added as a whole,
+or inside what replaces a part of the file. Any other comment in stdin can be
+left out without a warning, which does not change the exit status. A comment of
+the file beside a replaced part stays; one inside it goes with it.
 
 | In stdin | When the file has it | When it does not |
 |---|---|---|
 | `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. A child is looked for by its id, whatever its kind, among the children of that `system` only. What only the file has stays | Appended |
-| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole: from the top level of stdin, wherever it stands in the file; as a child of a `system`, in that `system`. Either way, without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
+| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole: from the top level of stdin, wherever it stands in the file; as a child of a `system`, in that `system`. Either way, when the file has it as the same kind and stdin gives it no children, edges or boundaries, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
 | `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
 | `import`, `@import`, `legend` | Left as it is | Added |
 
@@ -219,10 +219,11 @@ replaced part stays; one inside it goes with it.
   string open, when stdin has a parse error, or when the result would have an
   error that `karasu check` does not report on the file now.
 - A block that has no one place, because the file has it twice, is reported and
-  left out. So is a block that stdin has already had (two children of one
-  `system` with the same id are a parse error instead), and a block whose
+  left out. So is a block that stdin has already had, and a block whose
   counterpart in the file holds a syntax error that hides where it ends. The
-  others are applied, and the exit status is 1.
+  others are applied, and the exit status is 1. Some repeats in stdin are parse
+  errors, such as two children of one `system` with the same id or two `facet`
+  blocks with the same id: then nothing is written.
 
 ## `karasu capabilities`: what this CLI accepts
 

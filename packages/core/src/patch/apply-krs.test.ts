@@ -429,6 +429,16 @@ describe("applyKrs: edges of a system", () => {
     );
   });
 
+  it("gives an edge to the `#id` before the label, whatever the order in stdin", () => {
+    for (const lines of ['A -> A #e\nA -> B "x"', 'A -> B "x"\nA -> A #e']) {
+      const [system] = parse(applied(edges('A -> B "x" #e'), edges(lines))).systems;
+      expect(system.edges.map((e) => [e.to, e.label, e.authorId])).toEqual([
+        ["A", undefined, "e"],
+        ["B", "x", undefined],
+      ]);
+    }
+  });
+
   it("refuses an edge that is the same as several", () => {
     const file = edges('A -> B "r" [s]\nA -> B "r" [t]');
     expect(applyKrs(file, edges('A -> B "r" [u]'))).toEqual({

@@ -516,8 +516,14 @@ class Application extends NodeMerger {
       Object.entries(rest(e)).flatMap(([k, v]) => (v === undefined ? [] : [k]));
     // The edges the file ends up with in the places it has now.
     const placed = new Set(target.edges);
-    for (const edge of changed.filter((e) => written(e).length > 0)) {
-      const byId = target.edges.filter((f) => edge.authorId && f.authorId === edge.authorId);
+    const sameId = (edge: KrsEdge) =>
+      target.edges.filter((f) => edge.authorId && f.authorId === edge.authorId);
+    // An edge with the `#id` of one in the file takes it before a label does.
+    const byIdFirst = changed.sort(
+      (a, b) => Number(sameId(b).length > 0) - Number(sameId(a).length > 0),
+    );
+    for (const edge of byIdFirst.filter((e) => written(e).length > 0)) {
+      const byId = sameId(edge);
       const byText = target.edges.filter(
         (f) => ends(f) === ends(edge) && f.label === edge.label && !(f.authorId && edge.authorId),
       );
