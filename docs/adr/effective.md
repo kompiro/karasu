@@ -70,6 +70,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2461](2461-accent-ink-and-composited-contrast.md) — 色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する
 - [ADR-2535](2535-locale-ja-exact-subtag.md) — 日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す
 - [ADR-3179](3179-diagnostics-list-under-diagram.md) — app の診断は図に重ねず、図の下の 1 つの一覧に出す
+- [ADR-3181](3181-fit-focus-canvas.md) — focus canvas は、線の区間を詰め、0.75 倍までの縮小で接続先の名前まで読める大きさに開く
 - [ADR-3598](3598-first-run-tour-resume.md) — 初回体験のツアーを localStorage の記録と入口の URL で再開し、deep link の復元は指すファイルを待つ
 - [ADR-3599](3599-first-run-step-completion.md) — 初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる
 - [ADR-3600](3600-first-run-understand-evolve-tours.md) — 初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いているバッファを読み直さない
@@ -230,6 +231,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
 - [ADR-3923](3923-open-verify-session.md) — 実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す
+- [ADR-3927](3927-function-line-budget.md) — いちばん外側の関数に行数の上限を設け、超えている関数は関数ごとに pin する
 - [ADR-3944](3944-approve-rerun-independent-of-vscode.md) — release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す拡張の版は出し直さない
 - [ADR-3965](3965-dependabot-triage-2026-11-30.md) — Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
 - [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
@@ -279,6 +281,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3426](3426-render-src-ssrf-guard.md) — `/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う
 - [ADR-3654](3654-cli-diagnostic-codes.md) — 診断に重大度によらない KRS の ID を振り、人には行の接頭辞で、機械には check --format json で届ける
 - [ADR-3790](3790-translate-canonical-ids.md) — translate が入力から作る id は 1 つの関数で canonicalize し、利用者が明示した名前は書き換えずに検査する
+- [ADR-4406](4406-apply-merges-into-existing-system.md) — `karasu apply` は、同じ `system` に入力を混ぜ、入力をすべて反映するか、断る
 - [ADR-9013](9013-cli-serve-mode.md) — CLI `karasu serve` モード — ローカル `.krs` のリアルタイムプレビュー
 
 ## core-concepts
@@ -484,6 +487,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3022](3022-edge-label-disclosure.md) — edge ラベルを段階的に開示する — canvas は置けるラベルだけを描き、全文は focus canvas で読む
 - [ADR-3026](3026-same-row-channel-route.md) — 同じ行の 2 枚を結ぶエッジを、行の上下の行間チャネルで回す
 - [ADR-3027](3027-mutual-edge-pair-merge.md) — 見た目が同じ両方向の edge の組を、card を動かさずに両端に矢印のある 1 本の線で描く
+- [ADR-3035](3035-description-cut-by-card-lines.md) — カードの description は文字数でなく、カードの行に収まる分だけを描く
 - [ADR-3036](3036-withheld-label-room.md) — 置けなかったラベルの分だけ、行間のチャネルと行内の隙間を開く（候補から選ぶ）
 - [ADR-3088](3088-channel-lane-order-by-turn.md) — 行間チャネルのレーンを、run がつながる縦線の向きで並べる
 - [ADR-3090](3090-crossing-marks-follow-edge-focus.md) — 交差マーク（ホップ・junction chip・trunk band）をエッジの減光に追随させる
@@ -492,6 +496,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3134](3134-same-channel-fold.md) — 同じ行間チャネルに降りる corridor / mixed route を、チャネルの中で 1 本の run につなぐ
 - [ADR-3154](3154-frame-bounded-gutters.md) — ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
+- [ADR-3253](3253-all-layers-edge-hover-from-app.md) — 全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
 - [ADR-4098](4098-self-loop-around-a-corner.md) — 自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く
 - [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
