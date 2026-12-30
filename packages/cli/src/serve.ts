@@ -191,7 +191,7 @@ export interface ProjectFile {
 export async function collectProjectFiles(dir: string): Promise<ProjectFile[]> {
   const paths = await walkFiles(
     dir,
-    (name) => name.endsWith(".krs") || name.endsWith(".krs.style"),
+    (name) => name.endsWith(".krs") || name.endsWith(".krs.style") || name.endsWith(".md"),
   );
   const root = await realpath(dir);
   const files = await mapWithLimit(

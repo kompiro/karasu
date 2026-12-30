@@ -20,7 +20,7 @@ interface WatchPayload {
 
 /** The files a preview reads: models, and the style sheets they `@import`. */
 function isWatched(filePath: string): boolean {
-  return filePath.endsWith(".krs") || filePath.endsWith(".krs.style");
+  return /\.(krs|krs\.style|md)$/.test(filePath);
 }
 
 export class FileWatcher {

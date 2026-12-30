@@ -12,6 +12,18 @@
  * before the check; anything unparseable (incl. relative paths) is rejected.
  */
 
+import { isSafeRelativePath } from "../fs/path-utils.js";
+
+/**
+ * SPIKE #4447: the path of a note inside the project (`./notes/Gallery.md`), relative to
+ * the file that declares the link, or null for anything else. A path that leaves the
+ * project, or that is not Markdown, is no note (TPL-168).
+ */
+export function projectNotePath(url: string): string | null {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) || /[?#%]/.test(url)) return null;
+  return url.endsWith(".md") && isSafeRelativePath(url) ? url : null;
+}
+
 /** Schemes a `link` URL may use; everything else is rejected. */
 export const ALLOWED_LINK_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "mailto:"]);
 

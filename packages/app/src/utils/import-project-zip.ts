@@ -1,7 +1,7 @@
 import { unzipSync, strFromU8, type UnzipFileInfo } from "fflate";
 import { isSafeRelativePath } from "@karasu-tools/core";
 
-const ALLOWED_EXTENSIONS = [".krs", ".krs.style"];
+const ALLOWED_EXTENSIONS = [".krs", ".krs.style", ".md"];
 
 /**
  * Caps that guard a malicious ZIP from exhausting the tab's memory

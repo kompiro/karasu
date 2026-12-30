@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
+import { openNote } from "./components/note-store.js";
 import { AppShell, type EditorSaves } from "./components/AppShell.js";
 import { PasteCompareDialog } from "./components/PasteCompareDialog.js";
 import { ErrorBanner } from "./components/ErrorBanner.js";
@@ -177,7 +178,7 @@ export function ProjectModeApp() {
   // ── ファイル選択 ────────────────────────────────────────────────
 
   const handleFileClicked = useCallback(
-    (path: string) => clickFile(path, currentFilePath),
+    (path: string) => (path.endsWith(".md") ? openNote(path) : clickFile(path, currentFilePath)),
     [clickFile, currentFilePath],
   );
 

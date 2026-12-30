@@ -4,6 +4,8 @@ import DOMPurify from "dompurify";
 import {
   renderPictogram,
   isSafeLinkUrl,
+  projectNotePath,
+  resolvePath,
   NODE_DETAIL_PROPERTY_FIELDS,
   NODE_DETAIL_ROLE_EMOJI,
   NODE_DETAIL_TAGS_EMOJI,
@@ -15,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
 import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { usePreview } from "../state/preview-context.js";
+import { openNote } from "./note-store.js";
 
 interface NodeDetailPanelProps {
   nodeId: string;
@@ -76,6 +80,9 @@ export function NodeDetailPanel({
   relations,
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
+  const { currentFilePath } = usePreview();
+  const notes = metadata.links.filter((link) => projectNotePath(link.url) !== null);
+  const webLinks = metadata.links.filter((link) => isSafeLinkUrl(link.url));
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   usePanelFocus(panelRef, focus);
@@ -141,7 +148,24 @@ export function NodeDetailPanel({
         <InjectedHtml className="node-detail-description" html={descriptionHtml} />
       )}
 
-      {metadata.links.length > 0 && (
+      {notes.length > 0 && currentFilePath && (
+        <div className="node-detail-section">
+          {notes.map((link) => (
+            <Button
+              key={link.url}
+              className="w-full justify-start"
+              onClick={() => {
+                openNote(resolvePath(currentFilePath, link.url));
+                onClose();
+              }}
+            >
+              📖 {link.label || link.url}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {webLinks.length > 0 && (
         <div className="node-detail-section">
           <div className="node-detail-section-title">{t("nodeDetail.links.title")}</div>
           <ul className="node-detail-links">
@@ -150,15 +174,13 @@ export function NodeDetailPanel({
                 surface is where they must be excluded. React does not block
                 javascript: hrefs, so this scheme filter is the actual XSS
                 gate, not just defense in depth (#1525). */}
-            {metadata.links
-              .filter((link) => isSafeLinkUrl(link.url))
-              .map((link) => (
-                <li key={link.url}>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">
-                    {link.label || link.url} ↗
-                  </a>
-                </li>
-              ))}
+            {webLinks.map((link) => (
+              <li key={link.url}>
+                <a href={link.url} target="_blank" rel="noopener noreferrer">
+                  {link.label || link.url} ↗
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       )}

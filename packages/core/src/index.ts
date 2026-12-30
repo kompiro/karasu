@@ -171,7 +171,7 @@ export {
   type ShareTargetView,
 } from "./share/synthesize.js";
 export { Parser } from "./parser/parser.js";
-export { isSafeLinkUrl } from "./parser/link-url.js";
+export { isSafeLinkUrl, projectNotePath } from "./parser/link-url.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
 export {
   modelPathAmong,

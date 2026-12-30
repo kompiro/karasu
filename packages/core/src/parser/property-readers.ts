@@ -7,7 +7,7 @@ import type {
   HandlesTarget,
 } from "../types/ast.js";
 import { isRecognizedResourceOperation } from "../spec/operations.js";
-import { ALLOWED_LINK_SCHEMES, parseUrlScheme } from "./link-url.js";
+import { ALLOWED_LINK_SCHEMES, parseUrlScheme, projectNotePath } from "./link-url.js";
 import { endLine, opensEdgeOnLaterLine, readNodeIdPathTail, pathPastLeaf } from "./node-path.js";
 import type { ParseContext } from "./parse-context.js";
 import { rejectConstruct, rejectProperty } from "./rejected-construct.js";
@@ -143,7 +143,10 @@ export function parseLink(ctx: ParseContext, keyword: Token): LinkEntry | undefi
   // stripping), so tricks like "JaVaScRiPt:" normalize before the check;
   // anything unparseable (incl. relative paths) is reported too.
   const scheme = parseUrlScheme(url.value);
-  if (scheme === null || !ALLOWED_LINK_SCHEMES.has(scheme)) {
+  if (
+    (scheme === null || !ALLOWED_LINK_SCHEMES.has(scheme)) &&
+    projectNotePath(url.value) === null
+  ) {
     ctx.pushDiagnostic({
       severity: "warning",
       code: "link-url-scheme-not-allowed",

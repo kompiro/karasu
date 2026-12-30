@@ -23,6 +23,7 @@ import { FacetOverviewPanel } from "./FacetOverviewPanel.js";
 import { PreviewToolbar } from "./PreviewToolbar.js";
 import { PreviewToolbarSlotContext } from "./preview-toolbar-slot.js";
 import { PreviewViewControls } from "./PreviewViewControls.js";
+import { LevelNoteButton, NotePane } from "./NotePane.js";
 
 // Stable identity for "this pane has no node metadata" — an inline `new Map()`
 // would be a fresh object on every render and break PreviewPane's memoized
@@ -373,10 +374,12 @@ export function PreviewColumn() {
             onNavigate={orgView.onBreadcrumbNavigate}
           />
         )}
+        {activeView === "system" && !showAllLayersIframe && <LevelNoteButton />}
         <PreviewViewControls onOpenFacetOverview={() => setFacetOverviewOpen(true)} />
       </div>
-      {showEntityView ? (
-        /* The entity sub-mode goes through `PreviewPane` like every other
+      <div className="preview-with-note">
+        {showEntityView ? (
+          /* The entity sub-mode goes through `PreviewPane` like every other
            diagram (#2800). It used to inject its SVG into a bare
            `overflow: auto` div, which left it the one view with no
            `.preview-container` — so no fit-to-pane, and no zoom or pan
@@ -400,22 +403,22 @@ export function PreviewColumn() {
            usecase view did before #2800, when the entity pane was a `<div>`
            and toggling unmounted it. #2799 weighed keeping a zoom per mode
            and kept the reset. */
-        <PreviewPane
-          key="entity-view"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--entity"
-          svg={entityViewSvg ?? ""}
-          diagnostics={entityViewDiagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-          onGhostClick={view.onGhostClick}
-          highlightedNodeId={view.highlightedNodeId}
-          highlightAttribute={view.highlightAttribute}
-          highlightedNodePath={view.highlightedNodePath}
-          onClearHighlight={view.onClearHighlight}
-        />
-      ) : showOrgTreeView ? (
-        /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
+          <PreviewPane
+            key="entity-view"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            className="preview-pane--entity"
+            svg={entityViewSvg ?? ""}
+            diagnostics={entityViewDiagnostics}
+            nodeMetadata={NO_NODE_METADATA}
+            onGhostClick={view.onGhostClick}
+            highlightedNodeId={view.highlightedNodeId}
+            highlightAttribute={view.highlightAttribute}
+            highlightedNodePath={view.highlightedNodePath}
+            onClearHighlight={view.onClearHighlight}
+          />
+        ) : showOrgTreeView ? (
+          /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
            (#2799). Both were bare `overflow: auto` divs, so neither could be
            fitted, zoomed or panned — the failure ADR-309 left open as "大規模
            組織での SVG サイズ上限": a wide org tree could only ever be read
@@ -442,62 +445,64 @@ export function PreviewColumn() {
            the diagrams have different coordinate systems and extents, and a
            scale and offset carried over from one lands the reader off-canvas
            in the next. */
-        <PreviewPane
-          key="org-tree"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--org-tree"
-          svg={orgTreeSvg ?? ""}
-          diagnostics={diagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-          onTeamToggle={onTeamToggle}
-        />
-      ) : showTeamDependencies ? (
-        <PreviewPane
-          key="team-dependencies"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--team-dependencies"
-          svg={teamDependencySvg ?? ""}
-          diagnostics={diagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-        />
-      ) : showAllLayersIframe ? (
-        <AllLayersFrame svg={activeAllLayersSvg} />
-      ) : (
-        <PreviewPane
-          key="diagram"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          svg={svg}
-          diagnostics={diagnostics}
-          viewPath={viewPath}
-          nodeMetadata={nodeMetadata}
-          nodeMetadataByPath={nodeMetadataByPath}
-          systemIds={systemIds}
-          detailsRequest={detailsRequest}
-          svgViewPath={view.svgViewPath}
-          onDrillDown={onDrillDown}
-          onContainerClick={view.onContainerClick}
-          onDeployButtonClick={view.onDeployButtonClick}
-          onTeamButtonClick={view.onTeamButtonClick}
-          onGhostClick={view.onGhostClick}
-          onCategoryToggle={view.onCategoryToggle}
-          onGroupToggle={view.onGroupToggle}
-          onExpandToggle={view.onExpandToggle}
-          onOwnedServiceClick={view.onOwnedServiceClick}
-          highlightedNodeId={view.highlightedNodeId}
-          highlightAttribute={view.highlightAttribute}
-          highlightedNodePath={view.highlightedNodePath}
-          onClearHighlight={view.onClearHighlight}
-          onJumpToEditor={onJumpToEditor}
-          nodeDiff={view.nodeDiff}
-          nodeDiffByPath={view.nodeDiffByPath}
-          styleTargetPath={view.styleTargetPath}
-          onPickEdgeDirection={view.onPickEdgeDirection}
-          readOnly={readOnly}
-        />
-      )}
+          <PreviewPane
+            key="org-tree"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            className="preview-pane--org-tree"
+            svg={orgTreeSvg ?? ""}
+            diagnostics={diagnostics}
+            nodeMetadata={NO_NODE_METADATA}
+            onTeamToggle={onTeamToggle}
+          />
+        ) : showTeamDependencies ? (
+          <PreviewPane
+            key="team-dependencies"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            className="preview-pane--team-dependencies"
+            svg={teamDependencySvg ?? ""}
+            diagnostics={diagnostics}
+            nodeMetadata={NO_NODE_METADATA}
+          />
+        ) : showAllLayersIframe ? (
+          <AllLayersFrame svg={activeAllLayersSvg} />
+        ) : (
+          <PreviewPane
+            key="diagram"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            svg={svg}
+            diagnostics={diagnostics}
+            viewPath={viewPath}
+            nodeMetadata={nodeMetadata}
+            nodeMetadataByPath={nodeMetadataByPath}
+            systemIds={systemIds}
+            detailsRequest={detailsRequest}
+            svgViewPath={view.svgViewPath}
+            onDrillDown={onDrillDown}
+            onContainerClick={view.onContainerClick}
+            onDeployButtonClick={view.onDeployButtonClick}
+            onTeamButtonClick={view.onTeamButtonClick}
+            onGhostClick={view.onGhostClick}
+            onCategoryToggle={view.onCategoryToggle}
+            onGroupToggle={view.onGroupToggle}
+            onExpandToggle={view.onExpandToggle}
+            onOwnedServiceClick={view.onOwnedServiceClick}
+            highlightedNodeId={view.highlightedNodeId}
+            highlightAttribute={view.highlightAttribute}
+            highlightedNodePath={view.highlightedNodePath}
+            onClearHighlight={view.onClearHighlight}
+            onJumpToEditor={onJumpToEditor}
+            nodeDiff={view.nodeDiff}
+            nodeDiffByPath={view.nodeDiffByPath}
+            styleTargetPath={view.styleTargetPath}
+            onPickEdgeDirection={view.onPickEdgeDirection}
+            readOnly={readOnly}
+          />
+        )}
+        <NotePane />
+      </div>
       <DiagnosticsPanel
         diagnostics={listedDiagnostics}
         warnings={view.warnings}
