@@ -168,7 +168,10 @@ The three dimensions behind System / Deploy / Org are explained in
   it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
-  **Esc** closes. A node that has children carries **↓ Drill down** on its lower
+  **Esc** closes. This canvas, like an edge's, opens as large as the panel's width
+  allows, down to three quarters of full size, and scrolls to the rest. **− Smaller**,
+  **＋ Larger** and `Ctrl/Cmd` + wheel change its size until you move to another. A node
+  that has children carries **↓ Drill down** on its lower
   border: it closes this canvas and descends into the node, as a click on it in the
   diagram does. Without a mouse: on a touch screen, tap a node's ⓘ and press
   **⇄ Relations** in its panel; from the keyboard, select the node in the
