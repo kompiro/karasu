@@ -234,7 +234,7 @@ describe("the deploy view styles the edges outside every system (#4446, TPL-219)
     expect(lines(diff.svg)).toEqual(dashed);
   });
 
-  it("draws a call in red beside an async line between the same two nodes", () => {
+  it("gives a line the style of its own kind where the pair also has an async edge", () => {
     const src = `service Cart {
   -> Payment
   --> Payment

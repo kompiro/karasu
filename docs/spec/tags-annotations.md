@@ -354,7 +354,7 @@ They can be referenced and overridden via tag selectors in `.krs.style`.
 > `[implicit]` uses color (amber) to signal "derived," while the line style distinguishes sync from async.
 > When both sync and async domain edges exist between the same service pair, they are derived as separate implicit edges, one per kind.
 >
-> The style of a line is looked up by the ids of its two ends. When two systems, or a system and the nodes outside every `system`, both have an edge from `Cart` to `Payment`, the two lines share one style, so the red of a `[cyclic]` edge can appear on the line of the other pair, or be missing from its own. The `cyclic-dependency` warning still names the right cycle.
+> The style of a line is looked up by its kind and the ids of its two ends. When two systems, or a system and the nodes outside every `system`, both have an edge of the same kind (`->` or `-->`) from `Cart` to `Payment`, the two lines share one style, so the red of a `[cyclic]` edge can appear on the line of the other pair, or be missing from its own. The `cyclic-dependency` warning still names the right cycle.
 >
 > `[write]` / `[read]` are auto-injected on synthesized usecase→resource edges only. **Do not write them by hand on explicit edges** — the resolver will accept them syntactically, but the semantics (write-dominates classification of the target resource's `operations`) only make sense for the synthesized edges. The width hierarchy is intentionally `read (1.5) < write (2) < cyclic (2.5)` so that cyclic remains the most attention-grabbing axis.
 >
