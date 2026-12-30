@@ -12,6 +12,7 @@ import {
   assignExpansionLayers,
   expandedServiceOf,
   expansionFrameMeta,
+  frameMeasureContext,
   seatExpandedFrames,
 } from "./expansion-band.js";
 import type { GroupBand } from "./group-layout.js";
@@ -139,14 +140,7 @@ export function layoutMultipleSystems(
     const cards = frameCardsOf(viewSlice, si);
     const systemNodes = cards.childNodes;
     // One annotation resolver for both the cards and their measurement (#2515).
-    // A domain of an expanded service inherits from it; a system's own child inherits nothing.
-    const frameCtx: MeasureContext = {
-      ...measureCtx,
-      effectiveAnnotations: ({ id, annotations }) =>
-        annotations.length > 0
-          ? annotations
-          : [...(cards.splicedCards.get(id)?.serviceAnnotations ?? annotations)],
-    };
+    const frameCtx = frameMeasureContext(measureCtx, cards);
     // The frame's edge set, as extraction derived it for *this* system (#2756).
     // Every family reaches the frame this way — infra edges from `resource`,
     // implicit service edges, `delivers` — where re-deriving here from

@@ -4,9 +4,10 @@
  * (#4096) go through here, so the two cannot drift apart (TPL-219).
  */
 import type { KrsEdge, KrsNode } from "../types/ast.js";
-import type { ExpandedFrame } from "../view/view-slice.js";
+import type { ExpandedFrame, FrameCards } from "../view/view-slice.js";
 import { assignGroupedLayers, type GroupBand } from "./group-layout.js";
 import { systemTier } from "./layer-assignment.js";
+import type { MeasureContext } from "./layout-measure.js";
 import type { ContainerRect } from "./layout-types.js";
 
 /** Which expanded service holds a card, by the card's id. */
@@ -72,4 +73,18 @@ export function seatExpandedFrames(
     if (band) layers.set(nodeId, band.min);
   }
   return rects;
+}
+
+/**
+ * How the cards of one system frame of the root are measured. A domain of an expanded
+ * service inherits its annotations; a system's own child inherits nothing.
+ */
+export function frameMeasureContext(canvas: MeasureContext, cards: FrameCards): MeasureContext {
+  return {
+    ...canvas,
+    effectiveAnnotations: ({ id, annotations }) =>
+      annotations.length > 0
+        ? annotations
+        : [...(cards.splicedCards.get(id)?.serviceAnnotations ?? annotations)],
+  };
 }
