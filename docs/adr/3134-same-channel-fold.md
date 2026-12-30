@@ -10,9 +10,9 @@ scope:
   packages:
     - core
 assumptions:
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: joinEnds"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: sharedChannelY"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: joinInChannel"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: joinEnds"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: sharedChannelY"
+  - "symbol: packages/core/src/renderer/edge-routing-channel-routes.ts :: joinInChannel"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: cheapestSide"
   - "symbol: packages/core/src/renderer/edge-routing-lanes.ts :: distributeChannelLanes"
   - "file: packages/core/src/renderer/edge-routing-same-channel.test.ts"

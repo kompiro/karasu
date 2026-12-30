@@ -23,6 +23,9 @@ topic: renderer
 scope:
   packages:
     - core
+  paths:
+    - "packages/core/src/renderer/edge-routing-trunks.ts"
+    - "packages/core/src/renderer/edge-routing-gutter-ports.ts"
 ---
 
 # TPL-2958: 束ねた共有区間は、後に走るすべてのパスを通ったあとも同一座標のまま残ることを測る
