@@ -111,6 +111,8 @@ export interface LayoutEdge {
   label?: string;
   /** `KrsEdge.to`, when it is a path into the card at `to`; what style and diff state key on. */
   writtenTo?: string;
+  /** `edgeOwnStyleKey` of the edge. The style map has no entry for a line that stands for several. */
+  styleKey?: string;
   fromPoint: { x: number; y: number };
   toPoint: { x: number; y: number };
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */

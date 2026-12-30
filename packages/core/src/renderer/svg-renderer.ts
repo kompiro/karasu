@@ -107,9 +107,8 @@ export function render(
   options?: RenderOptions,
 ): string {
   const edgeDirections = new Map<string, EdgeDirection>();
-  for (const [key, edgeStyle] of styles.edges) {
-    if (edgeStyle.direction !== "auto") edgeDirections.set(key, edgeStyle.direction);
-  }
+  // An `auto` stays in: it answers for its own edge before the entry of the pair does.
+  for (const [key, edgeStyle] of styles.edges) edgeDirections.set(key, edgeStyle.direction);
   // Resolved-shape lookup for measureNode's inset-aware sizing (#2366 F) —
   // the same resolveNodeStyle chain renderFromLayout draws with.
   const shapeForNode = (

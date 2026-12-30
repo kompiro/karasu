@@ -9,7 +9,7 @@
 
 import type { EdgeDirection, ResolvedLayoutHints } from "../types/style.js";
 import type { KrsEdge } from "../types/ast.js";
-import { edgeDirectionOf } from "./card-edge.js";
+import { edgeDirectionsIn } from "./card-edge.js";
 
 /**
  * Sort items within a layer by the barycenter heuristic to minimize edge crossings.
@@ -177,12 +177,13 @@ export function applyEdgeDirectionWithinLayer(
   if (!edgeDirections || edgeDirections.size === 0) return ordered;
 
   const inLayer = new Set(ordered);
+  const directionOf = edgeDirectionsIn(edges, edgeDirections);
   // Pre-flight: are any edges in scope?
   const applicable: Array<{ from: string; to: string; direction: "left" | "right" }> = [];
   for (const edge of edges) {
     if (!inLayer.has(edge.from) || !inLayer.has(edge.to)) continue;
     if (layerOf.get(edge.from) !== layerOf.get(edge.to)) continue;
-    const dir = edgeDirectionOf(edgeDirections, edge);
+    const dir = directionOf(edge);
     if (dir === "left" || dir === "right") {
       applicable.push({ from: edge.from, to: edge.to, direction: dir });
     }

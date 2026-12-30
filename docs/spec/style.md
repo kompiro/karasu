@@ -829,6 +829,11 @@ karasu layered layout.
   convention. See
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md).
 
+A hint places the two cards an edge joins, so several edges from one node to
+another share one hint: the last one written whose `direction` is not `auto`
+applies to all of them. In a diagram with several systems, each system frame
+reads only its own edges.
+
 #### Cycle / forced-layer fallback
 
 `up` is a hint, not a constraint. The engine drops the reversal in two
