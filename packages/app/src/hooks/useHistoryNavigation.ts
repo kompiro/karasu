@@ -14,6 +14,10 @@ import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
 import type { UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
+/** Whether the restoration names a file that is not the open one yet. */
+const awaitsOtherFile = (target: string | undefined, current: string | null) =>
+  target !== undefined && target !== current;
+
 export function useHistoryNavigation({
   activeView,
   viewResets = 0,
@@ -244,9 +248,11 @@ export function useHistoryNavigation({
   // effect ②, whose highlight of this commit is still to land.
   useEffect(() => {
     if (autoSwitches === prevAutoSwitchesRef.current) return;
+    // A switch in the file open before the hash's own says nothing about it.
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
     delete restoreTargetRef.current.highlightedNodeId;
     if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
-  }, [autoSwitches]);
+  }, [autoSwitches, currentFilePath]);
 
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
   // pending highlight once the opened file's compile has settled.
@@ -254,8 +260,7 @@ export function useHistoryNavigation({
     // Not before the hash's file is in, and its own index with it (#3598):
     // its SELECT_FILE resets the view and the drill, so values applied over
     // another file would not last, and the index lags the switch.
-    const fileTarget = restoreTargetRef.current.filePath;
-    if (fileTarget !== undefined && fileTarget !== currentFilePath) return;
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
     // The file is open and compiled once this passes, so its VIEW_RESET has run.
     // An empty index is an answer too: the model has nothing to drill into (#3285).
     if (pathIndexState === "compiling") return;

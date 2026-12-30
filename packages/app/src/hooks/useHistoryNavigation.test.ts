@@ -1106,6 +1106,30 @@ describe("useHistoryNavigation", () => {
       expect(dispatchedTypes(dispatch).filter((t) => t === "SET_HIGHLIGHTED_NODE")).toHaveLength(2);
     });
 
+    it("keeps the highlight for the hash's file when the file before it switched tabs", () => {
+      history.replaceState(null, "", "#krs-system-root:X?file=%2Fplanned.krs");
+      const dispatch = makeDispatch();
+      const base = makeOptions({
+        dispatch,
+        currentFilePath: "/index.krs",
+        onFileChange: () => new Promise<never>(() => {}),
+        pathIndexState: "current",
+      });
+      const { rerender } = renderHook((options) => useHistoryNavigation(options), {
+        initialProps: base,
+      });
+      rerender({ ...base, activeView: "deploy", autoSwitches: 1 });
+      dispatch.mockClear();
+
+      const planned = { ...base, currentFilePath: "/planned.krs", autoSwitches: 1 };
+      rerender({ ...planned, pathIndexState: "compiling" });
+      expect(dispatchedTypes(dispatch)).not.toContain("SET_HIGHLIGHTED_NODE");
+      rerender(planned);
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "SET_HIGHLIGHTED_NODE", nodeId: "X" }),
+      );
+    });
+
     it("keeps the highlight of a tab the app switches to by itself", async () => {
       history.replaceState(null, "", "#krs-deploy:X");
       const pushState = vi.spyOn(history, "pushState");

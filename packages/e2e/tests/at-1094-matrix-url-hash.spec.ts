@@ -161,6 +161,7 @@ test.describe("AT-1094 CRUD matrix tab in the URL hash", () => {
       await expect.poll(() => page.evaluate(() => history.length)).toBe(entries + 1);
       await page.goBack();
       await expect(page.getByRole("tab", { name: tab, selected: true })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => location.hash)).toContain(settledHash);
     });
   }
 });
