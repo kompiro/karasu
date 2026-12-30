@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath, SystemNode } from "../types/ast.js";
 import { krsPath } from "../formatter/quote-id.js";
 import { ORIGIN_SCOPED_KINDS } from "../resolver/edge-endpoint.js";
-import { childEnd, holdsPath } from "../resolver/edge-target.js";
+import { childEnd } from "../resolver/edge-target.js";
 import { targetsMayBeImported } from "../resolver/import-coupled.js";
 import type { Warning, WarningParamsByKind } from "../types/warnings.js";
 import { containerCanvasEdges, edgesPastPeers } from "../view/anchored-edges.js";
@@ -208,7 +208,7 @@ function edgesIntoNodes(frame: SystemNode): Ends[] {
     const { from, target } = edge;
     if (edge.kind !== "sync" || target?.[0] !== frame.id || !childIds.has(from)) continue;
     const below = target.slice(1);
-    if (below[0] === from || !holdsPath(frame, below)) continue;
+    if (below[0] === from || !childIds.has(below[0])) continue;
     found.push({ edge, from, to: below[0], via: { from: krsPath([from]), to: krsPath(below) } });
   }
   return found;
@@ -256,7 +256,7 @@ function startsAtHolder(edge: KrsEdge, holder: KrsNode): boolean {
 /**
  * The edges in the order their lines are written, so that a mix of the two
  * spellings starts the shown cycle where either one alone would. Files keep the
- * order in which the model holds them.
+ * order in which `ends` first names them.
  */
 function inWrittenOrder(ends: Ends[]): Ends[] {
   const files = new Map<string | undefined, number>();

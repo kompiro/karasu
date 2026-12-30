@@ -51,7 +51,7 @@ export function quoteId(id: string): string {
   return quotedIdLiteral(id);
 }
 
-/** `path` as `.krs` spells it: each id quoted where it has to be, joined by dots. */
+/** `path` as `.krs` spells it: each id quoted where it has to be: `Shop."a.b".Core`. */
 export function krsPath(path: readonly string[]): string {
   return path.map(quoteId).join(".");
 }

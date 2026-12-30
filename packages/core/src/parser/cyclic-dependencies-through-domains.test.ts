@@ -139,8 +139,19 @@ describe("a cycle through the domains of two services is reported (#4417)", () =
     expect(marked).toEqual([]);
     expect(cycles.map(members)).toEqual(["A,B"]);
     expect(cycles[0].via).toEqual([step]);
+    // The deploy view places only what a unit realizes, so it draws no line to a client
+    // or a queue. The other two drawings do.
     const services = /^client|^queue/.test(body) ? ["B"] : ["A", "B"];
     for (const svg of drawings(body, services, "Shop.")) expect(svg).not.toContain(RED);
+  });
+
+  it("an edge into a node whose block reopens the system in the same file, as it is drawn", () => {
+    const src = `system S { service A { -> S.B.b }  service B { -> A } }
+system S { service B { domain b {} } }`;
+    expect(cyclesOf(parse(src)).cycles.map(members)).toEqual(["A,B"]);
+    const { svg } = compile(src, { diagramType: "system" });
+    expect(svg).toContain('data-edge-from="A" data-edge-to="B"');
+    expect(svg).toContain('data-edge-from="B" data-edge-to="A"');
   });
 
   it("a step that is also written between its two nodes names nothing, whichever comes first", () => {

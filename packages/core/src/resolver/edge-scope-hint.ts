@@ -26,7 +26,6 @@ interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
 
 type AuthoredEdge = Pick<KrsEdge, "from" | "to" | "toPath">;
 
-/** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
 /** The blocks an edge's source names. */
 export interface EdgeSource {
   /**
