@@ -71,3 +71,9 @@ system が違うとき（system の名前を変えたときなど）も同じで
   開く。Group by の枠も、同じ team なら一緒に畳まれる（ADR-1884）。同じ id の service を 2 つの system に置くモデルは少なく、
   警告（`node-id-multiple-locations`）も出る
 - **app が、system が増えたときに展開の記録を消す**: 比較の図と、`compile` を直接呼ぶ利用者には効かない
+
+## 既知の限界
+
+- 2 つの system に、同じ 2 つの id を結ぶ同じ種類の線があると、線のスタイルと `direction` は 1 つを共有する。スタイルの
+  キーに system が入っていないためで、閉じた service どうしの線では前からそうだった。展開した service の domain どうしの
+  線にも、同じことが起きる
