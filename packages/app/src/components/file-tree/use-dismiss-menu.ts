@@ -1,5 +1,8 @@
 import { useEffect } from "react";
 
+/** An open dialog or menu of Radix, all of which stand above the tree's menu. */
+const ABOVE = ':is([role="dialog"], [role="menu"])[data-state="open"]';
+
 /**
  * Closes the file tree's context menu on Esc and on a click or right-click outside it
  * (#3932). In the capture phase, as Radix does: a surface that stops its own events
@@ -12,9 +15,8 @@ export function useDismissMenu(isOpen: boolean, close: () => void): void {
       if (!(e.target instanceof Element && e.target.closest(".context-menu"))) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      // A dialog the keyboard opened (the command palette) is above the menu, and closes first.
-      if (e.key !== "Escape" || document.querySelector('[role="dialog"][data-state="open"]'))
-        return;
+      // What the keyboard opened since (the command palette, a toolbar menu) is above, and closes first.
+      if (e.key !== "Escape" || document.querySelector(ABOVE)) return;
       e.preventDefault();
       close();
     };

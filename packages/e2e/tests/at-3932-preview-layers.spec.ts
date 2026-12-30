@@ -154,6 +154,71 @@ test("details low on the canvas stay in the pane, and the canvas stays where it 
   }
 });
 
+test("details stay readable in a low pane and in one that gets narrower (AC-2)", async ({
+  page,
+  opfs,
+}) => {
+  const long = "What this one is for, at some length. ".repeat(12);
+  await bootProjectApp(
+    page,
+    opfs,
+    `system Shop {
+  service Web {}
+  service Orders {}
+  service Stock {
+    description "${long}"
+    link "https://example.com/a" "Runbook"
+    link "https://example.com/b" "Dashboard"
+  }
+  Web -> Orders "places"
+  Orders -> Stock "reserves"
+}
+deploy "prod" { oci stock { realizes Stock } }
+`,
+  );
+  await page.keyboard.press("ControlOrMeta+Shift+F");
+  await expect(page.locator(".monaco-editor")).toBeHidden();
+  await openOrders(page);
+  await info(page, "Stock").click();
+  await expect(panel(page)).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+Shift+F");
+  await expect(page.locator(".monaco-editor").first()).toBeVisible();
+  await expect(panel(page)).toBeInViewport({ ratio: 1 });
+
+  await page.setViewportSize({ width: 1280, height: 400 });
+  const jump = panel(page).getByRole("button", { name: /Jump to editor/ });
+  const description = panel(page).locator(".node-detail-description");
+  await expect.poll(async () => (await description.boundingBox())!.height).toBeGreaterThan(80);
+  await panel(page).locator(".node-detail-header").hover();
+  await page.mouse.wheel(0, 1000);
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await expect(panel(page).locator(".node-detail-close")).toBeInViewport({ ratio: 1 });
+});
+
+test("the details open beside the copy that was pressed (AC-2)", async ({ page, opfs }) => {
+  await page.setViewportSize({ width: 1900, height: 900 });
+  // Long enough for the panel to be as wide as it gets.
+  const krs = KRS.replace("Counts what is left.", "Counts what is left. ".repeat(6)).replace(
+    /}\n$/,
+    '  Stock -> Orders "restocks"\n}\n',
+  );
+  await bootProjectApp(page, opfs, krs);
+  await openOrders(page);
+  for (const side of ["in", "out"]) {
+    const pressed = page.locator(
+      `.focus-canvas [data-focus-info="Stock"][data-focus-side="${side}"]`,
+    );
+    await pressed.click();
+    const at = (await pressed.boundingBox())!;
+    const box = (await panel(page).boundingBox())!;
+    const gap = Math.max(box.x - (at.x + at.width), at.x - (box.x + box.width));
+    // No further than the card is wide.
+    expect(gap).toBeLessThan(260);
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("a drag of the drawing leaves the panel open (AC-3)", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await openOrders(page);
@@ -226,6 +291,14 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
   await expect(palette).toHaveCount(0);
   await expect(menu).toBeVisible();
   await expect(canvas(page)).toBeVisible();
+
+  // So does a menu that the keyboard opens.
+  const docs = page.getByRole("menu").and(page.locator(":not(.context-menu)"));
+  await page.getByRole("button", { name: "Documentation links" }).press("Enter");
+  await expect(docs).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(docs).toHaveCount(0);
+  await expect(menu).toBeVisible();
 
   await page.locator(".focus-canvas__title").click();
   await expect(menu).toHaveCount(0);

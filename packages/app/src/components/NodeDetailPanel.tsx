@@ -112,7 +112,8 @@ export function NodeDetailPanel({
       style={{
         maxWidth: 360,
         ...(isOverCanvas
-          ? { marginLeft: anchorX }
+          ? // Within a pane that has become narrower since, too: the layer cuts off what leaves it.
+            { marginLeft: `max(8px, min(${anchorX}px, 100% - 368px))` }
           : {
               position: "absolute",
               left: anchorX,
