@@ -551,6 +551,7 @@ describe("a file that another tab changed (#4075)", () => {
     await t.collide();
     await t.result.current.selectFile(B);
     await t.result.current.selectFile(A);
+    await settle();
     expect(t.buffer()).toBe("outside");
     await t.answer("mine");
     await settle();
