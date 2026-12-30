@@ -184,6 +184,18 @@ system Admin {
     }
   });
 
+  it.each([
+    ["a service without a domain", "service Order {}", ["Order"]],
+    ["a domain of another service", "service Sales { domain Order {} }", ["Order", "Sales"]],
+  ])("leaves its lines to its frame beside %s of its id", (_, content, expanded) => {
+    const { svg } = draw(`${SHOP}\nsystem Admin { ${content} }`, new Set(expanded));
+    // The line names the frame by the bare id, so the card of that id has a key.
+    expect(svg).toMatch(/<g data-edge-from="U" data-edge-to="Order"(?![^>]*data-edge-to-key)/);
+    const card = svg.match(/<g data-node-id="Order"[^>]*>/g)!;
+    expect(card).toHaveLength(1);
+    expect(card[0]).toMatch(/data-node-key="Admin(\.Sales)?\/Order"/);
+  });
+
   it("stays closed under Group by, which has the frames", () => {
     const result = compile(
       `${SHOP}\nsystem Admin { service Console {} }\norganization O { team T { owns Order } }`,
@@ -231,6 +243,24 @@ describe("a service expanded in place, in a compare of several systems (#4096)",
     });
     expect(linesOf(svg)).toEqual(["asks", "asks", "buys", "buys"]);
   });
+
+  it.each([
+    ["first", true],
+    ["last", false],
+  ])(
+    "keeps a removed line from a system whose service shares its id with a domain, %s",
+    async (_, first) => {
+      const source = (line: string) => {
+        const systems = [
+          `system Admin { service Console { ${line} } }`,
+          "system Shop { service Order { domain Console {} } }",
+        ];
+        return (first ? systems : systems.reverse()).join("\n");
+      };
+      const svg = await compare(source('Console -> Shop.Order "reads"'), source(""));
+      expect(linesOf(svg)).toEqual(["reads"]);
+    },
+  );
 
   it("holds a removed domain, and a service that lost its last one, in a later frame", async () => {
     const source = (services: string) => `${SHOP}\nsystem Admin { ${services} }`;

@@ -1,5 +1,5 @@
 import type { ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
-import type { LayoutNode } from "./layout-types.js";
+import type { ContainerRect, LayoutNode } from "./layout-types.js";
 import { getShapeContentInset, type ShapeInsets } from "../shapes/shape-registry.js";
 import type { LaneInset } from "./corner-lane.js";
 import { nodeStyleKey } from "../resolver/style-resolver.js";
@@ -25,11 +25,15 @@ export function cardKey(node: Pick<LayoutNode, "id" | "path" | "key">): string |
 
 /**
  * Gives a key to each card whose id an earlier one of `cards` has: the nodes of two systems
- * may share an id (#4411). The earlier card keeps its id as its key.
+ * may share an id (#4411). The earlier card keeps its id as its key, unless the edges
+ * call the frame of an expanded service by it (#4096).
  */
-export function keyCardsOfOneId(cards: ReadonlyMap<string, LayoutNode>): void {
-  const taken = new Set([...cards.values()].map((node) => node.id));
-  const seen = new Set<string>();
+export function keyCardsOfOneId(
+  cards: ReadonlyMap<string, LayoutNode>,
+  expandedFrames: Iterable<ContainerRect>,
+): void {
+  const seen = new Set([...expandedFrames].flatMap((frame) => frame.nodeId ?? []));
+  const taken = new Set([...seen, ...[...cards.values()].map((node) => node.id)]);
   for (const node of cards.values()) {
     if (seen.has(node.id)) node.key = freeCardKey(node.path?.slice(0, -1) ?? [], node.id, taken);
     seen.add(node.id);

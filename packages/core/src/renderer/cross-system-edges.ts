@@ -16,6 +16,8 @@ import { seatStraightEnds, type PortResolver } from "./port-frame.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
 import type { ContainerRect, LayoutNode, LayoutEdge, Rect } from "./layout-types.js";
 
+type RootSlice = Parameters<typeof frameCardsOf>[0] & Pick<ViewSlice, "crossSystemEdges">;
+
 /** Where each system's folds sent its children, accumulated across systems. */
 export interface CrossSystemRemap {
   /**
@@ -96,15 +98,16 @@ export function recordSystemFolds(
  */
 export function claimFramePaths(
   remap: CrossSystemRemap,
-  viewSlice: Parameters<typeof frameCardsOf>[0] & Pick<ViewSlice, "crossSystemEdges">,
+  viewSlice: RootSlice,
   sys: KrsNode,
 ): KrsEdge[] {
   // A frame's cards, not the system's children: compare mode keeps a removed card there.
-  // A service expanded in place is held by its frame (#4096).
+  // A service expanded in place is held by its frame (#4096), and its domains are no
+  // children of the system, which alone such an edge names.
   const holds = (system: KrsNode, id: string | undefined) => {
     const cards = frameCardsOf(viewSlice, viewSlice.systems.indexOf(system));
     return (
-      cards.childNodes.some((c) => c.id === id) ||
+      cards.childNodes.some((c) => c.id === id && !cards.splicedCards.has(c.id)) ||
       cards.expandedFrames.some((frame) => frame.containerId === id)
     );
   };
@@ -149,7 +152,7 @@ interface End {
  * `viewSlice.crossSystemEdges` order and already bundled per source system.
  */
 export function layoutCrossSystemEdges(
-  viewSlice: Pick<ViewSlice, "crossSystemEdges">,
+  viewSlice: RootSlice,
   remap: CrossSystemRemap,
   allLayoutNodes: ReadonlyMap<string, LayoutNode>,
   /** The frames of the services expanded in place, under the key their card would have. */
@@ -186,7 +189,17 @@ export function layoutCrossSystemEdges(
     endByKey.set(end.key, end);
     byBareId.set(id, byBareId.has(id) ? null : end);
   };
-  for (const [key, node] of allLayoutNodes) addEnd(node.id, { key, rect: node, card: node });
+  // An edge between systems starts at a child of its system, never at a domain card.
+  const domainCards = new Set(
+    viewSlice.systems.flatMap((sys, i) =>
+      [...frameCardsOf(viewSlice, i).splicedCards.keys()].map((id) =>
+        nodePathIdentityKey([sys.id, id]),
+      ),
+    ),
+  );
+  for (const [key, node] of allLayoutNodes) {
+    if (!domainCards.has(key)) addEnd(node.id, { key, rect: node, card: node });
+  }
   for (const [key, rect] of expandedRects) addEnd(rect.nodeId ?? rect.id, { key, rect });
   const endIn = (systemId: string | undefined, id: string): End | undefined =>
     systemId !== undefined

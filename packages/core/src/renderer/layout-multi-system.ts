@@ -548,7 +548,7 @@ export function layoutMultipleSystems(
     bundleCanvasEdges(localNodes, systemEdges, portResolver(options), expandedRects);
   }
 
-  keyCardsOfOneId(allLayoutNodes);
+  keyCardsOfOneId(allLayoutNodes, allExpandedRects.values());
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.
   allEdges.push(

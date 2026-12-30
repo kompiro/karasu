@@ -7,6 +7,7 @@ topic: renderer
 related_to:
   - ADR-1815
   - ADR-1884
+  - ADR-1955
   - ADR-2756
   - ADR-2521
   - ADR-681
@@ -25,6 +26,7 @@ assumptions:
 - **関連**:
   - Issue [#4096](https://github.com/kompiro/karasu/issues/4096)
   - [ADR-1815](1815-expand-container-in-place.md): その場の展開。方針 4 の「multi-system root では（⊕ / ⊖ を）出さない」を、この ADR が改める。ほかの方針は ADR-1815 のまま
+  - [ADR-1955](1955-expand-all-services-in-place.md): 「Expand all」。対象を system が 1 つの図に限っていた。この ADR で、すべての system の service を開くようになる
   - [ADR-2756](2756-root-view-system-edge-ownership.md): 各 system の枠が、自分の線を導出する。「既知の限界」の「in-place 展開は primary 限定のまま」を、この ADR が解く
   - [ADR-1884](1884-group-by-team-multi-system-root-per-system-frames.md): Group by を system の枠ごとに適用する。畳む操作は team の id で決まり、同じ team の枠がすべて一緒に畳まれる
   - AT [4096](../acceptance/4096-expand-in-every-system-frame.md)
