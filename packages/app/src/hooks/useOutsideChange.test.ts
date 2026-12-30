@@ -293,6 +293,7 @@ describe("a file that another tab changed (#4075)", () => {
     await t.result.current.selectFile(B);
     await settle();
     expect(t.result.current.state).toMatchObject({ currentFilePath: B, fileContent: "b" });
+    expect(t.asked()).toBe(0);
   });
 
   it("reports a direction whose style file cannot be read, and leaves the file alone", async () => {
@@ -480,6 +481,12 @@ describe("a file that another tab changed (#4075)", () => {
 
   it("adds the import to the last text of a file left right after the pick", async () => {
     const t = await setup();
+    const write = t.disk.writeFile.bind(t.disk);
+    // Long enough to open the other file before the first save ends.
+    vi.spyOn(t.disk, "writeFile").mockImplementation(async (path, content) => {
+      await wait(40);
+      await write(path, content);
+    });
     void t.type("one");
     await wait(0);
     const picked = t.result.current.pick("a->b", "right");
@@ -537,6 +544,18 @@ describe("a file that another tab changed (#4075)", () => {
     void t.type("mine");
     await settle();
     expect(t.change()).toMatchObject({ path: "/p/new.krs", outside: "outside" });
+  });
+
+  it("is replaced in the editor too when the file was opened again before the answer", async () => {
+    const t = await setup();
+    await t.collide();
+    await t.result.current.selectFile(B);
+    await t.result.current.selectFile(A);
+    expect(t.buffer()).toBe("outside");
+    await t.answer("mine");
+    await settle();
+    expect(t.buffer()).toBe("mine");
+    expect(await t.disk.readFile(A)).toBe("mine");
   });
 
   it("holds the tab open until the answer", async () => {
