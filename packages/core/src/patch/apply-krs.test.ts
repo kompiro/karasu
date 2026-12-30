@@ -128,8 +128,8 @@ describe("applyKrs: nodes", () => {
     ],
     [
       "a part of a capability, with its comments",
-      'capability camera {\n    label "L"\n  }',
-      'capability camera {\n    // why\n    description "d" // note\n  }',
+      'capability camera {\n  label "L"\n}',
+      'capability camera {\n  // why\n  description "d" // note\n}',
       'capability camera {\n    label "L"\n    // why\n    description "d" // note\n  }',
     ],
     [
