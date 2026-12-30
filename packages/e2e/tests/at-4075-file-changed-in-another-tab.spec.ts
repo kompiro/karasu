@@ -102,6 +102,33 @@ test("the cursor stays where it was when the other tab's edit is loaded (AT-A)",
     .toBe(KRS.replace("Shop {", "Shop {x").replace("S0 {}", "S0 {}z"));
 });
 
+test("the cursor stays also when the new line ends in another way (AT-A)", async ({
+  page,
+  opfs,
+}) => {
+  await openTwice(page, opfs);
+  await focusEditor(page);
+  await editor(page).press("Control+Home");
+  await editor(page).press("End");
+  // Something other than Monaco wrote it, with one line end that the file does not have.
+  const mixed = KRS.replace("S0 {}\n", "S0 {}z\r\n");
+  await page.evaluate(async (content) => {
+    const root = await navigator.storage.getDirectory();
+    const project = await (await root.getDirectoryHandle("projects")).getDirectoryHandle("shop");
+    const file = await (await project.getFileHandle("index.krs")).createWritable();
+    await file.write(content);
+    await file.close();
+  }, mixed);
+
+  await comeBack(page);
+  await expect(lines(page)).toContainText("S0 {}z");
+  await editor(page).press("x");
+
+  await expect
+    .poll(() => opfs.read(FILE))
+    .toBe(KRS.replace("Shop {", "Shop {x").replace("S0 {}", "S0 {}z"));
+});
+
 for (const [name, kept, lost] of [
   ["Overwrite with mine", "// mine", "// other"],
   ["Load the other", "// other", "// mine"],

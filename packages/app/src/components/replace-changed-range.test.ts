@@ -1,54 +1,55 @@
 import { describe, expect, it } from "vitest";
-import type { editor } from "monaco-editor";
+import type { editor, ISelection } from "monaco-editor";
 import { replaceChangedRange } from "./replace-changed-range.js";
 
-interface Position {
-  lineNumber: number;
-  column: number;
-}
+type Range = [start: number, end: number];
 
-/** Enough of an editor to apply one edit, and to say which one it was. */
-function fakeEditor(text: string, cursor?: Position) {
+/** Enough of an editor to apply one edit, with the selection as offsets `[anchor, active]`. */
+function fakeEditor(text: string, selection: Range = [0, 0]) {
   const edits: { at: number; removed: string; text: string }[] = [];
   let content = text;
-  const offsetOf = (line: number, column: number) =>
-    content
-      .split("\n")
-      .slice(0, line - 1)
-      .reduce((sum, l) => sum + l.length + 1, 0) +
-    column -
-    1;
-  let position = cursor ?? null;
+  let selected = selection;
+  const offsetOf = ({ lineNumber, column }: { lineNumber: number; column: number }) => {
+    const lines = content.split("\n");
+    const line = Math.min(lineNumber, lines.length);
+    const before = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
+    return before + Math.min(column - 1, lines[line - 1].length);
+  };
+  const positionAt = (offset: number) => {
+    const lines = content.slice(0, offset).split("\n");
+    return { lineNumber: lines.length, column: lines[lines.length - 1].length + 1 };
+  };
   const instance = {
     getModel: () => ({
-      getPositionAt: (offset: number) => {
-        const lines = content.slice(0, offset).split("\n");
-        const at = { lineNumber: lines.length, column: lines[lines.length - 1].length + 1 };
-        return {
-          ...at,
-          isBefore: (o: Position) =>
-            offsetOf(at.lineNumber, at.column) < offsetOf(o.lineNumber, o.column),
-        };
-      },
+      getPositionAt: positionAt,
+      getOffsetAt: offsetOf,
+      validatePosition: (p: { lineNumber: number; column: number }) => positionAt(offsetOf(p)),
     }),
     getValue: () => content,
-    getPosition: () => {
-      if (!position) return null;
-      const at = offsetOf(position.lineNumber, position.column);
-      return {
-        ...position,
-        isBefore: (o: Position) => at < offsetOf(o.lineNumber, o.column),
-      };
+    getSelections: () => {
+      const [anchor, active] = selected.map(positionAt);
+      return [
+        {
+          selectionStartLineNumber: anchor.lineNumber,
+          selectionStartColumn: anchor.column,
+          positionLineNumber: active.lineNumber,
+          positionColumn: active.column,
+        },
+      ];
     },
-    setPosition: (p: Position) => (position = { lineNumber: p.lineNumber, column: p.column }),
+    setSelections: ([s]: ISelection[]) => {
+      selected = [
+        offsetOf({ lineNumber: s.selectionStartLineNumber, column: s.selectionStartColumn }),
+        offsetOf({ lineNumber: s.positionLineNumber, column: s.positionColumn }),
+      ];
+    },
     pushUndoStop: () => true,
     executeEdits: (_source: string, [edit]: editor.IIdentifiedSingleEditOperation[]) => {
       const { startLineNumber, startColumn, endLineNumber, endColumn } = edit.range;
-      const at = offsetOf(startLineNumber, startColumn);
-      const end = offsetOf(endLineNumber, endColumn);
+      const at = offsetOf({ lineNumber: startLineNumber, column: startColumn });
+      const end = offsetOf({ lineNumber: endLineNumber, column: endColumn });
       edits.push({ at, removed: content.slice(at, end), text: edit.text ?? "" });
       content = content.slice(0, at) + edit.text + content.slice(end);
-      position = null; // Monaco moves it; the test only asks whether it is put back.
       return true;
     },
   };
@@ -56,7 +57,8 @@ function fakeEditor(text: string, cursor?: Position) {
     instance: instance as unknown as editor.ICodeEditor,
     edits,
     content: () => content,
-    position: () => position,
+    selected: () => content.slice(Math.min(...selected), Math.max(...selected)),
+    selection: () => selected,
   };
 }
 
@@ -92,9 +94,26 @@ describe("replaceChangedRange (#4075)", () => {
     expect(t.edits).toEqual([]);
   });
 
-  it("puts the cursor back on its line when the text around it was replaced", () => {
-    const t = fakeEditor("a\nb\nc\nd", { lineNumber: 2, column: 1 });
-    replaceChangedRange(t.instance, "A\nb\nC\nd");
-    expect(t.position()).toEqual({ lineNumber: 2, column: 1 });
+  it.each<[string, string, Range, string, Range]>([
+    ["before the change", "ab\ncd", [1, 1], "ab\ncXd", [1, 1]],
+    ["after the change", "ab\ncd", [4, 4], "aXXb\ncd", [6, 6]],
+    ["at the insertion", "ab", [2, 2], "abX", [2, 2]],
+    ["inside what was replaced", "a\nb\nc\nd", [2, 2], "A\nb\nC\nd", [2, 2]],
+  ])("keeps the cursor: %s", (_name, before, cursor, after, expected) => {
+    const t = fakeEditor(before, cursor);
+    replaceChangedRange(t.instance, after);
+    expect(t.selection()).toEqual(expected);
+  });
+
+  it.each<[string, Range, string]>([
+    ["after it", [1, 3], "abcXd"],
+    ["after it, selected backwards", [3, 1], "abcXd"],
+    ["before it", [1, 3], "aXbcd"],
+    ["before it, selected backwards", [3, 1], "aXbcd"],
+  ])("does not select new text %s", (_name, selection, after) => {
+    const t = fakeEditor("abcd", selection);
+    replaceChangedRange(t.instance, after);
+    expect(t.selected()).toBe("bc");
+    expect(t.selection()[0] < t.selection()[1]).toBe(selection[0] < selection[1]);
   });
 });

@@ -52,7 +52,8 @@ const fakeEditor: editor.IStandaloneCodeEditor = {
     undoStops.push(fakeEditor.getValue());
     return true;
   },
-  getPosition: () => null,
+  getSelections: () => null,
+  saveViewState: () => null,
   executeEdits: (_source: string, [edit]: editor.IIdentifiedSingleEditOperation[]) => {
     const text = fakeEditor.getValue();
     const { startColumn, endColumn } = edit.range;
@@ -283,6 +284,18 @@ describe("EditorPane undo (#4075)", () => {
     rerender(withValue("from outside"));
     expect(undoStops).toEqual(["typed", "from outside"]);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves the document alone that another one replaces", () => {
+    const { rerender } = render(withValue("the one left"));
+    undoStops = [];
+    rerender(
+      <ThemeProvider initialTheme="dark">
+        <EditorPane documentKey="/other.krs" value="the next one" onChange={onChange} />
+      </ThemeProvider>,
+    );
+    expect(undoStops).toEqual([]);
+    expect(typedValue).toBeUndefined();
   });
 
   it("does not split what is being typed", () => {

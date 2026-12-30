@@ -513,15 +513,31 @@ describe("a file that another tab changed (#4075)", () => {
     expect(await t.disk.readFile("/p/new.krs")).toBe("outside");
   });
 
-  it("keeps a rename waiting for the end of a composition", async () => {
+  it("lets a composition go on through a rename", async () => {
     const t = await setup();
+    t.compose().start();
+    await t.result.current.ops.renameItem(A, "new.krs", "file");
+    expect(await t.disk.exists(A)).toBe(false);
+    expect(await t.disk.readFile("/p/new.krs")).toBe("base");
+  });
+
+  it("holds a rename back for a composition in a file that changed meanwhile", async () => {
+    const t = await setup();
+    const write = t.disk.writeFile.bind(t.disk);
+    vi.spyOn(t.disk, "writeFile").mockImplementation(async (path, content) => {
+      await write(path, content);
+      if (path === "/p/new.krs" && content === "base") await write(A, "outside");
+    });
     const listeners = t.compose();
     listeners.start();
     const renamed = t.result.current.ops.renameItem(A, "new.krs", "file");
     await settle();
     expect(await t.disk.exists(A)).toBe(true);
     listeners.end();
-    await t.type("composed");
+    void t.type("composed");
+    await settle();
+    expect(t.change()).toMatchObject({ mine: "composed", outside: "outside" });
+    await t.answer("mine");
     await renamed;
     await settle();
     expect(await t.disk.readFile("/p/new.krs")).toBe("composed");

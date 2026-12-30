@@ -1,10 +1,10 @@
 import KarasuEditor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
 import { KRS_LANGUAGE_ID, editorThemeFor, registerKrsLanguage } from "./krs-editor-language.js";
-import { replaceChangedRange } from "./replace-changed-range.js";
+import { useBufferValue } from "./use-buffer-value.js";
 
 interface EditorPaneProps {
   /**
@@ -82,19 +82,7 @@ export function EditorPane({
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [documentKey, endComposition]);
 
-  // Content that did not come from typing. A layout effect, to come before
-  // KarasuEditor, which would replace the whole buffer.
-  const replacingRef = useRef(false);
-  useLayoutEffect(() => {
-    const instance = editorRef.current;
-    if (!instance || instance.getModel() !== modelRef.current) return;
-    replacingRef.current = true;
-    try {
-      replaceChangedRange(instance, value);
-    } finally {
-      replacingRef.current = false;
-    }
-  }, [value]);
+  const replacingRef = useBufferValue({ editorRef, modelRef, documentKey, value });
 
   // A composition still held back here is in the open document, so a rename
   // meanwhile moved it too. One that a switch cut short was handed over above.
@@ -139,7 +127,7 @@ export function EditorPane({
       }
       renderChange(onChange, next);
     },
-    [onChange],
+    [onChange, replacingRef],
   );
 
   return (

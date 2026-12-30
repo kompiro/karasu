@@ -55,12 +55,19 @@ export function useEdgeDirectionWriter({
   const onPickEdgeDirection = useCallback(
     async (canonicalId: string, direction: EdgeDirection) => {
       if (!currentFilePath) return;
+      const reported = <T>(path: string, work: Promise<T>): Promise<T> =>
+        work.catch((e: unknown) => {
+          onSaveFailed?.(path, e);
+          throw e;
+        });
       // The direction was picked on the diagram of the edit given up (#4075).
       if ((await settleSaves()) === "replaced") return;
       // The buffer may have gone on meanwhile, or belong to another file by now.
       const open = openRef.current;
       const activeContent =
-        open.path === currentFilePath ? open.content : await fs.readFile(currentFilePath);
+        open.path === currentFilePath
+          ? open.content
+          : await reported(currentFilePath, fs.readFile(currentFilePath));
       let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
       if (!targetPath) {
         // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
@@ -73,12 +80,7 @@ export function useEdgeDirectionWriter({
           if ((await handleEditorChange(updated)) === "replaced") return;
         }
       }
-      try {
-        await upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction);
-      } catch (e) {
-        onSaveFailed?.(targetPath, e);
-        throw e;
-      }
+      await reported(targetPath, upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction));
       recompile();
     },
     [currentFilePath, fs, handleEditorChange, settleSaves, onSaveFailed, recompile, openRef],

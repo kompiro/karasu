@@ -182,6 +182,7 @@ export function useEditorDocument({
   }, [asking, checkOutside]);
 
   const settleBeforeMove = useSettleBeforeMove({
+    store,
     currentFilePath,
     composingRef,
     settleSaves,

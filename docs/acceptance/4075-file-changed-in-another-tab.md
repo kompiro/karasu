@@ -8,7 +8,7 @@ type: product
 - **関連 Issue**: [#4075](https://github.com/kompiro/karasu/issues/4075)
 - **関連 ADR**: [ADR-1148](../adr/1148-observable-fs-provider.md)、[ADR-1150](../adr/1150-editor-external-refresh.md)
 - **Related TPLs**: [TPL-1535](../test-perspectives/TPL-1535-edit-and-watch-same-store.md)
-- **対象ファイル**: `packages/app/src/fs/`（`observable-provider.ts`・`editor-store.ts`）、`packages/app/src/hooks/`（`useEditorDocument.ts`・`useEditorExternalRefresh.ts`・`useOutsideChange.ts`・`useOpenFileTracking.ts`・`useEdgeDirectionWriter.ts`）、`packages/app/src/components/OutsideChangeDialog.tsx`
+- **対象ファイル**: `packages/app/src/fs/`（`observable-provider.ts`・`editor-store.ts`）、`packages/app/src/hooks/`（`useEditorDocument.ts`・`useEditorExternalRefresh.ts`・`useOutsideChange.ts`・`useOpenFileTracking.ts`・`useEdgeDirectionWriter.ts`・`useSettleBeforeMove.ts`・`useActionError.ts`）、`packages/app/src/components/`（`OutsideChangeDialog.tsx`・`EditorPane.tsx`・`use-buffer-value.ts`・`replace-changed-range.ts`）
 
 > app を 2 つのタブで開いて同じファイルを編集すると、片方の編集が何の知らせもなく消えた。
 
@@ -22,7 +22,7 @@ type: product
 
 - [x] AT-A: 外で編集してからここに戻ると、聞かれずに新しい内容がエディタに出る。続けて打つと、両方の編集がファイルに残る。カーソルは、読み直しても元の場所にある
 
-  > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `the other tab's edit is there on coming back, and typing on keeps both (AT-A)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `is loaded without a question when the window gets the focus`
+  > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `the other tab's edit is there on coming back, and typing on keeps both (AT-A)`、`the cursor stays where it was when the other tab's edit is loaded (AT-A)`、`the cursor stays also when the new line ends in another way (AT-A)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `is loaded without a question when the window gets the focus`
 
 - [x] AT-H: このタブだけで打ち続けても、図から辺の向きを選んでも、一度も聞かれない
 
