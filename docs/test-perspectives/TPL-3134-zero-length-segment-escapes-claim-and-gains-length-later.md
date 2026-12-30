@@ -11,7 +11,7 @@ known_consumers:
   - edge-routing
 discovered_from:
   - issue: "#3134"
-  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-channel-routes.ts:joinEnds"
   - root_cause_adr: "ADR-2611"
 related_to:
   - TPL-3088
