@@ -117,13 +117,13 @@ system Shop {
 }
 ```
 
-- [x] 警告が 1 件出て、文が元の domain のエッジ（`Cart.Basket → Payment.Billing` と `Payment.Refund → Cart.Coupon`）を挙げる。`cyclic` マークは付かず、束ねた 2 本の線は琥珀色のまま（[#4417](https://github.com/kompiro/karasu/issues/4417)）。`system` で囲まなくても、マークと警告は変わらない
+- [x] 警告が 1 件出て、文が元の domain のエッジ（`Cart.Basket → Payment.Billing` と `Payment.Refund → Cart.Coupon`）を挙げる。`cyclic` マークは付かず、system の図で 2 つの service を結ぶ、両端に矢印のある 1 本の線（向きの逆な 2 本のエッジをまとめたもの）は琥珀色のまま（[#4417](https://github.com/kompiro/karasu/issues/4417)）。`system` で囲まなくても、マークと警告は変わらない
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `a cycle through the domains of two services is reported`、`packages/i18n/src/render-warning.test.ts` › `names the edges behind the steps that are written nowhere`
 
 - [x] 片方の向きだけが service の間に書いたエッジの循環と、別の node の中を指すエッジが入る循環も、警告だけが出て、system の図、deploy の図、すべての図をまとめた書き出しのどれでも赤くならない
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `an edge between the services one way and a domain call back`、`an edge into another node`
 
-- [x] 直接書いた循環に domain の呼び出しがつながると、警告は合わせて 1 件になり、赤いのは直接書いた循環の線だけになる
+- [x] 直接書いた循環に domain の呼び出しがつながると、警告は合わせて 1 件になり、system の図で赤いのは直接書いた循環の線だけになる
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `written cycles that domain calls join`
 
 ### AC-3: async edge は循環判定に含まれない
