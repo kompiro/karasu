@@ -40,16 +40,11 @@ describe("summarizeDescription", () => {
     expect(summarizeDescription("商品管理と注文処理")).toBe("商品管理と注文処理");
   });
 
-  it("truncates at 50 characters with ellipsis", () => {
-    const long = "あ".repeat(60);
-    const result = summarizeDescription(long);
-    expect([...result].length).toBe(51); // 50 chars + "…"
-    expect(result.endsWith("…")).toBe(true);
-  });
-
-  it("respects custom maxLength", () => {
-    const result = summarizeDescription("abcdefghij", 5);
-    expect(result).toBe("abcde…");
+  it("keeps a long first line whole, whatever its script (#3035)", () => {
+    // The card cuts it to the lines it draws; a cap here would fire first.
+    for (const long of ["あ".repeat(200), "🎉".repeat(200), "word ".repeat(60).trim()]) {
+      expect(summarizeDescription(long)).toBe(long);
+    }
   });
 
   it("extracts first line only", () => {
@@ -69,12 +64,5 @@ describe("summarizeDescription", () => {
   it("returns only the first line when multiple lines exist", () => {
     const md = "Line one\nLine two";
     expect(summarizeDescription(md)).toBe("Line one");
-  });
-
-  it("handles Unicode correctly", () => {
-    const emoji = "🎉".repeat(60);
-    const result = summarizeDescription(emoji);
-    expect([...result].length).toBe(51); // 50 emoji + "…"
-    expect(result.endsWith("…")).toBe(true);
   });
 });
