@@ -121,8 +121,12 @@ test("a document the project does not have is a name in the panel, and a warning
   await expect(panel).toContainText("📖 ../q/secret.md");
   await expect(panel.getByRole("button", { name: "📖" })).toHaveCount(0);
   await openDiagnostics(page);
-  await expect(page.locator(".diagnostics-panel__item", { hasText: "gone.md" })).toHaveCount(1);
-  await expect(page.locator(".diagnostics-panel__item", { hasText: "secret.md" })).toHaveCount(1);
+  await expect(
+    page.locator(".diagnostics-panel__item--warning", { hasText: "gone.md" }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator(".diagnostics-panel__item--warning", { hasText: "secret.md" }),
+  ).toHaveCount(1);
 });
 
 test("links in a document stay in the project, and a deleted one is reported (AT-C)", async ({
