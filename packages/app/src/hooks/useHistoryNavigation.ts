@@ -11,12 +11,8 @@ import {
 import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
 import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
-import type { UseHistoryNavigationArgs } from "./history-navigation-args.js";
+import { awaitsOtherFile, type UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
-
-/** Whether the restoration names a file that is not the open one yet. */
-const awaitsOtherFile = (target: string | undefined, current: string | null) =>
-  target !== undefined && target !== current;
 
 export function useHistoryNavigation({
   activeView,

@@ -67,3 +67,7 @@ export interface UseHistoryNavigationArgs {
    */
   pathIndexState?: PathIndexState;
 }
+
+/** Whether the restoration names a file that is not the open one yet. */
+export const awaitsOtherFile = (target: string | undefined, current: string | null) =>
+  target !== undefined && target !== current;
