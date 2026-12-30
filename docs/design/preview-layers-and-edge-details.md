@@ -84,18 +84,22 @@
    - focus canvas の中で別の node か組へ移るか、canvas を閉じると、そこから開いたパネルも閉じる
    - キーボードで詳細パネルを開くと focus canvas が閉じる動き（#3083 の AT-F）は変えない。Outline で選んだ node の
      カードは図にあり、そのカードの横に出すパネルだからである
-3. **Esc は、いちばん上の面を 1 つだけ閉じる。** プレビューの中の面の Esc は `PreviewPane` の 1 つのリスナーが持ち、
+3. **Esc は、いちばん上の面を 1 つだけ閉じる。** プレビューの中の面の Esc は `PreviewPane` の 1 つのリスナーが
+   `document` の bubble で受け（capture で受ける上の面より必ず後になる）、
    詳細パネル → focus canvas の順に、開いているいちばん上を閉じる。次のときは何もしない
    - `event.defaultPrevented`（上の Radix の面か、自分の Esc を持つ部品が処理済み）。ファイルツリーの
      メニューは、`document` の capture で受けて `preventDefault()` を呼ぶように直す（Radix と同じ形。登録の順に左右されない）。
-     あわせて、メニューの外の右クリックでも閉じるようにする。今は線を右クリックすると 2 つのメニューが並ぶ（コードで確認）
+     あわせて、メニューの外のクリックと右クリックも capture で受けて閉じる。今は、線を右クリックすると 2 つのメニューが
+     並び、focus canvas や詳細パネルをクリックしても閉じない（それらがイベントを `document` まで通さないため。コードで確認）
    - focus が入力欄かエディタにある（今の focus canvas と同じ）
    - 開いているものが無い
 
    `FocusCanvas` の `document` のリスナーと、`NodeDetailPanel` の `onKeyDown` は消す。マウスで開いた詳細パネルも
    Esc で閉じるようになる
-4. **focus canvas から開いた詳細パネルが出ているとき、focus canvas の絵か背景を押すと、パネルだけが閉じる。** その押下は
-   カードや行のクリックにならず、背景を押したときも canvas は残る。見出しの帯のボタン（`← 戻る`、`✕ 閉じる`）は 1 回目の
+4. **focus canvas から開いた詳細パネルが出ているとき、focus canvas の絵か背景をクリックすると、パネルだけが閉じる。** その
+   クリックはカードや行には届かず、背景をクリックしたときも canvas は残る。絵を動かすドラッグと文字の選択はクリックに
+   数えず、パネルは残る（今の focus canvas の数え方と同じ）。絵の下の「詳細」の欄（下の節）は、リンクも文字の選択も
+   スクロールもそのまま働き、パネルは残る。見出しの帯のボタン（`← 戻る`、`✕ 閉じる`）は 1 回目の
    押下でそのまま働き、パネルも一緒に閉じる。エディタや Outline など、プレビューの外の押下には何もしない
    （押した先がそのまま働き、パネルは残る）。図から開いた詳細パネルは今と同じで、図の背景を押すと閉じ、別のカードを
    押せばそのカードの動きになる
@@ -115,7 +119,8 @@ focus canvas の上に開く。パネルの「⇄ 関係」は、パネルを閉
 - キーボードではカード、ⓘ、「↓ 下の階層へ」の順に Tab で止まる。Enter / Space で開くと focus がパネルに移り、
   閉じると ⓘ に戻る。今の `return-place.ts` は `HTMLElement` にしか focus を戻さないので、SVG の要素にも戻せるようにする。
   パネルを開いているあいだに編集で絵が描き直されて ⓘ が無くなっていたら、同じカードの新しい ⓘ に、それも無ければ
-  canvas のパネル自身に戻す（Outline やタブには移さない）
+  canvas のパネル自身に戻す。canvas が開いているあいだは Outline やタブには移さない。パネルの操作で表示が切り替わり、
+  canvas も一緒に閉じたときは、canvas が覚えている戻り先、それも無ければ Outline の行かタブに戻す（#3083 の AT-I と同じ）
 
 ### 線の詳細の欄
 
@@ -186,7 +191,7 @@ focus canvas の上に開く。パネルの「⇄ 関係」は、パネルを閉
 +  focus canvas, a click on the canvas's drawing or backdrop closes the panel and
 +  does not press what is under it. The canvas's Back and Close act at the first
 +  press, and a click outside the preview pane does its own thing and leaves the
-+  panel open.
++  panel open. A drag that pans and a text selection are not clicks.
 +
 +## Adding a surface
 +
@@ -214,13 +219,16 @@ Issue ごとに 1 本ずつ、次の順の PR にする。1 本目だけでも�
      パネル → canvas の順に 1 つずつ閉じる、canvas の上のパネルがいちばん手前に見える（`elementFromPoint`）、
      外側のクリックがカードを押さない、`← 戻る` が 1 回で働く、エディタを押してもパネルが残る、削除されたカードの ⓘ が Tab で止まらない、
      右クリックのメニューが 2 つ並ばない、ファイルツリーのメニューを Esc で閉じても canvas が残る、キーボードで開いたパネルの focus が ⓘ に戻る
+   - `docs/tools/app.md`・`app.ja.md` の「node を焦点に」に、ⓘ で詳細を読めること、Tab の順、Esc がパネル → canvas の順に
+     閉じることを書く
 2. **#3058**: 線の詳細の欄と、行の `ⓘ`
+   - `.claude/rules/app-layers.md` に、詳細の欄の中の操作は詳細パネルを閉じないことを足す
    - `FocusEdge` に、`readEdgeDetail` と `data-domain-edges` から読んだ詳細を持たせる
    - `EdgeDetailPanel` の中身を部品に分け、欄と、描けない線のパネルの両方で使う。サニタイズは部品の中に置く
    - AT: `edge-label-focus-canvas.md` の AC-1「集約 edge は今までどおりパネルを開く」と、`edge-property-block.md` の
      AT-K・AT-M・M-2 を新しい動きに書き換える。`0053-domain-to-domain-edges.md` と `0059-aggregated-implicit-diff.md` の
      線の詳細パネルの項目も同じ。`2632-edge-hover-affordance.md` の AT-F は「両端のカードが無く、description や link を持つなら
-     detail panel が開く」に直す
+     detail panel が開く」に、`1186-edge-hover-highlight-dim.md` の AT-F のラベルのクリックは「focus canvas が開く」に直す
    - `docs/spec/syntax.md`・`docs/concepts.md`・`docs/guide/notation-cookbook.md` と、それぞれの `.ja.md` の「クリックで
      詳細パネルが開く」という文を、「focus canvas が開き、絵の下に説明・リンク・内訳が並ぶ」に直す。文面はこの PR で書く
    - `readFocusSource` で、集約された線のラベルを `<g data-domain-edges>` の中から読む
