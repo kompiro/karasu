@@ -27,7 +27,11 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › counts again after an edit, and goes while the pair is not drawn`
 
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › follows the pair from edit to edit, past another system that takes the old id`
+
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › follows a line whose cards are called something else after an edit`
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › finds the ⓘ again after an edit gave a card of its line another key`
 
 - [x] 同じ id のカードが 2 枚ある図でも、押した線の両端が開く
 
@@ -41,11 +45,13 @@ type: product
 
 ### AC-2: focus canvas の線の ⓘ から、説明とリンクを読める
 
-- [x] 説明かリンクを持つ線は、ノードの canvas でも組の canvas でも、ラベルの前に `ⓘ` が付く。押すと、canvas を残したまま、その上に線の詳細パネルが開く。すでにその組の canvas なら、パネルに `⇄ 関係` は出ない。`ⓘ` 以外を押すと、今までどおり組の canvas へ移る
+- [x] 説明かリンクを持つ線は、ノードの canvas でも組の canvas でも、ラベルの前に `ⓘ` が付く。押すと、canvas を残したまま、その上に線の詳細パネルが開く。すでにその組の canvas なら、逆向きの線のパネルにも `⇄ 関係` は出ない。`ⓘ` 以外を押すと、今までどおり組の canvas へ移る
 
   > ✅ Automated — `packages/e2e/tests/at-3058-edge-details-from-focus-canvas.spec.ts` › `the ⓘ of a line shows its description and links over the canvas (AC-2)`
 
-- [x] touch では、`ⓘ` を囲む 24 × 24 px のどこを tap しても開く
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › offers no way to the canvas the reader is on, from a line the other way either`
+
+- [x] touch では、`ⓘ` を囲む 24 × 24 px の中なら、描かれた丸の外を tap しても開く（同じ 2 つのノードの間に同じ向きの線が 6 本以上並ぶと、角の数 px は隣の線のものになることがある）
 
   > ✅ Automated — `packages/e2e/tests/at-3058-edge-details-from-focus-canvas.spec.ts` › `a tap on the ⓘ of a line opens its details (AC-2)`
 

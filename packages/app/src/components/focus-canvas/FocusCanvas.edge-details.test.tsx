@@ -25,14 +25,14 @@ const model = (extra = "") => `system Shop {
 
 const svgOf = (krs: string) => compile(krs, interactive).svg;
 
-function pane(svg: string, system = "Shop") {
+function pane(svg: string, ...systems: string[]) {
   return (
     <LocaleProvider initialLocale="en">
       <PreviewPane
         svg={svg}
         diagnostics={[]}
         nodeMetadata={new Map()}
-        systemIds={new Set([system])}
+        systemIds={new Set(systems.length > 0 ? systems : ["Shop"])}
       />
     </LocaleProvider>
   );
@@ -52,7 +52,7 @@ function open(svg = svgOf(model())) {
     root,
     user,
     press,
-    show: (next: string, system?: string) => view.rerender(pane(next, system)),
+    show: (next: string, ...systems: string[]) => view.rerender(pane(next, ...systems)),
     /** Opens the canvas of a node from its pill. */
     relations: (id: string) => {
       fireEvent.mouseOver(
@@ -108,6 +108,21 @@ describe("from an edge's panel to the focus canvas", () => {
     expect(v.panel()).not.toBeNull();
     expect(v.button()).toBeUndefined();
     v.show(svgOf(model()));
+    expect(v.button()?.textContent).toBe("⇄ Relations 2");
+  });
+
+  it("follows the pair from edit to edit, past another system that takes the old id", () => {
+    const pair = (id: string, more = "") =>
+      `system ${id} { service Web {} service Orders {} Web -> Orders "places" { description "Once." } ${more} }`;
+    const back = `Orders -> Web "replies"`;
+    const v = open(svgOf(pair("Shop", back)));
+    v.press(v.edge("Web", "Orders"));
+    v.show(svgOf(pair("Store", back)), "Store");
+    expect(v.button()?.textContent).toBe("⇄ Relations 2");
+    v.show(svgOf(`${pair("Shop")}\n${pair("Store", back)}`), "Store", "Shop");
+    expect(v.root.querySelectorAll('.preview-zoom-layer [data-edge-label="places"]')).toHaveLength(
+      2,
+    );
     expect(v.button()?.textContent).toBe("⇄ Relations 2");
   });
 
@@ -223,6 +238,44 @@ describe("from a line of the focus canvas to its details", () => {
     expect(v.button()?.textContent).toBe("⇄ Relations 2");
     await v.user.keyboard("{Escape}");
     expect(document.activeElement).toBe(v.info(PLACES));
+  });
+
+  it("finds the ⓘ again after an edit gave a card of its line another key", async () => {
+    // The domain is `Buyer` while its id is its own, and `Order/Buyer` beside a user Buyer.
+    const drawn = (users: string, system = "Shop") =>
+      compile(
+        `system ${system} {
+  ${users}
+  service Order { domain Other {} domain Buyer { Buyer -> Other "inside" { description "Between domains." } } }
+}`,
+        { ...interactive, expandedContainers: new Set(["Order"]) },
+      ).svg;
+    const inside = "Buyer → Other: inside";
+    const v = open(drawn(""));
+    v.relations("Other");
+    v.info(inside)!.focus();
+    await v.user.keyboard("{Enter}");
+    v.show(drawn("user Buyer {}", "Store"), "Store");
+    expect(v.root.querySelector('[data-node-key="Order/Buyer"]')).not.toBeNull();
+    expect(v.button()?.textContent).toBe("⇄ Relations 1");
+    await v.user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(v.info(inside));
+  });
+
+  it("offers no way to the canvas the reader is on, from a line the other way either", () => {
+    const v = open(
+      svgOf(`system Shop {
+  service Web {}
+  service Orders {}
+  Web -> Orders "places"
+  Orders -> Web "replies" { description "In order." }
+}`),
+    );
+    v.press(v.edge("Web", "Orders").querySelector("text")!);
+    expect(v.title()).toBe("Web → Orders");
+    v.press(v.info("Orders → Web: replies")!);
+    expect(v.panel()?.textContent).toContain("In order.");
+    expect(v.button()).toBeUndefined();
   });
 
   it("has none for a line whose only link is not allowed", () => {
