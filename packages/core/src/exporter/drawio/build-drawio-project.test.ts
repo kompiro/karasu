@@ -165,6 +165,10 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     const root = page(system("service Pay [external] {}\nservice Web {}"), "system");
     expect(badges(root, "Pay", "service")).toBe("external");
     expect(badges(root, "Web", "service")).toBe("");
+    // The layout tags the card of `Db.items` as a table. The model does not.
+    const basket = page(system(LOOSE), "system_Cart_Basket");
+    expect(cells(basket)).toContain("Db.items");
+    expect(basket).not.toContain("data-karasu-tags");
   });
 
   it("tells a node from the system that has its id, on pages and badges", () => {
@@ -208,6 +212,25 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
       "System ▸ S1 ▸ A",
       "System ▸ S2 ▸ B",
     ]);
+  });
+
+  it("gives cards and frames their own badges where two nodes have one path", () => {
+    const blocks = system(`
+      system S [s1] { label "S1"  service A [a1] { domain D [d1] { usecase U {} } } }
+      system S [s2] { label "S2"  service A [a2] { domain D [d2] {} }  service B {} }
+    `);
+    // The text of a frame: its tag, then its label.
+    expect(page(blocks, "system")).toContain('#s1&lt;/span&gt;&lt;br/&gt;S1"');
+    expect(page(blocks, "system")).toContain('#s2&lt;/span&gt;&lt;br/&gt;S2"');
+    expect(badges(page(blocks, "system_S"), "A", "service")).toBe("a1");
+    expect(badges(page(blocks, "system_S_A"), "D", "domain")).toBe("d1");
+
+    const kinds = system(`system S {
+      service Foo { domain X [x1] { usecase U [u1] {} } }
+      domain Foo { usecase X [x2] { resource U [u2] } }
+    }`);
+    expect(badges(page(kinds, "system_S_Foo"), "X", "domain")).toBe("x1");
+    expect(badges(page(kinds, "system_S_Foo_X"), "U", "usecase")).toBe("u1");
   });
 
   it("keeps the badges of a deploy container whose id is qualified", () => {

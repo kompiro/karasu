@@ -14,6 +14,7 @@ import {
 } from "../../view/unassigned-system.js";
 import { resolveContainerChain } from "../../view/view-path.js";
 import { layout } from "../../renderer/layout.js";
+import type { ContainerRect } from "../../renderer/layout-types.js";
 import { layoutDeploy } from "../../renderer/deploy-layout.js";
 import { collectModelWarnings } from "../../resolver/model-warnings.js";
 import { getBuiltinStyleSheet } from "../../builtins/default-style.js";
@@ -56,14 +57,38 @@ function metaOfNode(node: KrsNode): DrawioNodeMeta {
  */
 function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, DrawioNodeMeta> {
   const byPath = new Map<string, DrawioNodeMeta>();
-  for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
-    const walk = (node: KrsNode, path: readonly string[]): void => {
-      byPath.set(nodePathRefId(modelPathIn(system, path)), metaOfNode(node));
-      for (const child of node.children) walk(child, [...path, child.id]);
-    };
-    walk(root, rootPath);
-  }
+  for (const { system, node, path } of rootsOf(systems)) setMetaOfTree(byPath, system, node, path);
   return byPath;
+}
+
+/** Set the entries of `node` and of what stands below it; `path` starts at `system`. */
+function setMetaOfTree(
+  byPath: Map<string, DrawioNodeMeta>,
+  system: KrsNode,
+  node: KrsNode,
+  path: readonly string[],
+): void {
+  byPath.set(nodePathRefId(modelPathIn(system, path)), metaOfNode(node));
+  for (const child of node.children) setMetaOfTree(byPath, system, child, [...path, child.id]);
+}
+
+/**
+ * `byPath` for the page of the last node of `chain`. Where two nodes have one path,
+ * the entry is that of the node below this page's own nodes, the nearest one first:
+ * the cards of the page are drawn from it.
+ */
+function metaByPathOnPage(
+  byPath: ReadonlyMap<string, DrawioNodeMeta>,
+  chain: readonly KrsNode[],
+): Map<string, DrawioNodeMeta> {
+  const onPage = new Map(byPath);
+  const ids = chain.map((n) => n.id);
+  for (const [i, node] of chain.entries()) {
+    for (const child of node.children) {
+      setMetaOfTree(onPage, chain[0]!, child, [...ids.slice(0, i + 1), child.id]);
+    }
+  }
+  return onPage;
 }
 
 /**
@@ -76,6 +101,26 @@ function logicalMetaById(
   krsFile: KrsFile,
 ): Map<string, DrawioNodeMeta> {
   return bareIdView(byPath, krsFile.nodePathRanking);
+}
+
+/**
+ * The metadata of each frame, from the node it is drawn from: the last of one of
+ * `chains`. Two nodes can have one path, such as two `system` blocks of one id, and a
+ * map by path holds one of them. Their frames come in the order of the blocks.
+ */
+function metaOfFrames(
+  frames: readonly ContainerRect[],
+  chains: readonly (readonly KrsNode[])[],
+): Map<ContainerRect, DrawioNodeMeta> {
+  const left = chains.map((c) => ({ key: nodePathRefId(chainPathOf(c)), node: c.at(-1)! }));
+  const byFrame = new Map<ContainerRect, DrawioNodeMeta>();
+  for (const frame of frames) {
+    if (frame.path === undefined) continue;
+    const key = nodePathRefId(frame.path);
+    const at = left.findIndex((l) => l.key === key);
+    if (at >= 0) byFrame.set(frame, metaOfNode(left.splice(at, 1)[0]!.node));
+  }
+  return byFrame;
 }
 
 /** Which karasu views to emit as draw.io pages. Defaults to all supported views. */
@@ -173,17 +218,17 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
     if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) return;
     const id = viewPath.length === 0 ? "system" : `system:${viewPath.join(".")}`;
     const name = ["System", ...labels].join(" ▸ ");
-    // Two nodes can have one path, and the map holds one of them.
-    const ownFrames = chain.map((node, i): [string, DrawioNodeMeta] => [
-      nodePathRefId(chainPathOf(chain.slice(0, i + 1))),
-      metaOfNode(node),
-    ]);
+    // The first page has a frame for each system.
+    const chains =
+      chain.length > 0 ? chain.map((_, i) => chain.slice(0, i + 1)) : systems.map((s) => [s]);
+    const frameMetadata = metaOfFrames(layoutResult.containers, chains);
     pages.push({
       id,
       name,
       layout: layoutResult,
       metadata,
-      metadataByPath: new Map([...metadataByPath, ...ownFrames]),
+      metadataByPath: metaByPathOnPage(metadataByPath, chain),
+      frameMetadata,
     });
   };
 

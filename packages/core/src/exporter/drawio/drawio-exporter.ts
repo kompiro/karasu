@@ -43,6 +43,8 @@ export interface DrawioPage {
    * share one entry's badges (#2934, #4484).
    */
   metadataByPath?: Map<string, DrawioNodeMeta>;
+  /** The same for frames, read before the path: two frames can have one path (#4484). */
+  frameMetadata?: ReadonlyMap<ContainerRect, DrawioNodeMeta>;
 }
 
 export interface DrawioExportInput {
@@ -173,7 +175,7 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     containerCellIds.set(container, id);
     addEnd({ key: container.id, cellId: id, rect: container });
 
-    const meta = metaOf(container.id, container.path);
+    const meta = page.frameMetadata?.get(container) ?? metaOf(container.id, container.path);
     const style = buildContainerStyle({
       ghost: container.ghost,
       ghostBand: container.ghostBand !== undefined,
