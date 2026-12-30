@@ -7,6 +7,7 @@ import { extractView } from "../../view/view-extract.js";
 import { extractModelDeployView } from "../../view/deploy-view-extract.js";
 import { bareIdView, nodePathRefId } from "../../parser/node-path.js";
 import {
+  chainPathOf,
   isUnassignedSystem,
   modelPathIn,
   withUnassignedSystem,
@@ -35,6 +36,13 @@ function rootsOf(
   );
 }
 
+function metaOfNode(node: KrsNode): DrawioNodeMeta {
+  return {
+    tags: node.tags.length > 0 ? [...node.tags] : undefined,
+    annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
+  };
+}
+
 /**
  * Walk the logical node trees of `systems` and collect tags/annotations for every
  * node, keyed by its full path under `nodePathRefId` — the encoding a deploy
@@ -50,14 +58,7 @@ function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, D
   const byPath = new Map<string, DrawioNodeMeta>();
   for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
     const walk = (node: KrsNode, path: readonly string[]): void => {
-      const key = nodePathRefId(modelPathIn(system, path));
-      // Two nodes can have one path; a path is read as its first node.
-      if (!byPath.has(key)) {
-        byPath.set(key, {
-          tags: node.tags.length > 0 ? [...node.tags] : undefined,
-          annotations: node.annotations.length > 0 ? [...node.annotations] : undefined,
-        });
-      }
+      byPath.set(nodePathRefId(modelPathIn(system, path)), metaOfNode(node));
       for (const child of node.children) walk(child, [...path, child.id]);
     };
     walk(root, rootPath);
@@ -136,9 +137,9 @@ export async function buildDrawioProject(
 
 /**
  * Emit a page per drill-down level. The top-level page shows all systems, and the
- * nodes outside every system in the "Unassigned" frame (#4484); for every system /
- * service / domain / usecase that has children, a further page is emitted showing
- * that container's inner view. The frame has no page of its own, and a page below it
+ * nodes outside every system in the "Unassigned" frame (#4484); for every node that
+ * has children to draw, a further page is emitted showing its inner view, for the same
+ * nodes as the SVG has a level. The frame has no page of its own, and a page below it
  * is named from the node, as in the SVG. Where two nodes have one path, the page is
  * the first one's.
  */
@@ -149,8 +150,15 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
   const metadataByPath = collectLogicalMetaByPath(systems);
   const metadata = logicalMetaById(metadataByPath, krsFile);
 
-  /** `labels` are those of the nodes on `viewPath` that the model declares. */
-  const emit = (viewPath: readonly string[], labels: readonly string[]): void => {
+  /**
+   * `chain` holds the nodes `viewPath` resolves to, the ones the frames are drawn from,
+   * and `labels` are those of the nodes on it that the model declares.
+   */
+  const emit = (
+    viewPath: readonly string[],
+    chain: readonly KrsNode[],
+    labels: readonly string[],
+  ): void => {
     const slice = extractView(
       systems,
       [...viewPath],
@@ -159,36 +167,44 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
       undefined,
       physicalTargetsOf(krsFile),
     );
+    // As in the SVG, no page for a view without a card: a domain of entities only.
+    if (viewPath.length > 0 && slice.childNodes.length === 0) return;
     const layoutResult = layout(slice, { ownerIndex: krsFile.ownerTeamKeys });
     if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) return;
     const id = viewPath.length === 0 ? "system" : `system:${viewPath.join(".")}`;
     const name = ["System", ...labels].join(" ▸ ");
-    pages.push({ id, name, layout: layoutResult, metadata, metadataByPath });
+    // Two nodes can have one path, and the map holds one of them.
+    const ownFrames = chain.map((node, i): [string, DrawioNodeMeta] => [
+      nodePathRefId(chainPathOf(chain.slice(0, i + 1))),
+      metaOfNode(node),
+    ]);
+    pages.push({
+      id,
+      name,
+      layout: layoutResult,
+      metadata,
+      metadataByPath: new Map([...metadataByPath, ...ownFrames]),
+    });
   };
 
   // Top-level view
-  emit([], []);
+  emit([], [], []);
 
-  // Recursively emit drill-down pages for drillable kinds that have children.
+  // Recursively emit a page for each node that has children.
   for (const { system, node: root, path: rootPath } of rootsOf(systems)) {
     const walk = (node: KrsNode, path: readonly string[], above: readonly string[]): void => {
-      if (!isDrillable(node.kind) || node.children.length === 0) return;
+      if (node.children.length === 0) return;
       const labels = [...above, node.label ?? node.id];
       const viewPath = modelPathIn(system, path);
       // Where another node has this path and comes first, the view is that one's.
-      if (resolveContainerChain(systems, [...viewPath])?.ancestorChain.at(-1) === node) {
-        emit(viewPath, labels);
-      }
+      const chain = resolveContainerChain(systems, [...viewPath])?.ancestorChain;
+      if (chain?.at(-1) === node) emit(viewPath, chain, labels);
       for (const child of node.children) walk(child, [...path, child.id], labels);
     };
     walk(root, rootPath, []);
   }
 
   return pages;
-}
-
-function isDrillable(kind: string): boolean {
-  return kind === "system" || kind === "service" || kind === "domain" || kind === "usecase";
 }
 
 function buildDeployPage(krsFile: KrsFile): DrawioPage | null {

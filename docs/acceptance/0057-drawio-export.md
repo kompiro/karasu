@@ -34,7 +34,7 @@ node packages/cli/dist/index.js render examples/ja/ec-platform/05-multifile/syst
 - [x] 少なくとも以下のページが含まれる:
   > ✅ Automated — `packages/cli/src/render-drawio.e2e.test.ts` › `default --format drawio writes a multipage mxfile (host=karasu)`（deploy / organization ブロックを持つ `examples/ja/getting-started/index.krs` で 4 種のページを assert）/ `multi-file project exports drill-down pages with breadcrumb names`（import 解決後の drill-down 名）。ページ分割の contract 自体は `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `emits one page per drillable level (top + each system / service / domain / usecase with children)` / `bundles system drill-down, deploy, and org pages together` が fence する。
   - `<diagram id="system" name="System">` — トップレベル
-  - `<diagram id="system_..." name="System ▸ ..."` — system / service / domain / usecase の各ドリルダウン
+  - `<diagram id="system_..." name="System ▸ ..."` — system / service / domain / usecase / database / queue / storage の各ドリルダウン
   - `<diagram id="deploy" name="Deploy">` — deploy ブロックがあるとき
   - `<diagram id="org" name="Organization">` — organization ブロックがあるとき
 
@@ -54,8 +54,8 @@ node packages/cli/dist/index.js render examples/ja/ec-platform/05-multifile/syst
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins the containers of the deploy page, not the units named like them` / `joins every caller of a drill-down to the frame, when they stack tall`、`packages/core/src/exporter/drawio/drawio-edges-corpus.test.ts` › `exports every edge the layout draws, on every page of every example`
 - [x] 複数 system のルートで、system をまたぐエッジがそれぞれの system のカードを結んで出力される（#4139）
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `joins an edge between two systems to the cards of each (#4139)`、`packages/core/src/exporter/drawio/drawio-edges-corpus.test.ts` › `exports every edge the layout draws, on every page of every example`
-- [x] どの `system` にも入らない node も、System ページの「Unassigned」の枠に、SVG の system の図と同じカードと線で出力される。中を持つ service・domain・usecase には、それぞれのドリルダウンのページがある（[#4484](https://github.com/kompiro/karasu/issues/4484)）
-  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `draws them in the Unassigned frame, with a page for each that has a view` / `draws the same cards and lines on its first page as the system view, beside a system too`
+- [x] どの `system` にも入らない node も、System ページの「Unassigned」の枠に、SVG の system の図と同じカードと線で出力される。ドリルダウンのページは、SVG に階がある node と同じ node にある（中を持つ `database`・`queue`・`storage` も入り、entity だけの domain は入らない）（[#4484](https://github.com/kompiro/karasu/issues/4484)）
+  > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `draws them in the Unassigned frame, with a page for each that has a view` / `has a page for the same nodes as the SVG has a level, inside a system too` / `draws the same cards and lines on its first page as the system view, beside a system too`
 - [x] 同じ id の node が別の場所にあっても、各ページの名前は自分の node の表示名になり、枠のタグとアノテーションも自分の node のものになる（#4484）
   > ✅ Automated — `packages/core/src/exporter/drawio/build-drawio-project.test.ts` › `names a page after its own node where another one has the same id` / `tells a node from the system that has its id, on pages and badges`
 

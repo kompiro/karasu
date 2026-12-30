@@ -3,6 +3,7 @@ import { Parser } from "../../parser/parser.js";
 import type { KrsFile } from "../../types/ast.js";
 import { loadExampleCorpus } from "../../renderer/fixtures/example-corpus.js";
 import { compile } from "../../compile/compile.js";
+import { buildDrillDownSvg } from "../../renderer/drill-down-svg.js";
 import { buildDrawio } from "./build-drawio-project.js";
 
 function parse(src: string): KrsFile {
@@ -113,6 +114,7 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
       "System ▸ カート ▸ Basket",
       "System ▸ カート ▸ Basket ▸ Add",
       "System ▸ Payment",
+      "System ▸ Db",
       "System ▸ Audit",
     ]);
     const root = page(xml, "system");
@@ -132,6 +134,29 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
       expect(root.match(/ edge="1"/g)?.length ?? 0).toBe(
         svg.match(/data-edge-from="/g)?.length ?? 0,
       );
+    }
+  });
+
+  it("has a page for the same nodes as the SVG has a level, inside a system too", () => {
+    const inside = `
+      service Web { domain Pages { usecase Show { resource Db.items } } }
+      service Glossary { domain Terms { entity Term {} } }
+      database Db { table items {} }
+      queue Jobs { queue job {} }
+      storage Files { bucket images {} }
+      service Bare {}
+    `;
+    // Where a model is one system, the SVG's root level is that system's.
+    for (const [src, onlyInDrawio] of [
+      [inside, []],
+      [`system Shop { ${inside} }`, ["Shop"]],
+    ] as const) {
+      const { svg } = buildDrillDownSvg(parse(src));
+      const levels = [...svg.matchAll(/<g id="krs-system-([^"]*)"/g)].map((m) => m[1]!);
+      const names = pageNames(system(src)).map((n) => n.split(" ▸ ").at(-1)!);
+      const drilled = ["Db", "Files", "Glossary", "Jobs", "Pages", "Show", "Web"];
+      expect(names.slice(1).sort()).toEqual([...drilled, ...onlyInDrawio].sort());
+      expect(levels.filter((l) => l !== "root").sort()).toEqual(drilled);
     }
   });
 
@@ -170,6 +195,8 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     expect(pageNames(loose)).toEqual(["System", "System ▸ The service"]);
     expect(cells(page(loose, "system_Foo"))).toEqual(["InService"]);
     expect(badges(page(loose, "system_Foo"), "Foo", "container")).toBe("external");
+    // The card is drawn from the last one.
+    expect(badges(page(loose, "system"), "Foo", "domain")).toBe("internal");
 
     const twice = system(`
       system S { label "S1"  service A { domain D {} } }
