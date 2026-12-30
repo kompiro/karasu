@@ -10,6 +10,13 @@ paths:
 below, and opening, closing and Esc behave as its row says. When a change adds
 a surface, or makes one open or close another, update the table in the same PR.
 
+Check the layers and what Esc closes with this command. It knows the surfaces
+its specs name, so a new surface needs a case of its own there:
+
+```
+pnpm --filter @karasu-tools/e2e exec playwright test at-3932 z-index-scale
+```
+
 From the bottom up. The `z-index` comes from the `--z-*` token named here
 (`packages/app/src/styles/tokens.css`, TPL-1468).
 
