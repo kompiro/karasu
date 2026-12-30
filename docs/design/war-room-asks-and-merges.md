@@ -178,7 +178,7 @@
 ### 3. 聞いてからマージするまで
 
 1. 会議室は、PR ごとに問いをまとめて `AskUserQuestion` で聞く。先に届いた PR から聞く
-2. 答えを PR に記録する。変更を選んだ答えがあれば、今の差し戻しと同じコメントを PR に残し、`impl-<N>` に `hand-back` を送る
+2. 答えを PR に記録する。変更を選んだ答えがあれば、`Hand-back by /war-room` のコメント（下）を PR に残し、`impl-<N>` に `hand-back` を送る
 3. 残りの問いが無ければ、マージするかを聞く。今と同じく、未決事項が残る PR ではマージを聞かない。draft と Low の PR でも聞かない
 4. OK なら、会議室が gate を実行し直し、確かめた head を `--match-head-commit` で固定してマージする
 5. マージしたら `merged PR #<M>` を `impl-<N>` に送る。Design PR なら Issue のラベルを `status: designed` にする。
@@ -195,7 +195,9 @@
   `/pr-verify <M>` を始める。`verify-<N>` がいなければボタンを出す
 - その PR に差し戻しの対応が残っているあいだは送らない。`impl-<N>` が直し終えたときに `ready-for-verify` を送る
 
-`hand-back` の送り手に `war-room` を加える。`impl-<N>` が PR のコメントを読んで確かめる手順は変えない。往復の上限（今は `Hand-back by /pr-verify` の
+`hand-back` の送り手に `war-room` を加える。`impl-<N>` は、1 行目が `Hand-back by /pr-verify` と
+`Hand-back by /war-room` のどちらのコメントも受け、両方を合わせていちばん新しいものかを確かめる。ほかの確かめは変えない。`pr-verify` の手順 3 は、
+`Hand-back by /war-room` も通知として読み飛ばす。往復の上限（今は `Hand-back by /pr-verify` の
 コメント 3 件）は、セッションだけで往復が続くのを止めるためのものなので、次のように分ける。
 
 - kompiro が変更を選んだ差し戻しは、1 行目を `Hand-back by /war-room head=<sha>:` にし、件数に入れない。毎回 kompiro が決めているからである
