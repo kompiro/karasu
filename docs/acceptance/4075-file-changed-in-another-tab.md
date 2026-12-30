@@ -38,11 +38,11 @@ type: product
 
 ### AC-2: 未保存の編集と食い違えば、差分を見せて聞く
 
-- [x] AT-B: 外で編集した後、戻った直後の確認が終わる前に打つと、ダイアログが出る。「Overwrite with mine」ではここの内容、「Load the other」では外の内容が、ファイルとエディタの両方に残る。閉じるとフォーカスがエディタに戻り、続けて打てる
+- [x] AT-B: 外で編集した後、戻った直後の確認が終わる前に打つと、ダイアログが出る。「✎ Overwrite with mine」ではここの内容、「↻ Load the other」では外の内容が、ファイルとエディタの両方に残る。閉じるとフォーカスがエディタに戻り、続けて打てる
 
   > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `an edit that meets the other tab's asks, and "${name}" decides (AT-B)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `is asked about when an edit comes first, and %s ends up on the disk and in the editor`
 
-- [x] AT-C: 「Load the other」の後に 1 回 Undo すると、ここで打った内容に戻る
+- [x] AT-C: 「↻ Load the other」の後に 1 回 Undo すると、ここで打った内容に戻る
 
   > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `one undo after loading the other brings back what was typed here (AT-C)`
 
@@ -58,7 +58,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `"${name}" asks again when the other tab went on (AT-F)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `is new: it is shown, and asked about again`
 
-- [x] AT-G: 読み書きに失敗してもダイアログが残り、「Copy mine」でここの内容の全文がクリップボードに入る
+- [x] AT-G: 読み書きに失敗してもダイアログが残り、「⧉ Copy mine」でここの内容の全文がクリップボードに入る
 
   > ✅ Automated — `packages/e2e/tests/at-4075-file-changed-in-another-tab.spec.ts` › `a failed write keeps the dialog, and what was typed can be copied (AT-G)` ／ `packages/app/src/hooks/useOutsideChange.test.ts` › `cannot be used: %s stays a question when %s fails`
 

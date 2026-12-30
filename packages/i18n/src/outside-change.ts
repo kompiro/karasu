@@ -25,14 +25,14 @@ export const outsideChangeEn: OutsideChangeTranslations = {
     "Your last edit here is not saved yet. Which version do you want to keep?",
   "outsideChange.mine": "− Here (not saved)",
   "outsideChange.outside": "+ Changed outside",
-  "outsideChange.keepMine": "Overwrite with mine",
-  "outsideChange.keepOutside": "Load the other",
+  "outsideChange.keepMine": "✎ Overwrite with mine",
+  "outsideChange.keepOutside": "↻ Load the other",
   "outsideChange.changedAgain":
     "The other version changed again. Check the difference before you choose.",
   "outsideChange.failed": ({ file }) =>
     `"${file}" could not be read or saved. Try again, or copy your version first.`,
-  "outsideChange.copyMine": "Copy mine",
-  "outsideChange.copied": "Copied",
+  "outsideChange.copyMine": "⧉ Copy mine",
+  "outsideChange.copied": "✓ Copied",
 };
 
 export const outsideChangeJa: Partial<OutsideChangeTranslations> = {
@@ -40,12 +40,12 @@ export const outsideChangeJa: Partial<OutsideChangeTranslations> = {
   "outsideChange.description": "ここでの最後の編集は、まだ保存されていません。どちらを残しますか？",
   "outsideChange.mine": "− ここの内容（未保存）",
   "outsideChange.outside": "+ 外での変更",
-  "outsideChange.keepMine": "ここの内容で上書きする",
-  "outsideChange.keepOutside": "外での変更を読み込む",
+  "outsideChange.keepMine": "✎ ここの内容で上書きする",
+  "outsideChange.keepOutside": "↻ 外での変更を読み込む",
   "outsideChange.changedAgain":
     "外での変更が、さらに変わりました。差分を見直してから選んでください。",
   "outsideChange.failed": ({ file }) =>
     `「${file}」を読み書きできませんでした。もう一度試すか、先にここの内容をコピーしてください。`,
-  "outsideChange.copyMine": "ここの内容をコピー",
-  "outsideChange.copied": "コピーしました",
+  "outsideChange.copyMine": "⧉ ここの内容をコピー",
+  "outsideChange.copied": "✓ コピーしました",
 };
