@@ -138,14 +138,17 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
 
 const sameFocus = (a: Focus, b: Focus) => keysOf(a).join("\n") === keysOf(b).join("\n");
 
-/** `visit` on the diagram of `source`; null when that cannot draw it. */
+/**
+ * `visit` on the diagram of `source`; null when a card of it is gone. The diagram may still
+ * have no line to draw for it, which `canFocus` tells.
+ */
 export function followVisit(
   source: FocusSource,
   visit: Visit,
   systems: ReadonlySet<string>,
 ): Visit | null {
   const focus = focusOn(source, visit, systems);
-  return focus !== null && canFocus(source, focus) ? visitOf(source, focus, systems) : null;
+  return focus && visitOf(source, focus, systems);
 }
 
 /**
@@ -158,7 +161,10 @@ function follow(
   visits: readonly Visit[],
   systems: ReadonlySet<string>,
 ): readonly Visit[] {
-  const now = visits.map((visit) => followVisit(source, visit, systems));
+  const now = visits.map((visit) => {
+    const followed = followVisit(source, visit, systems);
+    return followed && canFocus(source, followed.focus) ? followed : null;
+  });
   if (now.at(-1) == null) return visits;
   return now
     .filter((visit) => visit !== null)

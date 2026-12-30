@@ -26,17 +26,19 @@ export function useEdgePanel({
   const panel = detailPanel?.kind === "edge" ? detailPanel : null;
   const drawn = panel?.svg;
   const pair = panel?.pair ?? null;
-  /** `pair` on the diagram on screen; null while that has no such cards or no edge between them. */
-  const now = useMemo(() => {
+  /** `pair` on the diagram on screen; null while that has no such cards. */
+  const followed = useMemo(() => {
     if (pair === null) return null;
     const source = readFocusSource(svg);
     const visit = followVisit(source, pair, systems);
     return visit?.focus.kind === "edge" ? { visit, focus: visit.focus, source } : null;
   }, [pair, svg, systems]);
-  // During render, as for a node: each redraw is followed from the one before it. A pair
-  // that is gone is kept, and an edit may bring it back.
+  /** The same, null also while the diagram has no edge between the cards. */
+  const now = followed && canFocus(followed.source, followed.focus) ? followed : null;
+  // During render, as for a node: each redraw is followed from the one before it, with an
+  // edge between the cards or not. A pair that is gone is kept, and an edit may bring it back.
   if (panel !== null && drawn !== svg) {
-    setDetailPanel({ ...panel, svg, pair: now?.visit ?? pair });
+    setDetailPanel({ ...panel, svg, pair: followed?.visit ?? pair });
   }
 
   const openEdgePanel = useCallback(

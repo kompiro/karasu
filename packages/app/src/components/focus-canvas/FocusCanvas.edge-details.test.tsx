@@ -126,6 +126,25 @@ describe("from an edge's panel to the focus canvas", () => {
     expect(v.button()?.textContent).toBe("⇄ Relations 2");
   });
 
+  it("follows the pair through an edit that takes its edge away", () => {
+    const system = (id: string, edges = "") =>
+      `system ${id} { service Web {} service Orders {} ${edges} }`;
+    const places = `Web -> Orders "places" { description "Once." }`;
+    const v = open(svgOf(system("Shop", places)));
+    v.press(v.edge("Web", "Orders"));
+    // Renamed with its edge gone, and then others at the old paths.
+    v.show(svgOf(system("Store")), "Store");
+    expect(v.button()).toBeUndefined();
+    v.show(svgOf(`${system("Store")}\n${system("Shop", places)}`), "Store", "Shop");
+    expect(v.button()).toBeUndefined();
+    v.show(
+      svgOf(`${system("Store", `${places} Orders -> Web "replies"`)}\n${system("Shop", places)}`),
+      "Store",
+      "Shop",
+    );
+    expect(v.button()?.textContent).toBe("⇄ Relations 2");
+  });
+
   it("is not on the panel of an edge from a node to itself", () => {
     const v = open(svgOf(model(`Stock -> Stock "recounts" { description "Nightly." }`)));
     v.press(v.edge("Stock", "Stock"));
@@ -262,7 +281,7 @@ describe("from a line of the focus canvas to its details", () => {
     expect(document.activeElement).toBe(v.info(inside));
   });
 
-  it("shows a description of several lines as the panel opened from the diagram does", () => {
+  it("shows a description of several lines as the panel opened from the diagram does", async () => {
     const prose = '"""\nRetried:\n\n- twice\n- then "parked"\n"""';
     const v = open(
       svgOf(`system Shop {
@@ -275,7 +294,7 @@ describe("from a line of the focus canvas to its details", () => {
     v.press(v.edge("Web", "Orders"));
     const fromDiagram = html();
     expect(fromDiagram.match(/<li>/g)).toHaveLength(2);
-    v.press(v.button()!);
+    await v.user.click(v.button()!);
     v.press(v.info(PLACES)!);
     expect(html()).toBe(fromDiagram);
   });
