@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-/** An open dialog or menu of Radix, all of which stand above the tree's menu. */
-const ABOVE = ':is([role="dialog"], [role="menu"])[data-state="open"]';
+/** What stands above the tree's menu: an open dialog, menu or tooltip of Radix. */
+const ABOVE = ':is([role="dialog"], [role="menu"])[data-state="open"], [role="tooltip"]';
 
 /**
  * Closes the file tree's context menu on Esc and on a click or right-click outside it

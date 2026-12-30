@@ -33,7 +33,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `details low on the canvas stay in the pane, and the canvas stays where it was (AC-2)`
 
-- [x] プレビューが低いときは、パネルの中をスクロールして全部を読める。パネルを開いたあとにプレビューが狭くなっても、パネルは見えている
+- [x] プレビューが低いときは、パネルの中をスクロールして全部を読め、Tab で移った先は見出しに隠れない。パネルを開いたあとにプレビューが狭くなっても、パネルは見えている
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `details stay readable in a low pane and in one that gets narrower (AC-2)`
 
@@ -63,7 +63,7 @@ type: product
 
 ### AC-5: ファイルツリーのメニューは自分の Esc を使い、外を押すと閉じる
 
-- [x] メニューを Esc で閉じても canvas は残る。canvas をクリックしてもメニューは閉じる。線を右クリックしたとき、メニューは 2 つ並ばない。メニューの上に開いたコマンドパレットやツールバーのメニューは、Esc で先に閉じる
+- [x] メニューを Esc で閉じても canvas は残る。canvas をクリックしてもメニューは閉じる。線を右クリックしたとき、メニューは 2 つ並ばない。メニューの上に開いたコマンドパレット、ツールバーのメニュー、tooltip は、Esc で先に閉じる
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the file tree's menu takes its own Esc, and goes away on a press elsewhere (AC-5)`
 

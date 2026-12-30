@@ -158,7 +158,10 @@ test("details stay readable in a low pane and in one that gets narrower (AC-2)",
   page,
   opfs,
 }) => {
+  // Wide enough for the panel to open where the editor comes back.
+  await page.setViewportSize({ width: 1900, height: 900 });
   const long = "What this one is for, at some length. ".repeat(12);
+  const links = Array.from({ length: 12 }, (_, i) => `link "https://example.com/${i}" "Link ${i}"`);
   await bootProjectApp(
     page,
     opfs,
@@ -167,8 +170,8 @@ test("details stay readable in a low pane and in one that gets narrower (AC-2)",
   service Orders {}
   service Stock {
     description "${long}"
-    link "https://example.com/a" "Runbook"
-    link "https://example.com/b" "Dashboard"
+    label "${"Stock".repeat(14)}"
+    ${links.join("\n    ")}
   }
   Web -> Orders "places"
   Orders -> Stock "reserves"
@@ -194,6 +197,20 @@ deploy "prod" { oci stock { realizes Stock } }
   await page.mouse.wheel(0, 1000);
   await expect(jump).toBeInViewport({ ratio: 1 });
   await expect(panel(page).locator(".node-detail-close")).toBeInViewport({ ratio: 1 });
+
+  // Going back with the keyboard, no link stops under the header.
+  await jump.focus();
+  for (let i = 11; i >= 0; i--) {
+    const link = panel(page).getByRole("link", { name: `Link ${i} ` });
+    while (!(await link.evaluate((el) => el === document.activeElement))) {
+      await page.keyboard.press("Shift+Tab");
+    }
+    const inFront = await link.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 2));
+    });
+    expect(inFront, `Link ${i}`).toBe(true);
+  }
 });
 
 test("the details open beside the copy that was pressed (AC-2)", async ({ page, opfs }) => {
@@ -298,6 +315,13 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
   await expect(docs).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(docs).toHaveCount(0);
+  await expect(menu).toBeVisible();
+
+  // And a tooltip.
+  await page.getByRole("button", { name: /Format/ }).hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await expect(menu).toBeVisible();
 
   await page.locator(".focus-canvas__title").click();

@@ -278,6 +278,8 @@
   flex: none;
   max-height: min(400px, 100%);
   overflow-y: auto;
+  /* What Tab reaches stops below the header, which stays on top (three lines of title). */
+  scroll-padding-top: 90px;
   pointer-events: auto;
 }
 
