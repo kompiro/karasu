@@ -12,10 +12,11 @@ export interface DrawnNodes {
 /** A canvas the reader opened, with the path of each card it is about. */
 export interface Visit {
   focus: Focus;
-  /** Path by card key. A card with no path of its own is absent. */
+  /** Path by card key, on the diagram of `drawn`. A card with no path of its own is absent. */
   paths: ReadonlyMap<string, string>;
-  /** The diagram the keys were read from, and its nodes. */
+  /** The diagram the keys were read from. */
   source: FocusSource;
+  /** The nodes of the last diagram the cards were found on: that of `source`, or a later one. */
   drawn: DrawnNodes;
 }
 
@@ -125,7 +126,8 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     // The node is gone, and another one has its path.
     if (moved === null && !wasRemoved && drawn.paths.has(path)) return null;
     // One that is gone from the model may still be drawn as removed, and cardAt finds it.
-    return cardAt(source, moved ?? path, { source: visit.source, path, key });
+    const was = visit.source.cards.get(key)?.path ?? path;
+    return cardAt(source, moved ?? path, { source: visit.source, path: was, key });
   };
   if (focus.kind === "node") {
     const id = now(focus.id);

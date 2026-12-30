@@ -145,26 +145,42 @@ describe("from an edge's panel to the focus canvas", () => {
     expect(v.button()?.textContent).toBe("⇄ Relations 2");
   });
 
-  it("comes back with the edge where the node has another ghost", () => {
-    const drawn = (paid: string) =>
+  describe("where the node has another ghost", () => {
+    const drawn = (paid: string, system = "Shop") =>
       compile(
-        `system Shop {
-  service Sales { domain Order {} Sales -> Shop.Bill.Card "charge" { description "Why." } }
+        `system ${system} {
+  service Sales { domain Order {} Sales -> ${system}.Bill.Card "charge" { description "Why." } }
   service Bill { domain Card { ${paid} } }
 }`,
-        { ...interactive, viewPath: ["Shop", "Sales"] },
+        { ...interactive, viewPath: ["Sales"] },
       ).svg;
-    const paid = drawn(`Card -> Shop.Sales.Order "paid" { description "Why." }`);
-    const v = open(paid);
-    const ghosts = () => v.root.querySelectorAll('[data-node-id$="Card"]').length;
-    expect(ghosts()).toBe(2);
-    v.press(v.root.querySelector('[data-edge-label="paid"]')!);
-    expect(v.button()?.textContent).toBe("⇄ Relations 1");
-    v.show(drawn(""));
-    expect(ghosts()).toBe(1);
-    expect(v.button()).toBeUndefined();
-    v.show(paid);
-    expect(v.button()?.textContent).toBe("⇄ Relations 1");
+    const paid = (system = "Shop") => `Card -> ${system}.Sales.Order "paid" { description "Why." }`;
+    const openPaid = () => {
+      const v = open(drawn(paid()));
+      const ghosts = () => v.root.querySelectorAll('[data-node-id$="Card"]').length;
+      expect(ghosts()).toBe(2);
+      v.press(v.root.querySelector('[data-edge-label="paid"]')!);
+      expect(v.button()?.textContent).toBe("⇄ Relations 1");
+      return { ...v, ghosts };
+    };
+
+    it("comes back with the edge", () => {
+      const v = openPaid();
+      v.show(drawn(""));
+      expect(v.ghosts()).toBe(1);
+      expect(v.button()).toBeUndefined();
+      v.show(drawn(paid()));
+      expect(v.button()?.textContent).toBe("⇄ Relations 1");
+    });
+
+    it("comes back with the edge after the system was renamed", () => {
+      const v = openPaid();
+      v.show(drawn("", "Store"), "Store");
+      expect(v.ghosts()).toBe(1);
+      expect(v.button()).toBeUndefined();
+      v.show(drawn(paid("Store"), "Store"), "Store");
+      expect(v.button()?.textContent).toBe("⇄ Relations 1");
+    });
   });
 
   it("is not on the panel of an edge from a node to itself", () => {

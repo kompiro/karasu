@@ -18,11 +18,17 @@ interface UseEdgePanelArgs {
 /**
  * `pair` for the next redraw, from `visit`, the same on a diagram with no edge between the
  * cards. With the edge, the ghost at its end may be gone too, and `visit` is then at another
- * ghost of the node. The old keys find the first one again, as long as the paths are the same.
+ * ghost of the node. So only the paths move on: the old keys, on the diagram they were read
+ * from, still tell which ghost it was.
  */
 function withoutEdge(pair: Visit, visit: Visit): Visit {
-  const pathsOf = ({ paths }: Visit) => [...paths.values()].join("\n");
-  return pathsOf(pair) === pathsOf(visit) ? { ...pair, drawn: visit.drawn } : visit;
+  if (pair.focus.kind !== "edge" || visit.focus.kind !== "edge") return visit;
+  const paths = new Map(pair.paths);
+  for (const end of ["from", "to"] as const) {
+    const path = visit.paths.get(visit.focus[end]);
+    if (path) paths.set(pair.focus[end], path);
+  }
+  return { ...pair, paths, drawn: visit.drawn };
 }
 
 /** The detail panel of an edge, and its way to the focus canvas of the two cards (#3058). */
