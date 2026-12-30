@@ -1,16 +1,23 @@
 import DOMPurify from "dompurify";
-import { Marked } from "marked";
+import { Marked, TextRenderer, type Tokens } from "marked";
 
 /** Leaves the entities the Markdown wrote. */
 const escapeHtml = (text: string): string =>
   text.replace(/&(?!#?\w+;)|[<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** An entity in a code span is the characters it is written with. */
+class AlternativeText extends TextRenderer {
+  codespan({ text }: Tokens.Codespan): string {
+    return text.replaceAll("&", "&amp;");
+  }
+}
 
 const markdown = new Marked({
   async: false,
   renderer: {
     // An image reads as its alternative text: a description is text beside the diagram.
     image({ text, tokens }) {
-      return escapeHtml(tokens ? this.parser.parseInline(tokens, this.parser.textRenderer) : text);
+      return escapeHtml(tokens ? this.parser.parseInline(tokens, new AlternativeText()) : text);
     },
     // A task list keeps its marks without a form control.
     checkbox: ({ checked }) => (checked ? "☑ " : "☐ "),

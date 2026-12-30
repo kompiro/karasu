@@ -44,8 +44,10 @@ describe("renderMarkdown", () => {
     expect(image.textContent!.trim()).toBe("before a <b> diagram after");
     expect(image.querySelector("img, b")).toBeNull();
 
-    const marks = dom("![AT&amp;T **b** `c` \\* &lt;img src=x&gt;](https://example.com/a.png)");
-    expect(marks.textContent!.trim()).toBe("AT&T b c * <img src=x>");
+    const marks = dom(
+      "![AT&amp;T **b** `&lt;c>` \\* &lt;img src=x&gt;](https://example.com/a.png)",
+    );
+    expect(marks.textContent!.trim()).toBe("AT&T b &lt;c> * <img src=x>");
     expect(marks.querySelector("img")).toBeNull();
 
     const tasks = dom("- [x] done\n- [ ] open");
