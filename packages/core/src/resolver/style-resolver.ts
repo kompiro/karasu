@@ -754,10 +754,9 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style the edges of a view slice under the spelling the view gave their ends, so
- * `A -> S.B` is styled like `A -> B` (#3655). The last written edge decides an entry.
- * A derived one gives way to it, but not to an edge of another page, where the two ids
- * may name other nodes (#4413). An implicit one also has its own ({@link edgeStyleKey}).
+ * Style a slice's edges under the spelling the view gave their ends (#3655). The last
+ * written edge decides an entry; a derived one gives way to it, but not to an edge of
+ * another page (#4413). An implicit one also has its own entry ({@link edgeStyleKey}).
  */
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
