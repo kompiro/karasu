@@ -8,7 +8,7 @@ type: product
 - **関連 Issue**: [#4385](https://github.com/kompiro/karasu/issues/4385)
 - **関連 ADR**: [ADR-4385](../adr/4385-cyclic-edges-routed-like-others.md)
 - **Related TPLs**: [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)、[TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)、[TPL-3027](../test-perspectives/TPL-3027-visual-merge-only-when-indistinguishable.md)
-- **対象ファイル**: `packages/core/src/renderer/band-routing.ts`（`isPeripheralEdge`）、`packages/core/src/renderer/edge-routing-groups.ts`
+- **対象ファイル**: `packages/core/src/renderer/band-routing.ts`（`isPeripheralEdge`）、`packages/core/src/renderer/edge-routing-groups.ts`、`packages/core/src/renderer/edge-routing-trunks.ts`
 
 > 循環に入る線（`A -> B` と `B -> A` など）は、配線の対象から外れて直線のまま残り、間に立つカードを突き抜けていた。ふつうの線と同じ配線に載せる。
 
