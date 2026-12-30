@@ -267,7 +267,9 @@
   color: var(--text-secondary);
 }
 
-.preview-container .focus-canvas__smaller {
+.preview-container .focus-canvas__actions {
+  display: flex;
+  gap: 10px;
   margin-left: auto;
 }
 

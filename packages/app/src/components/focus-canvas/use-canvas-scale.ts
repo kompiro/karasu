@@ -34,26 +34,29 @@ const middleOf = (el: Element) => {
 };
 
 function roomIn(overlay: HTMLElement, panel: HTMLElement, body: HTMLElement): Room {
+  // Computed styles and rects, not `offsetWidth` and `clientWidth`: those round, and
+  // a drawing a fraction of a pixel too wide has a scrollbar. A pane beside the
+  // editor can have a fraction in its width, and a border has one at 125% zoom.
   const pad = getComputedStyle(overlay);
+  const border = getComputedStyle(panel);
   const px = (value: string) => Number.parseFloat(value) || 0;
-  // Not `clientWidth`, which rounds: a pane's width can have a fraction, and a
-  // drawing half a pixel too wide has a scrollbar.
   const outer = overlay.getBoundingClientRect();
   const width = outer.width - px(pad.paddingLeft) - px(pad.paddingRight);
   const height = outer.height - px(pad.paddingTop) - px(pad.paddingBottom);
   const borders = {
-    x: panel.offsetWidth - panel.clientWidth,
-    y: panel.offsetHeight - panel.clientHeight,
+    x: px(border.borderLeftWidth) + px(border.borderRightWidth),
+    y: px(border.borderTopWidth) + px(border.borderBottomWidth),
   };
   // The body scrolls only for some drawings, and its scrollbar has the app's own style.
   const overflow = body.style.overflowY;
   body.style.overflowY = "scroll";
-  const scrollbar = body.offsetWidth - body.clientWidth;
+  const taken = body.offsetWidth - body.clientWidth;
   body.style.overflowY = overflow;
   return {
     width: Math.floor(width - borders.x),
     height: Math.floor(height - borders.y - (body.offsetTop - panel.clientTop - panel.offsetTop)),
-    scrollbar,
+    // Its width is known only rounded, so a pixel more.
+    scrollbar: taken > 0 ? taken + 1 : 0,
   };
 }
 

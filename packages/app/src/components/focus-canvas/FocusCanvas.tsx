@@ -362,20 +362,17 @@ export function FocusCanvas({
               {t("focusCanvas.counts", { incoming: drawing.incoming, outgoing: drawing.outgoing })}
             </span>
           )}
-          <Button
-            ref={smallerRef}
-            className="focus-canvas__smaller"
-            disabled={!canShrink}
-            onClick={() => shown.stepBy("out")}
-          >
-            {t("focusCanvas.smaller")}
-          </Button>
-          <Button ref={largerRef} disabled={!canEnlarge} onClick={() => shown.stepBy("in")}>
-            {t("focusCanvas.larger")}
-          </Button>
-          <Button className="focus-canvas__close" onClick={onClose}>
-            {t("focusCanvas.close")}
-          </Button>
+          <div className="focus-canvas__actions">
+            <Button ref={smallerRef} disabled={!canShrink} onClick={() => shown.stepBy("out")}>
+              {t("focusCanvas.smaller")}
+            </Button>
+            <Button ref={largerRef} disabled={!canEnlarge} onClick={() => shown.stepBy("in")}>
+              {t("focusCanvas.larger")}
+            </Button>
+            <Button className="focus-canvas__close" onClick={onClose}>
+              {t("focusCanvas.close")}
+            </Button>
+          </div>
         </div>
         <InjectedHtml
           ref={bodyRef}

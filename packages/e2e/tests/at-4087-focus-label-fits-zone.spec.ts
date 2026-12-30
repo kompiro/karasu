@@ -82,7 +82,13 @@ test("AT-4087 a short label in capitals or digits stays off the card beside it",
   opfs,
 }) => {
   // Drawn wider than the estimate that wraps them, in a column made for the widest of them.
-  const labels = ["W".repeat(20), "CUSTOMER MASTER SYNC", "1234567890123456"];
+  const labels = [
+    "W".repeat(20),
+    "CUSTOMER MASTER SYNC",
+    "1234567890123456",
+    "СИНХРОНИЗАЦИЯ ЗАКАЗОВ",
+    "©®™©®™©®™",
+  ];
   for (const label of labels) {
     await bootProjectApp(
       page,

@@ -87,6 +87,9 @@ describe("labelRoom", () => {
     expect(labelRoom(["W".repeat(20)])).toBeGreaterThanOrEqual(20 * 11.87);
     expect(labelRoom(["1".repeat(20)])).toBeGreaterThanOrEqual(20 * 7.64);
     expect(labelRoom(["CUSTOMER MASTER SYNC"])).toBeGreaterThanOrEqual(158);
+    // Other alphabets and symbols, 1 em or close to it.
+    expect(labelRoom(["СИНХРОНИЗАЦИЯ ЗАКАЗОВ"])).toBeGreaterThanOrEqual(190);
+    expect(labelRoom(["…".repeat(10)])).toBeGreaterThanOrEqual(120);
   });
 
   it("is the widest line's, and 40 px at the least", () => {

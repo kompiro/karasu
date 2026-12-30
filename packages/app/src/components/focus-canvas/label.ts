@@ -61,19 +61,23 @@ function isClusterGlue(ch: string | undefined): boolean {
 /** The least room for labels beside a card, so a lane with a short one or none still runs level. */
 const MIN_LABEL_ROOM = 40;
 
-/** Characters drawn up to 1 em wide, and up to 0.84 em: `labelTextWidth` takes each as 0.6 em. */
-const WIDEST = /[MWm%@—]/g;
-const WIDE = /[A-LN-VX-Z0-9w&+=#<>~]/g;
+/** A character `labelTextWidth` takes as 0.6 em, and the browser draws up to 1 em wide. */
+const WIDEST = /[MWm%@]|[^\p{ASCII}\p{L}\p{M}]/u;
+/** And up to 0.84 em: capitals, digits, and letters of other alphabets. */
+const WIDE = /[\p{Lu}0-9w&+=#<>~]|[^\p{ASCII}\p{M}]/u;
+
+function drawnCharWidth(ch: string): number {
+  const estimate = labelTextWidth(ch);
+  if (WIDEST.test(ch)) return Math.max(estimate, LABEL_FONT);
+  return WIDE.test(ch) ? Math.max(estimate, LABEL_FONT * 0.84) : estimate;
+}
 
 /**
- * The most a line is drawn at, a label all in capitals or digits included.
- * Where a line wraps is {@link labelTextWidth}'s; what stands beside it keeps
- * clear of this.
+ * The width to keep clear for a line, one all in capitals or digits included.
+ * Where a line wraps is {@link labelTextWidth}'s, which runs short of those.
  */
 export const labelDrawnWidth = (line: string): number =>
-  labelTextWidth(line) +
-  (line.match(WIDEST)?.length ?? 0) * LABEL_FONT * 0.4 +
-  (line.match(WIDE)?.length ?? 0) * LABEL_FONT * 0.24;
+  Array.from(line).reduce((sum, ch) => sum + drawnCharWidth(ch), 0);
 
 /** The width of the column these lines are written in: that of the widest. */
 export const labelRoom = (lines: string[]): number =>

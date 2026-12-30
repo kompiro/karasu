@@ -22,7 +22,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone, at 0.75`
 
-- [x] AT-B: 大文字だけ・数字だけの短いラベルは、折り返しの見積もりより広く描かれるが、隣のカードから離れている
+- [x] AT-B: 大文字・数字・記号だけの短いラベル（ラテン文字以外の大文字も）は、折り返しの見積もりより広く描かれるが、隣のカードから離れている
 
   > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a short label in capitals or digits stays off the card beside it`
 
