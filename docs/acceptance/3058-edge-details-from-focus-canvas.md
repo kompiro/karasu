@@ -33,6 +33,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › follows the pair from edit to edit, past another system that takes the old id`
 
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › follows the pair through an edit that takes its edge away`
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from an edge's panel to the focus canvas › comes back with the edge where the node has another ghost`
+
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › follows a line whose cards are called something else after an edit`
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.edge-details.test.tsx` › `from a line of the focus canvas to its details › finds the ⓘ again after an edit gave a card of its line another key`

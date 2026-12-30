@@ -145,6 +145,28 @@ describe("from an edge's panel to the focus canvas", () => {
     expect(v.button()?.textContent).toBe("⇄ Relations 2");
   });
 
+  it("comes back with the edge where the node has another ghost", () => {
+    const drawn = (paid: string) =>
+      compile(
+        `system Shop {
+  service Sales { domain Order {} Sales -> Shop.Bill.Card "charge" { description "Why." } }
+  service Bill { domain Card { ${paid} } }
+}`,
+        { ...interactive, viewPath: ["Shop", "Sales"] },
+      ).svg;
+    const paid = drawn(`Card -> Shop.Sales.Order "paid" { description "Why." }`);
+    const v = open(paid);
+    const ghosts = () => v.root.querySelectorAll('[data-node-id$="Card"]').length;
+    expect(ghosts()).toBe(2);
+    v.press(v.root.querySelector('[data-edge-label="paid"]')!);
+    expect(v.button()?.textContent).toBe("⇄ Relations 1");
+    v.show(drawn(""));
+    expect(ghosts()).toBe(1);
+    expect(v.button()).toBeUndefined();
+    v.show(paid);
+    expect(v.button()?.textContent).toBe("⇄ Relations 1");
+  });
+
   it("is not on the panel of an edge from a node to itself", () => {
     const v = open(svgOf(model(`Stock -> Stock "recounts" { description "Nightly." }`)));
     v.press(v.edge("Stock", "Stock"));

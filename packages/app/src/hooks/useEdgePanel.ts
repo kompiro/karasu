@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { canFocus, edgesBetween, readFocusSource } from "../components/focus-canvas/build.js";
 import type { Focus } from "../components/focus-canvas/focus-types.js";
 import { lineInfoKey } from "../components/focus-canvas/info-button.js";
-import { followVisit, visitOf } from "../components/focus-canvas/use-focus-trail.js";
+import { followVisit, type Visit, visitOf } from "../components/focus-canvas/use-focus-trail.js";
 import type { EdgeDetails, EdgeLine } from "../utils/edge-detail.js";
 import type { DetailPanelState, PanelPlace } from "./detail-panel-state.js";
 import type { OpenedFocus, PlaceOnCanvas } from "./useOverCanvas.js";
@@ -13,6 +13,16 @@ interface UseEdgePanelArgs {
   calcAnchor: (target: Element) => PanelPlace | null;
   detailPanel: DetailPanelState | null;
   setDetailPanel: (panel: DetailPanelState) => void;
+}
+
+/**
+ * `pair` for the next redraw, from `visit`, the same on a diagram with no edge between the
+ * cards. With the edge, the ghost at its end may be gone too, and `visit` is then at another
+ * ghost of the node. The old keys find the first one again, as long as the paths are the same.
+ */
+function withoutEdge(pair: Visit, visit: Visit): Visit {
+  const pathsOf = ({ paths }: Visit) => [...paths.values()].join("\n");
+  return pathsOf(pair) === pathsOf(visit) ? { ...pair, drawn: visit.drawn } : visit;
 }
 
 /** The detail panel of an edge, and its way to the focus canvas of the two cards (#3058). */
@@ -38,7 +48,8 @@ export function useEdgePanel({
   // During render, as for a node: each redraw is followed from the one before it, with an
   // edge between the cards or not. A pair that is gone is kept, and an edit may bring it back.
   if (panel !== null && drawn !== svg) {
-    setDetailPanel({ ...panel, svg, pair: followed?.visit ?? pair });
+    const next = now?.visit ?? (pair && followed ? withoutEdge(pair, followed.visit) : pair);
+    setDetailPanel({ ...panel, svg, pair: next });
   }
 
   const openEdgePanel = useCallback(
