@@ -1,6 +1,4 @@
 import { useId, useMemo, useRef } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import {
   renderPictogram,
   isSafeLinkUrl,
@@ -14,6 +12,7 @@ import type { NodeMetadata } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
 import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
+import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 interface NodeDetailPanelProps {
@@ -81,8 +80,7 @@ export function NodeDetailPanel({
   usePanelFocus(panelRef, focus);
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
-    const raw = marked.parse(metadata.description, { async: false }) as string;
-    return DOMPurify.sanitize(raw);
+    return renderMarkdown(metadata.description);
   }, [metadata.description]);
 
   // Prefer SVG pictogram from the icon registry for consistency with icon cards.
