@@ -22,7 +22,7 @@ import type { Box, CardBox, Focus, FocusCard, FocusEdge, FocusSource } from "./f
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
 import { cardPathOf } from "../../utils/node-card.js";
 import { drillButton, drillRoom, readDrill } from "./drill-button.js";
-import { LABEL_FONT, escapeXml, labelRoom, labelTextWidth, wrapLabel } from "./label.js";
+import { LABEL_FONT, escapeXml, labelRoom, labelDrawnWidth, wrapLabel } from "./label.js";
 import { levelLane, type Point } from "./lane-path.js";
 
 const PAD = 28;
@@ -449,7 +449,7 @@ class Canvas {
       label = {
         x: labelX,
         y: blockTop,
-        width: Math.max(...lines.map(labelTextWidth)),
+        width: Math.max(...lines.map(labelDrawnWidth)),
         height: lines.length * LINE_HEIGHT,
       };
       const spans = lines

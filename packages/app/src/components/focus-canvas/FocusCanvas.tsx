@@ -115,9 +115,16 @@ export function FocusCanvas({
   // Drag to move the view, as on the main canvas: a press anywhere in the
   // canvas starts a pan, and one that moved past the threshold is not a click
   // on whatever card or line it ended over.
-  const pan = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(
-    null,
-  );
+  const pan = useRef<{
+    /** Where the drag is counted from: the pointer, and the scroll at that moment. */
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+    /** Where the pointer is now. */
+    at: { x: number; y: number };
+    moved: boolean;
+  } | null>(null);
   const suppressClick = useRef(false);
   // Whether the press that ends in a click began on the backdrop. A drag that
   // starts in the canvas and ends on the backdrop also clicks the backdrop
@@ -132,6 +139,7 @@ export function FocusCanvas({
       const body = bodyRef.current;
       const start = pan.current;
       if (!body || !start) return;
+      start.at = { x: e.clientX, y: e.clientY };
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
       if (Math.abs(dx) > CLICK_THRESHOLD || Math.abs(dy) > CLICK_THRESHOLD) start.moved = true;
@@ -171,6 +179,7 @@ export function FocusCanvas({
       y: e.clientY,
       left: bodyRef.current.scrollLeft,
       top: bodyRef.current.scrollTop,
+      at: { x: e.clientX, y: e.clientY },
       moved: false,
     };
     setPanning(true);
@@ -186,7 +195,7 @@ export function FocusCanvas({
   // The string, not an object: `InjectedHtml` replaces the DOM exactly when it
   // changes, so the effects below that act on the drawing key on it too.
   const svg = drawing.svg;
-  const { stepBy, isZoomed, ...shown } = useCanvasScale({
+  const { scale, isZoomed, canShrink, canEnlarge, ...shown } = useCanvasScale({
     overlayRef,
     panelRef,
     bodyRef,
@@ -194,14 +203,21 @@ export function FocusCanvas({
     step,
   });
 
-  const onZoomButton = (direction: "in" | "out") => {
-    const pressed = direction === "in" ? largerRef : smallerRef;
-    const other = direction === "in" ? smallerRef : largerRef;
-    const next = stepBy(direction);
-    // At the end of the range the button is disabled, and would take the keyboard's place with it.
-    const isLast = direction === "in" ? next >= shown.range.max : next <= shown.range.min;
-    if (isLast && document.activeElement === pressed.current) other.current?.focus();
-  };
+  // At an end of the range a button is disabled, and would take the keyboard's place with it.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (!canShrink && active === smallerRef.current) largerRef.current?.focus();
+    if (!canEnlarge && active === largerRef.current) smallerRef.current?.focus();
+  }, [canShrink, canEnlarge]);
+  // A zoom in the middle of a drag moves the view: the drag goes on from there.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const start = pan.current;
+    if (!body || !start) return;
+    Object.assign(start, start.at, { left: body.scrollLeft, top: body.scrollTop });
+    // `scale` is a trigger, not a value this body reads.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
+  }, [scale]);
 
   useEffect(() => {
     const active = document.activeElement;
@@ -245,7 +261,7 @@ export function FocusCanvas({
     // The rest are triggers, not values this body reads: a new drawing replaces
     // the body's content and a new scale its size, so the scroll has to be set again.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [svg, focus, step, isZoomed, shown.scale, shown.fittedTo]);
+  }, [svg, focus, step, isZoomed, scale, shown.fittedTo]);
 
   const name = (id: string) => source.cards.get(id)?.name ?? id;
   const title = focus.kind === "edge" ? `${name(focus.from)} → ${name(focus.to)}` : name(focus.id);
@@ -349,12 +365,12 @@ export function FocusCanvas({
           <Button
             ref={smallerRef}
             className="focus-canvas__smaller"
-            disabled={!shown.canShrink}
-            onClick={() => onZoomButton("out")}
+            disabled={!canShrink}
+            onClick={() => shown.stepBy("out")}
           >
             {t("focusCanvas.smaller")}
           </Button>
-          <Button ref={largerRef} disabled={!shown.canEnlarge} onClick={() => onZoomButton("in")}>
+          <Button ref={largerRef} disabled={!canEnlarge} onClick={() => shown.stepBy("in")}>
             {t("focusCanvas.larger")}
           </Button>
           <Button className="focus-canvas__close" onClick={onClose}>

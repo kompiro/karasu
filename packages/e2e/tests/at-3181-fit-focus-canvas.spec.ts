@@ -153,6 +153,20 @@ test("Ctrl + wheel zooms at the pointer, and the wheel alone scrolls (AT-D)", as
   expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);
   await expect(page.locator(".preview-zoom-layer")).toHaveAttribute("style", /scale\(1\)/);
 
+  // In the middle of a drag, the drag goes on from where the zoom left the view.
+  // Beside the card and its lines, where a press pans.
+  await page.mouse.move(at.x, box.y - 30);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 20, box.y - 30, { steps: 4 });
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Control");
+  await expect.poll(() => scaleOf(page)).toBeLessThan(before * 1.8);
+  const left = await body(page).evaluate((el) => el.scrollLeft);
+  await page.mouse.move(at.x + 21, box.y - 30);
+  await expect.poll(() => body(page).evaluate((el) => el.scrollLeft)).toBeCloseTo(left - 1, 0);
+  await page.mouse.up();
+
   const scale = await scaleOf(page);
   const top = await body(page).evaluate((el) => el.scrollTop);
   await page.mouse.wheel(0, 60);
@@ -165,9 +179,10 @@ test("an edit keeps the reader's zoom and place, and a move forgets them (AT-E)"
   opfs,
 }) => {
   await openCanvas(page, opfs, { withEditor: true });
-  await larger(page).click();
-  await larger(page).click();
+  for (let i = 0; i < 3; i++) await larger(page).click();
   const scale = await scaleOf(page);
+  // Larger than a canvas ever opens at, so a zoom that is kept after a move shows.
+  expect(scale).toBeGreaterThan(1.2);
   await body(page).evaluate((el) => el.scrollTo(30, 20));
   // Pasted over the whole text in one edit: an empty diagram in between would close the canvas.
   const edited = GETTING_STARTED.replace('"Process payments"', '"Process card payments"');
@@ -183,10 +198,18 @@ test("an edit keeps the reader's zoom and place, and a move forgets them (AT-E)"
     .locator('.focus-canvas .focus-canvas__card[role="button"]')
     .first()
     .dispatchEvent("click");
-  await expect(page.getByRole("button", { name: "← Back" })).toBeVisible();
+  const back = page.getByRole("button", { name: "← Back" });
+  await expect(back).toBeVisible();
   expect(await scaleOf(page)).toBeLessThanOrEqual(1);
-  await page.getByRole("button", { name: "← Back" }).click();
+  await back.click();
+  await expect(back).toHaveCount(0);
   expect(await scaleOf(page)).toBeCloseTo(0.75, 2);
+
+  // To an edge as well.
+  for (let i = 0; i < 3; i++) await larger(page).click();
+  await page.locator(".focus-canvas .focus-canvas__lane").first().dispatchEvent("click");
+  await expect(back).toBeVisible();
+  expect(await scaleOf(page)).toBeLessThanOrEqual(1);
 });
 
 test("a wider window enlarges a fitted canvas, and leaves a zoomed one (AT-F)", async ({
@@ -209,4 +232,25 @@ test("a wider window enlarges a fitted canvas, and leaves a zoomed one (AT-F)", 
     .poll(() => page.locator(".focus-canvas").evaluate((el) => el.clientWidth))
     .toBeGreaterThan(1500);
   expect(await scaleOf(page)).toBeCloseTo(zoomed, 3);
+});
+
+test("on a phone, every button of the bar is inside the panel (AT-H)", async ({ page, opfs }) => {
+  await openCanvas(page, opfs);
+  await page.setViewportSize({ width: 390, height: 800 });
+  // A move, so that Back is there too.
+  await page
+    .locator('.focus-canvas .focus-canvas__card[role="button"]')
+    .first()
+    .dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "← Back" })).toBeVisible();
+  const outside = await page.locator(".focus-canvas__panel").evaluate((panel) => {
+    const view = panel.getBoundingClientRect();
+    return [...panel.querySelectorAll(".focus-canvas__bar button")]
+      .filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left < view.left || r.right > view.right;
+      })
+      .map((b) => b.textContent);
+  });
+  expect(outside).toEqual([]);
 });

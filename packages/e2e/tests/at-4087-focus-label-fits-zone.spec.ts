@@ -76,3 +76,28 @@ for (const [name, width, scale] of [
     }
   });
 }
+
+test("AT-4087 a short label in capitals or digits stays off the card beside it", async ({
+  page,
+  opfs,
+}) => {
+  // Drawn wider than the estimate that wraps them, in a column made for the widest of them.
+  const labels = ["W".repeat(20), "CUSTOMER MASTER SYNC", "1234567890123456"];
+  for (const label of labels) {
+    await bootProjectApp(
+      page,
+      opfs,
+      `system Shop {\n  service App\n  service Language\n  App -> Language "${label}"\n}\n`,
+    );
+    await page.locator('.preview-container svg [data-node-id="App"]').first().hover();
+    await page.locator(".node-focus-pill").click();
+    const line = page.locator(".focus-canvas .focus-canvas__label tspan");
+    await expect(line).toHaveText(label);
+    const gap = await page.locator(".focus-canvas__svg").evaluate((svg) => {
+      const text = svg.querySelector("tspan")!.getBoundingClientRect();
+      const card = svg.querySelector('[data-focus-node="Language"] rect')!.getBoundingClientRect();
+      return card.left - text.right;
+    });
+    expect(gap, label).toBeGreaterThan(10);
+  }
+});

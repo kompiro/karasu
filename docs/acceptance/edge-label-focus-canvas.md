@@ -228,6 +228,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3181-focus-canvas-scrollbar.spec.ts` › a scrollbar takes no room from a tall canvas at 1900 px (AT-G)
 
+- [x] スマートフォンの幅でも、見出しの帯のボタンがすべてパネルの中にある
+
+  > ✅ Automated — `packages/e2e/tests/at-3181-fit-focus-canvas.spec.ts` › on a phone, every button of the bar is inside the panel (AT-H)
+
 - [x] ラベルの欄は、その側でいちばん長いラベルの幅だけを取る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › buildFocusCanvas on the dense canvas › gives the labels of a side no more room than the longest of them needs (#3181)

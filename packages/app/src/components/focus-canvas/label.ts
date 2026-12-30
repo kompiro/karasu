@@ -19,7 +19,7 @@ export const LABEL_FONT = 12;
  * several code points counts each, so it wraps early rather than late. Core's 0.48 /
  * 0.9 em ran short of the drawn text, so a full line reached under the next card
  * (#4087). These cover prose in Chromium's sans-serif. They are an estimate, not
- * a bound: a long run of digits, of wide capitals (M, W) or of dashes draws wider.
+ * a bound: a run of digits, of capitals or of dashes draws wider ({@link labelDrawnWidth}).
  */
 const LABEL_LATIN_WIDTH = LABEL_FONT * 0.6;
 const LABEL_CJK_WIDTH = LABEL_FONT;
@@ -61,9 +61,23 @@ function isClusterGlue(ch: string | undefined): boolean {
 /** The least room for labels beside a card, so a lane with a short one or none still runs level. */
 const MIN_LABEL_ROOM = 40;
 
+/** Characters drawn up to 1 em wide, and up to 0.84 em: `labelTextWidth` takes each as 0.6 em. */
+const WIDEST = /[MWm%@—]/g;
+const WIDE = /[A-LN-VX-Z0-9w&+=#<>~]/g;
+
+/**
+ * The most a line is drawn at, a label all in capitals or digits included.
+ * Where a line wraps is {@link labelTextWidth}'s; what stands beside it keeps
+ * clear of this.
+ */
+export const labelDrawnWidth = (line: string): number =>
+  labelTextWidth(line) +
+  (line.match(WIDEST)?.length ?? 0) * LABEL_FONT * 0.4 +
+  (line.match(WIDE)?.length ?? 0) * LABEL_FONT * 0.24;
+
 /** The width of the column these lines are written in: that of the widest. */
 export const labelRoom = (lines: string[]): number =>
-  Math.ceil(Math.max(MIN_LABEL_ROOM, ...lines.map(labelTextWidth)));
+  Math.ceil(Math.max(MIN_LABEL_ROOM, ...lines.map(labelDrawnWidth)));
 
 /** Whether `text` has a character, other than a symbol, that `estimateTextWidth` takes as a CJK one. */
 const hasCjk = (text: string) =>

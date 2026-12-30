@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { wrapLabel } from "./label.js";
+import { labelRoom, wrapLabel } from "./label.js";
 
 describe("wrapLabel", () => {
   it("wraps between words within the width", () => {
@@ -78,5 +78,20 @@ describe("wrapLabel", () => {
 
   it("returns nothing for an empty label", () => {
     expect(wrapLabel("")).toEqual([]);
+  });
+});
+
+describe("labelRoom", () => {
+  // As Chromium's sans-serif draws them at 12 px: a W 11.87 px, a digit 7.64 px, these capitals 157 px.
+  it("covers what capitals and digits are drawn at", () => {
+    expect(labelRoom(["W".repeat(20)])).toBeGreaterThanOrEqual(20 * 11.87);
+    expect(labelRoom(["1".repeat(20)])).toBeGreaterThanOrEqual(20 * 7.64);
+    expect(labelRoom(["CUSTOMER MASTER SYNC"])).toBeGreaterThanOrEqual(158);
+  });
+
+  it("is the widest line's, and 40 px at the least", () => {
+    expect(labelRoom(["a".repeat(10), "a".repeat(20)])).toBe(144);
+    expect(labelRoom(["go"])).toBe(40);
+    expect(labelRoom([])).toBe(40);
   });
 });

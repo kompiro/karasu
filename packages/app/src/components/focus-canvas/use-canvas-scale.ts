@@ -36,8 +36,11 @@ const middleOf = (el: Element) => {
 function roomIn(overlay: HTMLElement, panel: HTMLElement, body: HTMLElement): Room {
   const pad = getComputedStyle(overlay);
   const px = (value: string) => Number.parseFloat(value) || 0;
-  const width = overlay.clientWidth - px(pad.paddingLeft) - px(pad.paddingRight);
-  const height = overlay.clientHeight - px(pad.paddingTop) - px(pad.paddingBottom);
+  // Not `clientWidth`, which rounds: a pane's width can have a fraction, and a
+  // drawing half a pixel too wide has a scrollbar.
+  const outer = overlay.getBoundingClientRect();
+  const width = outer.width - px(pad.paddingLeft) - px(pad.paddingRight);
+  const height = outer.height - px(pad.paddingTop) - px(pad.paddingBottom);
   const borders = {
     x: panel.offsetWidth - panel.clientWidth,
     y: panel.offsetHeight - panel.clientHeight,
@@ -48,8 +51,8 @@ function roomIn(overlay: HTMLElement, panel: HTMLElement, body: HTMLElement): Ro
   const scrollbar = body.offsetWidth - body.clientWidth;
   body.style.overflowY = overflow;
   return {
-    width: width - borders.x,
-    height: height - borders.y - (body.offsetTop - panel.clientTop - panel.offsetTop),
+    width: Math.floor(width - borders.x),
+    height: Math.floor(height - borders.y - (body.offsetTop - panel.clientTop - panel.offsetTop)),
     scrollbar,
   };
 }
@@ -92,8 +95,8 @@ export function useCanvasScale({
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(overlay);
-    // The title of the next canvas can make the bar taller.
-    observer.observe(panel);
+    // The next canvas's title can make the bar taller, which takes from the body.
+    observer.observe(body);
     return () => observer.disconnect();
   }, [overlayRef, panelRef, bodyRef]);
 
@@ -151,7 +154,6 @@ export function useCanvasScale({
   const stepBy = (direction: "in" | "out") => {
     const next = stepScale(scale, direction, range);
     zoomTo(next, null);
-    return next;
   };
 
   return {
@@ -163,7 +165,6 @@ export function useCanvasScale({
     canShrink: scale > range.min,
     canEnlarge: scale < range.max,
     stepBy,
-    range,
     /** For the element around the `<svg>`: the drawing itself is the same at any scale (ADR-3022). */
     sizeStyle: {
       "--focus-canvas-width": `${drawing.width * scale}px`,

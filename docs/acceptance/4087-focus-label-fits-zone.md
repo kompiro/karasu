@@ -16,11 +16,15 @@ type: product
 
 ### AC-1: どの行もラベルの領域に収まる
 
-- [x] AT-A: 長い日本語のラベルと長い英語のラベルを持つノードの Relations を開くと、ラベルのどの行も描かれた幅が 200 px 以下で、どのカードとも重ならず、ラベルの文字はすべて描かれている。原寸でも、開くときの下限の 0.75 倍でも同じ
+- [x] AT-A: 長い日本語のラベルと長い英語のラベルを持つノードの Relations を開くと、ラベルのどの行も（長い識別子を含まないので）描かれた幅が 200 px 以下で、どのカードとも重ならず、ラベルの文字はすべて描かれている。原寸でも、開くときの下限の 0.75 倍でも同じ
 
   > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone, at its own size`
 
   > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a long label on the focus canvas stays inside the label zone, at 0.75`
+
+- [x] AT-B: 大文字だけ・数字だけの短いラベルは、折り返しの見積もりより広く描かれるが、隣のカードから離れている
+
+  > ✅ Automated — `packages/e2e/tests/at-4087-focus-label-fits-zone.spec.ts` › `AT-4087 a short label in capitals or digits stays off the card beside it`
 
 ## 手動確認
 

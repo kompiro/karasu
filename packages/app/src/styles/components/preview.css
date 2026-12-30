@@ -249,6 +249,8 @@
 
 .preview-container .focus-canvas__bar {
   display: flex;
+  /* The panel cuts off what overflows it: on a phone the buttons go below the title. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 6px 10px;

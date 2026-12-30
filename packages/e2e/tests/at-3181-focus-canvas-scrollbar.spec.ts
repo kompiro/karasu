@@ -38,7 +38,8 @@ for (const width of [1280, 1900]) {
       return {
         scrollbar: el.offsetWidth - el.clientWidth,
         tall: el.scrollHeight - el.clientHeight,
-        wide: el.scrollWidth - el.clientWidth,
+        // Not `scrollWidth`, which rounds: half a pixel too many has a scrollbar as well.
+        wide: el.offsetHeight - el.clientHeight,
         cut: [...el.querySelectorAll(".focus-canvas__card")].filter((card) => {
           const r = card.getBoundingClientRect();
           return r.left < view.left - 1 || r.right > view.left + el.clientWidth + 1;
@@ -49,5 +50,19 @@ for (const width of [1280, 1900]) {
     expect(drawn.tall).toBeGreaterThan(0);
     expect(drawn.wide).toBe(0);
     expect(drawn.cut).toBe(0);
+
+    // A pane beside the editor can have a fraction of a pixel in its width.
+    for (const less of [0.2, 0.5, 0.8]) {
+      await page.locator(".focus-canvas").evaluate((el: HTMLElement, px) => {
+        el.style.right = `${px}px`;
+      }, less);
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      expect(
+        await body.evaluate((el: HTMLElement) => el.offsetHeight - el.clientHeight),
+        `${less} px less`,
+      ).toBe(0);
+    }
   });
 }
