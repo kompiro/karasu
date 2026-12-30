@@ -10,7 +10,7 @@ type: product
 - **Related TPLs**: [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（system が 1 つの経路と 2 つ以上の経路）、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（残った展開の状態で操作を出さない）、[TPL-3126](../test-perspectives/TPL-3126-compare-pairs-revisions-by-identity-not-position.md)（比較の両側を同じに描く）
 - **対象ファイル**: `packages/core/src/view/`（`expanded-services.ts`・`view-extract.ts`・`compare-slices.ts`）、`packages/app/src/hooks/useSystemView.ts`
 
-> service を展開したまま 2 つ目の system か top-level のノードを書き足すと、service の枠も、閉じるボタンも、図の線もすべて消えていた。枠を描けるのは system が 1 つの図だけなので、2 つ以上の図では閉じたカードで描く。
+> service を展開したまま 2 つ目の system か top-level のノードを書き足すと、service の枠も、閉じるボタンも、図の線もすべて消えていた。最上位のシステム図で service の枠を描けるのは、system の枠が 1 つのときだけなので、2 つ以上のときは閉じたカードで描く。
 
 ## 入力
 
