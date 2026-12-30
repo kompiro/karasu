@@ -19,6 +19,7 @@ import { projectStoreRelations, unionProjectedRelations } from "./entity-relatio
 import { emptyGhostSynthesis, synthesizeGhosts } from "./ghost-synthesis.js";
 import {
   domainCardIds,
+  expansionOnRoot,
   resolveExpandedServices,
   spliceExpandedFrames,
 } from "./expanded-services.js";
@@ -167,10 +168,10 @@ function extractRootSystemView(
   // In-place expansion (#1921): a service named in `expandedContainers` that
   // actually has domain children is replaced by those domains as a boundary
   // frame band; cross-boundary edges re-anchor to the exact internal domain.
-  // Primary-system only, so every other frame derives with an empty set.
+  // A canvas of several systems expands nothing (#4096).
   const { expandedServices, expandedSet } = resolveExpandedServices(
     allChildren,
-    expandedContainers,
+    expansionOnRoot(systems.length, expandedContainers),
     ctx.ghostKeys?.expandable,
   );
   const cardIdOf = domainCardIds(allChildren, expandedServices, ctx.ghostKeys);
@@ -504,10 +505,9 @@ export function extractView(
    * service is replaced by its domain children (spliced as a boundary-frame
    * band) while siblings stay collapsed; cross-boundary edges re-anchor to the
    * exact internal domain. Only honoured on the root system view; ignored on
-   * drill-down levels. On a multi-system root only the primary system
-   * (`systems[0]`) expands, and its spliced domains keep the full path
-   * `<system>.<service>.<domain>` on their cards and metadata (#2917); the
-   * other system frames stay collapsed (Phase 1 scope).
+   * drill-down levels, and on a root of several systems, where every service
+   * stays a card (#4096). A spliced domain keeps the full path
+   * `<system>.<service>.<domain>` on its card and metadata (#2917).
    */
   expandedContainers?: ReadonlySet<string>,
   /** Model-wide `<Parent>.<Child>` targets, so top-level clients reach labels (#3794). */

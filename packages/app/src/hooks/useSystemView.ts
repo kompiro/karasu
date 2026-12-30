@@ -427,14 +427,14 @@ export function useSystemView(
   // services count as well (#1955): even an un-grouped view with no frames/bands
   // but expandable services offers the toggle, so its Expand-all direction can
   // open them all at once.
-  const anyCollapsible =
-    groupIds.length > 0 ||
-    categoryIds.length > 0 ||
-    expandedContainers.size > 0 ||
-    serviceIds.length > 0;
+  //
+  // Only the services this canvas draws open count: the set outlives a canvas that
+  // expands nothing, such as one of several systems (#4096).
+  const openCount = serviceIds.filter((id) => expandedContainers.has(id)).length;
+  const anyCollapsible = groupIds.length > 0 || categoryIds.length > 0 || serviceIds.length > 0;
   const allCollapsed =
     anyCollapsible &&
-    expandedContainers.size === 0 &&
+    openCount === 0 &&
     groupIds.every((id) => collapsedGroups.has(id)) &&
     categoryIds.every((c) => collapsedCategories.has(c));
   const collapseGroupsAll = groups.replace;
@@ -482,7 +482,7 @@ export function useSystemView(
     // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous
     // expansions push past the "limit what's shown at once" principle, so the
     // UI nudges the viewer to Collapse all — no hard cap.
-    expansionOverload: expandedContainers.size >= EXPANSION_OVERLOAD_THRESHOLD,
+    expansionOverload: openCount >= EXPANSION_OVERLOAD_THRESHOLD,
     groupIds,
     anyCollapsible,
     allCollapsed,

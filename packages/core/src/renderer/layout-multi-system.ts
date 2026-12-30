@@ -13,7 +13,7 @@ import { groupLabelsFor } from "./group-labels.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { keyCardsOfOneId } from "./node-style.js";
-import { splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
+import { systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { bundleCanvasEdges } from "./port-bulge.js";
 import {
@@ -137,13 +137,6 @@ export function layoutMultipleSystems(
     // unassigned top-level domains merged in by extractView (legacy back-compat
     // for direct callers that pre-date the "Unassigned" pseudo-system).
     const systemNodes = si === 0 ? viewSlice.childNodes : sys.children;
-    // One annotation resolver for both the cards and their measurement (#2515).
-    // Expansion is primary-only: a card of another frame is a system's own child, which inherits
-    // nothing, though a domain spliced into the primary frame may have its id (#4383).
-    const frameCtx =
-      si === 0
-        ? measureCtx
-        : { ...measureCtx, effectiveAnnotations: (n: KrsNode) => n.annotations };
     // The frame's edge set, as extraction derived it for *this* system (#2756).
     // Every family reaches the frame this way — infra edges from `resource`,
     // implicit service edges, `delivers` — where re-deriving here from
@@ -217,12 +210,8 @@ export function layoutMultipleSystems(
     // Each system frame is its own canvas, so a scoped boundary declared in
     // `system X { … }` applies inside X's frame and nowhere else (#2036).
     const frameScope = modelPathIn(sys, [sys.id]);
-    // A domain spliced into this frame by in-place expansion (#1921) sits
-    // under its expanded service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
-    // Expansion is primary-only, so another frame's child that happens to share
-    // a spliced member's id keeps its own `Admin.Orders` path (#3126).
-    const framePathOf = (nid: string): string[] =>
-      modelPathIn(sys, [sys.id, ...(si === 0 ? splicedPath(viewSlice, nid) : [nid])]);
+    // Nothing is expanded in place here (#4096), so a card is a system's own child.
+    const framePathOf = (nid: string): string[] => modelPathIn(sys, [sys.id, nid]);
     const frameHints = canvasLayoutHints(options, systemNodes, framePathOf);
     // Path-keyed owner lookups for this frame's real nodes (#2548), same
     // shape as `canvasOwnerOf` on the single-system path.
@@ -322,7 +311,7 @@ export function layoutMultipleSystems(
       },
       measure: (nid) => {
         const krsNode = nodeMap.get(nid)!;
-        return measureNode(krsNode, frameOwnerOf(krsNode.kind, nid), frameCtx, framePathOf(nid));
+        return measureNode(krsNode, frameOwnerOf(krsNode.kind, nid), measureCtx, framePathOf(nid));
       },
     });
     if (placed.widthBound) anyWidthBound = true;
@@ -334,7 +323,7 @@ export function layoutMultipleSystems(
         nid,
         makeLayoutNode(krsNode, nid, {
           label: viewSlice.resourceLabelMap.get(nid) ?? krsNode.label ?? krsNode.id,
-          annotations: frameCtx.effectiveAnnotations(krsNode),
+          annotations: measureCtx.effectiveAnnotations(krsNode),
           owner: frameOwnerOf(krsNode.kind, nid),
           x: box.x,
           y: box.y,
@@ -484,7 +473,7 @@ export function layoutMultipleSystems(
     // `placeExternalServicesOnSides` is already applied per system.
     const systemFrames = allContainers.slice(frameStart).filter((c) => c.group);
     runRoutingChain(localNodes, systemEdges, systemFrames, {
-      // In-place expansion is single-system only (#1921).
+      // Nothing is expanded in place on a root of several systems (#4096).
       expandedFrames: undefined,
       groupBands: groupBandsS,
       // Shape ports seat on the root view too (#2515): the resolver is

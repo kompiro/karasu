@@ -52,12 +52,6 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `styles the domain's edge by the id the model writes, and only that edge`
 
-- [x] AT-J: キーが、図の中のほかの名前（表のラベル、別の system からの線の端）と取り違えられない
-
-  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `does not draw the label of a table with the same path`
-  >
-  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `is not the end of an edge from another system`
-
 ### AC-3: カードを読む機能が 2 枚を取り違えない
 
 - [x] AT-F: Relations は、user には user の線だけ、domain には domain の線だけを出し、カードに重ねたときも、そのカードの線だけを残して他を薄くする
@@ -78,7 +72,7 @@ type: product
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names a removed domain by its own path`
 
-- [x] AT-K: 比較モードで、図の system が 1 つなら、削除された domain は service の枠の中に描かれ、削除された service への線も残る。domain がすべて増えた、または減った service は、枠だけで描かれる。system が 2 つのモデルをすべて消しても、domain は削除として示される
+- [x] AT-K: 比較モードで、図の system が 1 つなら、削除された domain は service の枠の中に描かれ、削除された service への線も残る。domain がすべて増えた、または減った service は、枠だけで描かれる。図の system が 2 つ以上なら、service は展開されない（[AT-4096](4096-second-system-folds-expansion.md)）
 
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `keeps the frame of a removed service, for its domains and the lines to it`
   >
@@ -87,8 +81,6 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `holds a removed domain in the frame of its service`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `draws an added service as a card, though another system had one of its id to expand`
-  >
-  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `marks the domains removed when the whole model of two systems is`
 
 - [x] AT-L: Relations とパネルを開いたまま、ほかの service を展開しても、同じ id の user を足しても、見ているノードは入れ替わらない。system の名前を変えても、どの system にもない service の階層で別のノードを足しても開いたままで、同時に同じ id の user が消えても見ているノードを追う。見ているノードが図から消えたら、同じ id の別のノードには移らず、Relations もパネルも閉じる。1 回の描き直しで、別の system に同じ id のノードが増えたときも閉じる（#4414）。別の図に移ったときも閉じる。展開して枠になった service のパネルは、Relations ボタンなしで残る
 
@@ -163,8 +155,6 @@ type: product
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `adds no key where the systems share no id`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives the card its key at the near end of a line to another system`
-  >
-  > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `gives each card a key of its own when a service is expanded too`
   >
   > ✅ Automated — `packages/core/src/compile/expanded-same-id.test.ts` › `names the card at the far end of a line to another system, its id %s`
   >

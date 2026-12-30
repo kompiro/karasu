@@ -266,7 +266,9 @@ the toolbar made it wrap to a second row at ordinary window widths.
   has external / infra bands (they start open) reads "Collapse all" first, so you
   reach the fully-expanded state with Collapse all → Expand all; a model with no
   bands expands in one click. Opening many services deliberately trips the
-  overload hint; Collapse all is the one-click way back to the overview.
+  overload hint; Collapse all is the one-click way back to the overview. While the
+  model has several systems, or a node outside its system, every service is drawn
+  closed; the ones you had opened open again when one system is left.
 - **Entities** (System view, while drilled into a domain that has entities) —
   swap the usecase view for the domain's entity view.
 - **Tree View** (Org view) — swap the org grid for its tree rendering.

@@ -110,14 +110,10 @@ function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
  * The full path the layout stamps on a card of a non-primary system frame on
  * the multi-system root: the system plus the child id, in the form of the
  * indexes (`modelPathIn`). The same rule
- * as `layoutMultipleSystems`' `framePathOf`; in-place expansion is primary-only,
- * so only that frame passes the `expanded` slice.
+ * as `layoutMultipleSystems`' `framePathOf`.
  */
-function frameCardPathOf(
-  system: KrsNode,
-  expanded: Pick<ViewSlice, "splicedCards"> = {},
-): (id: string) => string[] {
-  return (id) => modelPathIn(system, [system.id, ...splicedPath(expanded, id)]);
+function frameCardPathOf(system: KrsNode): (id: string) => string[] {
+  return (id) => modelPathIn(system, [system.id, id]);
 }
 
 /**
@@ -515,7 +511,7 @@ export function diffSystemViewSlices(
   const splicedCards = new Map([...(before.splicedCards ?? []), ...(after.splicedCards ?? [])]);
   const primaryPathOf =
     primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary, { splicedCards })
+      ? frameCardPathOf(primary)
       : canvasCardPathOf({ ...after, splicedCards });
   const childNodes = diffNodeArray(
     beforePrimaryChildren,

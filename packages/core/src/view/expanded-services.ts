@@ -6,6 +6,19 @@ import { createGhostKeys, freeCardKey, type GhostKeys } from "./ghost-key.js";
 import type { ExpandedFrame, SplicedCard } from "./view-slice.js";
 
 /**
+ * The services to expand on a root canvas of `systemCount` system frames: the ones the
+ * viewer asked for on a canvas of one, none on a canvas of several. Only the single
+ * canvas draws the frame of an expanded service, its lines and its ⊖ button. The app
+ * keeps the set through an edit that adds a system (#4096).
+ */
+export function expansionOnRoot(
+  systemCount: number,
+  expandedContainers: ReadonlySet<string> | undefined,
+): ReadonlySet<string> | undefined {
+  return systemCount > 1 ? undefined : expandedContainers;
+}
+
+/**
  * Among `allChildren`, find every service named in `expandedContainers`
  * (#1921) that actually has domain children — the ones eligible to be
  * spliced into the sibling grid as a boundary-frame band. `alsoExpandable` names the

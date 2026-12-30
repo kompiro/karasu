@@ -63,7 +63,7 @@ system Admin {
 
   > ✅ Automated — `packages/core/src/renderer/multi-system-root-diff.test.ts` › root compare mode diffs every system frame by system id (#3126) › draws every system's children as removed in its own frame when the model is emptied
 
-- [x] AT-L: サービスを枠内で展開したまま、before の先頭の system を消して after の先頭が入れ替わっても、展開したサービスのドメインは `unchanged` で、サービス自体が `removed` として並ばない
+- [x] AT-L: サービスを枠内で展開したまま、before の先頭の system を消して after の先頭が入れ替わっても、サービスは `unchanged` のカード 1 枚で描かれる。図には消した system の枠もあるので、展開はしない（#4096）
 
   > ✅ Automated — `packages/core/src/renderer/multi-system-root-diff.test.ts` › root compare mode diffs every system frame by system id (#3126) › builds the first frame the same way on both sides when it was not before's first
 
@@ -76,10 +76,6 @@ system Admin {
 - [x] AT-I: 詳細パネルの annotation 差分は、クリックしたカード自身のもの
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › data-node-path resolves the clicked card (#2917) › shows the clicked card's own annotation diff, not the bare-id winner's (#3126)
-
-- [x] AT-M: 先頭の system で展開したドメインと同じ id の子を別の system が持っていても、その子は自分の path（`Admin.Orders`）で自分の状態を持つ
-
-  > ✅ Automated — `packages/core/src/renderer/multi-system-root-diff.test.ts` › root compare mode diffs every system frame by system id (#3126) › keeps another frame's card on its own path when it shares an expanded member's id
 
 - [x] AT-N: 消した子だけが持っていた facet を選ぶと、同じ id の子が別の system に残っていても、消した子に facet のリングが付く
 

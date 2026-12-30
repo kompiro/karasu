@@ -1,12 +1,12 @@
 import type { KrsFile, SystemNode } from "../types/ast.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import { nodeId } from "./anchored-edges.js";
-import { resolveExpandedServices } from "./expanded-services.js";
+import { expansionOnRoot, resolveExpandedServices } from "./expanded-services.js";
 import { createGhostKeys } from "./ghost-key.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
 import { extractView } from "./view-extract.js";
 import { resolveContainerChain } from "./view-path.js";
-import type { ViewPath, ViewSlice } from "./view-slice.js";
+import { systemFrameKey, type ViewPath, type ViewSlice } from "./view-slice.js";
 
 /** One side of a compare: its systems, with the "Unassigned" one, and its view. */
 export interface ComparedSide {
@@ -53,20 +53,23 @@ export function extractComparedViews(
   // side too, so both sides build that frame from the same system the same way
   // and the diff pairs it by id (#3126, TPL-3126).
   const beforeOrdered = withPrimaryFirst(beforeSystems, afterSystems[0]?.id);
-  // The two sides share the services to expand only where they share that system.
-  const sameFrame = beforeOrdered[0]?.id === afterSystems[0]?.id;
-  const expandable = (sameFrame ? [beforeOrdered, afterSystems] : []).flatMap((systems) => [
-    ...resolveExpandedServices(
-      systems[0]?.children ?? [],
-      expandedContainers,
-    ).expandedServices.keys(),
+  // The canvas has a frame for each system of either side, so one system each is
+  // still a canvas of two when they are not the same one (#4096).
+  const frames = new Set(
+    [beforeOrdered, afterSystems].flatMap((systems) =>
+      systems.map((_, i) => systemFrameKey(systems, i)),
+    ),
+  );
+  const expanded = expansionOnRoot(frames.size, expandedContainers);
+  const expandable = [beforeOrdered, afterSystems].flatMap((systems) => [
+    ...resolveExpandedServices(systems[0]?.children ?? [], expanded).expandedServices.keys(),
   ]);
   const ghostKeys = createGhostKeys(
     [...cardIdsAt(beforeOrdered, path), ...cardIdsAt(afterSystems, path)],
     new Set(expandable),
   );
   const sliceOf = (systems: SystemNode[], file: KrsFile) =>
-    extractView(systems, path, [], [], expandedContainers, physicalTargetsOf(file), ghostKeys);
+    extractView(systems, path, [], [], expanded, physicalTargetsOf(file), ghostKeys);
 
   // The after side takes its keys first, so a removed user is the one that gives way.
   const afterSlice = sliceOf(afterSystems, after);

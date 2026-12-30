@@ -338,6 +338,40 @@ boundary cluster {
     vi.useRealTimers();
   });
 
+  it("counts no service as open on a canvas of several systems (#4096)", async () => {
+    vi.useFakeTimers();
+    const services = ["A", "B", "C", "D"].map((id) => `service ${id} { domain D${id} {} }`);
+    const SHOP = `system Shop { ${services.join(" ")} }`;
+    const fs = makeFs(SHOP);
+    const { result } = renderHook(() => useSystemView(ENTRY, fs, []));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    act(() => result.current.onCollapseAllToggle());
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.expansionOverload).toBe(true);
+
+    const edit = async (source: string) => {
+      await fs.writeFile(ENTRY, source);
+      act(() => result.current.recompile());
+      await act(() => vi.advanceTimersByTimeAsync(300));
+    };
+    await edit(`${SHOP}\nsystem Admin { service Console {} }`);
+    expect(result.current.svg).toContain('data-node-id="A"');
+    expect(result.current.anyCollapsible).toBe(false);
+    expect(result.current.expansionOverload).toBe(false);
+
+    // With a band to fold, folding it is all there is to collapse.
+    await edit(`${SHOP}\nsystem Admin { service Mail [external] {} }`);
+    expect(result.current.allCollapsed).toBe(false);
+    act(() => result.current.toggleCategory("external"));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.allCollapsed).toBe(true);
+
+    await edit(SHOP);
+    expect(result.current.svg).toContain('data-node-id="DA"');
+    expect(result.current.expansionOverload).toBe(true);
+    vi.useRealTimers();
+  });
+
   it("Expand all does not expand services under Group by: team (#1955)", async () => {
     // In-place expansion is suppressed under Group-by team (no `data-expand-node`
     // is emitted), so the service set is empty and Expand all only unfolds the

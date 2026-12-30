@@ -204,21 +204,21 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
       expect(card).toContain('data-facet-member="pci"');
     });
 
-    // Expanded in place, a domain is a card of the root view (#4383).
-    it("spells a domain of the expanded service as on its page", async () => {
-      const service = `service Web { domain A { facets pii } }`;
+    // The canvas has the frame of the system that is gone, so nothing is expanded (#4096).
+    it("keeps the service a card beside the removed system, each with its facet", async () => {
+      const service = `service Web { facets pii domain A {} }`;
       const after = `${HEAD}\n${service}`;
       const before = `${after}\nsystem Web { service A { facets pci } }`;
       const { svg } = await compare(before, after, [], ["Web"]);
-      expect(states(svg)).toMatchObject({
-        "__unassigned__.Web.A": "unchanged",
+      expect(states(svg)).toEqual({
+        "__unassigned__.Web": "unchanged",
         "Web.A": "removed",
       });
       const facetOf = (path: string) =>
         new RegExp(`<g [^>]*data-node-path="${path}"[^>]*data-facet-member="([^"]*)"`).exec(
           svg,
         )?.[1];
-      expect(facetOf("__unassigned__\\.Web\\.A")).toBe("pii");
+      expect(facetOf("__unassigned__\\.Web")).toBe("pii");
       expect(facetOf("Web\\.A")).toBe("pci");
     });
 

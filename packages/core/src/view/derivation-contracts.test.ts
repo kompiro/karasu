@@ -615,6 +615,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // view-slice.ts
   splicedPath: "reads the path of a card; no output edge or node",
   // expanded-services.ts
+  expansionOnRoot: "decides whether the root expands at all; no output edge",
   resolveExpandedServices: "picks the services the expanded set names; no output edge",
   domainCardIds: "gives each domain card its id; no output edge",
   spliceExpandedFrames: "puts the domain cards in place of their service; no output edge",
