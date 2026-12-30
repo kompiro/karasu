@@ -485,7 +485,8 @@ export function extractView(
    * exact internal domain. Every system frame of the root view expands the
    * services with these ids (#4096), and a spliced domain keeps the full path
    * `<system>.<service>.<domain>` on its card and metadata (#2917). Ignored on
-   * drill-down levels.
+   * drill-down levels. Leave it out for a view rendered with `groupBy`, which has
+   * no frame for an expanded service.
    */
   expandedContainers?: ReadonlySet<string>,
   /** Model-wide `<Parent>.<Child>` targets, so top-level clients reach labels (#3794). */
