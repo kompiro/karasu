@@ -2,6 +2,7 @@ import type { NodeDiffMeta } from "@karasu-tools/core";
 import type { useDetailPanel } from "../hooks/useDetailPanel.js";
 import { keyFocus } from "../keyboard/palette-origin.js";
 import { ownIdOf } from "../utils/node-card.js";
+import { CanvasPanelLayer } from "./CanvasPanelLayer.js";
 import { EdgeDetailPanel } from "./EdgeDetailPanel.js";
 import type { Focus } from "./focus-canvas/focus-types.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
@@ -46,12 +47,13 @@ export function DetailPanel({
   // Of a card with a path, only what is under that path: the bare id may be another node's.
   const diff = nodePath === null ? nodeDiff?.get(nodeId) : nodeDiffByPath?.get(nodePath);
   const isOnCanvas = canvasFocus?.kind === "node" && canvasFocus.id === panelCard?.key;
-  return (
+  const isOverCanvas = nodePanel.overCanvas !== null;
+  const panel = (
     <NodeDetailPanel
       // Focus moves when the panel mounts, so each request mounts another one.
       key={focus?.id ?? 0}
       focus={focus}
-      isOverCanvas={nodePanel.overCanvas !== null}
+      isOverCanvas={isOverCanvas}
       nodeId={nodeId}
       metadata={nodePanelMetadata}
       {...place}
@@ -73,4 +75,5 @@ export function DetailPanel({
       }
     />
   );
+  return isOverCanvas ? <CanvasPanelLayer anchorY={anchorY}>{panel}</CanvasPanelLayer> : panel;
 }

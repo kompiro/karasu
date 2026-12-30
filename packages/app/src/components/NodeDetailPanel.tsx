@@ -22,7 +22,7 @@ interface NodeDetailPanelProps {
   anchorX: number;
   anchorY: number;
   onClose: () => void;
-  /** Opened from the focus canvas: it stands over the canvas (`.claude/rules/app-layers.md`). */
+  /** Opened from the focus canvas: `CanvasPanelLayer` has its height in the pane and its layer. */
   isOverCanvas?: boolean;
   /** Opened from the keyboard: focus moves in, and back on close (#3083). */
   focus?: PanelFocus;
@@ -110,12 +110,16 @@ export function NodeDetailPanel({
       // ancestor container, so the container reads this attribute instead (#1537).
       data-wheel-zoom-ignore
       style={{
-        position: "absolute",
-        left: anchorX,
-        top: anchorY,
         maxWidth: 360,
-        maxHeight: 400,
-        zIndex: isOverCanvas ? "var(--z-canvas-panel)" : "var(--z-floating-panel)",
+        ...(isOverCanvas
+          ? { marginLeft: anchorX }
+          : {
+              position: "absolute",
+              left: anchorX,
+              top: anchorY,
+              maxHeight: 400,
+              zIndex: "var(--z-floating-panel)",
+            }),
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}

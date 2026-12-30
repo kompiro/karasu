@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { keepReturnPlace, returnFocusTo } from "../keyboard/return-place.js";
 
-/** A panel opened from the keyboard, and where focus goes when it closes. */
+/** A panel opened from the keyboard, or from the focus canvas, and where focus goes when it closes. */
 export interface PanelFocus {
+  /** The pointer opened it: focus is not moved in, and goes back only if the reader has put it there. */
+  byPointer?: boolean;
   returnTo: Element | null;
   /** Gives focus to a nearer place than `returnTo`; `false` when it is gone. */
   giveBack?: () => boolean;
@@ -24,7 +26,7 @@ export function usePanelFocus(
     // A panel the pointer opened has no place of its own.
     keepReturnPlace(panel, focus?.returnTo ?? null);
     if (!focus) return;
-    panel.focus();
+    if (!focus.byPointer) panel.focus();
     return () => {
       held.current = panel.contains(document.activeElement);
     };

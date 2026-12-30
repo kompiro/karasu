@@ -35,7 +35,7 @@ type DetailPanelState =
        * service that is expanded in place, which has a frame and no card.
        */
       drawn: DrawnNodes;
-      /** Set when the keyboard opened it (#3083); the pointer moves no focus. */
+      /** Set when the keyboard opened it (#3083), or the ⓘ of the focus canvas. */
       focus?: PanelFocus & { id: number };
     } & PanelPlace)
   | ({ kind: "edge"; domainEdges: DomainEdgeDetail[] } & PanelPlace)
@@ -185,25 +185,29 @@ export function useDetailPanel({
   useEffect(() => {
     if (nodePanel) lastCardKey.current = nodePanel.cardKey;
   }, [nodePanel]);
-  /** Opens the details of `card` over the focus canvas, from the ⓘ on `at`, its copy there (#3932). */
+  /** Opens the details of `card` over the focus canvas, from `info`, the ⓘ of its copy there (#3932). */
   const openOverCanvas = useCallback(
-    (card: Element, at: Element, byKey: boolean) => {
+    (card: Element, info: Element, byKey: boolean) => {
       const nodeId = card.getAttribute("data-node-id");
       if (nodeId === null) return;
       focusRequests.current += 1;
-      const focus = byKey
-        ? {
-            id: focusRequests.current,
-            // Where the canvas returns focus to, for when it closes along with the panel.
-            returnTo: returnPlaceOf(at),
-            // An edit may have redrawn the ⓘ or taken it away.
-            giveBack: () => {
-              const root = containerRef.current?.querySelector(".focus-canvas__panel");
-              const info = `[data-focus-info="${CSS.escape(lastCardKey.current)}"]`;
-              return takesFocus(root?.querySelector(info)) || takesFocus(root);
-            },
-          }
-        : undefined;
+      const side = info.getAttribute("data-focus-side");
+      const focus = {
+        id: focusRequests.current,
+        byPointer: !byKey,
+        // Where the canvas returns focus to, for when it closes along with the panel.
+        returnTo: returnPlaceOf(info),
+        // An edit may have redrawn the ⓘ or taken it away.
+        giveBack: () => {
+          const root = containerRef.current?.querySelector(".focus-canvas__panel");
+          const ofCard = `[data-focus-info="${CSS.escape(lastCardKey.current)}"]`;
+          const again = [...(root?.querySelectorAll(ofCard) ?? [])];
+          const same = again.find((el) => el.getAttribute("data-focus-side") === side) ?? again[0];
+          return (byKey && takesFocus(same)) || takesFocus(root);
+        },
+      };
+      // The card's copy is drawn just before its ⓘ.
+      const at = info.previousElementSibling ?? info;
       openDetailPanel(nodeId, card, focus, { at, overCanvas: canvas });
     },
     [canvas, containerRef, openDetailPanel],

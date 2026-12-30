@@ -29,6 +29,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the panel is in front of the canvas, and Esc closes one at a time (AC-2)`
 
+- [x] 絵の下のほうのカードから開いてもパネルはプレビューの中に収まり、canvas のスクロールと大きさは変わらない
+
+  > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `details low on the canvas stay in the pane, and the canvas stays where it was (AC-2)`
+
 ### AC-3: パネルが出ているあいだ、canvas のクリックはパネルだけを閉じる
 
 - [x] カード、線、背景のどれをクリックしても、パネルだけが閉じ、canvas は同じノードのまま残る。その次のクリックは普段どおり働く
@@ -45,13 +49,13 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the canvas's bar acts at the first press (AC-4)`
 
-- [x] エディタをクリックしても、パネルと canvas は残る
+- [x] エディタをクリックしても、パネルと canvas は残る。そのあいだの Esc はエディタのもので、次に ⓘ を押すと Esc はパネルに効く
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `a click in the editor leaves the panel open (AC-4)`
 
 ### AC-5: ファイルツリーのメニューは自分の Esc を使い、外を押すと閉じる
 
-- [x] メニューを Esc で閉じても canvas は残る。canvas をクリックしてもメニューは閉じる。線を右クリックしたとき、メニューは 2 つ並ばない
+- [x] メニューを Esc で閉じても canvas は残る。canvas をクリックしてもメニューは閉じる。線を右クリックしたとき、メニューは 2 つ並ばない。メニューの上に開いたコマンドパレットは、Esc で先に閉じる
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the file tree's menu takes its own Esc, and goes away on a press elsewhere (AC-5)`
 
@@ -60,6 +64,14 @@ type: product
 - [x] Tab はカードの次に ⓘ で止まる。Enter / Space でパネルに focus が移り、Esc で ⓘ に戻る。パネルの `⇄ 関係` でそのノードの canvas へ移り、`← 戻る` で戻れる。すでにそのノードの canvas なら `⇄ 関係` は出ない
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the keyboard opens the details from the ⓘ and comes back to it (AC-6)`
+
+- [x] 双方向につながるノードは左右の両方に描かれる。戻り先は押したほうの ⓘ である
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.details.test.tsx` › `a card's details over the focus canvas › tells the two copies of a neighbour in both columns apart`
+
+- [x] クリックで開いて `×` で閉じると、focus は canvas に残る
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.details.test.tsx` › `a card's details over the focus canvas › opened with the pointer, puts focus on the canvas where Esc and × need it`
 
 - [x] パネルを開いているあいだの編集で ⓘ が描き直されても、新しい ⓘ に戻る。ノードごと無くなったら canvas に戻る
 

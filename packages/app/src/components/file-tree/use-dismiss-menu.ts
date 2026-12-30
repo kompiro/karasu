@@ -12,7 +12,9 @@ export function useDismissMenu(isOpen: boolean, close: () => void): void {
       if (!(e.target instanceof Element && e.target.closest(".context-menu"))) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // A dialog the keyboard opened (the command palette) is above the menu, and closes first.
+      if (e.key !== "Escape" || document.querySelector('[role="dialog"][data-state="open"]'))
+        return;
       e.preventDefault();
       close();
     };

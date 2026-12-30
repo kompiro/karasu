@@ -24,15 +24,21 @@ export function readInfo(card: Element): CardInfo | null {
 /**
  * The control over the ⓘ in the copy of `card`, which stands at `at`; empty for a
  * card that opens no details. The copy already draws the ⓘ, so this is what takes
- * the press, beside the card's group: a button holds no other button.
+ * the press. It comes right after the card's group and not in it: a button holds no
+ * other button. `side` tells the two copies of a neighbour in both columns apart.
  */
-export function infoButton(card: FocusCard, at: Box, options: InfoOptions | null): string {
+export function infoButton(
+  card: FocusCard,
+  at: Box,
+  options: InfoOptions | null,
+  side = "",
+): string {
   if (!card.info || !options?.has(card.info.card)) return "";
   const { box } = card.info;
   const cx = at.x + box.x - card.box.x + box.width / 2;
   const cy = at.y + box.y - card.box.y + box.height / 2;
   return (
-    `<g class="focus-canvas__info" data-focus-info="${escapeXml(card.id)}" tabindex="0" role="button" aria-label="${escapeXml(options.name(card.name))}">` +
+    `<g class="focus-canvas__info" data-focus-info="${escapeXml(card.id)}" data-focus-side="${side}" tabindex="0" role="button" aria-label="${escapeXml(options.name(card.name))}">` +
     `<circle cx="${cx}" cy="${cy}" r="${HIT_RADIUS}"/>` +
     `<circle class="focus-canvas__info-ring" cx="${cx}" cy="${cy}" r="8"/></g>`
   );

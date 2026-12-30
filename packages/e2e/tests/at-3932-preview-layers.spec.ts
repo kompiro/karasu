@@ -114,6 +114,46 @@ test("a click on a card, a line or the backdrop closes only the panel (AC-3)", a
   await expect(title(page)).toHaveText("Web shop");
 });
 
+test("details low on the canvas stay in the pane, and the canvas stays where it was (AC-2)", async ({
+  page,
+  opfs,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const many = Array.from({ length: 12 }, (_, i) => `N${i}`);
+  const services = many.map(
+    (n) =>
+      `service ${n} { description "${"What this one is for, at some length. ".repeat(6)}" }\n  Hub -> ${n} "uses"`,
+  );
+  await bootProjectApp(
+    page,
+    opfs,
+    `system Shop {\n  service Hub {}\n  ${services.join("\n  ")}\n}\n`,
+  );
+  await page.locator('.preview-container svg [data-node-path="Shop.Hub"]').hover();
+  await page.locator(".node-focus-pill").click();
+  const body = page.locator(".focus-canvas__body");
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const place = () => body.evaluate((el) => [el.scrollTop, el.scrollLeft, el.clientWidth]);
+  const before = await place();
+  expect(before[0]).toBeGreaterThan(0);
+
+  for (const press of ["click", "key"]) {
+    if (press === "click") await info(page, "N11").click();
+    else await info(page, "N11").press("Enter");
+    await expect(panel(page)).toBeVisible();
+    const pane = (await page.locator(".preview-container").boundingBox())!;
+    const box = (await panel(page).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(pane.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height);
+    expect(await place()).toEqual(before);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    expect(await place()).toEqual(before);
+  }
+});
+
 test("a drag of the drawing leaves the panel open (AC-3)", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await openOrders(page);
@@ -148,11 +188,23 @@ test("the canvas's bar acts at the first press (AC-4)", async ({ page }) => {
 test("a click in the editor leaves the panel open (AC-4)", async ({ page }) => {
   await openOrders(page);
   await openStockDetails(page);
-  await page
-    .locator(".monaco-editor .view-line")
-    .first()
-    .click({ position: { x: 20, y: 8 } });
+  const inEditor = () =>
+    page
+      .locator(".monaco-editor .view-line")
+      .first()
+      .click({ position: { x: 20, y: 8 } });
+  await inEditor();
   await expect(panel(page, "Stock")).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
+
+  // Esc is the editor's now, and the canvas's again after the next press of a ⓘ.
+  await page.keyboard.press("Escape");
+  await expect(panel(page, "Stock")).toBeVisible();
+  await page.locator(".node-detail-close").click();
+  await inEditor();
+  await openStockDetails(page);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
   await expect(canvas(page)).toBeVisible();
 });
 
@@ -165,7 +217,16 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
   await expect(menu).toHaveCount(0);
   await expect(canvas(page)).toBeVisible();
 
+  // The palette opens over the menu, and closes before it.
   await openTreeContextMenu(page, "index.krs");
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  const palette = page.getByRole("dialog", { name: "Command Palette" });
+  await expect(palette).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(menu).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
+
   await page.locator(".focus-canvas__title").click();
   await expect(menu).toHaveCount(0);
   await page.keyboard.press("Escape");

@@ -169,8 +169,8 @@ The three dimensions behind System / Deploy / Org are explained in
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
   **Esc** closes. The **ⓘ** on a node there opens its details over the canvas, which
-  stays as it is: **Esc**, or a click on the canvas, closes the details first, and the
-  next one acts on the canvas. This canvas, like an edge's, opens as large as the panel's width
+  stays as it is: **Esc**, or a click on the drawing or beside it, closes the details first,
+  and the next one acts on the canvas. This canvas, like an edge's, opens as large as the panel's width
   allows, down to three quarters of full size, and scrolls to the rest. **− Smaller**,
   **＋ Larger** and `Ctrl/Cmd` + wheel change its size until you move to another. A node
   that has children carries **↓ Drill down** on its lower

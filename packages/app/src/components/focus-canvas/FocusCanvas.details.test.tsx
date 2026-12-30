@@ -45,6 +45,7 @@ async function open(krs = model(), options = {}) {
   await user.click(root.querySelector(".node-focus-pill")!);
   return {
     user,
+    getByText: view.getByText,
     show: (next: string) => view.rerender(pane(next)),
     title: () => root.querySelector(".focus-canvas__title")?.textContent,
     canvasPanel: () => root.querySelector(".focus-canvas__panel"),
@@ -59,7 +60,7 @@ describe("a card's details over the focus canvas", () => {
     const before = document.activeElement;
     await user.click(info("Stock")!);
     expect(panel()?.textContent).toContain("Counts what is left.");
-    expect(panel()!.style.zIndex).toBe("var(--z-canvas-panel)");
+    expect(panel()!.closest(".canvas-panel-layer")).not.toBeNull();
     expect(document.activeElement).toBe(before);
 
     // A held key is one press, and one that a surface above took is not the pane's.
@@ -88,9 +89,44 @@ describe("a card's details over the focus canvas", () => {
     expect(document.activeElement).toBe(panel());
     expect(old.isConnected).toBe(false);
     await user.keyboard("{Escape}");
-    expect(document.activeElement).toBe(info("Stock"));
+    // Stock is in both columns now: back to the one that was pressed.
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-focus-info="Stock"][data-focus-side="out"]'),
+    );
     // The drawing had focus again, so the next edit leaves it in the canvas.
     show(model());
+    expect(document.activeElement).toBe(canvasPanel());
+  });
+
+  it("tells the two copies of a neighbour in both columns apart", async () => {
+    const both = model(`Stock -> Orders "restocks"`);
+    const { user, show } = await open(both);
+    const at = (side: string) =>
+      document.querySelector<SVGElement>(
+        `.focus-canvas [data-focus-info="Stock"][data-focus-side="${side}"]`,
+      );
+    for (const side of ["out", "in"]) {
+      at(side)!.focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Escape}");
+      expect(document.activeElement).toBe(at(side));
+    }
+    // The copy that was pressed is gone, and the other one is there.
+    await user.keyboard("{Enter}");
+    show(model());
+    expect(at("in")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(at("out"));
+  });
+
+  it("opened with the pointer, puts focus on the canvas where Esc and × need it", async () => {
+    const { user, info, panel, canvasPanel, getByText } = await open();
+    // As in the editor, whose Esc is its own: a press on the drawing moves no focus.
+    getByText("before").focus();
+    await user.click(info("Stock")!);
+    expect(document.activeElement).toBe(canvasPanel());
+    await user.click(panel()!.querySelector(".node-detail-close")!);
+    expect(panel()).toBeNull();
     expect(document.activeElement).toBe(canvasPanel());
   });
 

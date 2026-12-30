@@ -26,8 +26,8 @@ const CLICK_THRESHOLD = 3;
 export interface CanvasDetails {
   /** Whether the card has details to open. */
   has: (card: Element) => boolean;
-  /** Opens them beside `at`, the card's copy. `byKey` when a key pressed the ⓘ. */
-  open: (card: Element, at: Element, byKey: boolean) => void;
+  /** Opens them from `info`, the ⓘ of the card's copy. `byKey` when a key pressed it. */
+  open: (card: Element, info: Element, byKey: boolean) => void;
   /** Closes the panel over the canvas; null while there is none. A click on the drawing or the backdrop does only that. */
   close: (() => void) | null;
 }
@@ -269,11 +269,13 @@ export function FocusCanvas({
 
   /** What a press on `target` does: open the details or the level of its button's card, or move to its card's node or its lane's pair. */
   const activate = (target: Element, byKey: boolean) => {
-    const info = target.closest("[data-focus-info]")?.getAttribute("data-focus-info");
+    const info = target.closest("[data-focus-info]");
     if (info) {
-      const card = source.cards.get(info)?.info?.card;
-      const copy = bodyRef.current?.querySelector(`[data-focus-node="${CSS.escape(info)}"]`);
-      if (card && copy) details.open(card, copy, byKey);
+      const card = source.cards.get(info.getAttribute("data-focus-info") ?? "")?.info?.card;
+      if (!card) return;
+      // The press leaves focus where it was: in the editor, Esc would not reach the panel.
+      if (!panelRef.current?.contains(document.activeElement)) focusPanel();
+      details.open(card, info, byKey);
       return;
     }
     const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");

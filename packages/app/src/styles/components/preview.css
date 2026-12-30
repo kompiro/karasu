@@ -261,6 +261,25 @@
   outline-offset: 3px;
 }
 
+/* The layer of a detail panel opened from the focus canvas (`CanvasPanelLayer`):
+   the canvas around the panel still takes the pointer. */
+.preview-container .canvas-panel-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.preview-container .canvas-panel-layer > .node-detail-panel {
+  flex: none;
+  max-height: min(400px, 100%);
+  pointer-events: auto;
+}
+
 /* The control over the ⓘ a card's copy draws (#3932). The hover rule also makes a
    touch near it land on it, as on the main canvas (TPL-3437). */
 .preview-container .focus-canvas__info {
