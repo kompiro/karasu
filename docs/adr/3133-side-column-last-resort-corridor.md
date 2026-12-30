@@ -10,8 +10,8 @@ scope:
   packages:
     - core
 assumptions:
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: freeColumnLanes"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: lanesAcross"
+  - "symbol: packages/core/src/renderer/edge-routing-row-grid.ts :: freeColumnLanes"
+  - "symbol: packages/core/src/renderer/edge-routing-row-grid.ts :: lanesAcross"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: channelBelow"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: channelAbove"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: ChannelBasis"

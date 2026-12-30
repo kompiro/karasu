@@ -677,6 +677,11 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",
+  // team-dependency-endpoints.ts
+  collectEdgeContainers: "a walk over the declared nodes; `extractTeamDependencies` derives",
+  topLevelRoots: "gathers the top-level collections of a file into one list",
+  endpointNodes: "looks up what a reference names; `extractTeamDependencies` derives",
+  childNodes: "looks up a node by its key; `extractTeamDependencies` derives",
   // team-dependency-names.ts
   teamDisplayNames: "names each team of the report for a projection, no relation",
   // team-dependency-format.ts

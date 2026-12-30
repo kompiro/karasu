@@ -45,131 +45,47 @@
  * Determinism: every coordinate is derived from node/frame geometry; no random
  * or DOM input, so snapshots stay stable.
  */
-import { firstInOrder } from "./first-in-order.js";
-import type { LayoutEdge, LayoutNode, ContainerRect } from "./layout-types.js";
-import { countPolylineCrossings, type Point } from "./edge-geometry.js";
-import { NO_CHANNEL_LIMITS, type ChannelLimits } from "./edge-routing-lanes.js";
-import { framePieces } from "./frame-geometry.js";
+import { BBOX_PORT_FRAME, type PortResolver, attachableSpans, mapToSpans } from "./port-frame.js";
+import { CANVAS_PHASE, type RoutingPhase, isPeripheralEdge } from "./band-routing.js";
+import { type ChannelLimits, NO_CHANNEL_LIMITS } from "./edge-routing-lanes.js";
+import {
+  type ClaimRegister,
+  type ClaimedSegment,
+  claimedSegmentsOf,
+  createClaimRegister,
+  verticalClaim,
+} from "./edge-routing-claims.js";
+import type { ContainerRect, LayoutEdge, LayoutNode } from "./layout-types.js";
+import {
+  type EdgeBox,
+  GUTTER_GAP,
+  type Gutter,
+  TRUNK_LANE_GAP,
+  cmpEdgeId,
+  contentBounds,
+  obstaclesFor,
+  resolveGroupBoxes,
+  rightPort,
+} from "./edge-routing-group-parts.js";
 import type { ObstacleIndex, ObstacleQuery } from "./obstacle-index.js";
-import { attachableSpans, BBOX_PORT_FRAME, mapToSpans, type PortResolver } from "./port-frame.js";
-import { CANVAS_PHASE, isPeripheralEdge, type RoutingPhase } from "./band-routing.js";
+import { type Point, countPolylineCrossings } from "./edge-geometry.js";
+import {
+  type RowGrid,
+  buildRowGrid,
+  channelBandsOf,
+  freeColumnLanes,
+  nearestFreeLane,
+} from "./edge-routing-row-grid.js";
+import { buildSegmentIndex, changedSegments } from "./edge-routing-segment-index.js";
 import { bundleEnd, byBundle } from "./edge-bundle-key.js";
+import { firstInOrder } from "./first-in-order.js";
 
-/**
- * A routable endpoint box — a laid-out node card or an in-place-expanded
- * container's boundary frame (#1923). Both carry the geometry the router needs,
- * so a service-level edge whose endpoint is an expanded container can anchor on
- * the frame border and be gutter-routed like any other edge.
- */
-type EdgeBox = { id: string; x: number; y: number; width: number; height: number };
-
-/**
- * Resolve edge endpoints to boxes, treating each in-place-expanded container
- * (#1923) as its own box (the frame). Shared by all group-routing passes so a
- * service-level edge whose endpoint is an expanded container is handled the
- * same everywhere — routed, lane-separated, fanned out, and trunked — not just
- * by `routeGroupedEdges`.
- *
- * The matching frame-membership map the exemption is keyed on is no longer cut
- * here: `ObstacleIndex` holds it, built once for the whole chain (#2790).
- */
-function resolveGroupBoxes(
-  layoutNodes: Map<string, LayoutNode>,
-  expandedFrames?: Map<string, ContainerRect>,
-): (id: string) => EdgeBox | undefined {
-  return (id: string): EdgeBox | undefined => layoutNodes.get(id) ?? expandedFrames?.get(id);
-}
-
-/** Horizontal gap between the outermost frame/node edge and a routing gutter. */
-export const GUTTER_GAP = 28;
-/**
- * Horizontal spacing between distinct aggregation-trunk lanes (P2c-B), and the
- * pitch at which interior corridors share one gap between two cards (#2611).
- * One constant for both because the column reservation in `layout()` has to
- * size a gap in the same unit the router hands lanes out in — a reservation
- * measured in a different pitch than the pass that consumes it buys either
- * nothing or too much (the ADR-2598 lesson, on the horizontal axis).
- */
-export const TRUNK_LANE_GAP = 24;
-
-interface Gutter {
-  x: number;
-  /** Which node side the stubs attach to when using this gutter. */
-  side: "left" | "right";
-}
-
-/**
- * Obstacles an edge must not cross: every other node card, plus every group
- * frame that encloses neither endpoint (an edge legitimately starts and ends
- * inside its own team frame).
- *
- * The exemption is per *endpoint*, which is also what redefines penetration for
- * the regions where two boundary frames overlap (#2179): an edge between two
- * members of the same boundary is exempt from that boundary's frame everywhere,
- * including the widened part, so running through an overlap is not a
- * penetration. A frame neither endpoint belongs to still blocks the whole of it.
- *
- * The set itself lives in `ObstacleIndex` (#2790), built once per routing chain
- * and queried per segment, so this is only the per-edge lookup.
- */
-function obstaclesFor(edge: LayoutEdge, obstacles: ObstacleIndex): ObstacleQuery {
-  return obstacles.forEdge(edge.from, edge.to);
-}
-
-/** Right-side anchor point (mid-height) of a node. */
-function rightPort(n: EdgeBox): Point {
-  return { x: n.x + n.width, y: n.y + n.height / 2 };
-}
-
-/**
- * Deterministic, locale-independent edge order by author id (`from` then `to`).
- * Used as the stable tie-break wherever gutter edges are sorted, so snapshots
- * don't depend on `Array.sort` stability or the host locale.
- */
-export function cmpEdgeId(a: LayoutEdge, b: LayoutEdge): number {
-  return a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : a.to > b.to ? 1 : 0;
-}
-
-/**
- * Content bounds (leftmost / rightmost x over every card inside `limits` and
- * every frame). The gutter and trunk/single lane x's are all derived from
- * these, so the four routing passes MUST agree on the basis for their lane
- * numbering to align — hence one shared helper rather than inline copies.
- */
-export function contentBounds(
-  nodes: LayoutNode[],
-  frames: ContainerRect[],
-  limits: ChannelLimits,
-): { minLeft: number; maxRight: number } {
-  let minLeft = Infinity;
-  let maxRight = -Infinity;
-  for (const n of nodes) {
-    // Inside a drill-down frame the gutters belong to the frame (#3154): a
-    // ghost card placed beside it would otherwise push lane 0 past the border.
-    if (!insideLimits(n, limits)) continue;
-    minLeft = Math.min(minLeft, n.x);
-    maxRight = Math.max(maxRight, n.x + n.width);
-  }
-  // Coverage, not the recorded rect: a widened frame's strip can reach past the
-  // band body's x range, and a gutter placed inside it would not be clear.
-  for (const f of frames) {
-    for (const p of framePieces(f)) {
-      minLeft = Math.min(minLeft, p.x);
-      maxRight = Math.max(maxRight, p.x + p.width);
-    }
-  }
-  return { minLeft, maxRight };
-}
-
-/** Whether a card lies within the enclosing frame (always, without one). */
-function insideLimits(n: LayoutNode, limits: ChannelLimits): boolean {
-  return (
-    n.x >= limits.left &&
-    n.x + n.width <= limits.right &&
-    n.y >= limits.ceiling &&
-    n.y + n.height <= limits.floor
-  );
-}
+export {
+  GUTTER_GAP,
+  TRUNK_LANE_GAP,
+  cmpEdgeId,
+  contentBounds,
+} from "./edge-routing-group-parts.js";
 
 export function routeGroupedEdges(
   layoutNodes: Map<string, LayoutNode>,
@@ -1014,7 +930,7 @@ const MAX_CORRIDOR_TRIES = 8;
 
 /**
  * Attempt a route through a vertical corridor at `corridorX`, with each endpoint
- * attaching on the side that faces it. Unlike {@link tryGutterRoute} the two
+ * attaching on the side that faces it. Unlike {@link planGutterRoute} the two
  * ports may take opposite sides, which is what makes a corridor *between* the
  * endpoints usable. An endpoint whose own box straddles the corridor has no
  * facing side, so that corridor is rejected for this edge.
@@ -1186,283 +1102,6 @@ function tryStaircaseRoute(
   edge.waypoints = cleaned.slice(1, -1);
   claimed.add(segments);
   return true;
-}
-
-/**
- * The rows of a canvas and, for each, the lane x's a vertical may run in:
- * inside every gap between two neighbouring cards, and in the room beside the
- * row's outer cards out to the content bounds — a narrow row in a wide canvas
- * has most of its free space there. Cut once per canvas and shared by every
- * edge, since none of it depends on the edge.
- */
-interface RowGrid {
-  rows: ReturnType<typeof rowsOf>;
-  /** Lane x's per row ordinal, ascending. */
-  lanesByRow: number[][];
-}
-
-function buildRowGrid(
-  nodes: LayoutNode[],
-  rowCard: (n: LayoutNode) => boolean = (n) => n.ghost !== true,
-): RowGrid {
-  const rows = rowsOf(nodes, rowCard);
-  const real = nodes.filter(rowCard);
-  const contentLeft = real.length > 0 ? Math.min(...real.map((n) => n.x)) : 0;
-  const contentRight = real.length > 0 ? Math.max(...real.map((n) => n.x + n.width)) : 0;
-  const half = GUTTER_GAP / 2;
-  const lanesByRow = rows.map((row) => {
-    const lanes: number[] = [];
-    for (const g of row.gaps) lanes.push(...lanesAcross(g.left, g.right));
-    for (let gx = row.left - half; gx >= contentLeft + half; gx -= TRUNK_LANE_GAP) lanes.push(gx);
-    for (let gx = row.right + half; gx <= contentRight - half; gx += TRUNK_LANE_GAP) lanes.push(gx);
-    return lanes.sort((a, b) => a - b);
-  });
-  return { rows, lanesByRow };
-}
-
-/**
- * The lanes a gap between two cards offers a vertical: one every
- * `TRUNK_LANE_GAP`, centred in the gap, and at least one however narrow.
- * Callers offer only gaps that clear `GUTTER_GAP` on both sides.
- */
-function lanesAcross(left: number, right: number): number[] {
-  const half = GUTTER_GAP / 2;
-  const n = Math.max(1, Math.floor((right - left - 2 * half) / TRUNK_LANE_GAP) + 1);
-  const centre = (left + right) / 2;
-  return Array.from({ length: n }, (_, k) => centre + (k - (n - 1) / 2) * TRUNK_LANE_GAP);
-}
-
-/**
- * The lanes of every column no card stands in over the stretch `top..bottom`
- * (#3133): the x ranges, inside the content, that the cards reaching into the
- * stretch leave uncovered, each cut into lanes the way a row's gaps are. A
- * card above or below the stretch does not close a column, so a gap that rows
- * of different heights never line up on — the one beside a side column — is
- * one column here, where per-row gaps never find it. Beyond the content is
- * the gutters' room and is not offered.
- */
-function freeColumnLanes(
-  nodes: LayoutNode[],
-  top: number,
-  bottom: number,
-  rowCard: (n: LayoutNode) => boolean = (n) => n.ghost !== true,
-): number[] {
-  const real = nodes.filter(rowCard);
-  if (real.length === 0) return [];
-  const half = GUTTER_GAP / 2;
-  const contentRight = Math.max(...real.map((n) => n.x + n.width));
-  const spans = real
-    .filter((n) => n.y < bottom - 1e-6 && n.y + n.height > top + 1e-6)
-    .map((n) => ({ left: n.x, right: n.x + n.width }))
-    .sort((a, b) => a.left - b.left);
-  const lanes: number[] = [];
-  let covered = Math.min(...real.map((n) => n.x));
-  for (const s of [...spans, { left: contentRight, right: contentRight }]) {
-    if (s.left - covered >= 2 * half) lanes.push(...lanesAcross(covered, s.left));
-    covered = Math.max(covered, s.right);
-  }
-  return lanes;
-}
-
-/**
- * The lane nearest `x` that is not taken, ties going to the one nearer
- * `ideal`. Walks outward from `x` over the ascending lanes, so a row whose
- * near lanes are free costs a handful of comparisons however many lanes it
- * has.
- */
-function nearestFreeLane(
-  lanes: readonly number[],
-  x: number,
-  ideal: number,
-  taken: (lane: number) => boolean,
-): number | undefined {
-  let right = lanes.findIndex((lane) => lane >= x);
-  if (right === -1) right = lanes.length;
-  let left = right - 1;
-  while (left >= 0 || right < lanes.length) {
-    const dLeft = left >= 0 ? Math.abs(lanes[left] - x) : Infinity;
-    const dRight = right < lanes.length ? Math.abs(lanes[right] - x) : Infinity;
-    // Equidistant on both sides: the one nearer the ideal x goes first, which
-    // is the tie-break the sorted-per-edge version applied.
-    const takeLeft =
-      dLeft < dRight ||
-      (dLeft === dRight && Math.abs(lanes[left] - ideal) <= Math.abs(lanes[right] - ideal));
-    const lane = takeLeft ? lanes[left--] : lanes[right++];
-    if (!taken(lane)) return lane;
-  }
-  return undefined;
-}
-
-/** Rows of cards by y, each with its interior gaps, top to bottom. */
-function rowsOf(
-  nodes: LayoutNode[],
-  rowCard: (n: LayoutNode) => boolean = (n) => n.ghost !== true,
-): {
-  y: number;
-  bottom: number;
-  left: number;
-  right: number;
-  gaps: { left: number; right: number }[];
-}[] {
-  const byY = new Map<number, LayoutNode[]>();
-  for (const n of nodes) {
-    if (!rowCard(n)) continue;
-    const key = Math.round(n.y * 2) / 2;
-    const row = byY.get(key);
-    if (row) row.push(n);
-    else byY.set(key, [n]);
-  }
-  const half = GUTTER_GAP / 2;
-  return [...byY.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([y, cards]) => {
-      cards.sort((a, b) => a.x - b.x);
-      const gaps: { left: number; right: number }[] = [];
-      for (let i = 0; i + 1 < cards.length; i++) {
-        const left = cards[i].x + cards[i].width;
-        const right = cards[i + 1].x;
-        if (right - left >= 2 * half) gaps.push({ left, right });
-      }
-      return {
-        y,
-        bottom: Math.max(...cards.map((c) => c.y + c.height)),
-        left: cards[0].x,
-        right: cards[cards.length - 1].x + cards[cards.length - 1].width,
-        gaps,
-      };
-    });
-}
-
-/**
- * A route's axis-aligned segment as a claim record: `at` is the fixed
- * coordinate. `owner` names the card side a stub leaves from; two stubs of
- * one card side are not a conflict, because `fanOutGutterPorts` spreads them
- * apart later — only stubs from *different* cards meeting in one gap are.
- */
-interface ClaimedSegment {
-  axis: "v" | "h";
-  at: number;
-  lo: number;
-  hi: number;
-  owner?: string;
-}
-
-function claimedSegmentsOf(
-  path: Point[],
-  from: EdgeBox,
-  to: EdgeBox,
-  bands: readonly { top: number; bottom: number }[],
-): ClaimedSegment[] {
-  const out: ClaimedSegment[] = [];
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i];
-    const b = path[i + 1];
-    const atPort = i === 0 || i === path.length - 2;
-    const owner = i === 0 ? from.id : i === path.length - 2 ? to.id : undefined;
-    if (Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) > 1e-6) {
-      out.push(verticalClaim(a.x, a.y, b.y, bands, owner));
-    } else if (atPort && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.x - b.x) > 1e-6) {
-      // Only a side stub is claimed horizontally. A run along an inter-row
-      // channel is not: the lane pass spreads those apart afterwards, and
-      // claiming them would refuse every second edge a channel it can share.
-      out.push({ axis: "h", at: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x), owner });
-    }
-  }
-  return out;
-}
-
-/**
- * The empty bands between consecutive rows of cards — the inter-row channels
- * the lane pass later spreads horizontal runs across.
- */
-function channelBandsOf(
-  nodes: LayoutNode[],
-  rowCard: (n: LayoutNode) => boolean = (n) => n.ghost !== true,
-): { top: number; bottom: number }[] {
-  const rows = rowsOf(nodes, rowCard);
-  const bands: { top: number; bottom: number }[] = [];
-  for (let i = 0; i + 1 < rows.length; i++) {
-    if (rows[i + 1].y > rows[i].bottom) bands.push({ top: rows[i].bottom, bottom: rows[i + 1].y });
-  }
-  return bands;
-}
-
-/**
- * A vertical claim, extended to own its x across the whole of any inter-row
- * channel it ends inside (#2611).
- *
- * A vertical that stops at a channel does not stop *where* it was routed:
- * `distributeChannelLanes` moves the run it turns into to a lane of that
- * channel, dragging the vertical's end with it. Two routes that took one x in
- * adjacent bands, meeting exactly at the channel's midline, therefore came out
- * overlapping by however far the lane pass had moved them apart — a collision
- * created *after* the pass that checks for collisions. Claiming the whole
- * channel makes the resource what it physically is: the x is occupied for
- * every lane the run could later be given, so the next route picks another.
- */
-function verticalClaim(
-  at: number,
-  y0: number,
-  y1: number,
-  bands: readonly { top: number; bottom: number }[],
-  owner?: string,
-): ClaimedSegment {
-  let lo = Math.min(y0, y1);
-  let hi = Math.max(y0, y1);
-  for (const band of bands) {
-    if (lo > band.top && lo < band.bottom) lo = band.top;
-    if (hi > band.top && hi < band.bottom) hi = band.bottom;
-  }
-  return { axis: "v", at, lo, hi, owner };
-}
-
-/**
- * The segments handed out so far, bucketed by their fixed coordinate.
- *
- * A view of a few hundred edges asks this question tens of thousands of times
- * — every corridor candidate, every lane of every row a staircase crosses —
- * and a linear scan over a list that grows with each answer made the routing
- * quadratic (measured on a 10k-line model: 230ms → 400ms for the whole
- * corpus, 15.2M records scanned). Only claims on the same coordinate can
- * conflict, so only that bucket and its neighbours are ever read; the
- * neighbours because a claim within the comparison epsilon of a bucket edge
- * would otherwise be filed one bucket over.
- */
-interface ClaimRegister {
-  add(segments: readonly ClaimedSegment[]): void;
-  conflicts(v: ClaimedSegment): boolean;
-}
-
-function createClaimRegister(): ClaimRegister {
-  const buckets = new Map<string, ClaimedSegment[]>();
-  const keyOf = (seg: ClaimedSegment, offset: number) =>
-    `${seg.axis}:${Math.round(seg.at) + offset}`;
-  return {
-    add(segments) {
-      for (const seg of segments) {
-        const key = keyOf(seg, 0);
-        const bucket = buckets.get(key);
-        if (bucket) bucket.push(seg);
-        else buckets.set(key, [seg]);
-      }
-    },
-    conflicts(v) {
-      for (const offset of [-1, 0, 1]) {
-        const bucket = buckets.get(keyOf(v, offset));
-        if (!bucket) continue;
-        for (const c of bucket) {
-          if (Math.abs(c.at - v.at) >= 1e-6) continue;
-          if (Math.min(c.hi, v.hi) - Math.max(c.lo, v.lo) <= 1e-6) continue;
-          // Two stubs of one card side are not a conflict: `fanOutGutterPorts`
-          // spreads those apart later. Stubs from *different* cards meeting in
-          // one gap are exactly what this arbitrates.
-          if (c.owner !== undefined && c.owner === v.owner) continue;
-          return true;
-        }
-      }
-      return false;
-    },
-  };
 }
 
 /**
@@ -2022,132 +1661,6 @@ export function fanOutGutterPorts(
       });
     }
   }
-}
-
-/**
- * The axis-aligned segments every edge currently occupies, bucketed by their
- * fixed coordinate (#2611).
- *
- * `fanOutGutterPorts` moves a port along its side and drags the stub with it,
- * verifying the result against cards and frames — but not against the other
- * edges. With interior corridors in play that is no longer enough: a fanned
- * port can land exactly on the column a different edge is already running in,
- * re-creating the collinear overlap the routing passes had arbitrated away,
- * two passes later. The index lets the fan ask the same question the router
- * asks — "is this resource taken?" — about whatever the chain has produced so
- * far, so it needs no knowledge of route shapes (TPL-1954).
- */
-interface SegmentIndex {
-  /** Whether `seg` would lie collinear on a segment of an edge outside `exempt`. */
-  occupied(seg: OccupiedSegment, exempt: ReadonlySet<LayoutEdge>): boolean;
-  /** Swap an edge's recorded geometry for the one just applied to it. */
-  replace(edge: LayoutEdge, before: readonly Point[], after: readonly Point[]): void;
-}
-
-interface OccupiedSegment {
-  axis: "v" | "h";
-  at: number;
-  lo: number;
-  hi: number;
-}
-
-function segmentsOfPolyline(
-  pts: readonly Point[],
-  bands: readonly { top: number; bottom: number }[],
-): OccupiedSegment[] {
-  const out: OccupiedSegment[] = [];
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) > 1e-6) {
-      // Same extension the router claims with: a vertical that ends inside a
-      // channel owns its x across the whole channel, because the lane pass
-      // will move that end to one of the channel's lanes (see `verticalClaim`).
-      const claim = verticalClaim(a.x, a.y, b.y, bands);
-      out.push({ axis: "v", at: claim.at, lo: claim.lo, hi: claim.hi });
-    } else if (Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.x - b.x) > 1e-6) {
-      out.push({ axis: "h", at: a.y, lo: Math.min(a.x, b.x), hi: Math.max(a.x, b.x) });
-    }
-  }
-  return out;
-}
-
-/** Segments whose endpoints a re-stub actually moved — the only ones to re-check. */
-function changedSegments(
-  before: readonly Point[],
-  after: readonly Point[],
-  bands: readonly { top: number; bottom: number }[],
-): OccupiedSegment[] {
-  const same = (a: Point | undefined, b: Point | undefined) =>
-    a !== undefined && b !== undefined && Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
-  if (before.length !== after.length) return segmentsOfPolyline(after, bands);
-  const out: OccupiedSegment[] = [];
-  for (let i = 0; i + 1 < after.length; i++) {
-    if (same(before[i], after[i]) && same(before[i + 1], after[i + 1])) continue;
-    out.push(...segmentsOfPolyline([after[i], after[i + 1]], bands));
-  }
-  return out;
-}
-
-function buildSegmentIndex(
-  edges: readonly LayoutEdge[],
-  bands: readonly { top: number; bottom: number }[],
-): SegmentIndex {
-  // Bucketed like the router's claim register, and read with its neighbours
-  // for the same reason: two coordinates within the comparison epsilon of a
-  // bucket edge would otherwise be filed one bucket apart and never compared.
-  // The fan works in fractional coordinates (a slot is a fraction of a card's
-  // side), so those are the values that land near an edge.
-  const bucketKey = (seg: OccupiedSegment, offset = 0) =>
-    `${seg.axis}:${Math.round(seg.at * 2) + offset}`;
-  const buckets = new Map<string, { edge: LayoutEdge; seg: OccupiedSegment }[]>();
-  const add = (edge: LayoutEdge, pts: readonly Point[]) => {
-    for (const seg of segmentsOfPolyline(pts, bands)) {
-      const key = bucketKey(seg);
-      const bucket = buckets.get(key);
-      if (bucket) bucket.push({ edge, seg });
-      else buckets.set(key, [{ edge, seg }]);
-    }
-  };
-  const remove = (edge: LayoutEdge, pts: readonly Point[]) => {
-    for (const seg of segmentsOfPolyline(pts, bands)) {
-      const bucket = buckets.get(bucketKey(seg));
-      if (!bucket) continue;
-      const at = bucket.findIndex(
-        (entry) =>
-          entry.edge === edge &&
-          Math.abs(entry.seg.at - seg.at) < 1e-6 &&
-          Math.abs(entry.seg.lo - seg.lo) < 1e-6 &&
-          Math.abs(entry.seg.hi - seg.hi) < 1e-6,
-      );
-      if (at >= 0) bucket.splice(at, 1);
-    }
-  };
-  for (const edge of edges) {
-    if (isPeripheralEdge(edge)) continue;
-    add(edge, [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint]);
-  }
-  return {
-    occupied(seg, exempt) {
-      for (const offset of [-1, 0, 1]) {
-        const bucket = buckets.get(bucketKey(seg, offset));
-        if (!bucket) continue;
-        const hit = bucket.some(
-          (entry) =>
-            !exempt.has(entry.edge) &&
-            entry.seg.axis === seg.axis &&
-            Math.abs(entry.seg.at - seg.at) < 1e-6 &&
-            Math.min(entry.seg.hi, seg.hi) - Math.max(entry.seg.lo, seg.lo) > 1e-6,
-        );
-        if (hit) return true;
-      }
-      return false;
-    },
-    replace(edge, before, after) {
-      remove(edge, before);
-      add(edge, after);
-    },
-  };
 }
 
 /** The right-side trunk polyline for one source→target edge at column `x`. */
