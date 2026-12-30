@@ -20,7 +20,7 @@ import {
   synthesizeUnassignedSystem,
   withUnassignedSystem,
 } from "./unassigned-system.js";
-import { isAnchoredAt } from "./anchored-edges.js";
+import { anchoredEdgesOf, isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
   nodePathIdentityKey,
@@ -114,15 +114,21 @@ export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): D
 }
 
 /**
- * The systems whose edges give the lines of the deploy view their style: those of
- * the file, and "Unassigned", as a line may stand for an edge outside every
- * system (#4446). It comes first. Edge styles are held by the ids of the two ends,
- * the last system to have the pair wins, and an edge outside must not take over the
- * style of a system's own.
+ * The systems to resolve the styles of the deploy view from: those of the file, and
+ * a stand-in for "Unassigned" that holds the edges between its nodes, as a line may
+ * stand for one of them (#4446). It leaves the nodes out, so that they do not answer
+ * for the frame of a system's node that has their id.
+ *
+ * It comes first. Edge styles are held by the ids of the two ends and the last
+ * system to have the pair wins, so an edge written in a system keeps its own style.
+ * A line derived from a `resource` has none, and takes that of an edge outside with
+ * the same two ids.
  */
 export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
   const unassigned = synthesizeUnassignedSystem(krsFile);
-  return unassigned ? [unassigned, ...krsFile.systems] : krsFile.systems;
+  if (!unassigned) return krsFile.systems;
+  const edges = unassigned.children.flatMap(anchoredEdgesOf);
+  return [{ ...unassigned, children: [], edges }, ...krsFile.systems];
 }
 
 /**

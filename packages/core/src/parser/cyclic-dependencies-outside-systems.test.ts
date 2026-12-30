@@ -141,6 +141,14 @@ service Api { -> Web }
     expect(groups).toEqual(["A,B", "Api,Web"]);
   });
 
+  it("nodes of two kinds with one id are one node, as they are one card", () => {
+    const src = "service Orders { -> Billing }\ndatabase Billing {}\ndomain Billing { -> Orders }";
+    expect(parsed(src).groups).toEqual(["Billing,Orders"]);
+    const { svg } = compile(src, { diagramType: "system" });
+    expect(svg.match(/data-node-path="Billing"/g)).toHaveLength(1);
+    expect(lines(svg)).toEqual({ "Orders->Billing": [RED], "Billing->Orders": [RED] });
+  });
+
   it("a cycle through a node of a system and one outside is not looked for", () => {
     expect(parsed("system S { service A { -> B } }\nservice B { -> A }")).toEqual({
       inside: [],
@@ -224,6 +232,33 @@ describe("the deploy view styles the edges outside every system (#4446, TPL-219)
       fs,
     });
     expect(lines(diff.svg)).toEqual(dashed);
+  });
+
+  it("draws a call in red beside an async line between the same two nodes", () => {
+    const src = `service Cart {
+  -> Payment
+  --> Payment
+}
+service Payment { -> Cart }
+${DEPLOYED}`;
+    expect(lines(compile(src, { diagramType: "deploy" }).svg)).toEqual({
+      "Cart->Payment": [RED],
+      "Payment->Cart": [RED],
+    });
+  });
+
+  it("leaves the frame of a system's node alone where a node outside has its id", () => {
+    const deployed = (outside: string) =>
+      `system Shop { service Api @deprecated {} }\n${outside}\ndeploy P { oci a { realizes Shop.Api } }`;
+    const frames = (src: string) =>
+      [
+        compile(src, { diagramType: "deploy" }).svg,
+        buildAllViewsSvg(Parser.parse(src).value).svg,
+      ].map(
+        (svg) => /<g data-container-id="Api"[^>]*>\s*<rect[^>]*stroke="([^"]*)"/.exec(svg)?.[1],
+      );
+    expect(frames(deployed(""))).toEqual(["#075985", "#075985"]);
+    expect(frames(deployed("database Api @migration_target {}"))).toEqual(frames(deployed("")));
   });
 
   it("keeps the red of a system's cycle where nodes outside have the same two ids", () => {

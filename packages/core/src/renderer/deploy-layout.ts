@@ -438,6 +438,7 @@ function layoutDeployForBudget(
       from: edge.from,
       to: edge.to,
       label: edge.label,
+      kind: edge.kind,
       fromPoint,
       toPoint,
       ...(edge.diffState === undefined ? {} : { diffState: edge.diffState }),
