@@ -196,6 +196,12 @@ karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
 All of stdin ends up in the file, or the command says what does not and exits
 with 1.
 
+Comments are the exception. When the file already has content, two kinds are
+left out without a warning, and the exit status stays 0: a comment that belongs
+to nothing that is added or replaced, and one right above, or after on the same
+line as, something that replaces what the file has. The file's own comments stay
+there.
+
 | In stdin | When the file has it | When it does not |
 |---|---|---|
 | `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |

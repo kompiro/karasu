@@ -15,7 +15,9 @@ import { readStdin } from "./stdin.js";
  * stdin as it is.
  *
  * All of stdin ends up in the file, or the command says what does not and exits
- * with 1:
+ * with 1. The exception is a comment that belongs to nothing that is added, or
+ * that stands beside something that replaces a part of the file: it is left out
+ * without a word.
  *
  * - Nothing is written when a bracket, a comment or a string of the file or of
  *   stdin is not closed, when stdin has a parse error, or when the result has an
