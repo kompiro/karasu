@@ -4,9 +4,9 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#4417](https://github.com/kompiro/karasu/issues/4417)、[#4446](https://github.com/kompiro/karasu/issues/4446)
-  - 関連 ADR: [ADR-4404](../adr/4404-cycles-written-inside-nodes.md)（循環を探す範囲と、赤く描く範囲。本 Design Doc が範囲を広げる）、[ADR-4389](../adr/4389-cyclic-edges-by-component.md)（循環の見つけ方と警告の件数）、[ADR-2791](../adr/2791-cyclic-flag-at-model-construction.md)（循環はモデルを作るときに求める）、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)、[ADR-4385](../adr/4385-cyclic-edges-routed-like-others.md)、[ADR-4357](../adr/4357-top-level-node-path-form.md)、[ADR-445](../adr/445-domain-to-domain-edges-implicit-tag.md)・[ADR-510](../adr/510-implicit-edge-sync-async-distinction.md)（束ねた線の琥珀色）
-  - 関連 TPL: [TPL-510](../test-perspectives/TPL-510-derivation-tag-semantics.md)、[TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)、[TPL-1160](../test-perspectives/TPL-1160-top-level-orphans.md)、[TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)、[TPL-2791](../test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md)、[TPL-4389](../test-perspectives/TPL-4389-graph-walk-result-does-not-depend-on-line-order.md)
-  - コード: `packages/core/src/parser/cyclic-dependencies.ts`、`packages/core/src/view/derived-edges.ts`、`packages/core/src/builtins/default-style.ts`、`packages/i18n/src/diagnostics/edges.ts`
+  - 関連 ADR: [ADR-4404](../adr/4404-cycles-written-inside-nodes.md)（循環を探す範囲と、赤く描く範囲。本 Design Doc が範囲を広げる）、[ADR-4389](../adr/4389-cyclic-edges-by-component.md)（循環の見つけ方と警告の件数）、[ADR-2791](../adr/2791-cyclic-flag-at-model-construction.md)（循環はモデルを作るときに求める）、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)、[ADR-4385](../adr/4385-cyclic-edges-routed-like-others.md)、[ADR-4357](../adr/4357-top-level-node-path-form.md)、[ADR-445](../adr/445-domain-to-domain-edges-implicit-tag.md)・[ADR-510](../adr/510-implicit-edge-sync-async-distinction.md)（束ねた線の琥珀色。変えない）
+  - 関連 TPL: [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)、[TPL-1160](../test-perspectives/TPL-1160-top-level-orphans.md)、[TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)、[TPL-2791](../test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md)、[TPL-4389](../test-perspectives/TPL-4389-graph-walk-result-does-not-depend-on-line-order.md)
+  - コード: `packages/core/src/parser/cyclic-dependencies.ts`、`packages/core/src/view/derived-edges.ts`、`packages/i18n/src/diagnostics/edges.ts`
 
 ## 背景・課題
 
@@ -59,7 +59,7 @@ service Payment {
 | 調べたもの | 個数 |
 | --- | --- |
 | いま循環の警告が出る | 13 |
-| #4417 の規則で新しく警告が出る | 1（警告 1 件、赤くなる線 2 本） |
+| #4417 の規則で新しく警告が出る | 1（警告 1 件。図は変わらない） |
 | #4446 の規則で新しく警告が出る（`system` の外に node があるのは 102 個。その中の domain の循環も数えた） | 0 |
 | `examples/` で新しく警告が出る | 0 |
 
@@ -68,7 +68,7 @@ service Payment {
 ## 制約・前提
 
 - ADR-2791 は、図の線から循環を求める案を却下している。図の線は規則の対象の edge とは別物で、警告と描画が食い違うからである。**循環はモデルの edge から、モデルを作るときに求める**
-- 見つけ方と件数は ADR-4389 のまま（両端が互いにたどり着ける sync の edge をすべて循環に入れ、かたまりごとに警告 1 件。自分自身への edge は、1 本ごとに別の警告 1 件）
+- 循環の見つけ方と、警告の数え方は ADR-4389 のまま（両端が互いにたどり着ける sync の edge をすべて循環に入れ、かたまりごとに警告 1 件。自分自身への edge は、1 本ごとに別の警告 1 件）
 - 1 つの service の中の domain の循環は、警告だけで赤くしない（ADR-4404）。変えない
 
 ## 検討した選択肢: domain の呼び出しからできる循環
@@ -85,33 +85,35 @@ service Payment {
 - 利点: 呼び出しが本当に一周するものだけが出る
 - 欠点: 上のモデルは対象にならず、図の両向きの線は説明されないまま残る。service の間に直接書いた循環も一周するとは限らないのに報告しているので、規則がそろわない
 
-### 案 3: service の間の依存として数え、警告と赤い線の両方を出す（採用）
+### 案 3: service の間の依存として数え、警告と赤い線の両方を出す
 
 domain の edge を、それを持つ service から行き先の service への依存として数える。
 
-- 利点: 直接書いた循環と同じ扱いになる。案 2 の循環もすべて含まれる
-- 欠点: 示す経路の `Cart → Payment` という edge は `.krs` のどこにも無い。警告に、元の domain の edge を添える必要がある
+- 利点: 直接書いた循環と同じ扱いになり、図を見るだけで循環に気づく。案 2 の循環もすべて含まれる
+- 欠点: 赤くなる線は `.krs` のどこにも無く、作者が直すのは domain の edge のほうである。線が domain の edge を束ねたものだと示す琥珀色も消える。service をその場で開くと線の端が domain に移るので、開閉で赤が付いたり消えたりする
 
-### 案 4: 案 3 と同じに数えるが、警告だけにする
+### 案 4: 案 3 と同じに数えるが、警告だけにする（採用）
 
-- 利点: 琥珀色の線が変わらず、描画を変えずに済む
-- 欠点: 同じ図の中で、直接書いた循環だけが赤くなる。domain の図で赤を避けた理由（線の多い図では、ほとんどの線が赤くなる）は、線の少ない system の図には当てはまらない
+- 利点: 案 3 と同じ循環をすべて知らせる。警告は元の domain の edge を名指しするので、直す場所が分かる。琥珀色は「束ねた線」、赤は「直接書いた循環」と、色の意味が 1 つずつのまま残る。描画もスタイルも変えずに済む
+- 欠点: 図だけを見ても循環だと分からない。警告を読む必要がある
+
+どちらも同じ循環を見つけるので、違いは図での見せ方だけである。案 3 と案 4 のうち、[kompiro が案 4 を選んだ](https://github.com/kompiro/karasu/pull/4461#issuecomment-8222962004)。
 
 ## 検討した選択肢: system の外の循環
 
 - **案 A: 報告しない。** `system` に入れるまでは書きかけとみなす。いまのまま済むが、囲むだけで警告が現れることになり、図に見えている循環を黙って見過ごす。`system` を書かない小さなモデルでは、最後まで知らされない
 - **案 B: 警告だけ出す。** 図は変わらないが、同じ形の図が枠によって赤くなったりならなかったりする
-- **案 C: `system` の中と同じに扱う（採用）。** 「Unassigned」の枠を 1 つの system とみなす。規則に例外が増えない
+- **案 C: `system` の中と同じに扱う（採用）。** 「Unassigned」の枠を 1 つの system とみなす。直接書いた循環は警告と赤い線、domain の呼び出しからできる循環は警告だけになる。規則に例外が増えない
 
 ## 現時点の方針
 
-**案 3 と案 C を採用する。** 1 つの規則にまとめると次のようになる。
+**案 4 と案 C を採用する。** 1 つの規則にまとめると次のようになる。
 
-> system の図の 1 つの枠（`system` か「Unassigned」）に並ぶ node の間の循環は、edge をどの書き方で書いても、警告を出して赤く描く。それより下の循環は、これまでどおり警告だけを出す。
+> system の図の 1 つの枠（`system` か「Unassigned」）に並ぶ node の間の循環は、edge をどの書き方で書いても警告を出す。赤く描くのは、並ぶ node の間に直接書いた edge だけで一周する循環に限る。それより下の循環は、これまでどおり警告だけを出す。
 
 ### 何を依存として数えるか
 
-枠に並ぶ node の間の依存として、次の sync の edge を数える。
+警告のために、枠に並ぶ node の間の依存として、次の sync の edge を数える。赤く描く循環を探すときは 1 だけを数える。
 
 1. 並ぶ node どうしの edge（いまと同じ）
 2. service の中の domain から、同じ枠の別の service の domain への edge。持ち主の service から行き先の service への依存として数える
@@ -133,38 +135,51 @@ domain の edge を、それを持つ service から行き先の service への�
 - `check --format json` には `params.via`（添えた edge の両端の path の一覧）を足す。すべて直接書かれた循環では空で、文も変わらない
 - 位置は、いまと同じく経路を閉じる edge の行にする。domain の edge が閉じるなら、その行になる
 - 警告の種類（KRS014）、重大度、終了コードは変えない
+- かたまりは、1〜3 をすべて合わせて作る。直接書いた循環に domain の呼び出しがつながって 1 つのかたまりになれば、警告は合わせて 1 件になる。直接書いた 2 つの循環が domain の呼び出しでつながったときは、いま 2 件の警告が 1 件に減る。どちらの循環の node も、その警告の `params.cyclePath` か `params.alsoInCycle` に入る
 
 ### 赤い線
 
-- 循環に入る束ねた線には、`[implicit]` に加えて `[cyclic]` が付き、赤い太線になる。内訳のパネルはそのまま使える
-- **いまの既定のスタイルでは、両方が付くと `[implicit]` の琥珀色が勝つ。** 明暗どちらのシートでも、`edge[cyclic]` を `edge[implicit]` より後に置く
-- 往復の束ねた線は、いまは両端に矢印のある 1 本だが、循環に入るので赤い 2 本になる（ADR-3027、ADR-4385 のとおり）
-- 元の domain の edge には印を付けない。service をその場で開いて、線の端が domain のカードに移ると、その線は赤くなくなる。開いた後の図に見えるのは domain の間の線で、それだけでは循環していないことがあるからである。両端とも閉じた service の線は赤いまま。警告は開いても残る。同じ edge が図によって違う見た目になるので、ADR-4404 の「同じ edge はどの図でも同じ見た目になる」は、束ねた線では成り立たない
-- 利用者のシートに `edge[implicit]` の色があれば、その色が勝ち、循環に入る束ねた線も赤くならない。直すには、そのシートに `edge[implicit][cyclic]` の色を足す。仕様のカスタマイズの例にもこれを足す（TPL-510）
-- 差分のビューでは、これまでどおり赤くしない。deploy の図は束ねた線を描かないが、書かれた service の edge は描く。逆向きが domain の呼び出しだけの循環でも、書かれた edge は deploy の図でも赤くなる
-- 「Unassigned」の循環も、system の図と deploy の図の両方で赤くする。いまの deploy の図は、`system` の外の edge のスタイルを解決していないので、印を付けるだけでは赤くならない
+赤くするのは、1 の edge だけで一周する循環に入る edge である。
+
+| 循環の作り方 | 警告 | 線 |
+| --- | --- | --- |
+| 1 の edge だけ | 出る | 赤 |
+| 2 の edge だけ | 出る | 束ねた線は琥珀色のまま |
+| 片方の向きが 1 の edge、もう片方が 2 の edge | 出る | どちらも今のまま（書かれた線は灰色、束ねた線は琥珀色） |
+| 3 の edge が入る | 出る | 今のまま（3 の線は灰色）。`.krs` に書いた edge だが、並ぶ node どうしを結んでいない |
+
+- 混ざった循環で書かれた線だけを赤くすると、片道だけが赤い図になり、循環がどこを通るかは図から読めない。知らせるのは警告に任せる
+- 「赤い線は、直接書いた循環」という意味は変わらない。`[cyclic]` が付くのは 1 の edge だけなので、`[implicit]` と同時には付かない。既定のスタイルも、利用者のシートの `edge[implicit]` も、今のまま効く
+- service をその場で開いても、線の色は変わらない。束ねた線は、開く前も後も琥珀色である
+- 同じ規則を、system の図と deploy の図の両方、`system` と「Unassigned」の両方に当てる。差分のビューでは、これまでどおり赤くしない
+- 「Unassigned」の直接書いた循環は、deploy の図でも赤くする。いまの deploy の図は、`system` の外の edge のスタイルを解決していないので、印を付けるだけでは赤くならない
 
 ### 実装の指針
 
-実装は 2 本の PR に分ける。#4446 が先で、#4417 がその規則を両方の枠に当てる。どちらも単独で出荷できる。
+実装は 2 本の PR に分ける。#4446 が先で、直接書いた循環を「Unassigned」の枠でも探す。#4417 は、両方の枠で警告の数え方を広げる。どちらも単独で出荷できる。
 
 1. **#4446**: `findCyclicDependencies` が、`file.systems` に加えて、`synthesizeUnassignedSystem` が枠に入れる node を空の path の下に並ぶものとして探し、その下の階層も歩く。対象の一覧は書き写さず、この関数から取る（TPL-1160）。`markCyclicEdges` が印を消して付け直す範囲も同じだけ広げる（TPL-2791）。system と同じ id の node を外に書いたモデルをテストに入れる（ADR-4357）。deploy の図のスタイルを解決する 3 か所（`packages/core/src/compile/compile.ts`、`packages/core/src/compile/compile-diff.ts`、書き出しの `packages/core/src/renderer/drill-down-svg.ts`）で、`resolveStyles` に渡す system の一覧に「Unassigned」の枠を足す（TPL-219）
-2. **#4417**: 「この edge は、枠のどの node からどの node への依存か」と「書かれた edge があるので束ねない」の判定を 1 つの関数にし、循環の検出と `deriveImplicitServiceEdges` の両方が使う。2 か所に書くと、ADR-2791 が心配した警告と描画の食い違いが起きる
-3. 数え方 2 の edge には、`cyclic` とは別の印を付ける。`deriveImplicitServiceEdges` が、両端とも service のカードになる線を作るときだけ、それを `cyclic` に変える。数え方 3 の edge は枠に並ぶ node から出るので、`cyclic` を直接付ける
+2. **#4417**: 警告を作るときだけ、枠に並ぶ node の間を 1〜3 の edge で探す。`cyclic` の印は、1 の edge だけで探した結果から付ける（いまの探し方のまま）。印を付ける処理は parse のたびに走るので、広い探し方はそこでは行わない
+3. 「この domain の edge は、どの service からどの service への依存か」と「書かれた edge があるので束ねない」の判定を 1 つの関数にし、循環の検出と `deriveImplicitServiceEdges` の両方が使う。2 か所に書くと、警告が図に無い線を語ることになる。`deriveImplicitServiceEdges` が作る線は変えない
 4. テスト:
-   - 2 つのモデルが、警告 1 件と赤い線 2 本になる。直接書いた edge と混ぜた循環、domain どうしが呼び合う循環でも同じ
+   - 背景のモデルのうち、#4417 のものは警告 1 件で、線は琥珀色のまま。#4446 のものは警告 1 件と赤い線 2 本になる
+   - 直接書いた edge と domain の呼び出しが混ざった循環、domain どうしが呼び合う循環、別の service の usecase を直接指す edge の循環、`client` や `queue` から service の domain を指す edge の循環は、警告が出て、どの線も赤くならない。deploy の図と、全部の図をまとめた書き出しの中の deploy の図でも赤くならない
+   - domain の呼び出しからできる循環は、「Unassigned」の枠でも警告だけになる
+   - 「Unassigned」の直接書いた循環は、deploy の図でも、まとめた書き出しの中の deploy の図でも赤くなる
+   - 直接書いた循環に domain の呼び出しがつながったかたまりは、警告 1 件で、赤いのは直接書いた循環の線だけになる
    - 行の順を変えても、印と件数が変わらない（TPL-4389）。ファイルを分けて import しても同じ結果になる（TPL-2221）
-   - 別の service の usecase を直接指す edge と、`client` や `queue` から service の domain を指す edge が作る循環も報告される
-   - 書かれた edge と domain の呼び出しが混ざった循環と、「Unassigned」の循環が、deploy の図でも、全部の図をまとめた書き出しの中の deploy の図でも赤くなる
-   - ランダムなモデルで、system の図の赤い線と、枠に並ぶ node の間の循環の警告が挙げる node の集まりが一致する（service の中の domain の循環など、警告だけのものは比べない）
-   - async の service の edge がある、service を開いた、`delivers` と client の呼び出しがある、の 3 つで赤くならない
-5. 文書: `docs/concepts.md`、`docs/spec/diagnostics.md`、`docs/spec/tags-annotations.md`、`docs/spec/glossary.md`、`docs/spec/syntax.md`（束ねた線は琥珀色という記述）、`docs/guide/01-service-team-design.md`、`docs/guide/02-onboarding.md` の日英。AT-0045 に項目を足す
-6. 実装後に ADR へ昇格する。ADR-4404 のうち、赤く描くのを「system の直接の子の間」に限ること、「同じ edge はどの図でも同じ見た目になる」こと、「次の循環は探さない」のうち 2 項目を置き換えると書く
+   - ランダムなモデルで、system の図の線（resource と `delivers` から導いた線を除く）をたどって互いに行き来できる node の集まりが、枠に並ぶ node の間の循環の警告が挙げる node の集まりと一致する。赤い線の集まりは、直接書いた edge だけで求めた循環と一致する（service の中の domain の循環など、枠より下のものは比べない）
+   - async の service の edge がある、`delivers` と client の呼び出しがある、の 2 つでは警告も出ない
+5. 文書: `docs/concepts.md`、`docs/spec/diagnostics.md`、`docs/spec/tags-annotations.md`、`docs/spec/glossary.md`、`docs/guide/01-service-team-design.md`、`docs/guide/02-onboarding.md` の日英。警告が出る循環と赤くなる循環の範囲が違うことを書く。AT-0045 に項目を足す
+6. 実装後に ADR へ昇格する。ADR-4404 のうち次の 3 つを置き換えると書く。「同じ edge はどの図でも同じ見た目になる」は、そのまま成り立つ
+   - 循環は、同じ親の子どうしを結ぶ edge だけで探すこと（警告は 2 と 3 の edge も数える）
+   - 赤く描くのを「system の直接の子の間」に限ること（「Unassigned」に並ぶ node の間が加わる）
+   - 「次の循環は探さない」のうち、#4417 と #4446 の 2 項目
 
 ### 影響範囲
 
-- domain の呼び出しだけで循環している service の図で、琥珀色の線が赤くなる。往復が 2 本に分かれるので、線の経路とカードの位置が動くことがある。draw.io の書き出しでも赤くなる
-- service の間に直接書いた edge も、逆向きが domain の呼び出しだけなら、system の図と deploy の図で新しく赤くなる
+- domain の呼び出しが入る循環のあるモデルで、新しい警告が出る。図は変わらない
+- `system` の外に直接書いた循環が、system の図と deploy の図で赤くなる。まとまっていた往復は 2 本に分かれるので（ADR-3027、ADR-4385）、線の経路とカードの位置が動くことがある。draw.io の書き出しでも赤くなる
 - `system` の外の edge に、deploy の図でもスタイルが当たるようになる。循環していない edge も変わり、async の線は実線から破線になる
 - `system` を書かないモデルと、import される側のファイルを単独で開いたときに、警告が出ることがある
 - 警告は `karasu check` などの終了コードを変えない
