@@ -10,6 +10,16 @@ paths:
 below, and opening, closing and Esc behave as its row says. When a change adds
 a surface, or makes one open or close another, update the table in the same PR.
 
+This command checks what Esc and a click close, that a detail panel is above the
+focus canvas, and that each `z-index` comes from a token. It knows only the
+surfaces its specs open, and not the order of the other rows: give a new surface
+a case of its own there. `CI=1` and a free port keep it off a dev server of
+another worktree.
+
+```
+CI=1 PLAYWRIGHT_PORT=5199 pnpm --filter @karasu-tools/e2e exec playwright test at-3932 z-index-scale
+```
+
 From the bottom up. The `z-index` comes from the `--z-*` token named here
 (`packages/app/src/styles/tokens.css`, TPL-1468).
 
