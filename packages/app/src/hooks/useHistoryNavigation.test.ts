@@ -8,6 +8,7 @@ import {
   parseHash,
   shareTargetToHash,
 } from "./history-hash.js";
+import { pathIndexStateOf } from "./history-navigation-args.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { anchorId, anchorPathIndex } from "@karasu-tools/core";
 import { createElement, useEffect, useLayoutEffect, useReducer, useState } from "react";
@@ -604,7 +605,7 @@ function renderWithReducer(
     );
     // Declared after the hook, as `useAutoSwitchView` is in the app.
     useEffect(() => {
-      if (switchDue && state.autoSwitches === 0)
+      if (switchDue && state.autoSwitches === 0 && state.activeView === "system")
         dispatch({ type: "AUTO_SWITCH_VIEW", activeView: "deploy" });
     });
     return { state, dispatch };
@@ -616,6 +617,13 @@ function renderWithReducer(
     },
     switchNow: () => {
       switchDue = true;
+    },
+    /** The app's switch and the index land in one commit, as two compiles in a batch do. */
+    switchWithIndex: async () => {
+      await act(async () => {
+        indexed = true;
+        hook.result.current.dispatch({ type: "AUTO_SWITCH_VIEW", activeView: "deploy" });
+      });
     },
   };
 }
@@ -753,7 +761,7 @@ describe("useHistoryNavigation", () => {
   // Regression for #1842: on a shared open, the project-seed effect's
   // SELECT_FILE → VIEW_RESET runs after effect ① and wipes the highlight it
   // dispatched on mount. Effect ② must re-apply the highlight once the
-  // model-derived index populates (which is guaranteed to be after that reset).
+  // opened file's compile has settled (which is after that reset).
   // The growing index simulates the seed having loaded the file content.
   // #3208: on a cold boot the seed's SELECT_FILE spreads VIEW_RESET
   // (`activeView: "system"`) after effect ① restored the tab, so a Deploy /
@@ -1047,7 +1055,7 @@ describe("useHistoryNavigation", () => {
     });
   });
 
-  // #3285: a model with no systems and no teams (an empty file, a deploy-only
+  // #3285: a model with nothing to drill into (an empty file, a deploy-only
   // one) compiles to an empty index. The restoration waited for a filled one,
   // so the hash's tab was lost, and jumped in once a service was typed.
   describe("a file whose path index stays empty (#3285)", () => {
@@ -1090,6 +1098,18 @@ describe("useHistoryNavigation", () => {
       expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
     });
 
+    it("keeps the highlight of a tab the app switches to by itself", async () => {
+      history.replaceState(null, "", "#krs-deploy:X");
+      const pushState = vi.spyOn(history, "pushState");
+      const { result, switchWithIndex } = renderWithReducer(false, NOTHING, undefined, true);
+      await act(async () => result.current.dispatch(seed));
+      await switchWithIndex();
+      expect(result.current.state).toMatchObject({ activeView: "deploy", highlightedNodeId: "X" });
+      expect(location.hash).toBe("#krs-deploy:X?file=%2Findex.krs");
+      expect(pushState).not.toHaveBeenCalled();
+      pushState.mockRestore();
+    });
+
     // The highlight ends the restoration and changes the hash of the entry, and
     // the app's switch then leaves that entry: it is still the one the link opened.
     describe.each(["#krs-system-root:X", "#krs-system-root:編集"])(
@@ -1099,6 +1119,7 @@ describe("useHistoryNavigation", () => {
           ["after the highlight", ["index", "switch"]],
           ["in the commit of the highlight", ["both"]],
           ["before the index", ["switch", "index"]],
+          ["with the index", ["batch"]],
         ])("adds no history entry when it comes %s", async (_when, steps) => {
           history.replaceState(null, "", hash);
           const pushState = vi.spyOn(history, "pushState");
@@ -1106,12 +1127,18 @@ describe("useHistoryNavigation", () => {
           const { result, rerender } = hook;
           await act(async () => result.current.dispatch(seed));
           for (const step of steps) {
+            if (step === "batch") {
+              await hook.switchWithIndex();
+              continue;
+            }
             if (step !== "switch") hook.indexNow();
             if (step !== "index") hook.switchNow();
             await act(async () => rerender());
           }
           expect(result.current.state.activeView).toBe("deploy");
-          expect(location.hash).toMatch(/^#krs-deploy/);
+          // The highlight was for the System tab, whichever compile came first.
+          expect(result.current.state.highlightedNodeId).toBeNull();
+          expect(location.hash).toBe("#krs-deploy?file=%2Findex.krs");
           expect(pushState).not.toHaveBeenCalled();
 
           await act(async () =>
@@ -1388,12 +1415,12 @@ describe("useHistoryNavigation", () => {
             highlightedNodeId: state.highlightedNodeId,
             onFileChange,
             fileRoot,
-            pathIndexState:
-              compiled.path === state.currentFilePath
-                ? "current"
-                : settled === state.currentFilePath
-                  ? "failed"
-                  : "compiling",
+            pathIndexState: pathIndexStateOf({
+              currentFilePath: state.currentFilePath,
+              entryPath: state.currentFilePath,
+              compiledEntryPath: compiled.path,
+              settledEntryPath: settled,
+            }),
           }),
         );
         const cross = useCrossNavigation({
@@ -1459,14 +1486,13 @@ describe("useHistoryNavigation", () => {
       },
     );
 
-    // The named file opened, but as an empty buffer (a missing file) whose
-    // index never fills, so the drill stays pending. Opening another file is
+    // The named file opened and still compiles, so the drill stays pending. Opening another file is
     // the visitor's navigation: it must not leave the restoration on, which
     // turned every later navigation into a replace for the whole session.
-    it("ends the restoration when the visitor leaves a named file whose index stays empty", async () => {
+    it("ends the restoration when the visitor leaves a named file that still compiles", async () => {
       history.replaceState(null, "", "#krs-system-A?file=%2Fmissing.krs");
       const pushState = vi.spyOn(history, "pushState");
-      const { result, open } = renderOnIndexKrs(true);
+      const { result, open } = renderOnIndexKrs(false);
       await open("/missing.krs", "opened", "");
       expect(result.current.state.currentFilePath).toBe("/missing.krs");
       expect(pushState).not.toHaveBeenCalled();
@@ -1591,7 +1617,7 @@ describe("useHistoryNavigation", () => {
 
     it("ends the restoration on a cross-view jump", async () => {
       history.replaceState(null, "", "#krs-deploy?file=%2Fmissing.krs");
-      const { result, open, compileNow } = renderOnIndexKrs(true, { openAtMount: null });
+      const { result, open, compileNow } = renderOnIndexKrs(false, { openAtMount: null });
       await open("/missing.krs", "opened", "");
       const pushState = vi.spyOn(history, "pushState");
       await act(async () => result.current.cross.handleContainerClick("A"));
@@ -1611,7 +1637,7 @@ describe("useHistoryNavigation", () => {
 
     it("ends the restoration on Back or Forward", async () => {
       history.replaceState(null, "", "#krs-deploy?file=%2Fmissing.krs");
-      const { result, open, compileNow } = renderOnIndexKrs(true, { openAtMount: null });
+      const { result, open, compileNow } = renderOnIndexKrs(false, { openAtMount: null });
       await open("/missing.krs", "opened", "");
       history.pushState(null, "", "#krs-org-root?file=%2Fmissing.krs");
       await act(async () => {
@@ -2061,14 +2087,13 @@ describe("useHistoryNavigation", () => {
       });
     });
 
-    // The named file opened as an empty buffer, so the hash's tab waits for
-    // an index that never comes while the visitor stays in the file. Their
+    // The named file still compiles, so the hash's tab waits. The visitor's
     // tab clicks and drills are pushed, and the tab is not applied later over
-    // where they went once the file fills.
+    // where they went once the compile settles.
     it("ends the restoration on the visitor's own tab click or drill in the named file", async () => {
       history.replaceState(null, "", "#krs-deploy?file=%2Fmissing.krs");
       const pushState = vi.spyOn(history, "pushState");
-      const { result, open, compileNow } = renderOnIndexKrs(true, { openAtMount: null });
+      const { result, open, compileNow } = renderOnIndexKrs(false, { openAtMount: null });
       await open("/missing.krs", "opened", "");
       expect(pushState).not.toHaveBeenCalled();
 

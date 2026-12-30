@@ -13,7 +13,7 @@ import { openViewTab } from "../fixtures/tabs.js";
  * hash booted into System; the same cases for `#krs-deploy` and
  * `#krs-org-root` are checked here, since they share the restoration.
  *
- * A model with no systems and no teams, whose path indexes stay empty, waited
+ * A model with nothing to drill into, whose path indexes stay empty, waited
  * forever for the restoration and lost the tab (#3285).
  *
  * The hash carries `?file=` in OPFS mode (#811), so the view token is matched
@@ -156,7 +156,8 @@ test.describe("AT-1094 CRUD matrix tab in the URL hash", () => {
 
       // The restoration has ended: a tab the visitor opens is an entry of its own.
       const entries = await page.evaluate(() => history.length);
-      await openViewTab(page, "System");
+      // Not System: the app may still choose the tab of a file it finds there.
+      await openViewTab(page, tab === "CRUD" ? "Org" : "CRUD");
       await expect.poll(() => page.evaluate(() => history.length)).toBe(entries + 1);
       await page.goBack();
       await expect(page.getByRole("tab", { name: tab, selected: true })).toBeVisible();

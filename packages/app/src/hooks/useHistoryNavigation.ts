@@ -49,12 +49,12 @@ export function useHistoryNavigation({
   // When true, state changes are caused by popstate — skip pushing another history entry
   const isProgrammaticNavRef = useRef(false);
 
-  // nodeId extracted from the initial hash, resolved once the relevant path index is ready
+  // nodeId extracted from the initial hash, resolved once the opened file's compile has settled
   const pendingNodeIdRef = useRef<string | null>(null);
   // activeView associated with the pending nodeId (determines which index to use)
   const pendingActiveViewRef = useRef<ActiveView>("system");
-  // highlight extracted from the initial hash, re-applied once the model-derived
-  // index is ready (Issue #1842). On a shared open, the project-seed effect's
+  // highlight extracted from the initial hash, re-applied once the opened file's
+  // compile has settled (Issue #1842). On a shared open, the project-seed effect's
   // SELECT_FILE → VIEW_RESET runs *after* effect ① and wipes the highlight it
   // dispatched on mount. This deferral mirrors the node re-resolution so the
   // selected node stays focus-highlighted.
@@ -66,8 +66,8 @@ export function useHistoryNavigation({
   // SET_ACTIVE_VIEW, so it would read the view being left, not the one the
   // hash names, and overwrite the attribute effect ① set.
   const pendingHighlightAttributeRef = useRef<HighlightAttribute>("data-node-id");
-  // The non-system view the initial hash names, re-applied once the index is
-  // ready (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
+  // The non-system view the initial hash names, re-applied once that compile
+  // has settled (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
   // effect ① restored the tab, the same wipe as the highlight above (TPL-1842:
   // every restored field needs the deferral, not only the node). `system` is
   // what the reset leaves, so it has nothing to restore.
@@ -127,7 +127,7 @@ export function useHistoryNavigation({
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
 
   // The visitor's own navigation ends the restoration (#3598): what the hash
-  // could not resolve yet (an empty buffer, a parse error) is dropped rather
+  // could not resolve yet (a file still being read or compiled) is dropped rather
   // than applied later over where they went, and their move is pushed.
   const endRestoreRef = useRef(() => {
     pendingActiveViewRestoreRef.current = null;
@@ -175,7 +175,7 @@ export function useHistoryNavigation({
     // The file load is async; downstream restoration (viewPath, etc.) still
     // proceeds with the parsed values — SELECT_FILE resets viewPath in the
     // reducer, but the deferred-resolution effect ② re-applies the parsed
-    // nodeId once the path index is ready.
+    // nodeId once that file's compile has settled.
     const file = parsed.filePath;
     const inRoot = fileRoot === null || file?.startsWith(`${fileRoot}/`);
     if (file && inRoot && onFileChangeRef.current) {
@@ -198,7 +198,7 @@ export function useHistoryNavigation({
     }
     // Stash the highlight for deferred re-application in effect ②. The immediate
     // dispatch below sets it on mount, but the seed's VIEW_RESET wipes it; the
-    // pending ref restores it once the index is ready (Issue #1842).
+    // pending ref restores it once the compile has settled (Issue #1842).
     if (parsed.highlightNodeId !== null) {
       pendingHighlightRef.current = parsed.highlightNodeId;
       pendingHighlightAttributeRef.current = hashHighlightAttribute(parsed.activeView);
@@ -234,10 +234,19 @@ export function useHistoryNavigation({
     } else {
       pendingNodeIdRef.current = parsed.nodeId;
       pendingActiveViewRef.current = parsed.activeView;
-      // Resolution is deferred to effect ② once the relevant path index is populated
+      // Resolution is deferred to effect ②, for the path index of the file that opens
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
+
+  // The app's own switch cleared a highlight dispatched before it, and one still
+  // pending for the System tab names nothing on the tab it chose (#3285). Before
+  // effect ②, whose highlight of this commit is still to land.
+  useEffect(() => {
+    if (autoSwitches === 0) return;
+    delete restoreTargetRef.current.highlightedNodeId;
+    if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
+  }, [autoSwitches]);
 
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
   // pending highlight once the opened file's compile has settled.
@@ -435,8 +444,6 @@ export function useHistoryNavigation({
       // not only the pending refs, and the next commit's write is replaced
       // too. A target already equal to the state matches here and now.
       const target = restoreTargetRef.current;
-      // The app's switch in the commit of the highlight cleared it (#3285).
-      if (autoSwitched) delete target.highlightedNodeId;
       const pending =
         pendingActiveViewRestoreRef.current !== null ||
         pendingNodeIdRef.current !== null ||

@@ -62,8 +62,8 @@ export interface UseHistoryNavigationArgs {
    * file switch until the debounced compile lands (`"compiling"`): a drill
    * resolved against the previous file's index would be dropped. A compile
    * that settles with errors keeps the previous index (`"failed"`). This is the
-   * signal that the file has loaded: an index stays empty for a model with no
-   * systems and no teams, so its size says nothing (#3285).
+   * signal that the file has loaded: an index stays empty for a model with
+   * nothing to drill into, so its size says nothing (#3285).
    */
   pathIndexState?: PathIndexState;
 }
