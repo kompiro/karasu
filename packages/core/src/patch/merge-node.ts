@@ -314,8 +314,15 @@ export class NodeMerger {
       const there = fieldSpan(this.old, to, type);
       if (there) this.write(there, line);
       else {
-        const { end } = has[0];
-        this.edits.push({ start: end, end, text: ` ${this.moved(line, "")}` });
+        const { start, end } = has[0];
+        const whole = withItsComments(this.input, line);
+        if (whole.start === line.start && whole.end === line.end) {
+          this.edits.push({ start: end, end, text: ` ${this.moved(line, "")}` });
+        } else {
+          // A `//` would take in what follows it.
+          const indent = indentAt(this.old.source, start);
+          this.insertBelow(end, this.moved(whole, indent), indent);
+        }
       }
     }
   }
