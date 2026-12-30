@@ -208,7 +208,11 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // crossing anything else, and clear of the card's own text. On a card that
     // runs past the pane, the same corner of the part on screen.
     const host = container.getBoundingClientRect();
-    const right = Math.min(box.right, host.right) - host.left;
+    // SPIKE #4447: beside the card's own buttons (📖, i, D), which it would cover.
+    const buttons = [...card.querySelectorAll(".krs-node-controls")].map(
+      (button) => button.getBoundingClientRect().left,
+    );
+    const right = Math.min(box.right, host.right, ...buttons) - host.left;
     pill.style.left = `${Math.max(0, right - size.width - 8)}px`;
     const top = Math.min(box.top - host.top, host.height - size.height / 2);
     pill.style.top = `${Math.max(0, top - size.height / 2)}px`;

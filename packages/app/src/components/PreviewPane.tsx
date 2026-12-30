@@ -7,13 +7,15 @@ import type {
   NodeDiffMeta,
   CategoryId,
 } from "@karasu-tools/core";
-import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { parseNodePathRefId, resolvePath, teamKey } from "@karasu-tools/core";
 import { readEdgeDetail } from "../utils/edge-detail.js";
 import { jumpTargetOf, levelInsideCard, ownIdOf } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { keyFocus, readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
+import { usePreview } from "../state/preview-context.js";
+import { openNote } from "./note-store.js";
 import { NodeDetailPanel } from "./NodeDetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { EdgeDetailPanel } from "./EdgeDetailPanel.js";
@@ -209,6 +211,7 @@ export function PreviewPane({
   fitRequest,
 }: PreviewPaneProps) {
   const { t } = useTranslation();
+  const { currentFilePath } = usePreview();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
@@ -431,6 +434,13 @@ export function PreviewPane({
         if (opened) return;
       }
 
+      // The card's 📖 button opens its note beside the diagram (SPIKE #4447).
+      const noteLink = target.closest("[data-note-button]")?.getAttribute("data-note-button");
+      if (noteLink) {
+        if (currentFilePath) openNote(resolvePath(currentFilePath, noteLink));
+        return;
+      }
+
       // Check for info button click
       const infoButton = target.closest("[data-info-button]");
       if (infoButton) {
@@ -594,6 +604,7 @@ export function PreviewPane({
       }
     },
     [
+      currentFilePath,
       endDrag,
       nodeMetadata,
       viewPath,

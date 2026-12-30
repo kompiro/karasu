@@ -4,6 +4,7 @@
  * explicit MeasureContext. Everything here is pure — the context replaced the
  * former module-level set/reset state.
  */
+import { projectNotePath } from "../parser/link-url.js";
 import type { KrsNode } from "../types/ast.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, teamPathOf } from "../types/group-key.js";
@@ -156,7 +157,7 @@ export function makeLayoutNode(
     descriptionSummary: node.properties.description
       ? summarizeDescription(node.properties.description)
       : undefined,
-    linkCount: node.properties.links.length,
+    linkCount: webLinkCount(node),
     hasChildren: node.children.length > 0,
     hasDescription: !!node.properties.description,
     x: opts.x,
@@ -167,6 +168,10 @@ export function makeLayoutNode(
     ...(opts.ghostBand !== undefined ? { ghostBand: opts.ghostBand } : {}),
   };
 }
+
+/** Links the 🔗 chip counts: a note has its own button on the card (SPIKE #4447). */
+const webLinkCount = (node: KrsNode): number =>
+  node.properties.links.filter((link) => projectNotePath(link.url) === null).length;
 
 const INFO_BUTTON_WIDTH = 24;
 
@@ -231,11 +236,10 @@ export function measureNode(
   const roleWidth = role ? estimateTextWidth(role, CHAR_WIDTH * DESCRIPTION_FONT_RATIO) : 0;
 
   // Meta row: link count icon + team chip
-  const hasMetaRow = node.properties.links.length > 0 || !!owner;
+  const hasMetaRow = webLinkCount(node) > 0 || !!owner;
   let metaWidth = 0;
   if (hasMetaRow) {
-    if (node.properties.links.length > 0)
-      metaWidth += metaChipWidth(String(node.properties.links.length));
+    if (webLinkCount(node) > 0) metaWidth += metaChipWidth(String(webLinkCount(node)));
     if (owner) {
       if (metaWidth > 0) metaWidth += CHAR_WIDTH; // spacing
       metaWidth += metaChipWidth(teamChipText(owner.label));

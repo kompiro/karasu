@@ -21,6 +21,8 @@ import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
+import { projectNotePath } from "../parser/link-url.js";
+import { metaGlyph } from "./meta-glyphs.js";
 import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
 import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
@@ -34,6 +36,10 @@ import { cardKey, cardNodeId, laneInsetOf, resolveNodeStyle, shapeNameOf } from 
 export function cardLinkKey(path: readonly string[]): string {
   return nodePathRefId(path);
 }
+
+/** The note a card's 📖 button opens (SPIKE #4447). */
+const noteLinkOf = (node: LayoutNode): string | undefined =>
+  node.properties.links?.find((link) => projectNotePath(link.url) !== null)?.url;
 
 export function renderNode(
   node: LayoutNode,
@@ -119,7 +125,8 @@ export function renderNode(
     node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role;
   const showInfoButton = nodeControls && canShowInfoButton;
   const showDeployButton = nodeControls && canShowDeployButton;
-  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0);
+  const noteLink = nodeControls ? noteLinkOf(node) : undefined;
+  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0) + (noteLink ? 1 : 0);
   const laneInset = laneInsetOf(style, node, applyShapeInsets);
   const annotationsRemoved = diffMeta?.changes?.annotations?.removed ?? [];
   const packLane = (chipStyle: ResolvedNodeStyle): OccupiedLane => {
@@ -224,7 +231,7 @@ export function renderNode(
   }
 
   if (showDeployButton) {
-    const btn = lane.buttons[btnSlot];
+    const btn = lane.buttons[btnSlot++];
     children.push(
       renderIconButton(
         "data-deploy-button",
@@ -234,6 +241,24 @@ export function renderNode(
         { fontSize: "9px", bold: true },
         btn.cx,
         btn.cy,
+      ),
+    );
+  }
+
+  if (noteLink) {
+    const { cx, cy } = lane.buttons[btnSlot];
+    children.push(
+      el(
+        "g",
+        {
+          "data-note-button": noteLink,
+          class: "krs-node-controls",
+          style: "cursor: pointer",
+          "pointer-events": "all",
+        },
+        el("title", {}, "設計ノートを開く"),
+        el("circle", { cx, cy, r: 8, fill: palette.accent }),
+        metaGlyph("note", cx - 5, cy - 5, 10, "#ffffff"),
       ),
     );
   }
@@ -411,7 +436,8 @@ export function chipZoneOf(
         : 0) +
       (DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false)
         ? 1
-        : 0);
+        : 0) +
+      (noteLinkOf(node) ? 1 : 0);
     return packCornerLane(
       node,
       style,
