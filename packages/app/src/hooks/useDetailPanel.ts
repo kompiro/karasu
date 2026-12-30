@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { type DomainEdgeDetail, type NodeMetadata } from "@karasu-tools/core";
 import type { SingleEdgeDetail } from "../components/EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "../components/focus-canvas/build.js";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { cardAt, pathNow, type DrawnNodes } from "../components/focus-canvas/use-focus-trail.js";
-import { returnPlaceOf, takesFocus } from "../keyboard/return-place.js";
 import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
-import type { PanelFocus } from "./usePanelFocus.js";
+import { useOpenOverCanvas, type OpenedFocus, type PlaceOnCanvas } from "./useOpenOverCanvas.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 /** What every detail panel has; `overCanvas` when it was opened from the focus canvas. */
@@ -36,7 +35,7 @@ type DetailPanelState =
        */
       drawn: DrawnNodes;
       /** Set when the keyboard opened it (#3083), or the ⓘ of the focus canvas. */
-      focus?: PanelFocus & { id: number };
+      focus?: OpenedFocus;
     } & PanelPlace)
   | ({ kind: "edge"; domainEdges: DomainEdgeDetail[] } & PanelPlace)
   | ({ kind: "single-edge"; edge: SingleEdgeDetail } & PanelPlace);
@@ -126,13 +125,7 @@ export function useDetailPanel({
   );
 
   const openDetailPanel = useCallback(
-    (
-      nodeId: string,
-      target: Element,
-      focus?: PanelFocus & { id: number },
-      /** Over the canvas `overCanvas`, beside `at`, the copy of the card there. */
-      place?: { at: Element; overCanvas: number | null },
-    ) => {
+    (nodeId: string, target: Element, focus?: OpenedFocus, place?: PlaceOnCanvas) => {
       const nodePath = detailsPathOf(target, nodeMetadataByPath);
       const anchor = nodePath === undefined ? null : calcAnchor(place?.at ?? target);
       if (nodePath === undefined || !anchor) return setDetailPanel(null);
@@ -180,38 +173,13 @@ export function useDetailPanel({
     },
     [hasDetails, openDetailPanel, uncover],
   );
-  /** The key of the panel's card, for the panel that has just closed. */
-  const lastCardKey = useRef("");
-  useEffect(() => {
-    if (nodePanel) lastCardKey.current = nodePanel.cardKey;
-  }, [nodePanel]);
-  /** Opens the details of `card` over the focus canvas, from `info`, the ⓘ of its copy there (#3932). */
-  const openOverCanvas = useCallback(
-    (card: Element, info: Element, byKey: boolean) => {
-      const nodeId = card.getAttribute("data-node-id");
-      if (nodeId === null) return;
-      focusRequests.current += 1;
-      const side = info.getAttribute("data-focus-side");
-      const focus = {
-        id: focusRequests.current,
-        byPointer: !byKey,
-        // Where the canvas returns focus to, for when it closes along with the panel.
-        returnTo: returnPlaceOf(info),
-        // An edit may have redrawn the ⓘ or taken it away.
-        giveBack: () => {
-          const root = containerRef.current?.querySelector(".focus-canvas__panel");
-          const ofCard = `[data-focus-info="${CSS.escape(lastCardKey.current)}"]`;
-          const again = [...(root?.querySelectorAll(ofCard) ?? [])];
-          const same = again.find((el) => el.getAttribute("data-focus-side") === side) ?? again[0];
-          return (byKey && takesFocus(same)) || takesFocus(root);
-        },
-      };
-      // The card's copy is drawn just before its ⓘ.
-      const at = info.previousElementSibling ?? info;
-      openDetailPanel(nodeId, card, focus, { at, overCanvas: canvas });
-    },
-    [canvas, containerRef, openDetailPanel],
-  );
+  const openOverCanvas = useOpenOverCanvas({
+    containerRef,
+    canvas,
+    cardKey: nodePanel?.cardKey,
+    focusRequestsRef: focusRequests,
+    open: openDetailPanel,
+  });
   useAnswerDetailsRequest({
     request,
     svgRef,

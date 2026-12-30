@@ -104,15 +104,14 @@ export function NodeDetailPanel({
       // `dialog` role would collide with any shadcn Dialog open at the time.
       role="region"
       aria-labelledby={titleId}
-      // Opt this subtree out of the diagram's native wheel-zoom listener so the
-      // panel's own overflow region scrolls instead of zooming the diagram. A
-      // React synthetic stopPropagation can't stop a native listener on the
-      // ancestor container, so the container reads this attribute instead (#1537).
+      // Opts this subtree out of the diagram's wheel zoom, so that the panel's own
+      // overflow scrolls. That listener is native, on the ancestor container: React's
+      // stopPropagation can't stop it, so it reads this attribute instead (#1537).
       data-wheel-zoom-ignore
       style={{
         maxWidth: 360,
         ...(isOverCanvas
-          ? // Within a pane that has become narrower since, too: the layer cuts off what leaves it.
+          ? // The pane may be narrower than when it opened, and the layer cuts off what leaves it.
             { marginLeft: `max(8px, min(${anchorX}px, 100% - 368px))` }
           : {
               position: "absolute",

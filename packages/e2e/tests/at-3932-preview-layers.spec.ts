@@ -201,7 +201,7 @@ deploy "prod" { oci stock { realizes Stock } }
   // Going back with the keyboard, no link stops under the header.
   await jump.focus();
   for (let i = 11; i >= 0; i--) {
-    const link = panel(page).getByRole("link", { name: `Link ${i} ` });
+    const link = panel(page).getByRole("link", { name: `Link ${i} ↗`, exact: true });
     while (!(await link.evaluate((el) => el === document.activeElement))) {
       await page.keyboard.press("Shift+Tab");
     }
@@ -318,7 +318,7 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
   await expect(menu).toBeVisible();
 
   // And a tooltip.
-  await page.getByRole("button", { name: /Format/ }).hover();
+  await page.getByRole("button", { name: /Format/ }).focus();
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
