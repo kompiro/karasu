@@ -153,13 +153,13 @@ domain の edge を、それを持つ service から行き先の service への�
 - service をその場で開いても、赤が付いたり消えたりはしない。束ねた線は、片方の service だけを開けば琥珀色のまま、両方を開けば、いまと同じく domain の間のふつうの線（灰色）になる
 - 同じ規則を、system の図と deploy の図の両方、`system` と「Unassigned」の両方に当てる。差分のビューでは、これまでどおり赤くしない
 - 「Unassigned」の直接書いた循環は、deploy の図でも赤くする。いまの deploy の図は、`system` の外の edge のスタイルを解決していないので、印を付けるだけでは赤くならない
-- **制限: 2 つの枠に同じ id の node の組があると、片方の枠の赤が、もう片方の枠の同じ組の線に移ることがある。** 線のスタイルを、枠を区別せず両端の id の組で引いているためである。いまも 2 つの `system` の間で起きる。#4446 で、「Unassigned」と `system` の間でも起きるようになる（`system` の中と外の両方に `Cart` と `Payment` を書き、外でだけ循環しているときなど）。警告は枠ごとに正しく出る。この設計では直さない
+- **制限: 2 つの枠に同じ id の node の組があると、その組の線はどちらの枠でも、後から解決した枠のスタイルになる。** 線のスタイルを、枠を区別せず両端の id の組で引いているためである。循環していない線が赤くなることも、循環している線の赤が消えることもある。いまも 2 つの `system` の間で起き、system の図では「Unassigned」の線が `system` の線の赤を消すこともある。#4446 で、system の図では、「Unassigned」の循環の赤が `system` の同じ組の線に移ることが加わる（`system` の中と外の両方に `Cart` と `Payment` を書き、外でだけ循環しているとき）。deploy の図では「Unassigned」を先に解決するので、`system` の線はいまと変わらない。警告は枠ごとに正しく出る。この制限は、この設計では直さない
 
 ### 実装の指針
 
 実装は 2 本の PR に分ける。#4446 が先で、直接書いた循環を「Unassigned」の枠でも探す。#4417 は、両方の枠で警告の数え方を広げる。どちらも単独で出荷できる。
 
-1. **#4446**: `findCyclicDependencies` が、`file.systems` に加えて、`synthesizeUnassignedSystem` が枠に入れる node を空の path の下に並ぶものとして探し、その下の階層も歩く。対象の一覧は書き写さず、この関数から取る（TPL-1160）。`markCyclicEdges` が印を消して付け直す範囲も同じだけ広げる（TPL-2791）。system と同じ id の node を外に書いたモデルをテストに入れる（ADR-4357）。deploy の図のスタイルを解決する 3 か所（`packages/core/src/compile/compile.ts`、`packages/core/src/compile/compile-diff.ts`、書き出しの `packages/core/src/renderer/drill-down-svg.ts`）で、`resolveStyles` に渡す system の一覧に「Unassigned」の枠を足す（TPL-219）
+1. **#4446**: `findCyclicDependencies` が、`file.systems` に加えて、`synthesizeUnassignedSystem` が枠に入れる node を空の path の下に並ぶものとして探し、その下の階層も歩く。対象の一覧は書き写さず、この関数から取る（TPL-1160）。`markCyclicEdges` が印を消して付け直す範囲も同じだけ広げる（TPL-2791）。system と同じ id の node を外に書いたモデルをテストに入れる（ADR-4357）。deploy の図のスタイルを解決する 3 か所（`packages/core/src/compile/compile.ts`、`packages/core/src/compile/compile-diff.ts`、書き出しの `packages/core/src/renderer/drill-down-svg.ts`）で、`resolveStyles` に渡す system の一覧の先頭に「Unassigned」の枠を足す（TPL-219）。先頭に置くのは、同じ id の組が `system` にもあるときに、`system` の線のスタイルを上書きしないためである。中と外に同じ id の組があり、中でだけ循環しているモデルで、deploy の図の赤が残ることをテストに入れる
 2. **#4417**: 警告を作るときだけ、枠に並ぶ node の間を 1〜3 の edge で探す。`cyclic` の印は、1 の edge だけで探した結果から付ける（いまの探し方のまま）。印を付ける処理は parse のたびに走るので、広い探し方はそこでは行わない
 3. 「この domain の edge は、どの service からどの service への依存か」と「書かれた edge があるので束ねない」の判定を 1 つの関数にし、循環の検出と `deriveImplicitServiceEdges` の両方が使う。2 か所に書くと、警告が図に無い線を語ることになる。`deriveImplicitServiceEdges` が作る線は変えない
 4. テスト:
