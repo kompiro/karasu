@@ -90,9 +90,19 @@ export function edgeDiffKey(edge: {
  * The pair goes through `edgeKey` / `edgeKindKey`, so `a -> "b->c"` and
  * `"a->b" -> c` keep two entries instead of sharing `a->b->c` (#3481). An
  * ordinary edge keys `A->B` / `A->B#sync` as before.
+ *
+ * An `implicit` edge has an entry of its own (`A->B#sync#implicit`). Two systems
+ * may each have an `A` and a `B`, joined by a written edge in one and by a derived
+ * one in the other, and both are lines of one canvas (#4413).
  */
-export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
-  return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
+export function edgeStyleKey(
+  from: string,
+  to: string,
+  kind: EdgeKind | undefined,
+  implicit = false,
+): string {
+  const key = kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
+  return implicit ? `${key}#implicit` : key;
 }
 
 function quoteEdgeEndpoint(endpoint: string): string {

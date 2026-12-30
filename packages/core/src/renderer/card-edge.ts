@@ -1,5 +1,6 @@
 import type { KrsEdge } from "../types/ast.js";
-import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
+import type { EdgeDirection } from "../types/style.js";
+import { edgeDiffKey, edgeKey, edgeStyleKey } from "../view/edge-key.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /**
@@ -7,8 +8,8 @@ import type { ViewSlice } from "../view/view-slice.js";
  * the same system (`Api -> Shop.Web.Catalog`) ends on the card that holds the
  * node, so `to` is that card and every pass places, routes and folds the edge
  * like any other. `writtenTo` keeps the target the model spells. It tells the
- * edge from the others between the two cards, so style and compare-mode state
- * are read by it ({@link writtenEdgeKey}). Unset where `to` is what the model names.
+ * edge from the others between the two cards, so style, `direction`
+ * and compare-mode state are read by it. Unset where `to` is what the model names.
  */
 export interface CardEdge extends KrsEdge {
   writtenTo?: string;
@@ -24,8 +25,19 @@ export interface FrameEnd {
 }
 
 /** The {@link edgeKey} of the edge the model wrote. */
-export function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
+function writtenEdgeKey(edge: Pick<CardEdge, "from" | "to" | "writtenTo">): string {
   return edgeKey({ from: edge.from, to: edge.writtenTo ?? edge.to });
+}
+
+/** The `direction` hint of an edge, from the map keyed like the style map (`edgeStyleKey`). */
+export function edgeDirectionOf(
+  directions: ReadonlyMap<string, EdgeDirection> | undefined,
+  edge: CardEdge,
+): EdgeDirection | undefined {
+  const to = edge.writtenTo ?? edge.to;
+  return directions?.get(
+    edgeStyleKey(edge.from, to, undefined, edge.tags?.includes("implicit") === true),
+  );
 }
 
 /**
