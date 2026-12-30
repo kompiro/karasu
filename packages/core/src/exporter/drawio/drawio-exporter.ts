@@ -32,18 +32,11 @@ export interface DrawioPage {
   name: string;
   layout: LayoutResult;
   /**
-   * Optional lookup keyed by node or container id, providing tags and
-   * annotations for cells whose LayoutNode/ContainerRect does not carry them.
-   * Tags drive the label badges; annotations supplement LayoutNode.annotations.
+   * Optional lookup keyed by container id, providing the tags and annotations of a
+   * frame: a ContainerRect does not carry them, and a LayoutNode does.
    */
   metadata?: Map<string, DrawioNodeMeta>;
-  /**
-   * The same keyed by full path (`nodePathRefId`). A card or frame that knows its
-   * path reads its own node's entry here first, so two that share an id do not
-   * share one entry's badges (#2934, #4484).
-   */
-  metadataByPath?: Map<string, DrawioNodeMeta>;
-  /** The same for frames, read before the path: two frames can have one path (#4484). */
+  /** The same by frame, read first: two frames can have one id, and even one path (#4484). */
   frameMetadata?: ReadonlyMap<ContainerRect, DrawioNodeMeta>;
 }
 
@@ -155,10 +148,6 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     (a, b) => b.width * b.height - a.width * a.height,
   );
 
-  const metaOf = (id: string, path: readonly string[] | undefined): DrawioNodeMeta | undefined =>
-    (path !== undefined ? page.metadataByPath?.get(nodePathRefId(path)) : undefined) ??
-    page.metadata?.get(id);
-
   // By container, not by its id: a service can be named after the system around it.
   const containerCellIds = new Map<ContainerRect, string>();
   const parentCellId = (parent: ContainerRect | null): string =>
@@ -175,7 +164,7 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     containerCellIds.set(container, id);
     addEnd({ key: container.id, cellId: id, rect: container });
 
-    const meta = page.frameMetadata?.get(container) ?? metaOf(container.id, container.path);
+    const meta = page.frameMetadata?.get(container) ?? page.metadata?.get(container.id);
     const style = buildContainerStyle({
       ghost: container.ghost,
       ghostBand: container.ghostBand !== undefined,
@@ -211,10 +200,9 @@ function buildCellsForPage(page: DrawioPage, pageId: string): Cell[] {
     const enclosing = findEnclosingContainer(node, sortedContainers);
 
     const nodeKind = node.kind as NodeKind;
-    const meta = metaOf(node.id, node.path ?? node.sourcePath);
-    const annotations = node.annotations ?? meta?.annotations;
-    // A card carries the tags of the node it is drawn from. Another node can have its path.
-    const tags = node.tags ?? meta?.tags;
+    // A card carries the tags of the node it is drawn from. Another node can have its
+    // id, and even its path.
+    const { annotations, tags } = node;
     cells.push({
       id,
       parent: parentCellId(enclosing),

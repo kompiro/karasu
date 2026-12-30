@@ -161,7 +161,6 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
   });
 
   it("keeps the badges of a node outside every system", () => {
-    // A tag reaches a card only through the metadata of the page.
     const root = page(system("service Pay [external] {}\nservice Web {}"), "system");
     expect(badges(root, "Pay", "service")).toBe("external");
     expect(badges(root, "Web", "service")).toBe("");
@@ -247,6 +246,15 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     `);
     expect(badges(page(ghostSystem, "system_Shop_A"), "Pay", "container")).toBe("external");
 
+    // The second block calls `Shop.A`, and the first one is called by it.
+    const twoGhosts = system(`
+      system Shop { service A { domain D {}  -> Pay.Other } }
+      system Pay [s1] { label "Pay1"  service Other {} }
+      system Pay [s2] { label "Pay2"  service Gate { -> Shop.A } }
+    `);
+    expect(page(twoGhosts, "system_Shop_A")).toContain('#s1&lt;/span&gt;&lt;br/&gt;Pay1"');
+    expect(page(twoGhosts, "system_Shop_A")).toContain('#s2&lt;/span&gt;&lt;br/&gt;Pay2"');
+
     const resources = system(`
       system S { service A {
         domain D { usecase Place { resource Order [r0] {} }  entity Order [e1] {} }
@@ -259,6 +267,7 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     const tagsOn = (id: string) =>
       badges(page(resources, `system_S_A_${id}`), "Db.items", "resource");
     expect(badges(page(resources, "system_S_A_D"), "Order", "resource")).toBe("r0");
+    expect(cells(page(resources, "system_S_A_D3"))).toContain("Db.items");
     expect([tagsOn("D1"), tagsOn("D2"), tagsOn("D3")]).toEqual(["r1", "r2", ""]);
   });
 
@@ -275,6 +284,16 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
       { view: "deploy" },
     );
     expect(badges(xml, "__unassigned__.Foo", "container")).toBe("loose");
+  });
+
+  it("gives a deploy unit no tag of the service that has its id", () => {
+    const xml = buildDrawio(
+      parse("system S { service api [external] {} } deploy P { oci api { realizes S.api } }"),
+      { view: "deploy" },
+    );
+    expect(badges(xml, "api", "container")).toBe("external");
+    expect(badges(xml, "api", "oci")).toBe("");
+    expect(cells(xml)).toContain("api");
   });
 
   it("gives a model with nothing to draw no page", () => {

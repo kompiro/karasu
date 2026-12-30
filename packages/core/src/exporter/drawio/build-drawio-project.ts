@@ -83,7 +83,8 @@ function logicalMetaById(
  * The metadata of each frame, from the node it is drawn from: the last of one of
  * `chains`, or a system of `ghosts`. Two nodes can have one path, such as two `system`
  * blocks of one id, and a map by path holds one of them. The first page draws their
- * frames in the order of the blocks. The frame of a ghost system has no path.
+ * frames in the order of the blocks. The frame of a ghost system has no path, and the
+ * layout adds these in the order of `ghosts`: the callers, then the others.
  */
 function metaOfFrames(
   frames: readonly ContainerRect[],
@@ -91,6 +92,7 @@ function metaOfFrames(
   ghosts: readonly KrsNode[],
 ): Map<ContainerRect, DrawioNodeMeta> {
   const left = chains.map((c) => ({ key: nodePathRefId(chainPathOf(c)), node: c.at(-1)! }));
+  const ghostsLeft = [...ghosts];
   const byFrame = new Map<ContainerRect, DrawioNodeMeta>();
   for (const frame of frames) {
     const { path } = frame;
@@ -98,8 +100,8 @@ function metaOfFrames(
       const at = left.findIndex((l) => l.key === nodePathRefId(path));
       if (at >= 0) byFrame.set(frame, metaOfNode(left.splice(at, 1)[0]!.node));
     } else if (frame.ghost) {
-      const node = ghosts.find((g) => g.id === frame.id && (g.label ?? g.id) === frame.label);
-      if (node) byFrame.set(frame, metaOfNode(node));
+      const at = ghostsLeft.findIndex((g) => g.id === frame.id);
+      if (at >= 0) byFrame.set(frame, metaOfNode(ghostsLeft.splice(at, 1)[0]!));
     }
   }
   return byFrame;
@@ -187,8 +189,6 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
   const systems = withUnassignedSystem(krsFile);
   if (systems.length === 0) return [];
   const pages: DrawioPage[] = [];
-  const metadataByPath = collectLogicalMetaByPath(systems);
-  const metadata = logicalMetaById(metadataByPath, krsFile);
   const targets = targetsWithoutKinds(krsFile);
 
   /**
@@ -212,14 +212,7 @@ function buildSystemPages(krsFile: KrsFile): DrawioPage[] {
     const chains =
       chain.length > 0 ? chain.map((_, i) => chain.slice(0, i + 1)) : systems.map((s) => [s]);
     const frameMetadata = metaOfFrames(layoutResult.containers, chains, ghosts);
-    pages.push({
-      id,
-      name,
-      layout: layoutResult,
-      metadata,
-      metadataByPath,
-      frameMetadata,
-    });
+    pages.push({ id, name, layout: layoutResult, frameMetadata });
   };
 
   // Top-level view

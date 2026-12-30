@@ -249,7 +249,7 @@ describe("exportDrawio", () => {
     expect(xml).toContain("A &amp; B &lt;c&gt;");
   });
 
-  it("includes tags and annotations from metadata in label and data attrs", () => {
+  it("includes the tags and annotations of a card in label and data attrs", () => {
     const layout = makeLayout({
       nodes: new Map([
         [
@@ -258,6 +258,7 @@ describe("exportDrawio", () => {
             kind: "service",
             id: "o",
             label: "Orders",
+            tags: ["payment", "pii"],
             annotations: ["deprecated"],
             properties: { description: undefined, tags: [], links: [] },
             linkCount: 0,
@@ -271,10 +272,7 @@ describe("exportDrawio", () => {
         ],
       ]),
     });
-    const metadata = new Map([["o", { tags: ["payment", "pii"], annotations: ["deprecated"] }]]);
-    const xml = exportDrawio({
-      pages: [{ id: "p", name: "P", layout, metadata }],
-    });
+    const xml = exportDrawio({ pages: [{ id: "p", name: "P", layout }] });
     // Stereotype, annotation badge, and tag badge all appear in the label (xml-escaped).
     expect(xml).toContain("«service»");
     expect(xml).toContain("@deprecated");
