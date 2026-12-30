@@ -51,7 +51,7 @@ compare モードの突き合わせを書く・変えるときに確認する:
 ## 既知の対処パターン
 
 - **エッジ**: `diffSystemFrames`（ADR-2756）は `systemEdges` を system id で引き、片方にしか無いフレームは空の相手と diff する。
-- **ノード**: `diffSystemViewSlices`（#3126）はフレームごとに同じ id の system の子を突き合わせる。先頭フレームは in-place 展開のために `childNodes` で表すが、before 側の相手は id で決める（`docs/design/root-diff-per-system-frame.md`）。
+- **ノード**: `diffSystemViewSlices`（#3126）はフレームごとに同じ id の system の子を突き合わせる。先頭フレームは `childNodes` で表すが、before 側の相手は id で決める（`docs/design/root-diff-per-system-frame.md`）。
 
 ## 関連テスト
 

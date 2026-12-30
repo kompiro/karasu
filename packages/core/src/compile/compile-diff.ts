@@ -259,7 +259,7 @@ export async function compileSystemDiff(
     beforeResolved.krsFile,
     afterResolved.krsFile,
     viewPath ?? [],
-    expandedContainers,
+    groupBy ? undefined : expandedContainers,
   );
   const { systems: beforeSystems, slice: beforeSlice } = before;
   const { systems: afterSystems, slice: afterSlice } = after;

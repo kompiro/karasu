@@ -417,7 +417,7 @@ export function runRoutingChain(
   opts: {
     /**
      * Boundary-frame rects of containers expanded in place (#1921/#1923),
-     * keyed by expanded service id. Single-system path only today.
+     * keyed by expanded service id.
      */
     expandedFrames: Map<string, ContainerRect> | undefined;
     /**
