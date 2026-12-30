@@ -1,4 +1,4 @@
-import type { KrsFile, KrsNode, FacetBlock } from "../types/ast.js";
+import type { KrsFile, KrsNode, FacetBlock, LinkEntry } from "../types/ast.js";
 import { facetWalkRoots, knownFacetIds } from "./facet-overlay.js";
 import { edgeBaseId } from "../resolver/canonical-id.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
@@ -53,7 +53,7 @@ export interface FacetOverviewEntry {
   /** Declared `description` — where the rule's prose lives (ADR-832 stays intact). */
   description?: string;
   /** Declared `link` entries, so an audit can reach the real policy document. */
-  links: { url: string; label?: string }[];
+  links: Pick<LinkEntry, "url" | "label" | "document">[];
   /** True when a `facet <id> { … }` block exists. False for reference-only ids. */
   declared: boolean;
   /** Members in document order, deduplicated per (path, id). */
@@ -134,6 +134,7 @@ export function buildFacetOverview(file: KrsFile): FacetOverviewEntry[] {
       links: (declaration?.properties.links ?? []).map((l) => ({
         url: l.url,
         ...(l.label ? { label: l.label } : {}),
+        ...(l.document ? { document: l.document } : {}),
       })),
       declared: declaration !== undefined,
       members: members.get(id) ?? [],

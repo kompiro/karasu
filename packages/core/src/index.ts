@@ -3,6 +3,8 @@ export type {
   KrsNode,
   KrsEdge,
   LinkEntry,
+  LinkedDocument,
+  DocumentStatus,
   DeployBlock,
   DeployNode,
   RealizesTarget,

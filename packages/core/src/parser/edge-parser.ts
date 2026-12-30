@@ -182,7 +182,7 @@ function parseEdgeBlock(
     }
 
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents: true });
       if (link) (links ??= []).push(link);
       continue;
     }

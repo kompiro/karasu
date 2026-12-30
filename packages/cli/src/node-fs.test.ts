@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mkdir, mkdtemp, realpath, writeFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { NodeFileSystemProvider } from "./node-fs.js";
@@ -36,5 +36,53 @@ describe("NodeFileSystemProvider", () => {
     const fs = new NodeFileSystemProvider();
     await expect(fs.delete()).rejects.toThrow("delete not supported");
     await expect(fs.mkdir()).rejects.toThrow("mkdir not supported");
+  });
+
+  describe("documentStatus (#4479)", () => {
+    let project: string;
+    let entry: string;
+    const status = (path: string, fs = new NodeFileSystemProvider()) =>
+      fs.documentStatus(join(project, path), entry);
+
+    beforeEach(async () => {
+      project = join(await realpath(tmpDir), "project");
+      entry = join(project, "models/index.krs");
+      await mkdir(join(project, "models"), { recursive: true });
+      await mkdir(join(project, "notes/folder.md"), { recursive: true });
+      await writeFile(entry, "");
+      await writeFile(join(project, "notes/a.md"), "# A");
+      await writeFile(join(project, "secret.txt"), "");
+      await writeFile(join(project, "../outside.md"), "");
+      await symlink(join(project, "../outside.md"), join(project, "notes/escape.md"));
+      await symlink(join(project, "secret.txt"), join(project, "notes/disguised.md"));
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("takes the working directory as the project", async () => {
+      vi.spyOn(process, "cwd").mockReturnValue(project);
+      expect(await status("notes/a.md")).toBe("found");
+      expect(await status("notes/none.md")).toBe("missing");
+      expect(await status("notes/folder.md")).toBe("missing");
+      expect(await status("../outside.md")).toBe("outside");
+      expect(await status("../none.md")).toBe("outside");
+    });
+
+    it("judges a symlink by the file it leads to", async () => {
+      vi.spyOn(process, "cwd").mockReturnValue(project);
+      expect(await status("notes/escape.md")).toBe("outside");
+      expect(await status("notes/disguised.md")).toBe("missing");
+    });
+
+    it("takes the folder of an entry outside the working directory", async () => {
+      vi.spyOn(process, "cwd").mockReturnValue(join(project, "notes"));
+      expect(await status("notes/a.md")).toBe("outside");
+      await writeFile(join(project, "models/b.md"), "");
+      expect(await status("models/b.md")).toBe("found");
+    });
+
+    it("does not look for the documents of text from stdin", async () => {
+      expect(await status("notes/a.md", new NodeFileSystemProvider(entry))).toBeUndefined();
+    });
   });
 });

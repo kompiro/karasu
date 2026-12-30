@@ -369,6 +369,7 @@ Resolving `import` declarations and style imports against the filesystem.
 | `file-not-found`        | KRS080 | error    | An imported file does not exist.       |
 | `directory-not-found`   | KRS081 | error    | An imported directory does not exist.  |
 | `style-file-not-found`  | KRS082 | warning  | An imported style file does not exist. |
+| `link-file-not-found` | KRS121 | warning | A `link` names a Markdown file of the project ([syntax.md](syntax.md#documents-of-the-project)) that is not there, or a path that leads outside the project. The message says which. Reported where the files of the project are at hand: the project mode of the app, and the CLI. A model without its files (a share link, a snapshot or pasted text in a compare) gets none. |
 
 ### Style validation
 
@@ -423,7 +424,7 @@ are mechanism-level by nature; the "rule" is the grammar itself.
 | `label-on-later-line` | KRS120 | error | The label of an edge is written on a later line than the edge's target, or the label of a `link` on a later line than its URL ([syntax.md](syntax.md#statements-and-line-breaks)). The string is kept as the label. A string that `->` or `-->` follows on its own line is the source of the next edge instead, and is not reported. |
 | `invalid-node-kind`           | KRS109 | error    | A node kind keyword is not recognised.                                                                                        |
 | `property-not-for-node-kind`  | KRS110 | error    | A property is not valid for the node kind it appears on.                                                                      |
-| `link-url-scheme-not-allowed` | KRS111 | warning  | A `link` URL scheme is not in the allowed set (http / https / mailto).                                                        |
+| `link-url-scheme-not-allowed` | KRS111 | warning  | A `link` URL scheme is not in the allowed set (http / https / mailto), and the URL is not the path of a [document of the project](syntax.md#documents-of-the-project). |
 
 ### Application-level fallbacks
 

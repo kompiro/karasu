@@ -107,7 +107,7 @@ export function parseBlockContentsWithProperties(
 
     // Property: link
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents: kind !== "entity" });
       if (link) properties.links.push(link);
       continue;
     }

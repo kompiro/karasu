@@ -87,7 +87,14 @@ export async function diff(
       afterAbs = after.absolutePath;
       afterDisplayPath = after.displayPath;
     }
-    ok = await compileAndWrite(beforeAbs, afterAbs, beforeDisplayPath, afterDisplayPath, options);
+    ok = await compileAndWrite(
+      beforeAbs,
+      afterAbs,
+      beforeDisplayPath,
+      afterDisplayPath,
+      options,
+      stdinTempFile ?? undefined,
+    );
   } finally {
     if (stdinTempFile) {
       await rm(stdinTempFile, { force: true });
@@ -108,8 +115,9 @@ async function compileAndWrite(
   beforeDisplayPath: string,
   afterDisplayPath: string,
   options: DiffOptions,
+  stdinPath?: string,
 ): Promise<boolean> {
-  const fs = new NodeFileSystemProvider();
+  const fs = new NodeFileSystemProvider(stdinPath);
   for (const [label, p] of [
     ["before", beforeAbs],
     ["after", afterAbs],

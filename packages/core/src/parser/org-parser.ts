@@ -264,7 +264,7 @@ export function parseFacetBlock(ctx: ParseContext): FacetBlock {
     } else if (token.type === TokenType.Description) {
       properties.description = parseDescriptionValue(ctx, ctx.advance());
     } else if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents: true });
       if (link) properties.links.push(link);
     } else if (!rejectEdge(ctx, "facet")) {
       ctx.error("unexpected-token-in-block", {

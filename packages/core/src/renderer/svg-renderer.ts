@@ -323,9 +323,7 @@ export function renderFromLayout(
       : (overlay?.membership.get(nodeId) ?? overlay?.membership.get(layoutId))) ??
     [];
 
-  parts.push(
-    ...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options?.edgeDiffState),
-  );
+  parts.push(...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options));
 
   // Nodes (ghost users first, then normal children). As with edges, a ghost
   // node that is diff-tagged (added / removed / changed) gets promoted to the
