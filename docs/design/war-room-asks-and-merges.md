@@ -6,7 +6,7 @@
   - 引き金 Issue: [#4049](https://github.com/kompiro/karasu/issues/4049)
   - 関連 ADR: [ADR-3969](../adr/3969-session-handoff-issue-or-pr.md)（セッション同士のやりとり）、[ADR-3923](../adr/3923-open-verify-session.md)（検証セッションを開くボタン）、[ADR-3896](../adr/3896-review-decision-principles.md)（kompiro に聞く問いの範囲）、[ADR-3286](../adr/3286-risk-based-review-tiers.md)（リスク段階）
   - 関連 TPL: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)（メッセージは起こす合図で、判定と記録は PR から読み直す）、[TPL-2658](../test-perspectives/TPL-2658-agent-write-scope-is-declared-not-prompted.md)
-  - 変えるもの: `.claude/skills/pr-verify/SKILL.md`、`.claude/skills/verify/SKILL.md`、`.claude/skills/impl/SKILL.md`、`.claude/skills/coderabbit-converge/SKILL.md`、`docs/process/review.md`
+  - 変えるもの: `.claude/skills/pr-verify/SKILL.md`、`.claude/skills/verify/SKILL.md`、`.claude/skills/impl/SKILL.md`、`.claude/skills/coderabbit-converge/SKILL.md`、`docs/process/review.md`、`docs/process/decisions.md`、`scripts/session/name-from-prompt.sh`、`scripts/review/decision-agreement.ts`
 
 ## 背景・課題
 
@@ -116,42 +116,71 @@
 
 - 名前は `war-room` とし、新しい起動スキル `/war-room` で始める。`name-from-prompt.sh` が、ほかの起動スキルと同じに名前を
   付ける。同時に動かすのは 1 つだけにする
-- 宛先にするのは、`ListAgents` に `war-room` の行がちょうど 1 つあるときだけである。無いか 2 つ以上なら、`verify-<N>` と
-  `impl-<N>` は今までどおり自分で聞く。会議室が落ちても、仕事の進め方は今に戻るだけで済む
+- `verify-<N>` と `impl-<N>` が会議室に渡すのは、自分の名前が規約どおりで、`ListAgents` に `war-room` の行がちょうど 1 つある
+  ときだけである。どちらかが欠ければ、今までどおり自分で聞く。名前の無いセッションで打った `/pr-verify <M>` も、自分で聞く
 - 試行中の決まり（`impl-<N>` と `verify-<N>` のボタンを出す、同時に動かす本数の上限、同じファイルを触る束を同時に
   始めない）は、`/war-room` のスキルに移す
+
+**依頼と状態はファイルに置き、メッセージは起こす合図にだけ使う（TPL-3920）。** 置き場は、メインの checkout
+（`git worktree list --porcelain` の 1 行目）の `reports/war-room/` に固定する。`reports/` は gitignore されていて checkout ごとに
+別なので、worktree からの相対パスでは会議室から見えない。
+
+| ファイル | 書く側 | 中身 |
+| --- | --- | --- |
+| `requests/<送り手の名前>.json` | `verify-<N>`・`impl-<N>` | 依頼 1 件。依頼ごとに新しい id、種類、PR の番号、head、問い |
+| `state.json` | `war-room` | 外出中か在席中か、後に回した問いの一覧、処理し終えた依頼の id |
+
+- 1 つのセッションが待つ依頼は 1 件だけにする。新しい依頼は前のものを置き換える。答えを受けたときに依頼の id が変わって
+  いれば、会議室はその答えを使わず、新しい依頼で聞き直す
+- `/war-room` は、始めたときと要約のあとに `requests/` と `state.json` を読み、処理していない依頼から続ける。会議室が落ちて
+  いるあいだに渡された依頼も、これで失われない
+- 会議室を始め直さないなら、kompiro が `verify-<N>` で `/pr-verify <M>` を打つ。今の手順に戻る
 
 ### 2. 検証から会議室への渡し方
 
 `pr-verify` を手順 6a と 6b のあいだで 2 つに分ける。
 
-| 段 | すること | 会議室があるとき | 会議室が無いとき |
+| 段 | すること | 会議室に渡すとき | 渡さないとき |
 | --- | --- | --- | --- |
-| 検証 | 手順 1〜6a（gate、要約、preview の確認、意見、サマリ） | `verify-<N>` | `verify-<N>` |
-| 判断 | 手順 6b・6c と、OK / NO のあと（聞く、答えの記録、マージ、差し戻し） | `war-room` | `verify-<N>` |
+| 検証 | 手順 1〜6a（gate、要約、preview の確認、意見、サマリ） | `verify-<N>` | そのセッション |
+| 判断 | 手順 6b・6c と、OK / NO のあと（聞く、答えの記録、マージ、差し戻し） | `war-room` | そのセッション |
 
 - 判断の段は `.claude/skills/pr-verify/decide.md` に移し、どちらのセッションも同じ文書に従う。会議室は検証の段を読まない
 - `verify-<N>` は、検証サマリと検証レポートを Artifact で公開する。エディタのタブは外出先から見えない
-- `verify-<N>` は、問いを `reports/pr-verify/<M>/decision.json`（gitignore された置き場）に書き、`war-room` に
-  `decision-ready PR #<M> head=<40 桁の sha>` を送ってターンを終える。中身は、確かめた head、意見、Artifact のリンク、
-  問い（4 節の形）、checklist のうち確かめた項目である
-- 会議室は、送り手の名前が `verify-<数字>` であること、ファイルの head とメッセージの head と PR の今の head が同じことを
-  確かめる。ファイルのパスは PR の番号から自分で組み立て、メッセージに書かれたパスは使わない。違えば聞かずに `declined: <理由>` を返す
-- `decision.json` は聞くための文面で、記録ではない。答えは今と同じ `Decisions by kompiro (via /pr-verify)` のコメントとして PR に
-  残す。ファイルが無くなったら、`/pr-verify` をもう一度実行すれば作り直せる
+- `verify-<N>` は依頼のファイルを書き、`decision-ready PR #<M> head=<40 桁の sha>` を送ってターンを終える
+- **検証の途中で終わるときも会議室に渡す。** 手順 1 が `closed`・`superseded` で終わる、差し戻しの宛先が決まらない、受けた
+  `ready-for-verify` を断る、のどれかなら、理由と、あれば英語の依頼文をファイルに書き、`verify-stopped PR #<M>` を送る。
+  会議室はそれを kompiro に伝える
+
+依頼のファイルには、判断の段が検証の段を読まずに済むだけの情報を入れる。
+
+- 確かめた head、意見、Artifact のリンク、確かめた checklist の項目、マージ後に閉じる Issue
+- 問いごとに、4 節の文面と、選択肢ごとの扱い（継続・変更・保留）
+- 問いごとに、原則の ID と Claude の案、ローカルレビューの記録の行番号、前に同じ問いを聞いていればその文面
+
+会議室は、送り手の名前が `verify-<N>` であること、PR が `N` に紐付くこと、ファイルの head とメッセージの head と PR の今の head が
+同じことを確かめる。ファイルのパスは送り手の名前から自分で組み立て、メッセージに書かれたパスは使わない。
 
 ### 3. 聞いてからマージするまで
 
 1. 会議室は、PR ごとに問いをまとめて `AskUserQuestion` で聞く。先に届いた PR から聞く
 2. 答えを PR に記録する。変更を選んだ答えがあれば、今の差し戻しと同じコメントを PR に残し、`impl-<N>` に `hand-back` を送る
-3. 残りの問いが無ければ、マージするかを聞く。今と同じく、未決事項が残る PR ではマージを聞かない
+3. 残りの問いが無ければ、マージするかを聞く。今と同じく、未決事項が残る PR ではマージを聞かない。draft と Low の PR でも聞かない
 4. OK なら、会議室が gate を実行し直し、確かめた head を `--match-head-commit` で固定してマージする
-5. マージした PR が Design なら、Issue のラベルを `status: designed` にし、実装を始めるボタンを出す
+5. マージしたら `merged PR #<M>` を `impl-<N>` に送る。Design PR なら Issue のラベルを `status: designed` にし、`impl-<N>` は同じ
+   セッションで実装を始める。`impl-<N>` がいなければ、会議室が `/impl <N>` のボタンを出す
 
 答えの記録とローカルレビューの記録の書き換えは、subagent に任せてよい。**聞くことと `gh pr merge` は、会議室が自分で行う。**
 
-`hand-back` の送り手に `war-room` を加える。`impl-<N>` が PR のコメントを読んで確かめる手順は変えない。往復の上限の数え方も、
-コメントを数えるので変わらない。
+**PR の head が変わっていたら、会議室は聞くのもマージするのもやめ、検証をやり直させる。** 依頼を受けたとき、答えを受けた
+とき、後に回した問いを聞く前、マージの直前に確かめる。
+
+- 受け取った答えは、聞いたときの head を付けて PR に残す。やり直した検証が、まだ有効かを今の規則で判定する
+- `verify-<N>` に `reverify PR #<M> head=<今の sha>` を送る。`verify-<N>` は `war-room` からのこのメッセージを受けて
+  `/pr-verify <M>` を始める。`verify-<N>` がいなければボタンを出す
+- その PR に差し戻しの対応が残っているあいだは送らない。`impl-<N>` が直し終えたときに `ready-for-verify` を送る
+
+`hand-back` の送り手に `war-room` を加える。`impl-<N>` が PR のコメントを読んで確かめる手順と、往復の上限の数え方は変えない。
 
 ### 4. 問いの書き方
 
@@ -166,29 +195,41 @@
 `anywhere` とする。**
 
 - 問いか選択肢の文に、ファイルのパス・コード・関数や変数の名前を書かないと意味が通らない
-- Review tier の summary が、kompiro に High のファイルを読むよう求めている PR の、マージするかの問い
+- High の PR の、マージするかの問い。ただし、Review tier の summary が `## For Reviewers` 節のほかに読むものを求めていなければ
+  `anywhere` とする。summary が無いか、差分の全部を読むよう求めているときは `desk` である
 - Design PR の、マージするかの問い（Design Doc を読んで決める）
 - fork からの PR に関する問い
 
 `rendering-change` ラベルの PR は、kompiro が preview で動作を確かめる決まりなので、マージの問いに preview のリンクも付ける。
 
-`anywhere` の問いには、必ず「帰ってから見る」の選択肢を付ける。選ばれた問いは `desk` に変わる。
+`anywhere` の問いには、必ず「後で決める」の選択肢を付ける。選ばれた問いは、後に回した問いの一覧に入る。
 
 ### 5. 外出中と在席中
 
-- kompiro が会議室に「出ます」「戻りました」のように伝えると切り替わる。既定は在席中とする
-- **外出中は `anywhere` の問いだけを聞く。** `desk` の問いは、PR の番号と一言の一覧に足し、聞かずに次へ進む
-- 戻ったら、`desk` の問いを、答えれば進む PR が多い順に聞く
-- 今の「kompiro 待ちの PR が 4 本なら、新しい実装を始めない」という上限には、`desk` に回した PR も数える。外出中に、
+- kompiro が会議室に「出ます」「戻りました」のように伝えると切り替わる。既定は在席中とし、`state.json` に残すので、
+  再起動しても変わらない
+
+| | `anywhere` の問い | `desk` の問い | 後に回した問い |
+| --- | --- | --- | --- |
+| 在席中 | 聞く | 聞く | kompiro が「一覧」と言ったときに聞く |
+| 外出中 | 聞く | 聞かずに一覧に入れ、PR の番号と一言を伝える | 聞かない |
+| 戻ったとき | 聞く | 一覧の分も聞く | 聞く。答えれば進む PR が多い順にする |
+
+- 今の「kompiro 待ちの PR が 4 本なら、新しい実装を始めない」という上限には、後に回した PR も数える。外出中に、
   帰宅後の仕事が際限なく増えるのを防ぐ
 
 ### 6. `impl-<N>` からの問い
 
 `/coderabbit-converge` が kompiro の判断待ちで止まったときなど、`impl-<N>` の問いも会議室で聞く。
 
-- `impl-<N>` は、4 節の形で `reports/war-room/<N>.json` に書き、`needs-kompiro #<N>` を送る
-- 会議室は答えを PR（無ければ Issue）に `Decisions by kompiro (via /war-room)` のコメントで残し、`answered #<N> <コメントの URL>` を
-  返す。`impl-<N>` は自分が挙げた選択肢のうちどれが選ばれたかを読み、続きを進める
+- `impl-<N>` は、4 節の形の問いを依頼のファイルに書き、`needs-kompiro #<N>` を送る。PR があれば、番号と head をファイルに書く。
+  会議室は、送り手の名前と、PR があれば紐付きと head を 2 節と同じに確かめる
+- 会議室は答えを、1 行目が `Decisions by kompiro (via /war-room) head=<sha>:` のコメントで PR に残し、`answered #<N> <コメントの URL>` を
+  返す。`scripts/review/decision-agreement.ts` と `pr-verify` の手順 3 に、この 1 行目を読ませる
+- PR がまだ無ければ、`head=` の無い同じ形で Issue に残す。`impl-<N>` は PR を作ったときに、その答えを `head=` を付けて PR に写す。
+  `/pr-verify` が読むのは PR のコメントだけだからである
+- `impl-<N>` は、`hand-back` と同じ確かめ（コメントのある場所、作者、いちばん新しいこと、head）に加えて、コメントに書かれた
+  依頼の id が自分の待っているものと同じことを確かめ、選ばれた選択肢で続ける
 - **この経路で運べるのは、`impl-<N>` が挙げた選択肢からの選択だけである。** 権限の確認、マージ、Issue やブランチを消すこと、
   外部への公開は運ばず、そのセッションで直接聞く。kompiro は、案1 の設定で届く通知から答える
 
@@ -199,10 +240,16 @@
 | 1 行目 | 送り手 → 受け手 | 受け手がすること |
 | --- | --- | --- |
 | `decision-ready PR #<M> head=<sha>` | `verify-<N>` → `war-room` | 2 節の確かめのあと、問いとマージを聞く |
+| `verify-stopped PR #<M>` | `verify-<N>` → `war-room` | ファイルの理由を kompiro に伝える |
+| `reverify PR #<M> head=<sha>` | `war-room` → `verify-<N>` | `/pr-verify <M>` を始める |
 | `needs-kompiro #<N>` | `impl-<N>` → `war-room` | 問いを聞き、答えを PR か Issue に残す |
-| `answered #<N> <URL>` | `war-room` → `impl-<N>` | コメントを読み、選ばれた選択肢で続ける |
-| `verify-button #<N> PR #<M> head=<sha>` | `impl-<N>` → `war-room` | `verify-<N>` を開くボタンを出す |
+| `answered #<N> <URL>` | `war-room` → `impl-<N>` | コメントを確かめ、選ばれた選択肢で続ける |
+| `merged PR #<M>` | `war-room` → `impl-<N>` | マージを PR で確かめ、実装か片付けに進む |
+| `verify-button PR #<M> head=<sha>` | `impl-<N>` → `war-room` | ファイルと PR の head を確かめ、`verify-<N>` を開くボタンを出す |
 | `started #<N>` / `done #<N>` | `impl-<N>` → `war-room` | 進み具合の一覧を直す。`done` なら次のボタンを出す |
+
+会議室が受けた依頼を断るときは、`declined` を返すだけでなく、理由を kompiro にも会議室で伝える。`verify-<N>` は、今は
+`impl-<N>` からのメッセージだけを受けるので、`war-room` からの `reverify` と `declined` を受けるように変える。
 
 ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無いときの手順として残る。
 
@@ -213,7 +260,7 @@ ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無�
 | Design PR のマージにどう気づくか | 会議室がマージするので、見張らない。会議室の外でマージしたときは、kompiro が会議室に伝える |
 | `review-<N>` を開くか | 開かない。`impl-<N>` が新しい subagent で同じレビューを行う |
 | `/hane:start-dev` を入口にするか | しない。karasu の起動スキルのまま使い、hane には広げない |
-| 会議室の文脈が増えること | 状態は PR・Issue・`reports/` から読み直せるので、要約や再起動のあとも続けられる。1 つの会議室が複数の Issue を扱う |
+| 会議室の文脈が増えること | 状態は PR・Issue と `reports/war-room/` から読み直せる（1 節）ので、要約や再起動のあとも続けられる。1 つの会議室が複数の Issue を扱う |
 
 ### 実装の指針
 
@@ -222,16 +269,19 @@ ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無�
    - 問いの中か直前に書いた Artifact のリンクを開ける
    - `suggestSession` のボタンが表示され、押すとセッションが始まる
    - 会議室が問いを開いているあいだに届いたメッセージが、答えたあとに失われず処理される
-2. ボタンが使えなければ、外出中の `verify-<N>` は会議室が `claude --bg -n verify-<N>` で始める。ADR-3920 がこの方法を採らなかったのは
-   `verify-<N>` が kompiro に問いを出すためで、問いが会議室に移れば当てはまらない。通知か問いが使えなければ、この設計をやめて案1 に戻す
+2. ボタンが使えなければ、外出中の `verify-<N>` は会議室が `claude --bg -n verify-<N>` で始める。ADR-3920 と ADR-3923 が
+   この方法を採らなかったのは、動いているあいだパネルで開けず、`verify-<N>` が kompiro に問いを出すためである。問いは会議室に
+   移るが、権限の確認は残る。そのため `--bg` の `verify-<N>` は自分で聞かず、会議室がいなければ依頼のファイルを残して終わり、
+   権限の確認が要る操作は行わずに `verify-stopped` で渡す。これが成り立つかも、実装の前に試す。通知か問いが使えなければ、この設計をやめて案1 に戻す
 3. `pr-verify` から判断の段を `decide.md` に分ける。会議室が無いときの動きは変えない
 4. `/war-room` のスキルを足し、`name-from-prompt.sh` とそのテストに `/war-room` を加える
 5. `verify`・`impl`・`coderabbit-converge` のスキルと `docs/process/review.md` に、会議室へ渡す手順を足す
-6. `decision.json` の形を検査するスクリプトを `scripts/review/` に置く。4 つの項目が埋まっていること、選択肢に「帰ってから見る」が
-   あること、`anywhere` の問いにパスやコードの書式が無いことを検査し、`verify-<N>` と `impl-<N>` は送る前に実行する
+6. 依頼のファイルの形を検査するスクリプトを `scripts/review/` に置く。4 つの項目が埋まっていること、選択肢ごとの扱いがあること、`anywhere` の問いに
+   「後で決める」があり、パスやコードの書式が無いことを検査し、`verify-<N>` と `impl-<N>` は送る前に実行する
 7. AT は `docs/acceptance/` に置く。スクリプトで判定できる観点はテストにし、手で確かめるのは次に絞る
    - 会議室から、Medium の PR の問いに答えてマージまで進められる
-   - 問いの途中で PR に push があると、会議室がマージしない
+   - 問いの途中で PR に push があると、会議室がマージせず、検証がやり直される
+   - 会議室を閉じて始め直すと、答えていない問いから続く
    - 外出中に `desk` の問いが聞かれず、戻ったときに一覧で出る
    - 会議室が無いとき、`/pr-verify` が今までどおり自分で聞く
 8. 実装後に ADR-4049 へ昇格し、本 Design Doc は同じ PR で削除する。ADR-3969 と ADR-3923 には `related_to` を足す
