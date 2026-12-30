@@ -1,21 +1,29 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Parser, applyKrsPatch, declarationEnd, unpairedBracket } from "@karasu-tools/core";
-import type { KrsNode } from "@karasu-tools/core";
+import { Parser, applyKrs, openAtEnd, unpairedBracket } from "@karasu-tools/core";
+import { newErrors } from "./new-errors.js";
 import { fileArgumentOrExit } from "./path-arg.js";
+import { reportDiagnostics } from "./report-diagnostics.js";
 import { readStdin } from "./stdin.js";
 
 /**
  * Apply stdin .krs content to an existing .krs file.
  *
- * For each top-level block in stdin:
- *   - If a node with the same ID already exists in the target file → replace it
- *   - Otherwise → append it at the end of the file
+ * A `system` the file has is merged with the one of stdin; any other block takes
+ * the place of the one with its kind and id, or goes to the end of the file.
+ * `applyKrs` holds the rules. A file that does not exist, or is empty, gets
+ * stdin as it is.
  *
- * If the target file does not exist, it is created with the stdin content.
- * Exits with 1 and writes nothing when a bracket of the file or of stdin has no
- * partner: where a node ends is then a guess. Exits with 1 when a node could not
- * be replaced for another reason; the others are still applied.
+ * All of stdin ends up in the file, or the command says what does not and exits
+ * with 1. The exception is a comment that is neither right above or inside something
+ * added as a whole, nor inside something that replaces a part of the file: it can be
+ * left out without a word.
+ *
+ * - Nothing is written when a bracket, a comment or a string of the file or of
+ *   stdin is not closed, when stdin has a parse error, or when the result has an
+ *   error the file did not have.
+ * - A block with no one place in the file, or that stdin already had, is left
+ *   out; the others are written.
  */
 export async function apply(targetFile: string): Promise<void> {
   // Check the target before reading stdin, so a directory is reported as such
@@ -37,134 +45,42 @@ export async function apply(targetFile: string): Promise<void> {
     [targetFile, existing],
     ["stdin", incoming],
   ]) {
+    const open = openAtEnd(text);
     const unpaired = unpairedBracket(text);
-    if (unpaired) {
-      process.stderr.write(
-        `Error: ${name}: "${unpaired.value}" at line ${unpaired.loc.line} has no partner. Nothing was applied\n`,
-      );
+    if (open || unpaired) {
+      const problem = open
+        ? `the comment or string at line ${open.loc.line} is not closed`
+        : `"${unpaired!.value}" at line ${unpaired!.loc.line} has no partner`;
+      process.stderr.write(`Error: ${name}: ${problem}. Nothing was applied\n`);
       process.exit(1);
       return; // unreachable in production; allows process.exit to be mocked in tests
     }
   }
 
-  let complete = true;
-  const result = applyIncoming(existing, incoming, (warning) => {
-    complete = false;
-    process.stderr.write(warning);
-  });
-  writeFileSync(targetPath, result, "utf-8");
-  if (!complete) process.exit(1);
-}
-
-/**
- * Apply incoming .krs blocks to an existing source string.
- * Exported for unit testing.
- */
-export function applyIncoming(
-  existing: string,
-  incoming: string,
-  warn: (warning: string) => void = (warning) => process.stderr.write(warning),
-): string {
-  // Parse the incoming content to find all top-level block IDs
-  const incomingParsed = Parser.parse(incoming);
-  const incomingTopLevel = [
-    ...incomingParsed.value.systems,
-    ...incomingParsed.value.services,
-    ...incomingParsed.value.domains,
-    ...incomingParsed.value.deploys,
-  ];
-
-  // Top-level infra (database / queue / storage) is not a target of the per-node
-  // structured merge (krs-patch resolves ids in the logical/deploy/org trees, not
-  // the infra collections). When the incoming output carries such a block, append
-  // the whole content verbatim so paired blocks stay together — notably
-  // `translate --from db`, which emits a `database` block plus a provisional
-  // `domain` scaffold sharing the same id that must land side by side.
-  const incomingHasTopLevelInfra =
-    incomingParsed.value.databases.length > 0 ||
-    incomingParsed.value.queues.length > 0 ||
-    incomingParsed.value.storages.length > 0;
-
-  if (incomingTopLevel.length === 0 || incomingHasTopLevelInfra) {
-    // No recognizable structured top-level nodes (or infra present) — append as-is
-    const result = applyKrsPatch(existing, "append", undefined, incoming);
-    return result.ok ? result.source : existing;
+  // What the parser refuses is not in the model, so it would be lost.
+  const errors = Parser.parse(incoming).diagnostics.filter((d) => d.severity === "error");
+  if (errors.length > 0) {
+    reportDiagnostics("stdin", errors, []);
+    process.stderr.write("Error: stdin has errors. Nothing was applied\n");
+    process.exit(1);
+    return; // unreachable in production; allows process.exit to be mocked in tests
   }
 
-  // Parse existing file to know which IDs are already present (including system children)
-  const existingParsed = Parser.parse(existing);
-  const existingIds = new Set<string>([
-    ...existingParsed.value.systems.map((n) => n.id),
-    ...existingParsed.value.services.map((n) => n.id),
-    ...existingParsed.value.domains.map((n) => n.id),
-    ...existingParsed.value.deploys.map((d) => d.id),
-  ]);
-  for (const system of existingParsed.value.systems) {
-    collectDescendantIds(system.children, existingIds);
+  const { source, refused } = applyKrs(existing, incoming);
+
+  const introduced = await newErrors(targetPath, existing, source);
+  if (introduced.length > 0) {
+    reportDiagnostics(targetFile, introduced, []);
+    process.stderr.write(
+      `Error: ${targetFile} would get these errors, at the lines it would have then. Nothing was applied\n`,
+    );
+    process.exit(1);
+    return; // unreachable in production; allows process.exit to be mocked in tests
   }
 
-  // Extract individual top-level blocks from incoming source using loc offsets
-  // and apply each one independently
-  let current = existing;
-
-  for (const node of incomingTopLevel) {
-    const blockContent = declarationText(incoming, node);
-
-    if (!existingIds.has(node.id)) {
-      // Append as a new top-level block
-      const appendResult = applyKrsPatch(current, "append", undefined, blockContent);
-      if (appendResult.ok) {
-        current = appendResult.source;
-        // Track the newly added ID so subsequent blocks don't try to append it again
-        existingIds.add(node.id);
-      }
-      continue;
-    }
-
-    // Node exists in target — for system nodes, check whether all incoming children
-    // already exist in the target. If so, replace each child individually to preserve
-    // sibling nodes (e.g. manually-added services) absent from the incoming content.
-    const asSystem = incomingParsed.value.systems.find((s) => s.id === node.id);
-    if (asSystem && allChildrenExistIn(asSystem.children, existingIds)) {
-      for (const child of asSystem.children) {
-        const childContent = declarationText(incoming, child);
-        const replaceResult = applyKrsPatch(current, "replace", child.id, childContent);
-        if (replaceResult.ok) {
-          current = replaceResult.source;
-        } else {
-          warn(`Warning: could not replace node "${child.id}": ${replaceResult.error}\n`);
-        }
-      }
-      continue;
-    }
-
-    // Replace the existing node wholesale
-    const replaceResult = applyKrsPatch(current, "replace", node.id, blockContent);
-    if (replaceResult.ok) {
-      current = replaceResult.source;
-    } else {
-      warn(`Warning: could not replace node "${node.id}": ${replaceResult.error}\n`);
-    }
+  if (source !== existing) writeFileSync(targetPath, source, "utf-8");
+  for (const { block, line, reason } of refused) {
+    process.stderr.write(`Warning: stdin:${line}: did not apply ${block}: ${reason}\n`);
   }
-
-  return current;
-}
-
-// ── Internal helpers ──────────────────────────────────────────────────────────
-
-function declarationText(source: string, { loc }: Pick<KrsNode, "loc">): string {
-  return source.slice(loc.start.offset, declarationEnd(source, loc));
-}
-
-/** Recursively adds the IDs of all descendant nodes to the given set. */
-function collectDescendantIds(nodes: KrsNode[], ids: Set<string>): void {
-  for (const node of nodes) {
-    ids.add(node.id);
-    collectDescendantIds(node.children, ids);
-  }
-}
-
-/** Returns true when every child ID in the incoming list already exists in the target. */
-function allChildrenExistIn(children: KrsNode[], existingIds: Set<string>): boolean {
-  return children.every((child) => existingIds.has(child.id));
+  if (refused.length > 0) process.exit(1);
 }

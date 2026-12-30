@@ -142,7 +142,7 @@ export function applyKrsPatch(
  * Whether the parser missed the `{` of the node or of one inside it. The next
  * node's block is then read as its own, so the brackets can still pair up.
  */
-function missesOpeningBrace(diagnostics: readonly Diagnostic[], loc: SourceRange): boolean {
+export function missesOpeningBrace(diagnostics: readonly Diagnostic[], loc: SourceRange): boolean {
   return diagnostics.some(
     (d) =>
       d.code === "token-type-mismatch" &&
