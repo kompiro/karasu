@@ -8,12 +8,20 @@ import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
 import { modelPathIn } from "../view/unassigned-system.js";
 import { collapseCategories } from "./category-collapse.js";
+import {
+  assignExpansionLayers,
+  expandedServiceOf,
+  expansionFrameMeta,
+  frameMeasureContext,
+  seatExpandedFrames,
+} from "./expansion-band.js";
 import type { GroupBand } from "./group-layout.js";
+import { layoutFrameEdges } from "./system-frame-edges.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { keyCardsOfOneId } from "./node-style.js";
-import { splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
+import { frameCardsOf, splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { bundleCanvasEdges } from "./port-bulge.js";
 import {
@@ -30,14 +38,7 @@ import {
   normalizeCoordinates,
   translateEdgePoints,
 } from "./layout-geometry.js";
-import {
-  computeEdgePoints,
-  drawLoops,
-  listedDomainEdges,
-  NO_BAND,
-  portResolver,
-  runRoutingChain,
-} from "./layout-edges.js";
+import { drawLoops, NO_BAND, portResolver, runRoutingChain } from "./layout-edges.js";
 import {
   canvasFacetMembership,
   canvasLayoutHints,
@@ -64,7 +65,7 @@ import {
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 import { withFolded } from "./collapse-stub.js";
-import { canvasEdgesOf, edgeDiffStateOf, type CardEdge } from "./card-edge.js";
+import { canvasEdgesOf, type CardEdge } from "./card-edge.js";
 import {
   claimFramePaths,
   createCrossSystemRemap,
@@ -112,6 +113,8 @@ export function layoutMultipleSystems(
   // regardless of axis (mirrors layout()).
   const ownerOf = makeOwnerResolver(ownerIndex, teamLabels);
   const allLayoutNodes = new Map<string, LayoutNode>();
+  // The frames of the services expanded in place, by the key their card would have.
+  const allExpandedRects = new Map<string, ContainerRect>();
   // True as soon as any system's rows were cut by the width budget (#2593).
   let anyWidthBound = false;
   const allContainers: ContainerRect[] = [];
@@ -132,18 +135,12 @@ export function layoutMultipleSystems(
   for (let si = 0; si < viewSlice.systems.length; si++) {
     const sys = viewSlice.systems[si];
 
-    // Layout this system's children independently.
-    // For the primary system (si === 0), use viewSlice.childNodes which includes
-    // unassigned top-level domains merged in by extractView (legacy back-compat
-    // for direct callers that pre-date the "Unassigned" pseudo-system).
-    const systemNodes = si === 0 ? viewSlice.childNodes : sys.children;
+    // Layout this system's children independently. The cards of a service expanded in
+    // place are its domains (#4096).
+    const cards = frameCardsOf(viewSlice, si);
+    const systemNodes = cards.childNodes;
     // One annotation resolver for both the cards and their measurement (#2515).
-    // Expansion is primary-only: a card of another frame is a system's own child, which inherits
-    // nothing, though a domain spliced into the primary frame may have its id (#4383).
-    const frameCtx =
-      si === 0
-        ? measureCtx
-        : { ...measureCtx, effectiveAnnotations: (n: KrsNode) => n.annotations };
+    const frameCtx = frameMeasureContext(measureCtx, cards);
     // The frame's edge set, as extraction derived it for *this* system (#2756).
     // Every family reaches the frame this way — infra edges from `resource`,
     // implicit service edges, `delivers` — where re-deriving here from
@@ -164,7 +161,7 @@ export function layoutMultipleSystems(
     // single-system path applies (#1872, #2646): fold this system's
     // external/infra tier to a `⊕ N` stub and re-anchor the edges that crossed
     // the category boundary onto it. Folding the *nodes* alone left every such
-    // edge with an endpoint outside `idSet` below, so the root view silently
+    // edge with an endpoint outside the frame, so the root view silently
     // dropped it and drew a stub nothing pointed at (TPL-219: the multi-system
     // path must not quietly lose a feature the single-system path has).
     // Scope the stub ids by system id, the way the group collapse does (#1884):
@@ -219,10 +216,8 @@ export function layoutMultipleSystems(
     const frameScope = modelPathIn(sys, [sys.id]);
     // A domain spliced into this frame by in-place expansion (#1921) sits
     // under its expanded service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
-    // Expansion is primary-only, so another frame's child that happens to share
-    // a spliced member's id keeps its own `Admin.Orders` path (#3126).
     const framePathOf = (nid: string): string[] =>
-      modelPathIn(sys, [sys.id, ...(si === 0 ? splicedPath(viewSlice, nid) : [nid])]);
+      modelPathIn(sys, [sys.id, ...splicedPath(cards, nid)]);
     const frameHints = canvasLayoutHints(options, systemNodes, framePathOf);
     // Path-keyed owner lookups for this frame's real nodes (#2548), same
     // shape as `canvasOwnerOf` on the single-system path.
@@ -267,6 +262,17 @@ export function layoutMultipleSystems(
         }
       }
     }
+    // In-place expansion (#1921), exclusive with Group by, as on the single canvas.
+    const expandedFrames = groupBy ? [] : cards.expandedFrames;
+    const expansion = expandedFrames.some((frame) => frame.memberIds.length > 0)
+      ? assignExpansionLayers(expandedFrames, workNodes, workEdges)
+      : null;
+    if (expansion) {
+      groupedLayers = expansion.layers;
+      groupBandsS = expansion.groupBands;
+      groupOrderS = expansion.groupOrder;
+      groupIdOf = expandedServiceOf(expandedFrames);
+    }
     // Cross-system edges are a separate list that neither collapse pass
     // rewrites, so record this system's folded members → stub for the
     // re-anchor after the loop (#1884 for groups, #2646 for categories).
@@ -276,8 +282,6 @@ export function layoutMultipleSystems(
     const folded = foldFacetMembership(systemNodes, foldOf, facetsOf, options.facetOrder ?? []);
     for (const [k, v] of folded ?? []) foldedFacetMembership.set(k, v);
 
-    const nodeIds = workNodes.map((n) => n.id);
-    const idSet = new Set(nodeIds);
     // Only include intra-system edges for layout ordering. In group-by mode the
     // team bands come from `assignGroupedLayers` (non-null `groupedLayers`) and
     // win over the kind-tier layering.
@@ -402,6 +406,9 @@ export function layoutMultipleSystems(
         groupBy === "boundary" && systemMembership
           ? { membershipOf: (id) => systemMembership.get(id) ?? [], hueIndexOf }
           : undefined;
+      const expansionMeta = expansionFrameMeta(expandedFrames, (id) =>
+        modelPathIn(sys, [sys.id, id]),
+      );
       const { degraded } = buildGroupFrames(
         [...localNodes.values()],
         groupOrderS,
@@ -409,7 +416,7 @@ export function layoutMultipleSystems(
         allContainers,
         (groupId) => {
           const label = systemLabels?.get(groupId);
-          return label !== undefined ? { label } : undefined;
+          return expansionMeta(groupId) ?? (label !== undefined ? { label } : undefined);
         },
         reach,
         groupBy,
@@ -441,37 +448,25 @@ export function layoutMultipleSystems(
           frameHints,
         );
 
-    // Intra-system edges
-    const systemEdges: LayoutEdge[] = [];
-    for (const edge of workEdges) {
-      if (idSet.has(edge.from) && idSet.has(edge.to)) {
-        // Endpoints resolve within this frame (#2917): `from` / `to` are bare
-        // ids, and the merged Map is keyed by (system, id).
-        const le = computeEdgePoints(edge, localNodes, layers, sideExternals);
-        if (le) {
-          // The constituents behind an aggregated implicit service edge, from
-          // *this* frame's map (#2756). `computeLayoutEdges` does the same for
-          // the single-system path; without it here the detail panel opens empty
-          // on every line the root view newly draws. Reading a per-frame map
-          // rather than the slice-wide one is what keeps two systems that both
-          // aggregate an `Api`→`Store` pair from showing each other's rows.
-          const domainEdges = listedDomainEdges(systemFrame?.implicitEdgeDetails, edge);
-          if (domainEdges) le.domainEdges = domainEdges;
-          // Stamp the frame's own compare-mode state onto the edge, for the same
-          // reason as the details above: `edgeKey` is not unique across
-          // frames here, so the renderer cannot ask a shared keyed map which
-          // system a line belongs to (#2756).
-          const frameDiffState = edgeDiffStateOf(frameEdgeDiffState, edge);
-          if (frameDiffState !== undefined) le.diffState = frameDiffState;
-          // The endpoints' keys in the merged Map, the same keys the cards are
-          // stored under below (#2934).
-          le.fromKey = nodePathIdentityKey([sys.id, edge.from]);
-          le.toKey = nodePathIdentityKey([sys.id, edge.to]);
-          systemEdges.push(le);
-          allEdges.push(le);
-        }
-      }
+    const expandedRects = expansion
+      ? seatExpandedFrames(allContainers.slice(frameStart), expansion.groupBands, layers)
+      : undefined;
+    for (const [id, rect] of expandedRects ?? []) {
+      rect.nodeKey = nodePathIdentityKey([sys.id, id]);
+      allExpandedRects.set(rect.nodeKey, rect);
     }
+
+    // Intra-system edges
+    const systemEdges = layoutFrameEdges(workEdges, {
+      systemId: sys.id,
+      nodes: localNodes,
+      layers,
+      sideExternals,
+      expandedRects,
+      implicitEdgeDetails: systemFrame?.implicitEdgeDetails,
+      edgeDiffState: frameEdgeDiffState,
+    });
+    allEdges.push(...systemEdges);
 
     // Route this system's edges (#2363). Until now the root view ran none of the
     // routing passes, so even a *grouped* root got bands and frames but
@@ -484,9 +479,9 @@ export function layoutMultipleSystems(
     // `placeExternalServicesOnSides` is already applied per system.
     const systemFrames = allContainers.slice(frameStart).filter((c) => c.group);
     runRoutingChain(localNodes, systemEdges, systemFrames, {
-      // In-place expansion is single-system only (#1921).
-      expandedFrames: undefined,
-      groupBands: groupBandsS,
+      expandedFrames: expandedRects,
+      // The bands of an expansion are not a Group by axis, as on the single canvas.
+      groupBands: groupBy ? groupBandsS : null,
       // Shape ports seat on the root view too (#2515): the resolver is
       // per-node and keyed by id, so the same one serves every system frame.
       // Without it #2452's outline anchoring stopped at the drill-down views.
@@ -544,18 +539,24 @@ export function layoutMultipleSystems(
     // systems that both draw `Api -> Worker` were folded into one bundle.
     // Placed after the slide above so the nudge sees final coordinates, exactly
     // where the single run saw them.
-    bundleCanvasEdges(localNodes, systemEdges, portResolver(options));
+    bundleCanvasEdges(localNodes, systemEdges, portResolver(options), expandedRects);
   }
 
-  keyCardsOfOneId(allLayoutNodes);
+  keyCardsOfOneId(allLayoutNodes, allExpandedRects.values());
 
   // Cross-system edges (#1884, #2646, #2917), after every frame is placed.
   allEdges.push(
-    ...layoutCrossSystemEdges(viewSlice, crossSystemRemap, allLayoutNodes, portResolver(options)),
+    ...layoutCrossSystemEdges(
+      viewSlice,
+      crossSystemRemap,
+      allLayoutNodes,
+      allExpandedRects,
+      portResolver(options),
+    ),
   );
 
   // After the cross-system edges: a path into the source's own content is one of them (#4098).
-  const labels = drawLoops(allLayoutNodes, allEdges, allContainers, options);
+  const labels = drawLoops(allLayoutNodes, allEdges, allContainers, options, allExpandedRects);
 
   // The first system's left side column (#1728) can extend to negative x;
   // shift everything back into the positive quadrant so it isn't clipped.

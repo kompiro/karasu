@@ -131,8 +131,8 @@ export interface RenderOptions {
   collapsedGroups?: ReadonlySet<string>;
   /**
    * Whether the in-place expansion ⊕/⊖ controls may be drawn (Issue #1921).
-   * `render()` sets it from the slice's system count so the affordance only
-   * appears on the single-system root, where expansion is actually derived.
+   * `render()` sets it from the slice so the affordance only appears on the root,
+   * where expansion is actually derived.
    * Internal — set by `render()`, not a public compile option.
    */
   expandable?: boolean;

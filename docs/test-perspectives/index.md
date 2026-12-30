@@ -196,6 +196,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-3258](TPL-3258-host-supplies-whole-import-graph.md) — project を自前の fs でコンパイルする画面は、import グラフに届く全ファイルを実際のパスで渡し、そのどれが変わっても描き直す (#3258) · unguarded 0/5
 - [TPL-3282](TPL-3282-every-pass-skips-quoted-text-alike.md) — 同じテキストを複数の手書きスキャナで読むなら、どのスキャナも引用符の中を同じ規則で飛ばす (#3282) · unguarded 0/4
 - [TPL-3654](TPL-3654-cli-diagnostics-carry-stable-code.md) — 診断は人に見せるすべての面に短い ID を、機械向けの JSON に安定したコードを載せ、手順書はそのコードで判定する (#3654) · partial 6/9, judgment 2
+- [TPL-4406](TPL-4406-apply-places-or-refuses-all-input.md) — 入力を既存のファイルに反映する処理は、入力の一部も、ファイルの一部も、黙って落とさない (#4406) · partial 1/6
 - [TPL-4432](TPL-4432-generated-siblings-have-unique-ids.md) — 生成した .krs の兄弟は、包み方や入力の名前空間が変わっても id が重ならない (#4432) · unguarded 0/4
 
 ### vscode

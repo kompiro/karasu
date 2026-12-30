@@ -52,11 +52,11 @@ type: product
   > ✅ Automated — `packages/app/src/hooks/useOrgView.test.tsx` › `useOrgView entry tracking (#3598)` › `reports the new entry even when it draws the same org view as the previous one`
   > ✅ Automated — `packages/app/src/hooks/useOrgView.test.tsx` › `useOrgView entry tracking (#3598)` › `settles an entry with errors while keeping the previous entry's index`
 
-- [x] AT-G: プロジェクトに無いファイルを指す deep link でも復元が終わり、そのあとのファイルの切り替えは通常どおり history に積まれる。指すファイルが開けなかったときも、待ち続けずに復元を終える。指すファイルが開く前でも後でも、別のファイルやプロジェクトへ移る、タブやドリルを自分で動かす、ビューをまたぐジャンプや Outline のクリック、Back / Forward、ガイドのステップの移動のどれでも復元を終え、その操作から history に積まれる（指すファイルの index が空のままでも、あとで埋まったときにリンクのビューを上書きしない）。存在するのに読めないファイルを指すときは `index.krs` を開く
+- [x] AT-G: プロジェクトに無いファイルを指す deep link でも復元が終わり、そのあとのファイルの切り替えは通常どおり history に積まれる。指すファイルが開けなかったときも、待ち続けずに復元を終える。指すファイルが開く前でも後でも、別のファイルやプロジェクトへ移る、タブやドリルを自分で動かす、ビューをまたぐジャンプや Outline のクリック、Back / Forward、ガイドのステップの移動のどれでも復元を終え、その操作から history に積まれる（指すファイルのコンパイルが済む前に動いても、済んだときにリンクのビューで上書きしない）。存在するのに読めないファイルを指すときは `index.krs` を開く
 
   > ✅ Automated — `packages/e2e/tests/at-3284-deep-link-cold-boot-history.spec.ts` › `after a link naming a file the project does not have, a file switch is a new entry (AT-G)`
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `stops waiting for the named file when it does not open`
-  > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `ends the restoration when the visitor leaves a named file whose index stays empty`
+  > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `ends the restoration when the visitor leaves a named file that still compiles`
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `ends the restoration when the visitor opens another file before the named one`
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `ends the restoration on the visitor's own tab click or drill in the named file`
   > ✅ Automated — `packages/app/src/hooks/useHistoryNavigation.test.ts` › `a deep link naming another file adds no history entry (#3598)` › `ends the restoration when the named read is superseded before the visitor's file lands`
