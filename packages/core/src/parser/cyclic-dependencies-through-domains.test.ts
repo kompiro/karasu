@@ -241,7 +241,7 @@ describe("what makes no cycle between services (#4417)", () => {
     expect(cyclesOf(parse(inShop(body)))).toEqual({ marked: [], cycles: [] });
   });
 
-  it("a store both use, by a resource", () => {
+  it("a line derived from a resource, to a store that calls back", () => {
     const src = `system S {
   service A { domain a { usecase u { resource D.t { operations read } } } }
   database D { table t {} }
