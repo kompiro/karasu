@@ -49,7 +49,10 @@ export function replaceChangedRange(instance: editor.ICodeEditor, value: string)
       text: value.slice(start, value.length - tail),
     },
   ]);
-  instance.pushUndoStop();
+  // Monaco gives the new text the line ends of the buffer. Where the ones of
+  // `value` are others, KarasuEditor finds a difference and replaces everything
+  // with the same lines, as part of this step.
+  if (instance.getValue() === value) instance.pushUndoStop();
 
   const grown = instance.getValue().length - text.length;
   /** `first`: the end of a selection that comes first, which new text at it must not join. */

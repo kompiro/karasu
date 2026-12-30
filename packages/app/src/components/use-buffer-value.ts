@@ -38,8 +38,7 @@ export function useBufferValue({
     } finally {
       replacingRef.current = false;
     }
-    // Monaco has given the new text the line ends of the buffer, so KarasuEditor
-    // finds a difference where the ones of `value` are others, and replaces it all.
+    // Other line ends: KarasuEditor replaces everything next.
     if (instance.getValue() !== value) viewStateRef.current = instance.saveViewState();
   }, [editorRef, modelRef, value, documentKey]);
   useEffect(() => {

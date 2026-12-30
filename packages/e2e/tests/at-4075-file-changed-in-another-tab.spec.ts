@@ -127,6 +127,11 @@ test("the cursor stays also when the new line ends in another way (AT-A)", async
   await expect
     .poll(() => opfs.read(FILE))
     .toBe(KRS.replace("Shop {", "Shop {x").replace("S0 {}", "S0 {}z"));
+
+  // One undo for the key, and one for what the other wrote.
+  await page.keyboard.press("Control+Z");
+  await page.keyboard.press("Control+Z");
+  await expect.poll(() => opfs.read(FILE)).toBe(KRS);
 });
 
 for (const [name, kept, lost] of [
