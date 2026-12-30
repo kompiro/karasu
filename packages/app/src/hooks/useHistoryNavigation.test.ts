@@ -1098,6 +1098,14 @@ describe("useHistoryNavigation", () => {
       expect(location.hash).toBe("#krs-org-root?file=%2Findex.krs");
     });
 
+    // `karasu serve` mounts the views again when the entry file comes back.
+    it("keeps a System highlight when the app switched a tab before the mount", () => {
+      history.replaceState(null, "", "#krs-system-root:X");
+      const dispatch = makeDispatch();
+      renderHook(() => useHistoryNavigation(makeOptions({ dispatch, autoSwitches: 1 })));
+      expect(dispatchedTypes(dispatch).filter((t) => t === "SET_HIGHLIGHTED_NODE")).toHaveLength(2);
+    });
+
     it("keeps the highlight of a tab the app switches to by itself", async () => {
       history.replaceState(null, "", "#krs-deploy:X");
       const pushState = vi.spyOn(history, "pushState");

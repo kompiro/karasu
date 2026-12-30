@@ -243,7 +243,7 @@ export function useHistoryNavigation({
   // pending for the System tab names nothing on the tab it chose (#3285). Before
   // effect ②, whose highlight of this commit is still to land.
   useEffect(() => {
-    if (autoSwitches === 0) return;
+    if (autoSwitches === prevAutoSwitchesRef.current) return;
     delete restoreTargetRef.current.highlightedNodeId;
     if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
   }, [autoSwitches]);
