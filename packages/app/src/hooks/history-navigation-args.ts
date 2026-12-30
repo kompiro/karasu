@@ -5,6 +5,22 @@ import type { FileSelectionStatus } from "./useFileSelection.js";
 /** Where the path indexes stand relative to the open entry (#3598). */
 type PathIndexState = "current" | "compiling" | "failed";
 
+/**
+ * `"compiling"` before a file is open too: its SELECT_FILE resets the view, so
+ * nothing restored earlier would last, however early the compile lands (#3285).
+ */
+export function pathIndexStateOf(args: {
+  currentFilePath: string | null;
+  entryPath: string | null;
+  compiledEntryPath: string | null;
+  settledEntryPath: string | null;
+}): PathIndexState {
+  const { currentFilePath, entryPath, compiledEntryPath, settledEntryPath } = args;
+  if (currentFilePath === null) return "compiling";
+  if (compiledEntryPath === entryPath) return "current";
+  return settledEntryPath === entryPath ? "failed" : "compiling";
+}
+
 /** What `useHistoryNavigation` takes. */
 export interface UseHistoryNavigationArgs {
   activeView: ActiveView;
@@ -45,7 +61,13 @@ export interface UseHistoryNavigationArgs {
    * Whether the path indexes come from the entry now open (#3598). They lag a
    * file switch until the debounced compile lands (`"compiling"`): a drill
    * resolved against the previous file's index would be dropped. A compile
-   * that settles with errors keeps the previous index (`"failed"`).
+   * that settles with errors keeps the previous index (`"failed"`). This is the
+   * signal that the file has loaded: an index stays empty for a model with
+   * nothing to drill into, so its size says nothing (#3285).
    */
   pathIndexState?: PathIndexState;
 }
+
+/** Whether the restoration names a file that is not the open one yet. */
+export const awaitsOtherFile = (target: string | undefined, current: string | null) =>
+  target !== undefined && target !== current;

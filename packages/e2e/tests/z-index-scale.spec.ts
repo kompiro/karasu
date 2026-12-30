@@ -27,7 +27,7 @@ import {
 
 const KRS = `system Shop {
   service Storefront
-  service Payment
+  service Payment { description "Takes the money." }
 
   Storefront -> Payment "pays"
 }
@@ -55,6 +55,12 @@ const SCENARIOS: Record<string, (page: Page) => Promise<void>> = {
     await page.locator('.preview-container svg [data-node-id="Storefront"]').first().hover();
     await page.locator(".node-focus-pill").click();
     await expect(page.locator(".focus-canvas")).toBeVisible();
+  },
+  // A detail panel opened from the ⓘ of a card on the focus canvas.
+  "--z-canvas-panel": async (page) => {
+    await SCENARIOS["--z-panel"](page);
+    await page.locator('.focus-canvas [data-focus-info="Payment"]').click();
+    await expect(page.locator(".node-detail-panel")).toBeVisible();
   },
   // File-tree context menu.
   "--z-context-menu": async (page) => {

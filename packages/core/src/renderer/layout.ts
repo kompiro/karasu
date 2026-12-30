@@ -35,6 +35,7 @@ import {
 } from "./layout-grouping.js";
 import { layoutMultipleSystems } from "./layout-multi-system.js";
 import { prepareCanvasGrouping } from "./canvas-grouping.js";
+import { expansionFrameMeta, seatExpandedFrames } from "./expansion-band.js";
 import {
   GROUP_FRAME_TITLE_GAP,
   buildGroupFrames,
@@ -220,8 +221,7 @@ function layoutInner(
   // gets its own labeled frame instead of rendering as a frameless peer list.
   const isUnassignedOnly =
     viewSlice.systems.length === 1 && isUnassignedSystem(viewSlice.systems[0]);
-  // A service expanded in place needs its frame, which only the single canvas draws:
-  // without it the edges of the service have no end, and nothing collapses it (#4383).
+  // A model of top-level nodes alone keeps the canvas it has had while one is expanded (#4383).
   const isExpanded = viewSlice.expandedFrames.length > 0;
   if (viewSlice.systems.length > 1 || (isUnassignedOnly && !isExpanded)) {
     // Each system stacks its own rows side by side, so there is no canvas-wide
@@ -410,17 +410,7 @@ function layoutInner(
   // via the shared helper the multi-system path also uses (#1884).
   if (groupBands && (groupIndex || isExpanding)) {
     const expandMeta = isExpanding
-      ? (groupId: string) => {
-          const frame = viewSlice.expandedFrames.find((f) => f.containerId === groupId);
-          return frame
-            ? {
-                label: frame.label,
-                expanded: true,
-                nodeId: frame.containerId,
-                nodePath: cardPathIn(viewSlice, [frame.containerId]),
-              }
-            : undefined;
-        }
+      ? expansionFrameMeta(viewSlice.expandedFrames, (id) => cardPathIn(viewSlice, [id]))
       : undefined;
     // Expansion frames enclose their own members (by container), not the team
     // buckets `groupIdOf` would report for an `owns` model (#1921).
@@ -489,26 +479,9 @@ function layoutInner(
         canvasHints,
       );
 
-  // Boundary-frame boxes for in-place-expanded containers, keyed by the expanded
-  // service id, so a service-level edge whose endpoint was expanded anchors on
-  // the frame border instead of dropping (#1921).
-  const expandedFrameRects = isExpanding
-    ? new Map(
-        containers
-          .filter((c) => c.expanded && c.nodeId !== undefined)
-          .map((c) => [c.nodeId!, c] as const),
-      )
-    : undefined;
-  // Give each expanded frame a layer (its band's top row) so `computeEdgePoints`
-  // picks the correct vertical anchor for edges touching it — otherwise the
-  // frame id is absent from `layers`, defaults to layer 0, and a top-tier→frame
-  // edge is mis-routed as same-layer (#1921).
-  if (isExpanding && groupBands) {
-    for (const frame of viewSlice.expandedFrames) {
-      const band = groupBands.get(frame.containerId);
-      if (band) layers.set(frame.containerId, band.min);
-    }
-  }
+  // Where an edge ends whose service was expanded in place (`expansion-band.ts`).
+  const expandedFrameRects =
+    isExpanding && groupBands ? seatExpandedFrames(containers, groupBands, layers) : undefined;
 
   // Compute all edges (regular + ghost)
   const layoutEdges = computeLayoutEdges(

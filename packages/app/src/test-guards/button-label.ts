@@ -48,6 +48,11 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
       "The ⊕/⊖ controls the core renderer draws inside the diagram SVG, on a service card, the infra / external band and a team frame: no room for text on a card corner or a frame border. Named by aria-label (#4027).",
   },
   {
+    selector: ".focus-canvas__info",
+    reason:
+      "The press area over the ⓘ that a card's copy on the focus canvas draws: the same control as on the main canvas, with no room for text on a card corner. Named by aria-label (#3932).",
+  },
+  {
     selector: ".node-detail-close",
     reason:
       "The × in the corner of the node and edge detail panels; labelled by aria-label. A corner × may stay icon-only by decision (https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256, .claude/rules/app-ui.md).",

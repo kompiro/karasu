@@ -67,6 +67,7 @@ flowchart TD
     ADR_2461["ADR-2461<br/>色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する"]
     ADR_2535["ADR-2535<br/>日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す"]
     ADR_3179["ADR-3179<br/>app の診断は図に重ねず、図の下の 1 つの一覧に出す"]
+    ADR_3181["ADR-3181<br/>focus canvas は、線の区間を詰め、0.75 倍までの縮小で接続先の名前まで読める大..."]
     ADR_3598["ADR-3598<br/>初回体験のツアーを localStorage の記録と入口の URL で再開し、deep li..."]
     ADR_3599["ADR-3599<br/>初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる"]
     ADR_3600["ADR-3600<br/>初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いている..."]
@@ -242,6 +243,7 @@ flowchart TD
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
     ADR_3923["ADR-3923<br/>実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す"]
+    ADR_3927["ADR-3927<br/>いちばん外側の関数に行数の上限を設け、超えている関数は関数ごとに pin する"]
     ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
@@ -295,6 +297,7 @@ flowchart TD
     ADR_3426["ADR-3426<br/>`/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う"]
     ADR_3654["ADR-3654<br/>診断に重大度によらない KRS の ID を振り、人には行の接頭辞で、機械には check -..."]
     ADR_3790["ADR-3790<br/>translate が入力から作る id は 1 つの関数で canonicalize し、利..."]
+    ADR_4406["ADR-4406<br/>`karasu apply` は、同じ `system` に入力を混ぜ、入力をすべて反映するか、断る"]
     ADR_9013["ADR-9013<br/>CLI `karasu serve` モード — ローカル `.krs` のリアルタイムプレビュー"]
   end
   subgraph core-concepts["core-concepts"]
@@ -501,6 +504,7 @@ flowchart TD
     ADR_3026["ADR-3026<br/>同じ行の 2 枚を結ぶエッジを、行の上下の行間チャネルで回す"]
     ADR_3027["ADR-3027<br/>見た目が同じ両方向の edge の組を、card を動かさずに両端に矢印のある 1 本の線で描く"]
     ADR_3034["ADR-3034<br/>エッジラベルの探索範囲は約 90px のまま広げない"]
+    ADR_3035["ADR-3035<br/>カードの description は文字数でなく、カードの行に収まる分だけを描く"]
     ADR_3036["ADR-3036<br/>置けなかったラベルの分だけ、行間のチャネルと行内の隙間を開く（候補から選ぶ）"]
     ADR_3088["ADR-3088<br/>行間チャネルのレーンを、run がつながる縦線の向きで並べる"]
     ADR_3090["ADR-3090<br/>交差マーク（ホップ・junction chip・trunk band）をエッジの減光に追随させる"]
@@ -509,6 +513,7 @@ flowchart TD
     ADR_3134["ADR-3134<br/>同じ行間チャネルに降りる corridor / mixed route を、チャネルの中で 1..."]
     ADR_3154["ADR-3154<br/>ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する"]
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
+    ADR_3253["ADR-3253<br/>全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
     ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
@@ -1230,6 +1235,7 @@ flowchart TD
   class ADR_3026 accepted
   class ADR_3027 accepted
   class ADR_3034 not_adopted
+  class ADR_3035 accepted
   class ADR_3036 accepted
   class ADR_3038 accepted
   class ADR_3039 accepted
@@ -1253,12 +1259,14 @@ flowchart TD
   class ADR_3162 accepted
   class ADR_3169 accepted
   class ADR_3179 accepted
+  class ADR_3181 accepted
   class ADR_3196 accepted
   class ADR_3203 accepted
   class ADR_3237 accepted
   class ADR_3240 accepted
   class ADR_3242 accepted
   class ADR_3246 accepted
+  class ADR_3253 accepted
   class ADR_3257 accepted
   class ADR_3258 accepted
   class ADR_3271 accepted
@@ -1333,6 +1341,7 @@ flowchart TD
   class ADR_3918 accepted
   class ADR_3920 superseded
   class ADR_3923 accepted
+  class ADR_3927 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted
@@ -1369,6 +1378,7 @@ flowchart TD
   class ADR_4385 accepted
   class ADR_4389 accepted
   class ADR_4404 accepted
+  class ADR_4406 accepted
   class ADR_4435 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted

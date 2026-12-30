@@ -87,6 +87,15 @@ export function drawnLabelBoxesOf(
     );
 }
 
+/** The path of each service expanded in place, which has a frame and no card (#4383). */
+function expandedFramePathsOf(layoutResult: LayoutResult): Map<string, readonly string[]> {
+  return new Map(
+    layoutResult.containers.flatMap((c) =>
+      c.nodeId && c.nodePath ? [[c.nodeKey ?? c.nodeId, c.nodePath] as const] : [],
+    ),
+  );
+}
+
 /**
  * The edge pass of `renderFromLayout`: ghost edges, trunk bands, edges and
  * crossing marks, in paint order. Returns the parts to append after the
@@ -157,12 +166,7 @@ export function renderEdgeLayer(
   const markedEdges = edgesWithMarks(layoutResult.crossingMarks);
   // What the crossing marks follow from their edges (#3157), by edge index.
   const markState: MarkState = { dimmed: new Set(), diffStates: [] };
-  // A service expanded in place has a frame and no card (#4383).
-  const expandedFramePaths = new Map(
-    layoutResult.containers.flatMap((c) =>
-      c.nodeId && c.nodePath ? [[c.nodeId, c.nodePath]] : [],
-    ),
-  );
+  const expandedFramePaths = expandedFramePathsOf(layoutResult);
   let edgeIndex = 0;
   for (const edgeLayout of layoutResult.edges) {
     const edgeStyle = edgeStyleFor(edgeLayout);
@@ -186,8 +190,9 @@ export function renderEdgeLayer(
       const id = edgeLayout[side];
       const { frameEnd } = edgeLayout;
       if (frameEnd?.side === side) return facetsFor(id, id, frameEnd.path);
-      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(id);
+      const key = edgeLayout[`${side}Key`] ?? id;
+      const card = layoutResult.nodes.get(key);
+      const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(key);
       return facetsFor(card?.id ?? id, id, path);
     };
     const endOf = (side: "from" | "to"): EdgeEnd => {
