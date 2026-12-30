@@ -63,7 +63,7 @@ scope:
 ## 既知の対処パターン
 
 - **形不変な抽出ヘルパー**: 「route のガター回廊（極値 x の縦セグメント）」を waypoint 数に依らず取り出すヘルパー（`gutterCorridor`）を 1 つ用意し、レーン分離・fan-out・overlap 計測が全員それを使う。gate は「回廊があるか（= null でないか）」に一本化する。
-- **アンカー辺の一般化**: port fan-out を「左右辺（高さ方向に分散）」だけでなく「上下辺（幅方向に分散）」も扱えるよう、辺の判定（`attachSide`）と分散軸を一般化する。side stub / channel stub の両方が同じ fan-out に載る。
+- **アンカー辺の一般化**: port fan-out を「左右辺（高さ方向に分散）」だけでなく「上下辺（幅方向に分散）」も扱えるよう、辺の判定（`edge-routing-gutter-ports.ts` の `sideOf`）と分散軸を一般化する。side stub / channel stub の両方が同じ fan-out に載る。
 - **既存 fixture を回帰柵に**: 新形を足す前の 2-waypoint route の結果・不変条件 assert を触らず green に保ち、一般化が旧形を変えないことを担保する。
 - **カテゴリ列挙 → 事実の直接判定**: 「重なっているか」「回廊を持つか」のように、パスが解消したい状態そのものを述語にする。#2477 は `ghost || cyclic` を「束の中で polyline が一致しているか」に置き換え、旧カテゴリは互換のため disjunct として残した（既存の描画を byte-stable に保つ）。
 

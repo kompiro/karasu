@@ -88,12 +88,13 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 
 - When a diff changes how `applyKrs` puts input into a file, or adds another way to merge `.krs`
   input into an existing file, check that every item of the input either reaches the result or is
-  reported as refused, that what only the file has stays as it was, and that a test applies the
-  same input twice and gets the same text. _(Important)_ (TPL-4406)
+  reported as refused, that what only the file has stays as it was outside the range the change
+  decides to replace (`applyKrs` replaces a non-empty `service` as a whole), and that a test applies
+  the same input twice and gets the same text. _(Important)_ (TPL-4406)
 - When a diff changes the ids `translate` writes, or wraps or joins generated `.krs`, check that
-  the ids of each block go through `reserveIds`, including the ones karasu made with a suffix, that
-  a test parses the output with and without `--system` without an error, and that a renamed input
-  name is reported in a warning. _(Important)_ (TPL-4432)
+  the ids of each block go through `reserveIds` or `reserveId` with one shared `used` set, including
+  the ones karasu made with a suffix, that a test parses the output with and without `--system`
+  without an error, and that a renamed input name is reported in a warning. _(Important)_ (TPL-4432)
 
 ## Renderer and layout
 
