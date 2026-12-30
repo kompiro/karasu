@@ -5,10 +5,18 @@ import { Marked, TextRenderer, type Tokens } from "marked";
 const escapeHtml = (text: string): string =>
   text.replace(/&(?!#?\w+;)|[<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** An entity in a code span is the characters it is written with. */
+const literal = (text: string): string => text.replaceAll("&", "&amp;");
+
+/** Code, an escaped character and an autolink are the characters they are written with. */
 class AlternativeText extends TextRenderer {
   codespan({ text }: Tokens.Codespan): string {
-    return text.replaceAll("&", "&amp;");
+    return literal(text);
+  }
+  text(token: Tokens.Text | Tokens.Escape): string {
+    return token.type === "escape" ? literal(token.text) : token.text;
+  }
+  link(token: Tokens.Link): string {
+    return token.autolink ? literal(token.text) : super.link(token);
   }
 }
 
