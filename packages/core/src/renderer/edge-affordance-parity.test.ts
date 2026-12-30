@@ -14,7 +14,7 @@ import {
 // edge's identity (#2632).
 //
 // - Hover and hit: every `.krs-edge` group carries exactly one transparent
-//   hit-line, on every render surface. `preview.css` keys the hover highlight
+//   hit-line, on every render surface. `edge-hover.css` keys the hover highlight
 //   and the peer dim on `.krs-edge`, so the hit-line is what makes an edge
 //   with no canonical id (a deploy edge, a ghost edge, an edge whose id a
 //   base collision cleared) followable at all.

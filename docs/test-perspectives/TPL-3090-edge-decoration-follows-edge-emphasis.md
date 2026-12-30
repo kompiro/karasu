@@ -108,3 +108,5 @@ scope:
   `<style>` の class の規則がマークに与える `opacity` は見ない
 - `packages/e2e/tests/at-3090-crossing-marks-follow-edge-focus.spec.ts`: Chromium で computed opacity が
   0.12 / 0.25 になり、焦点のマークは 1 のままであること
+- `packages/app/src/components/AllLayersFrame.test.tsx` › `edgeMarkHoverCss (#3253)`: all-layers では、層ごとに
+  重複するエッジの index を層の中だけで照合し、ほかのエッジのマークだけが沈むこと

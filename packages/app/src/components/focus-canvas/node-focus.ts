@@ -16,7 +16,7 @@
  * their own, outside the edge groups, so a rule on `.krs-edge` leaves them
  * bright. Each mark names its edges in `data-edges` and those edges carry the
  * index in `data-edge-index`, so the rule dims the marks of the dimmed edges
- * too (#3090). The same goes for edge hover (#1186): `preview.css` dims the
+ * too (#3090). The same goes for edge hover (#1186): `edge-hover.css` dims the
  * peer edges with `:hover`, which cannot reach the marks, so this module dims
  * theirs.
  */
@@ -49,7 +49,7 @@ const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
 /**
  * The edges whose hover dims their peers (#1186): every drawn edge, with or
- * without a canonical id (#2632). `preview.css` dims the peer edges on the
+ * without a canonical id (#2632). `edge-hover.css` dims the peer edges on the
  * same selector and this module dims their marks, so changing it means
  * changing both (`edge-hover-trigger.test.ts` reads the stylesheets to hold
  * them together).
@@ -58,7 +58,7 @@ export const EDGE_HOVER_TRIGGER = ".krs-edge";
 
 /** What node focus dims the other edges to. */
 const NODE_FOCUS_DIM = 0.12;
-/** What edge hover dims the other edges to; `preview.css` uses the same value. */
+/** What edge hover dims the other edges to; `edge-hover.css` uses the same value. */
 export const EDGE_HOVER_DIM = 0.25;
 
 /**
@@ -71,6 +71,30 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
   const kept =
     keep.length > 0 ? `:not(:is(${keep.map((i) => `[data-edges~="${quote(i)}"]`).join(",")}))` : "";
   return `${scope} [data-edges]${kept}{opacity:${opacity} !important}`;
+}
+
+/**
+ * Edge hover's half of the crossing marks for the all-layers diagram `svg`, as
+ * CSS: its iframe runs no script, and Safari does not run a listener put there
+ * from outside either (WebKit bug 218086), so nothing can write the rule for
+ * the hovered edge on the spot (#3253).
+ *
+ * Every mark dims, and one rule per edge index lifts that edge's own marks. The
+ * diagram stacks one `<svg>` per layer in an outer one and an index is unique
+ * within a layer only, so a lift stays in the layer of the hovered edge. The
+ * layers share the rules: there are never more than the largest layer has
+ * edges, however many layers there are.
+ */
+export function edgeMarkHoverCss(svg: string): string {
+  const indexes = new Set([...svg.matchAll(/ data-edge-index="(\d+)"/g)].map((m) => m[1]));
+  if (indexes.size === 0) return "";
+  const scope = ".preview-container svg";
+  const lift = (i: string) =>
+    `${scope} > svg:has(${EDGE_HOVER_TRIGGER}[data-edge-index="${i}"]:hover) [data-edges~="${i}"]{opacity:1 !important}`;
+  return (
+    marksDimRule(`${scope}:has(${EDGE_HOVER_TRIGGER}:hover)`, [], EDGE_HOVER_DIM) +
+    [...indexes].map(lift).join("")
+  );
 }
 
 /**

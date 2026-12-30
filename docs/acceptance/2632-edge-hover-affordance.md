@@ -9,7 +9,7 @@ type: product
 - **Related TPLs**: [TPL-2632](../test-perspectives/TPL-2632-viewer-affordance-not-gated-on-author-identity.md)（本件で起こした retrospective TPL）、[TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md)、[TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)
 - **対象ファイル**:
   - `packages/core/src/renderer/edge-routing.ts`（hit-line を全エッジに描く）
-  - `packages/app/src/styles/components/preview.css`（hover 強調・peer の減光・ghost group の持ち上げ）
+  - `packages/app/src/styles/components/edge-hover.css`（hover 強調・peer の減光・ghost group の持ち上げ）
   - `packages/app/src/components/focus-canvas/node-focus.ts`（edge hover でマークを沈める条件）
 
 > hover の強調と peer の減光（[AT-1186](1186-edge-hover-highlight-dim.md)）は canonical id を持つエッジにしか効かなかった。deploy view のエッジ・base が衝突して id を失ったエッジ・ghost 縮約のエッジは反応しなかった。hover と hit は描かれた全エッジに付け、右クリックの direction menu は従来どおり addressable なエッジに限る。
