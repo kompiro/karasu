@@ -5,7 +5,7 @@
 - **関連**:
   - 引き金 Issue: [#4417](https://github.com/kompiro/karasu/issues/4417)、[#4446](https://github.com/kompiro/karasu/issues/4446)
   - 関連 ADR: [ADR-4404](../adr/4404-cycles-written-inside-nodes.md)（循環を探す範囲と、赤く描く範囲。本 Design Doc が範囲を広げる）、[ADR-4389](../adr/4389-cyclic-edges-by-component.md)（循環の見つけ方と警告の件数）、[ADR-2791](../adr/2791-cyclic-flag-at-model-construction.md)（循環はモデルを作るときに求める）、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)、[ADR-4385](../adr/4385-cyclic-edges-routed-like-others.md)、[ADR-4357](../adr/4357-top-level-node-path-form.md)、[ADR-445](../adr/445-domain-to-domain-edges-implicit-tag.md)・[ADR-510](../adr/510-implicit-edge-sync-async-distinction.md)（束ねた線の琥珀色）
-  - 関連 TPL: [TPL-510](../test-perspectives/TPL-510-derivation-tag-semantics.md)、[TPL-1160](../test-perspectives/TPL-1160-top-level-orphans.md)、[TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)、[TPL-2791](../test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md)、[TPL-4389](../test-perspectives/TPL-4389-graph-walk-result-does-not-depend-on-line-order.md)
+  - 関連 TPL: [TPL-510](../test-perspectives/TPL-510-derivation-tag-semantics.md)、[TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)、[TPL-1160](../test-perspectives/TPL-1160-top-level-orphans.md)、[TPL-2184](../test-perspectives/TPL-2184-equivalent-placements-share-one-diagnostic.md)、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)、[TPL-2791](../test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md)、[TPL-4389](../test-perspectives/TPL-4389-graph-walk-result-does-not-depend-on-line-order.md)
   - コード: `packages/core/src/parser/cyclic-dependencies.ts`、`packages/core/src/view/derived-edges.ts`、`packages/core/src/builtins/default-style.ts`、`packages/i18n/src/diagnostics/edges.ts`
 
 ## 背景・課題
@@ -148,15 +148,15 @@ domain の edge を、それを持つ service から行き先の service への�
 
 実装は 2 本の PR に分ける。#4446 が先で、#4417 がその規則を両方の枠に当てる。どちらも単独で出荷できる。
 
-1. **#4446**: `findCyclicDependencies` が、`file.systems` に加えて、`synthesizeUnassignedSystem` が枠に入れる node を空の path の下に並ぶものとして探し、その下の階層も歩く。対象の一覧は書き写さず、この関数から取る（TPL-1160）。`markCyclicEdges` が印を消して付け直す範囲も同じだけ広げる（TPL-2791）。system と同じ id の node を外に書いたモデルをテストに入れる（ADR-4357）。deploy の図のスタイルの解決（`packages/core/src/compile/compile.ts` が `resolveStyles` に渡す system の一覧）に「Unassigned」の枠を足す
+1. **#4446**: `findCyclicDependencies` が、`file.systems` に加えて、`synthesizeUnassignedSystem` が枠に入れる node を空の path の下に並ぶものとして探し、その下の階層も歩く。対象の一覧は書き写さず、この関数から取る（TPL-1160）。`markCyclicEdges` が印を消して付け直す範囲も同じだけ広げる（TPL-2791）。system と同じ id の node を外に書いたモデルをテストに入れる（ADR-4357）。deploy の図のスタイルを解決する 3 か所（`packages/core/src/compile/compile.ts`、`packages/core/src/compile/compile-diff.ts`、書き出しの `packages/core/src/renderer/drill-down-svg.ts`）で、`resolveStyles` に渡す system の一覧に「Unassigned」の枠を足す（TPL-219）
 2. **#4417**: 「この edge は、枠のどの node からどの node への依存か」と「書かれた edge があるので束ねない」の判定を 1 つの関数にし、循環の検出と `deriveImplicitServiceEdges` の両方が使う。2 か所に書くと、ADR-2791 が心配した警告と描画の食い違いが起きる
 3. 数え方 2 の edge には、`cyclic` とは別の印を付ける。`deriveImplicitServiceEdges` が、両端とも service のカードになる線を作るときだけ、それを `cyclic` に変える。数え方 3 の edge は枠に並ぶ node から出るので、`cyclic` を直接付ける
 4. テスト:
    - 2 つのモデルが、警告 1 件と赤い線 2 本になる。直接書いた edge と混ぜた循環、domain どうしが呼び合う循環でも同じ
    - 行の順を変えても、印と件数が変わらない（TPL-4389）。ファイルを分けて import しても同じ結果になる（TPL-2221）
    - 別の service の usecase を直接指す edge と、`client` や `queue` から service の domain を指す edge が作る循環も報告される
-  - 書かれた edge と domain の呼び出しが混ざった循環と、「Unassigned」の循環が、deploy の図でも赤くなる
-  - ランダムなモデルで、system の図の赤い線と、警告が挙げる node の集まりが一致する
+   - 書かれた edge と domain の呼び出しが混ざった循環と、「Unassigned」の循環が、deploy の図でも、全部の図をまとめた書き出しの中の deploy の図でも赤くなる
+   - ランダムなモデルで、system の図の赤い線と、枠に並ぶ node の間の循環の警告が挙げる node の集まりが一致する（service の中の domain の循環など、警告だけのものは比べない）
    - async の service の edge がある、service を開いた、`delivers` と client の呼び出しがある、の 3 つで赤くならない
 5. 文書: `docs/concepts.md`、`docs/spec/diagnostics.md`、`docs/spec/tags-annotations.md`、`docs/spec/glossary.md`、`docs/spec/syntax.md`（束ねた線は琥珀色という記述）、`docs/guide/01-service-team-design.md`、`docs/guide/02-onboarding.md` の日英。AT-0045 に項目を足す
 6. 実装後に ADR へ昇格する。ADR-4404 のうち、赤く描くのを「system の直接の子の間」に限ること、「同じ edge はどの図でも同じ見た目になる」こと、「次の循環は探さない」のうち 2 項目を置き換えると書く
@@ -165,6 +165,7 @@ domain の edge を、それを持つ service から行き先の service への�
 
 - domain の呼び出しだけで循環している service の図で、琥珀色の線が赤くなる。往復が 2 本に分かれるので、線の経路とカードの位置が動くことがある。draw.io の書き出しでも赤くなる
 - service の間に直接書いた edge も、逆向きが domain の呼び出しだけなら、system の図と deploy の図で新しく赤くなる
+- `system` の外の edge に、deploy の図でもスタイルが当たるようになる。循環していない edge も変わり、async の線は実線から破線になる
 - `system` を書かないモデルと、import される側のファイルを単独で開いたときに、警告が出ることがある
 - 警告は `karasu check` などの終了コードを変えない
 
