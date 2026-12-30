@@ -60,6 +60,7 @@ export function NotePane() {
       current = false;
     };
     // `systemView` changes on every recompile, which also follows a changed note in serve mode.
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [fs, path, systemView]);
 
   const ids = useMemo(() => modelIds(systemView.systems), [systemView.systems]);

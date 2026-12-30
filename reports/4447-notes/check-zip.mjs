@@ -8,7 +8,7 @@ try {
   await a.goto("http://localhost:4448/");
   await a.getByRole("dialog").waitFor();
   await a.keyboard.press("Escape");
-  await a.locator('input[type=file][accept=".zip"]').first().setInputFiles(root + "karasu-with-notes.zip");
+  await a.locator('input[type=file][accept=".zip"]').first().setInputFiles(root + "../../packages/app/public/spike-4447.zip");
   const folder = a.locator(".file-tree-name", { hasText: /^notes$/ });
   await folder.waitFor({ timeout: 15000 });
   const file = a.locator(".file-tree-name", { hasText: /^Gallery\.md$/ });
