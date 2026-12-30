@@ -1,14 +1,17 @@
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 
+/** Leaves the entities the Markdown wrote. */
 const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  text.replace(/&(?!#?\w+;)|[<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const markdown = new Marked({
   async: false,
   renderer: {
     // An image reads as its alternative text: a description is text beside the diagram.
-    image: ({ text }) => escapeHtml(text),
+    image({ text, tokens }) {
+      return escapeHtml(tokens ? this.parser.parseInline(tokens, this.parser.textRenderer) : text);
+    },
     // A task list keeps its marks without a form control.
     checkbox: ({ checked }) => (checked ? "☑ " : "☐ "),
   },

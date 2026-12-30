@@ -44,6 +44,10 @@ describe("renderMarkdown", () => {
     expect(image.textContent!.trim()).toBe("before a <b> diagram after");
     expect(image.querySelector("img, b")).toBeNull();
 
+    const marks = dom("![AT&amp;T **b** `c` \\* &lt;img src=x&gt;](https://example.com/a.png)");
+    expect(marks.textContent!.trim()).toBe("AT&T b c * <img src=x>");
+    expect(marks.querySelector("img")).toBeNull();
+
     const tasks = dom("- [x] done\n- [ ] open");
     expect([...tasks.querySelectorAll("li")].map((li) => li.textContent!.trim())).toEqual([
       "☑ done",
@@ -56,6 +60,7 @@ describe("renderMarkdown", () => {
     '<p style="position: fixed">x</p>',
     '<p id="root" class="node-detail-panel" name="x" data-node-id="A" aria-label="y">x</p>',
     '<img src="https://example.com/a.png">',
+    '!["><img src=https://example.com/a.png>](https://example.com/b.png)',
     '<video poster="https://example.com/a.png" src="https://example.com/a.mp4"></video>',
     '<audio src="https://example.com/a.mp3"></audio>',
     '<svg><image href="https://example.com/a.png" /></svg>',
