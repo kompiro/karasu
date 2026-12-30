@@ -1,5 +1,5 @@
 import type { KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
-import { rootPrefixIn } from "../view/unassigned-system.js";
+import { rootPrefixIn, UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import { nodePathRefId, resolveNodePathBySuffix } from "./node-path.js";
 
 /** One declared node, addressable by its full path (#2088). */
@@ -108,4 +108,14 @@ export function resolveDeclaredRef<T extends DeclaredNodePath>(
   const pool =
     opts?.excludeSystems === true ? candidates.filter((c) => c.kind !== "system") : candidates;
   return resolveNodePathBySuffix(ref, pool);
+}
+
+/**
+ * The keys an `owns` that names no declared node keeps its claim under: the ref as
+ * written. None for a ref that starts at the pseudo-system, which no reference
+ * resolves through (ADR-4357): it would read as the key of the node it is said not
+ * to find (#4441).
+ */
+export function unresolvedRefKeys(ref: NodeIdPath): string[] {
+  return ref[0] === UNASSIGNED_SYSTEM_ID ? [] : [nodePathRefId(ref)];
 }
