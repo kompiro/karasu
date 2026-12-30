@@ -4,9 +4,9 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#4049](https://github.com/kompiro/karasu/issues/4049)
-  - 関連 ADR: [ADR-3969](../adr/3969-session-handoff-issue-or-pr.md)（セッション同士のやりとり）、[ADR-3923](../adr/3923-open-verify-session.md)（検証セッションを開くボタン）、[ADR-3896](../adr/3896-review-decision-principles.md)（kompiro に聞く問いの範囲）、[ADR-3286](../adr/3286-risk-based-review-tiers.md)（リスク段階）
-  - 関連 TPL: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)（メッセージは起こす合図で、判定と記録は PR から読み直す）、[TPL-2658](../test-perspectives/TPL-2658-agent-write-scope-is-declared-not-prompted.md)
-  - 変えるもの: `.claude/skills/pr-verify/SKILL.md`、`.claude/skills/verify/SKILL.md`、`.claude/skills/impl/SKILL.md`、`.claude/skills/coderabbit-converge/SKILL.md`、`docs/process/review.md`、`docs/process/decisions.md`、`scripts/session/name-from-prompt.sh`、`scripts/review/decision-agreement.ts`
+  - 関連 ADR: [ADR-3969](../adr/3969-session-handoff-issue-or-pr.md)（セッション同士のやりとり）、[ADR-3923](../adr/3923-open-verify-session.md)（検証セッションを開くボタン）、[ADR-3896](../adr/3896-review-decision-principles.md)（kompiro に聞く問いの範囲）、[ADR-3286](../adr/3286-risk-based-review-tiers.md)（リスク段階。**High の通す条件を変えるので、新しい ADR で supersede する**）、[ADR-3542](../adr/3542-high-pr-review-scope.md)（High の PR で kompiro が読むもの）、[ADR-3350](../adr/3350-release-pr-stays-high.md)（リリース PR）
+  - 関連 TPL: [TPL-3920](../test-perspectives/TPL-3920-session-message-is-a-wake-up-not-a-record.md)（メッセージは起こす合図で、判定と記録は PR から読み直す）、[TPL-3286](../test-perspectives/TPL-3286-merge-eligibility-judged-on-final-diff.md)（判定は最終の差分で行い、規則に当たらない入力を厳しい側に倒す）、[TPL-2658](../test-perspectives/TPL-2658-agent-write-scope-is-declared-not-prompted.md)
+  - 変えるもの: `.claude/skills/pr-verify/SKILL.md`、`.claude/skills/verify/SKILL.md`、`.claude/skills/impl/SKILL.md`、`.claude/skills/coderabbit-converge/SKILL.md`、`docs/process/review.md`、`docs/process/decisions.md`、`scripts/session/name-from-prompt.sh`、`scripts/review/decision-agreement.ts`、`scripts/review/tier.ts`、`.claude/settings.json`
 
 ## 背景・課題
 
@@ -35,9 +35,13 @@
 - **マージは、kompiro がそのセッションで OK したときだけ行う**（`pr-verify`）。Low は Low PR merger がマージする
 - 判定（head・checks・未対応の指摘）は、メッセージでなく PR から読み直す（TPL-3920）
 - kompiro に聞く問いの範囲（`docs/process/decisions.md`）は変えない。変えるのは、聞く場所と書き方だけである
-- **合意済みの Design Doc が裏付けない High の PR では、kompiro が High のファイルを読む**（`docs/process/review.md`「High の PR で
-  人間が読むもの」）。この規則も変えない
-- `AskUserQuestion` の問いは答えるまで開いたままになる。そのあいだ、会議室はほかのメッセージを処理しない
+- **今は、合意済みの Design Doc が裏付けない High の PR で、kompiro が High のファイルを読む**（`docs/process/review.md`「High の
+  PR で人間が読むもの」、ADR-3286・ADR-3542）。kompiro は、外出先でも Artifact をもとに High の PR と Design Doc を判断できる
+  ようにすると決めた（2026-12-30）。9 節と 10 節で変える
+- **Remote Control をオンにするのは会議室だけにする**（kompiro の決定、2026-12-30）。ほかのセッションの問いや権限の確認には、
+  外出先から答えられない
+- `AskUserQuestion` の問いは答えるまで開いたままになる。そのあいだ、会議室はほかのメッセージを処理しない。
+  Remote Control で転送された問いと権限の確認は、時間切れで閉じない
 - 会議室・`impl-<N>`・`verify-<N>` は同じマシンで動く。クラウドのセッションは範囲の外（ADR-3969 と同じ）
 - PC がスリープするか VS Code を閉じると、どのセッションも止まる。これは解かない
 
@@ -110,12 +114,14 @@
 ## 現時点の方針
 
 **案3 を採用する。** 承認を受けたセッションがマージするという今の決まりを守ったまま、kompiro の見る場所を 1 つにできる
-唯一の案である。案1 の設定は、権限の確認のように会議室へ移せないものに答えるために、案3 のあとも使う。
+唯一の案である。案1 は組み合わせない。会議室へ移せない権限の確認は、帰宅後に答える（8 節）。
 
 ### 1. 会議室の役割と名前
 
 - 名前は `war-room` とし、新しい起動スキル `/war-room` で始める。`name-from-prompt.sh` が、ほかの起動スキルと同じに名前を
   付ける。同時に動かすのは 1 つだけにする
+- Remote Control は会議室だけで、kompiro が `/remote-control` を打ってオンにする。`/war-room` は始めるときにそれを案内する。
+  `remoteControlAtStartup` は `false` のままにする
 - `verify-<N>` と `impl-<N>` が会議室に渡すのは、自分の名前が規約どおりで、`ListAgents` に `war-room` の行がちょうど 1 つある
   ときだけである。どちらかが欠ければ、今までどおり自分で聞く。名前の無いセッションで打った `/pr-verify <M>` も、自分で聞く
 - 試行中の決まり（`impl-<N>` と `verify-<N>` のボタンを出す、同時に動かす本数の上限、同じファイルを触る束を同時に
@@ -204,10 +210,10 @@
 `anywhere` とする。**
 
 - 問いか選択肢の文に、ファイルのパス・コード・関数や変数の名前を書かないと意味が通らない
-- High の PR の、マージするかの問い。ただし、Review tier の summary が `## For Reviewers` 節のほかに読むものを求めていなければ
-  `anywhere` とする。summary が無いか、差分の全部を読むよう求めているときは `desk` である
-- Design PR の、マージするかの問い（Design Doc を読んで決める）
+- High の PR の、マージするかの問いのうち、9 節の「机で読む PR」に当たるもの
 - fork からの PR に関する問い
+
+ほかの High の PR は 9 節の変更レポートをもとに、Design PR は 10 節の Design Doc のページをもとに、どこでも答えられる。
 
 `rendering-change` ラベルの PR は、kompiro が preview で動作を確かめる決まりなので、マージの問いに preview のリンクも付ける。
 
@@ -240,7 +246,7 @@
 - `impl-<N>` は、`hand-back` と同じ確かめ（コメントのある場所、作者、いちばん新しいこと）に加えて、コメントに書かれた
   依頼の id が自分の待っているものと同じことを確かめ、選ばれた選択肢で続ける
 - **この経路で運べるのは、`impl-<N>` が挙げた選択肢からの選択だけである。** 権限の確認、マージ、Issue やブランチを消すこと、
-  外部への公開は運ばず、そのセッションで直接聞く。kompiro は、案1 の設定で届く通知から答える
+  外部への公開は運ばず、そのセッションで直接聞く。kompiro は帰宅後に答える（8 節）
 
 **選択肢を出せずに止まるときも、会議室に伝える。** 差し戻しを直せない、`verify-<N>` に `declined` を返された、PR が `N` に
 紐付かない、head が食い違う、`verify-<N>` が 2 つある、`/coderabbit-converge` が `timeout` か `limit_budget_exceeded` で終わった、の
@@ -274,6 +280,82 @@
 
 ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無いときの手順として残る。
 
+### 8. 権限の確認を待つセッション
+
+**権限の確認で止まったセッションは、確認を開いたまま待たせ、kompiro が戻ったときに答える。** 会議室は代わりに答えず、確認を
+避ける別の方法を試すようにも頼まない。
+
+- `.claude/settings.json` に `Notification` フック（matcher は `permission_prompt`）を足す。`impl-<N>` か `verify-<N>` が権限の確認で
+  止まると、フックが `reports/war-room/blocked/<session_id>.json` に、セッションの名前・確認の文面・時刻を書く。止まっている
+  セッションは自分でメッセージを送れないので、フックに書かせる
+- 印は、そのセッションの次の `PostToolUse`・`UserPromptSubmit`・`Stop`・`SessionEnd` のフックが消す。残った印で誤らないように、
+  会議室は `ListAgents` にいないセッションの印を無視する
+- フックは会議室を起こさない。会議室は、次に動いたときと、kompiro が「戻りました」と言ったときに印を読む。外出中は知らせず、
+  戻ったときに、止まっているセッションの名前と確認の内容を、後に回した問いより先に並べる。kompiro は各セッションで答える
+- 止まっているセッションも、同時に動かす本数に数える。代わりのセッションを始めると、帰宅後に答える数が増え続けるからである
+- 会議室自身の権限の確認には、Remote Control で答えられる
+- 同じ確認で何度も止まるなら、会議室はその操作を `permissions.allow` に足すことを、帰宅後に kompiro に提案する。自分では足さない
+
+### 9. High の PR を変更レポートで判断する
+
+**High の通す条件を「人間が High のファイルを読む」から「人間が変更レポートと `## For Reviewers` 節を読んで判断する」に変える。**
+外出中か在席中かで分けない。段階の決め方、CodeRabbit のラウンド、`/security-review`、マージは kompiro の OK で行うことは変えない。
+
+kompiro が差分を読まなくなると、Claude が書いた変更を Claude の説明だけで通すことになる。そこで、説明の偏りと漏れを次の 3 つで
+防ぐ。
+
+1. **実装の説明を見ていない subagent が書く。** `verify-<N>` は、差分と変更後のファイルだけを渡し、PR 本文もコミットの
+   メッセージも渡さない。書き終えてから PR 本文と突き合わせ、食い違いをレポートの先頭に載せる
+2. **High のファイルが漏れていないことをスクリプトが確かめる。** `tier.ts classify` が出す High のファイルと、レポートの項目が
+   ちょうど一致し、レポートの head が PR の head と同じでなければ、マージを聞かない
+3. **確かめていないことを必ず書く。** 欄が空なら、スクリプトが落とす
+
+レポートは検証レポートの Artifact に載せ、スマートフォンで上から読めば決められる順に並べる。
+
+| 順 | 項目 | 中身 |
+| --- | --- | --- |
+| 1 | 結論 | Claude の意見と、いちばん心配な点を 1 つ |
+| 2 | 食い違い | PR 本文と差分の食い違い。無ければ「無し」 |
+| 3 | 何が変わるか | 使う人・開発の流れ・安全性のそれぞれで、前と後 |
+| 4 | High のまとまりごとの説明 | 含むファイル、High になった理由、変更の中身、間違っていたら起きること、確かめた方法と結果 |
+| 5 | 弱くなる検査 | 消した検査・緩めた条件・広げた権限。無ければ「無し」 |
+| 6 | レビューの結果 | CodeRabbit と `/security-review` の Critical / Major と、直さなかったものの理由 |
+| 7 | 確かめていないこと | 試していない条件と、その理由 |
+| 8 | 戻し方 | revert で戻るか。戻らないものは何か |
+| 9 | 差分 | High のファイルの差分（折りたたみ） |
+
+- 合意済みの Design Doc が裏付ける PR では、4 の説明を、今の summary が「Files still read」に並べるファイルに絞ってよい。
+  2 のスクリプトも同じ一覧で比べる
+- マージの問いには「差分を読んでから決める」の選択肢も付ける。選ばれた PR は `desk` に移る
+
+**机で読む PR**（`desk`）は次のとおりで、今までどおり差分を読む。
+
+- 今の規則が差分の全部を読むよう求める PR（作成者が信頼リストにいない、パスを読めない差分の節がある、ラベルだけで High に
+  なった、High のファイルが 200 件を超える）と、summary が無い PR
+- リリース PR。マージすると npm に公開され、取り消せない（ADR-3350）
+- 変更レポートを作れなかったか、上のスクリプトが通らない PR
+
+**記録**: ADR-3286 を supersede する新しい ADR を書く。段階の表と、ADR-3286 が ADR-2716 から引き継いだ決定も含めて、変えない決定を
+引き継ぎ、High の通す条件だけを変える。ADR-3542 の「裏付けの無い High の PR で読むもの」も、この ADR が改める。仕様の文面の一致
+など、ADR-3542 のほかの決定は有効のままなので supersede せず、`related_to` でつなぐ。
+
+**見直し**: 新しい条件でマージした High の PR が 10 本になったら、マージ後に revert か修正が要った PR と、レポートが書き漏らして
+いた点を数え、#4049 に報告する。レポートに無かった問題が原因の revert が 1 本でも出たら、10 本を待たずに見直す。
+
+### 10. 外出先で Design Doc をレビューする
+
+**Design PR では、`verify-<N>` が Design Doc の全文を Artifact のページにし、kompiro はそれを読んでマージか差し戻しを決める。**
+kompiro が Design Doc を読んで合意するという今の条件は変えず、読む場所だけを増やす。合意済みの Design Doc を裏付けに使う
+規則（ADR-3542）は、kompiro が全文を読んでいることを前提にしているので、要約だけのページにはしない。
+
+- ページの先頭に、決めること、勧める案と捨てた案、`## For Reviewers` の問いを置く。その下に全文を置く
+- 全文は HEAD のファイルから機械で変換し、書き直さない。図・表・リンクも表示し、読んだ版の head を載せる
+- kompiro は、ページにコメントを書くか、会議室の問いに自由記述で答える。マージの問いの選択肢は「マージする」「コメントを
+  書いたので直してほしい」「後で決める」とする
+- 「直してほしい」なら、会議室がページのコメントを読み、kompiro が書いたものだけを今の差し戻しと同じ形で PR に写し、
+  `impl-<N>` に `hand-back` を送る。直した後は同じ URL のページを更新し、前に読んだ版から変わった節を先頭に並べる
+- コメントは直してほしい点を伝えるために使う。マージの OK は会議室の問いだけで受ける
+
 ### #4049 のほかの問い
 
 | 問い | 決めること |
@@ -285,27 +367,37 @@ ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無�
 
 ### 実装の指針
 
-1. **実装の前に、スマートフォンから次の 4 つを試す。** 結果は #4049 に残す
+1. **実装の前に、スマートフォンから次の 6 つを試す。** 結果は #4049 に残す
    - VS Code のセッションの `AskUserQuestion` が通知で届き、答えられる
    - 問いの中か直前に書いた Artifact のリンクを開ける
    - `suggestSession` のボタンが表示され、押すとセッションが始まる
+   - Artifact のページで長い文書と表を読め、コメントを書け、会議室がそのコメントを読める。公式の文書には書かれていない
+   - VS Code のセッションが権限の確認で止まったときに `Notification` フックが動き、答えると印が消える。これは PC で試してよい
    - 会議室が問いを開いているあいだに届いたメッセージが、答えたあとに失われず処理される
 2. ボタンが使えなければ、外出中の `verify-<N>` は会議室が `claude --bg -n verify-<N>` で始める。ADR-3920 と ADR-3923 が
    この方法を採らなかったのは、動いているあいだパネルで開けず、`verify-<N>` が kompiro に問いを出すためである。問いは会議室に
    移るが、権限の確認は残る。そのため `--bg` の `verify-<N>` は自分で聞かず、会議室がいなければ依頼のファイルを残して終わり、
-   権限の確認が要る操作は行わずに `verify-stopped` で渡す。これが成り立つかも、実装の前に試す。通知か問いが使えなければ、この設計をやめて案1 に戻す
-3. `pr-verify` から判断の段を `decide.md` に分ける。会議室が無いときの動きは変えない
-4. `/war-room` のスキルを足し、`name-from-prompt.sh` とそのテストに `/war-room` を加える
-5. `verify`・`impl`・`coderabbit-converge` のスキルと `docs/process/review.md` に、会議室へ渡す手順を足す
-6. 依頼のファイルの形を検査するスクリプトを `scripts/review/` に置く。4 つの項目が埋まっていること、選択肢ごとの扱いがあること、`anywhere` の問いに
+   権限の確認が要る操作は行わずに `verify-stopped` で渡す。これが成り立つかも、実装の前に試す。通知か問いが使えなければ、この設計をやめて kompiro に相談する。ページでコメントを書けなければ、直してほしい点は会議室の問いに自由記述で受ける
+3. PR は 2 本に分ける。先に会議室・権限待ち・Design Doc のページ（4〜7 の手順）、次に High の変更レポート（8 の手順）を出す。どちらの
+   PR も High で、マージするまでは今の規則どおり kompiro が High のファイルを読む
+4. `pr-verify` から判断の段を `decide.md` に分ける。会議室が無いときの動きは変えない
+5. `/war-room` のスキルと 8 節のフックを足し、`name-from-prompt.sh` とそのテストに `/war-room` を加える
+6. `verify`・`impl`・`coderabbit-converge` のスキルと `docs/process/review.md` に、会議室へ渡す手順を足す
+7. 依頼のファイルの形を検査するスクリプトを `scripts/review/` に置く。4 つの項目が埋まっていること、選択肢ごとの扱いがあること、`anywhere` の問いに
    「後で決める」があり、パスやコードの書式が無いことを検査し、`verify-<N>` と `impl-<N>` は送る前に実行する
-7. AT は `docs/acceptance/` に置く。スクリプトで判定できる観点はテストにし、手で確かめるのは次に絞る
+8. 変更レポートを作る手順と検査のスクリプトを足し、`docs/process/review.md` の High の条件と、`tier.ts` が summary に出す文を変える
+9. AT は `docs/acceptance/` に置く。スクリプトで判定できる観点はテストにし、手で確かめるのは次に絞る
    - 会議室から、Medium の PR の問いに答えてマージまで進められる
    - 問いの途中で PR に push があると、会議室がマージせず、検証がやり直される
    - 会議室を閉じて始め直すと、答えていない問いから続く
    - 外出中に `desk` の問いが聞かれず、戻ったときに一覧で出る
+   - 権限の確認で止まったセッションが外出中は知らされず、戻ったときに一覧の先頭に出る
+   - High の PR を、スマートフォンで変更レポートだけを読んでマージまで進められる
+   - High のファイルが 1 つ欠けたレポートでは、マージを聞かれない
+   - Design Doc のページに書いたコメントが差し戻しとして `impl-<N>` に届き、直した版が同じ URL で読める
    - 会議室が無いとき、`/pr-verify` が今までどおり自分で聞く
-8. 実装後に ADR-4049 へ昇格し、本 Design Doc は同じ PR で削除する。ADR-3969 と ADR-3923 には `related_to` を足す
+10. 実装後に、会議室の決定を ADR-4049 に、High の通す条件を ADR-3286 を supersede する別の ADR（番号はその PR の番号）に書き、本 Design Doc は
+   同じ PR で削除する。ADR-3969 と ADR-3923 には `related_to` を足す
 
 ### 影響範囲・マイグレーション
 
@@ -317,10 +409,10 @@ ADR-3923 の決定 1（`impl-<N>` がボタンを出す）は、会議室が無�
 
 kompiro に決めてほしいこと:
 
-1. **High の PR を外出先でマージできるようにするか。** 勧めは、今の規則のまま、ファイルを読む必要がある PR を帰宅後に回すこと。
-   外出先でも通すなら、読まずにマージすることを ADR-3286 の変更として決める必要がある
-2. **Design PR も帰宅後に回すか。** 勧めは回すこと。ただし、Design Doc は日本語の文章なので、スマートフォンで読めるなら
-   `anywhere` にしてもよい。そのほうが、次の実装が早く始まる
+1. **リリース PR も変更レポートでマージできるようにするか。** 勧めは机で読むまま残すこと。月に 1 本ほどで、マージすると npm に
+   公開されて取り消せない
+2. **High の新しい条件を、在席中にも使うか。** 勧めは使うこと。場所で条件を分けると、同じ PR の通し方が 2 つになる。在席中は
+   今までどおり差分を読むなら、変更レポートは外出中だけの条件になる
 
 決めないこと:
 
