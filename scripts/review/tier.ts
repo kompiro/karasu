@@ -309,8 +309,9 @@ function readFunctionBudget(text: string): { max: number; pins: Record<string, n
 }
 
 /**
- * Medium when the change only lowers or removes pins, High otherwise (Issue
- * #4474). A function that shrinks must lower its pin in the same PR, so that
+ * Medium when the change raises no pin, adds none and leaves the cap alone,
+ * High otherwise (Issue #4474). The parsed values are compared, as the check
+ * itself reads them, not the lines. A function that shrinks must lower its pin in the same PR, so that
  * edit only tightens the budget. Raising a pin, adding a line (a key rewritten
  * for a rename is one) or moving the cap can loosen it, and a file added,
  * removed or of another shape says nothing. Medium rather than Low: a change to
