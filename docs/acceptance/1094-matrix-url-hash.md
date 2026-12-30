@@ -9,7 +9,7 @@ type: product
 - **対象ファイル**:
   - `packages/app/src/hooks/useHistoryNavigation.ts`
   - `packages/app/src/hooks/useHistoryNavigation.test.ts`
-- **関連 ADR**: [ADR-1062](../adr/1062-crud-matrix-view.md)（CRUD マトリクスビュー — 本修正の対象タブ）
+- **関連 ADR**: [ADR-1062](../adr/1062-crud-matrix-view.md)（CRUD マトリクスビュー — 本修正の対象タブ）、[ADR-3285](../adr/3285-restore-tab-after-first-compile.md)
 
 ## 受け入れ条件
 
