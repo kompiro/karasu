@@ -12,7 +12,8 @@ known_consumers:
   - expand-in-place
   - renderer
 discovered_from:
-  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-gutter-lanes.ts:distributeGutterLanes"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-gutter-ports.ts:fanOutGutterPorts"
   - issue: "#1954"
   - issue: "#2362"
   - issue: "#2477"

@@ -113,7 +113,7 @@ scope:
 
 ## 到達状態
 
-アプリ内で図を描く面は 2 経路だけで、どちらも理由が記録されている:
+アプリ内で図を描く面は 3 経路だけで、どれも理由が記録されている:
 
 - **`PreviewPane`** — system / deploy / org の各ビューと、entity・org tree・
   team dependencies の 3 サブモード。#2799 のマージ時点で、サブモードが素の
@@ -121,13 +121,17 @@ scope:
 - **All Layers の `<iframe srcDoc>`** — 意図的な例外。全階層を縦積みした SVG 文書の
   ハッシュリンクを親ページの URL に漏らさず、表示とエクスポートを同じ文字列にする
   ために iframe で隔離している（[ADR-22](../adr/22-svg-export-two-phase.md)）
+- **focus canvas**（`packages/app/src/components/focus-canvas/FocusCanvas.tsx`） — 意図的な
+  例外。選んだエッジかノードの周りだけをラベル全文で描き直す 2 枚目の canvas
+  （[ADR-3022](../adr/3022-edge-label-disclosure.md)）で、倍率と移動は自分で持つ
+  （[ADR-3181](../adr/3181-fit-focus-canvas.md)、[ADR-4060](../adr/4060-pan-selects-nothing-and-focus-label-width.md)）
 
-確認は両方の注入経路を検索する。`dangerouslySetInnerHTML` だけを検索すると
-`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・チャットの
+確認は両方の注入経路を検索する。`InjectedHtml` だけを検索すると
+`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・リファレンスの
 テキストとアイコン（pictogram）で、図ではない。
 
 ```
-grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
+grep -rn "<InjectedHtml\|srcDoc=" packages/app/src --include=*.tsx
 ```
 
 ## 関連テスト

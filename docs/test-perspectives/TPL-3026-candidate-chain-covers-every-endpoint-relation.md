@@ -13,7 +13,7 @@ discovered_from:
   - issue: "#3026"
   - issue: "#3133"
   - issue: "#3309"
-  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts:routeGroupedEdges"
 related_to:
   - TPL-1927
   - TPL-1954
@@ -64,8 +64,8 @@ never worse の原則により、どの候補も成立しなければ入力は�
 
 - **位置関係別に貫通を集計する**: #3026 の計測は、貫通を「端点が縦に重なる組」とそれ以外に分けて数えた（`reports/3026-same-row-chord/measure-3026.mts`）。合計だけを見ると、dify では 17 件のうち 3 件だけが同じ行で、残りは別の類型だと分からない。
 - **位置関係ごとの合成 fixture**: 3 つの domain が互いに両方向で依存する fixture は、3 枚が 1 行に並び、両端の組が必ず中央を挟む（どう並べても 1 組は隣にならない）。
-- **欠けた位置関係に候補を足す**: 同じ行の組には、行のすぐ上か下の行間チャネルで回る U 字の候補を足した（`trySameRowChannelRoute`、[ADR-3026](../adr/3026-same-row-channel-route.md)）。
-- **全候補が成立しなかったエッジだけに、上限の外を試す最後の候補を置く**: 側面列の組には、端点の間でカードが立たない列のレーンをすべて試す候補を、ガターと mixed route の後に足した（`freeColumnLanes`、[ADR-3133](../adr/3133-side-column-last-resort-corridor.md)）。成立しなかったエッジにしか届かないので、ほかのエッジの経路は動かない。行間チャネルも、横走りが上を通るカードだけから測る。側面列のカードは行と別の段で並ぶので、全カードから測るとチャネルが端点自身の行の中に落ちる。
+- **欠けた位置関係に候補を足す**: 同じ行の組には、行のすぐ上か下の行間チャネルで回る U 字の候補を足した（`trySameRowChannelRoute`、`packages/core/src/renderer/edge-routing-channel-routes.ts`、[ADR-3026](../adr/3026-same-row-channel-route.md)）。
+- **全候補が成立しなかったエッジだけに、上限の外を試す最後の候補を置く**: 側面列の組には、端点の間でカードが立たない列のレーンをすべて試す候補を、ガターと mixed route の後に足した（`freeColumnLanes`、`packages/core/src/renderer/edge-routing-row-grid.ts`、[ADR-3133](../adr/3133-side-column-last-resort-corridor.md)）。成立しなかったエッジにしか届かないので、ほかのエッジの経路は動かない。行間チャネルも、横走りが上を通るカードだけから測る。側面列のカードは行と別の段で並ぶので、全カードから測るとチャネルが端点自身の行の中に落ちる。
 
 - **最後の候補で、資源の探索範囲だけを広げる**: 同じ行の組が上下とも拒否されたら、ガターと mixed route も成立しなかった後に、stub の席をカードの幅いっぱいまで探して同じ候補をもう一度試す（`StubSeats` の `whole-side`、[ADR-3309](../adr/3309-same-row-whole-side-stubs.md)）。同じ辺にほかのポートもあれば、stub の x は後で `fanOutGutterPorts` が辺の全体に配り直す。辺にこのポートだけなら席はそのまま残り、`seatPortsOnOutline` が外形へ寄せるだけになる。探索範囲を全経路で広げると、今は別の候補で成立しているエッジまで経路が変わる（逆生成 4 モデルで 180 ビュー・約 18,000 本）。最後に置けば、候補の選択が変わるのは直線のまま残っていたエッジだけになる。ただし U 字が 1 本増えると行間の予約が変わるので、同じビューのほかのエッジは 2 回目の配置で座標が変わりうる。
 

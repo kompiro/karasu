@@ -78,6 +78,22 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
   go through `PropertyReconciler` as a whole-file import does, instead of staying as they were: a
   `deploy`'s `label` through `reconcileLabel`, and a `system`'s `label` / `description` through
   `reconcileLabel` / `reconcileDescription` and its lists through `unionLists`. _(Important)_ (TPL-2168)
+- When a diff adds or changes code that walks edges or references to decide something (a cycle,
+  reachability, whether a reference resolves), check that a test gives it cycles that share a node
+  (`A -> B`, `B -> C`, `C -> A`, `A -> C`) in every order of the lines and expects the same result,
+  and that an answer read while a cycle is still open is not kept as final. _(Important)_
+  (TPL-4389)
+
+## Written and generated `.krs`
+
+- When a diff changes how `applyKrs` puts input into a file, or adds another way to merge `.krs`
+  input into an existing file, check that every item of the input either reaches the result or is
+  reported as refused, that what only the file has stays as it was, and that a test applies the
+  same input twice and gets the same text. _(Important)_ (TPL-4406)
+- When a diff changes the ids `translate` writes, or wraps or joins generated `.krs`, check that
+  the ids of each block go through `reserveIds`, including the ones karasu made with a suffix, that
+  a test parses the output with and without `--system` without an error, and that a renamed input
+  name is reported in a warning. _(Important)_ (TPL-4432)
 
 ## Renderer and layout
 
