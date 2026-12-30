@@ -121,7 +121,7 @@ system Shop {
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `a cycle through the domains of two services is reported`、`packages/i18n/src/render-warning.test.ts` › `names the edges behind the steps that are written nowhere`
 
 - [x] 片方の向きだけが service の間に書いたエッジの循環と、別の node の中を指すエッジが入る循環も、警告だけが出て、system の図、deploy の図、すべての図をまとめた書き出しのどれでも赤くならない
-> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `an edge into another node`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `an edge between the services one way and a domain call back`、`an edge into another node`
 
 - [x] 直接書いた循環に domain の呼び出しがつながると、警告は合わせて 1 件になり、赤いのは直接書いた循環の線だけになる
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `written cycles that domain calls join`

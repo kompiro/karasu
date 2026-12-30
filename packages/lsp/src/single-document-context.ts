@@ -157,7 +157,8 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "cyclic-dependency": UNDER(
     "Needs every edge of the cycle in this document. An imported file may hold the edge between " +
       "two services that replaces those of their domains, so a document with imports does not " +
-      "count the latter (#4417).",
+      "count the latter (#4417). A document that others import still counts them, so opened alone it " +
+      "can warn where the project does not.",
   ),
   "delivers-target-not-client": DECLINES(
     "Reports a delivers target that is not a client in the model it was handed.",

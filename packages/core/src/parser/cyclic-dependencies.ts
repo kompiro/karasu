@@ -20,9 +20,9 @@ import { isUnassignedSystem, synthesizeUnassignedSystem } from "../view/unassign
  * ER shapes.
  *
  * Between the nodes of a frame, an edge that reaches into one of them counts as
- * well ({@link domainEdgesBetweenServices}, {@link edgesIntoNodes}, #4417). Of a cycle further down only the edges
- * between the children of one block count, so one that runs through several blocks
- * is not looked for.
+ * well ({@link domainEdgesBetweenServices}, {@link edgesIntoNodes}, #4417). Of a
+ * cycle further down only the edges between the children of one block count, so one
+ * that runs through several blocks is not looked for.
  *
  * An edge is on a cycle exactly when each of its ends can be reached from the
  * other, that is, when both are in one strongly connected component. So every

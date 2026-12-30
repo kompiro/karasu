@@ -15,6 +15,8 @@ import { Parser } from "./parser.js";
 // warned about, and nothing turns red for it (#4417).
 
 const RED = "#EF4444";
+const AMBER = "#F59E0B";
+const GREY = "#94A3B8";
 
 /** Two services that call each other only through their domains. */
 const GATHERED = `service Cart {
@@ -85,9 +87,19 @@ describe("a cycle through the domains of two services is reported (#4417)", () =
   });
 
   it("the lines it goes along stay amber", () => {
-    const { svg } = compile(inShop(GATHERED), { diagramType: "system" });
-    expect(svg.match(/<line[^>]*stroke="#F59E0B"[^>]*marker-end/g)).toHaveLength(2);
-    expect(svg).not.toContain(RED);
+    const strokes = (body: string) =>
+      [
+        ...compile(inShop(body), { diagramType: "system" }).svg.matchAll(
+          /<(?:line|path)[^>]*stroke="([^"]*)"[^>]*marker-end/g,
+        ),
+      ]
+        .map(([, color]) => color)
+        .sort();
+    expect(strokes(GATHERED)).toEqual([AMBER, AMBER]);
+    const mixed = "service A { -> B\n domain a {} }\nservice B { domain b { -> a } }";
+    expect(strokes(mixed)).toEqual([GREY, AMBER]);
+    const into = "service A { -> Shop.B.b }\nservice B { -> A\n domain b {} }";
+    expect(strokes(into)).toEqual([GREY, GREY]);
   });
 
   it.each([
@@ -152,6 +164,13 @@ system S { service B { domain b {} } }`;
     const { svg } = compile(src, { diagramType: "system" });
     expect(svg).toContain('data-edge-from="A" data-edge-to="B"');
     expect(svg).toContain('data-edge-from="B" data-edge-to="A"');
+  });
+
+  it("an async edge between the two nodes does not hide it, as the view draws both", () => {
+    const { cycles } = cyclesOf(
+      parse(inShop("service A { --> B\n -> Shop.B.b }\nservice B { -> A\n domain b {} }")),
+    );
+    expect(cycles.map((c) => c.via)).toEqual([[{ from: "A", to: "B.b" }]]);
   });
 
   it("a step that is also written between its two nodes names nothing, whichever comes first", () => {
@@ -220,6 +239,33 @@ describe("what makes no cycle between services (#4417)", () => {
     ],
   ])("%s", (_name, body) => {
     expect(cyclesOf(parse(inShop(body)))).toEqual({ marked: [], cycles: [] });
+  });
+
+  it("a store both use, by a resource", () => {
+    const src = `system S {
+  service A { domain a { usecase u { resource D.t { operations read } } } }
+  database D { table t {} }
+  D -> A
+}`;
+    expect(
+      extractView(parse(src).systems, []).childEdges.map((e) => [e.from, e.to]),
+    ).toContainEqual(["A", "D"]);
+    expect(cyclesOf(parse(src))).toEqual({ marked: [], cycles: [] });
+  });
+
+  it.each([
+    [
+      "in another system, where a node has the id of one here",
+      `system S { service A { -> T.B.b }  service B { -> A } }
+system T { service B { domain b {} } }`,
+    ],
+    [
+      "in a second block of the system, whose card is not in this frame",
+      `system S { service A { -> S.B.b }  B -> A }
+system S { service B { domain b {} } }`,
+    ],
+  ])("an edge into a node %s", (_name, src) => {
+    expect(cyclesOf(parse(src))).toEqual({ marked: [], cycles: [] });
   });
 
   it("calls through a node of another system", () => {
