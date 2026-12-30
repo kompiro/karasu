@@ -50,6 +50,13 @@ describe("functionLengths", () => {
     ]);
   });
 
+  it("keeps keys apart when a name already ends in a number", () => {
+    const accessors = "get m() { return 1; } set m(x) {}";
+    const names = (source: string) => measure(source).map(([name]) => name);
+    expect(names(`class A { "m#2"() {} ${accessors} }`)).toEqual(["A.m#2", "A.m", "A.m#3"]);
+    expect(names(`class A { ${accessors} "m#2"() {} }`)).toEqual(["A.m", "A.m#2", "A.m#2#2"]);
+  });
+
   it("is not switched off by a disable comment", () => {
     expect(measure("/* oxlint-disable */\nfunction f() {\n}")).toEqual([["f", 2]]);
   });

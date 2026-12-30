@@ -73,7 +73,7 @@ function nameOf(node: Node): string | undefined {
 export function functionLengths(file: string): FunctionLength[] {
   const parents = new Map<Node, Node | null>();
   const found: FunctionLength[] = [];
-  const seen = new Map<string, number>();
+  const taken = new Set<string>();
   walk(parseFile(file).program, (node, parent) => {
     parents.set(node, parent);
     if (!FUNCTION_TYPES.has(node.type)) return;
@@ -87,11 +87,12 @@ export function functionLengths(file: string): FunctionLength[] {
     const name = names.join(".") || "(anonymous)";
     // Overloaded names (a getter and its setter, two anonymous callbacks) are
     // told apart by their order in the file.
-    const nth = (seen.get(name) ?? 0) + 1;
-    seen.set(name, nth);
+    let unique = name;
+    for (let nth = 2; taken.has(unique); nth++) unique = `${name}#${nth}`;
+    taken.add(unique);
     const loc = node.loc as unknown as { start: { line: number }; end: { line: number } };
     found.push({
-      key: `${file}::${name}${nth > 1 ? `#${nth}` : ""}`,
+      key: `${file}::${unique}`,
       line: loc.start.line,
       lines: loc.end.line - loc.start.line + 1,
     });
