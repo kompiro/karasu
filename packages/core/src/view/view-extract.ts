@@ -1,13 +1,11 @@
-import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
+import type { KrsNode, NodeIdPath } from "../types/ast.js";
 import { buildGhostEndpointResolver, type GhostEndpointMatch } from "../resolver/edge-endpoint.js";
 import { buildEntityResolver, type EntityResolver } from "../resolver/resource-entity.js";
 import {
   collectAnchoredPeerEdges,
   containerCanvasEdges,
+  edgesPastPeers,
   nodeId,
-  withChildAnchoredEdges,
-  ownChildEnds,
-  peerEdge,
 } from "./anchored-edges.js";
 import {
   deriveCanvasEdges,
@@ -126,25 +124,6 @@ function extractOrphanView(orphans: KrsNode[], path: ViewPath, ctx: ViewExtractC
     childEdges,
     ancestorChain: chain,
   };
-}
-
-/**
- * The edges of `system` that end in another system, or deeper than its own
- * children. An edge the canvas of one of its cards draws between two children is
- * not among them, also when the source has the id of the card.
- */
-function edgesPastPeers(system: KrsNode): KrsEdge[] {
-  const systemPath = withoutUnassignedSegment([system.id]);
-  const ofCards = new Set(
-    system.children.flatMap((card) => {
-      const childIds = new Set(card.children.filter((c) => c.kind !== "entity").map(nodeId));
-      return card.edges.filter((e) => peerEdge(e, [...systemPath, card.id], childIds));
-    }),
-  );
-  const ownEnd = ownChildEnds(system, [system.id]);
-  return withChildAnchoredEdges(system).filter(
-    (e) => e.target && e.target.length > 1 && !ownEnd(e) && !ofCards.has(e),
-  );
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { childEnd } from "../resolver/edge-target.js";
 import { edgeKindKey } from "./edge-key.js";
+import { withoutUnassignedSegment } from "./unassigned-system.js";
 
 export function nodeId(node: KrsNode): string {
   return node.id;
@@ -222,4 +223,23 @@ export function containerCanvasEdges(container: KrsNode, containerPath: NodeIdPa
     ...ownEdges,
     ...collectAnchoredPeerEdges(container.children, drawnKeys, containerPath, isSystem),
   ];
+}
+
+/**
+ * The edges of `system` that end in another system, or deeper than its own
+ * children. An edge the canvas of one of its cards draws between two children is
+ * not among them, also when the source has the id of the card.
+ */
+export function edgesPastPeers(system: KrsNode): KrsEdge[] {
+  const systemPath = withoutUnassignedSegment([system.id]);
+  const ofCards = new Set(
+    system.children.flatMap((card) => {
+      const childIds = new Set(card.children.filter((c) => c.kind !== "entity").map(nodeId));
+      return card.edges.filter((e) => peerEdge(e, [...systemPath, card.id], childIds));
+    }),
+  );
+  const ownEnd = ownChildEnds(system, [system.id]);
+  return withChildAnchoredEdges(system).filter(
+    (e) => e.target && e.target.length > 1 && !ownEnd(e) && !ofCards.has(e),
+  );
 }

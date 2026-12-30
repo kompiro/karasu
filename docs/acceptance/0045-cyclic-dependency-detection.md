@@ -102,6 +102,30 @@ service Payment {
 - [x] 同じモデルを `system` で囲んでも、マークと警告は変わらない
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `a random model gives the same marks and groups as it does inside a system`
 
+次の 3 項目は、service が domain の呼び出しだけで呼び合うモデルを使う:
+
+```krs
+system Shop {
+  service Cart {
+    domain Basket { -> Billing }
+    domain Coupon {}
+  }
+  service Payment {
+    domain Billing {}
+    domain Refund { -> Coupon }
+  }
+}
+```
+
+- [x] 警告が 1 件出て、文が元の domain のエッジ（`Cart.Basket → Payment.Billing` と `Payment.Refund → Cart.Coupon`）を挙げる。`cyclic` マークは付かず、束ねた 2 本の線は琥珀色のまま（[#4417](https://github.com/kompiro/karasu/issues/4417)）。`system` で囲まなくても、マークと警告は変わらない
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `a cycle through the domains of two services is reported`、`packages/i18n/src/render-warning.test.ts` › `names the edges behind the steps that are written nowhere`
+
+- [x] 片方の向きだけが service の間に書いたエッジの循環と、別の node の中を指すエッジが入る循環も、警告だけが出て、system の図、deploy の図、すべての図をまとめた書き出しのどれでも赤くならない
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `an edge into another node`
+
+- [x] 直接書いた循環に domain の呼び出しがつながると、警告は合わせて 1 件になり、赤いのは直接書いた循環の線だけになる
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-through-domains.test.ts` › `written cycles that domain calls join`
+
 ### AC-3: async edge は循環判定に含まれない
 
 Setup:

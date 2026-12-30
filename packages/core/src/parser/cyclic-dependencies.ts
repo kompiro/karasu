@@ -1,125 +1,122 @@
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath, SystemNode } from "../types/ast.js";
+import { krsPath } from "../formatter/quote-id.js";
 import { ORIGIN_SCOPED_KINDS } from "../resolver/edge-endpoint.js";
-import { childEnd } from "../resolver/edge-target.js";
-import type { Warning } from "../types/warnings.js";
-import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
+import { childEnd, holdsPath } from "../resolver/edge-target.js";
+import type { Warning, WarningParamsByKind } from "../types/warnings.js";
+import { containerCanvasEdges, edgesPastPeers } from "../view/anchored-edges.js";
+import { gatheredDomainEdges } from "../view/derived-edges.js";
+import { edgeKey } from "../view/edge-key.js";
+import { isUnassignedSystem, synthesizeUnassignedSystem } from "../view/unassigned-system.js";
 
 /**
- * Sync dependency cycles between the children of one block: a system, the
- * "Unassigned" frame of the nodes outside every system (#4446), or any node below
- * them. An edge between two children is the same edge whether it is written
- * beside them or inside the one it starts from, so a block's own edges and those
- * its children hold are searched together (#4404). A cycle that runs through
- * several blocks is not looked for. Async edges are left out, since an async
- * cycle is usually an intended eventual-consistency pattern, and so are entity
- * relation edges, whose self-loops and mutual references are ordinary ER shapes.
+ * The warnings about sync dependency cycles between the children of one block: a
+ * system, the "Unassigned" frame of the nodes outside every system (#4446), or any
+ * node below them. An edge between two children is the same edge whether it is
+ * written beside them or inside the one it starts from, so a block's own edges and
+ * those its children hold are searched together (#4404). Async edges are left out,
+ * since an async cycle is usually an intended eventual-consistency pattern, and so
+ * are entity relation edges, whose self-loops and mutual references are ordinary
+ * ER shapes.
+ *
+ * Between the nodes of a frame, an edge that reaches into one of them counts as
+ * well ({@link edgesIntoNodes}, #4417). Of a cycle further down only the edges
+ * between the children of one block count, so one that runs through several blocks
+ * is not looked for.
  *
  * An edge is on a cycle exactly when each of its ends can be reached from the
  * other, that is, when both are in one strongly connected component. So every
  * such edge is found, whatever order the lines are in (#4389). Each component
  * gets one warning, and so does each edge from a node to itself.
  *
- * Every cycle gets its warning, and only one between the nodes of a frame, the
- * children of a system or of "Unassigned", is drawn as a cycle. Domains of one service can be so entangled that nearly every
- * line between them is on a cycle, and red would then point at nothing (#4404).
- *
- * Pure: it reads the model and returns what it found (#2791). The flag the
- * renderers read is written by `markCyclicEdges`, which only the two places
- * that build a model call; `analyze()` takes just the warnings.
+ * Pure: it reads the model and returns what it found (#2791). Which edges are
+ * drawn as a cycle is narrower, and `markCyclicEdges` decides it.
  */
-export function findCyclicDependencies(
-  file: KrsFile,
-  /**
-   * `false` skips building the warnings, which is all `markCyclicEdges` needs.
-   * Marking runs on every parse.
-   */
-  { withWarnings = true }: { withWarnings?: boolean } = {},
-): {
-  /** the edges to draw as cyclic */
-  cyclicEdges: Set<KrsEdge>;
-  warnings: Warning[];
-} {
-  const cyclicEdges = new Set<KrsEdge>();
+export function findCyclicDependencies(file: KrsFile): Warning[] {
   const warnings: Warning[] = [];
-
-  /** `ends` are the sync edges between the children of one block, in the order written. */
-  function detect(ends: readonly Ends[], drawn: boolean): void {
-    // Nodes are numbered in the order the edges first name them.
-    const ids: string[] = [];
-    const numberOf = new Map<string, number>();
-    const hops: Hop[] = [];
-    const out: Hop[][] = [];
-    const node = (id: string): number => {
-      let n = numberOf.get(id);
-      if (n === undefined) {
-        numberOf.set(id, (n = ids.length));
-        ids.push(id);
-        out.push([]);
-      }
-      return n;
-    };
-    for (const { edge, from, to } of ends) {
-      const hop = { edge, from: node(from), to: node(to) };
-      hops.push(hop);
-      out[hop.from].push(hop);
-    }
-    if (hops.length === 0) return;
-
-    const component = stronglyConnectedComponents(out);
-    const reported = new Set<number>();
-    let members: string[][] | undefined;
-    for (const hop of hops) {
-      const { edge, from, to } = hop;
-      if (component[from] !== component[to]) continue;
-      if (drawn) cyclicEdges.add(edge);
-      if (!withWarnings) continue;
-      if (from === to) {
-        warnings.push({
-          kind: "cyclic-dependency",
-          params: { cyclePath: [ids[from], ids[from]], alsoInCycle: [] },
-          loc: edge.loc,
-        });
-        continue;
-      }
-      if (reported.has(component[from])) continue;
-      reported.add(component[from]);
-
-      // The first edge written between two nodes of the component, and the
-      // shortest way back.
-      const cycle = [hop, ...shortestPath(out, component, to, from)];
-      const cyclePath = [ids[from], ...cycle.map((h) => ids[h.to])];
-      const onPath = new Set(cyclePath);
-      if (!members) {
-        members = [];
-        for (const [n, id] of ids.entries()) (members[component[n]] ??= []).push(id);
-      }
-      warnings.push({
-        kind: "cyclic-dependency",
-        params: {
-          cyclePath,
-          alsoInCycle: members[component[from]].filter((id) => !onPath.has(id)),
-        },
-        loc: cycle[cycle.length - 1].edge.loc,
-      });
-    }
-  }
-
-  function walk(block: KrsNode, path: NodeIdPath): void {
-    detect(inWrittenOrder(edgesBetweenChildren(block, path)), false);
+  const walk = (block: KrsNode, path: NodeIdPath): void => {
+    warnings.push(...cycleWarnings(edgesBetweenChildren(block, path)));
     for (const child of block.children) walk(child, [...path, child.id]);
-  }
-
+  };
   for (const { frame, path } of framesOf(file)) {
-    const ends = edgesBetweenChildren(frame, path);
-    if (!withWarnings) {
-      detect(ends, true);
-      continue;
-    }
-    detect(inWrittenOrder(ends), true);
+    const ends = [...edgesBetweenChildren(frame, path), ...edgesIntoNodes(frame, path)];
+    warnings.push(...cycleWarnings(ends));
     for (const child of frame.children) walk(child, [...path, child.id]);
   }
+  return warnings;
+}
 
-  return { cyclicEdges, warnings };
+/** `ends` are the sync edges between the children of one block. */
+function cycleWarnings(ends: Ends[]): Warning[] {
+  const { ids, hops, out, component } = graphOf(inWrittenOrder(ends));
+  const warnings: Warning[] = [];
+  const reported = new Set<number>();
+  let members: string[][] | undefined;
+  for (const hop of hops) {
+    const { edge, from, to } = hop;
+    if (component[from] !== component[to]) continue;
+    if (from === to) {
+      warnings.push({
+        kind: "cyclic-dependency",
+        params: { cyclePath: [ids[from], ids[from]], alsoInCycle: [], via: [] },
+        loc: edge.loc,
+      });
+      continue;
+    }
+    if (reported.has(component[from])) continue;
+    reported.add(component[from]);
+
+    // The first edge written between two nodes of the component, and the shortest
+    // way back. A step that is also written directly is that edge.
+    const cycle = [hop, ...shortestPath(out, component, to, from)].map(
+      (step) => out[step.from].find((h) => h.to === step.to && !h.via) ?? step,
+    );
+    const cyclePath = [ids[from], ...cycle.map((h) => ids[h.to])];
+    const onPath = new Set(cyclePath);
+    if (!members) {
+      members = [];
+      for (const [n, id] of ids.entries()) (members[component[n]] ??= []).push(id);
+    }
+    warnings.push({
+      kind: "cyclic-dependency",
+      params: {
+        cyclePath,
+        alsoInCycle: members[component[from]].filter((id) => !onPath.has(id)),
+        via: cycle.flatMap((h) => h.via ?? []),
+      },
+      loc: cycle[cycle.length - 1].edge.loc,
+    });
+  }
+  return warnings;
+}
+
+/** The nodes `ends` connect, numbered in the order the edges first name them. */
+function graphOf(ends: readonly Ends[]): {
+  ids: string[];
+  hops: Hop[];
+  /** the hops that leave each node */
+  out: Hop[][];
+  /** the strongly connected component each node is in */
+  component: number[];
+} {
+  const ids: string[] = [];
+  const numberOf = new Map<string, number>();
+  const hops: Hop[] = [];
+  const out: Hop[][] = [];
+  const node = (id: string): number => {
+    let n = numberOf.get(id);
+    if (n === undefined) {
+      numberOf.set(id, (n = ids.length));
+      ids.push(id);
+      out.push([]);
+    }
+    return n;
+  };
+  for (const { from, to, ...rest } of ends) {
+    const hop = { ...rest, from: node(from), to: node(to) };
+    hops.push(hop);
+    out[hop.from].push(hop);
+  }
+  return { ids, hops, out, component: stronglyConnectedComponents(out) };
 }
 
 /**
@@ -132,11 +129,16 @@ function framesOf(file: KrsFile): { frame: SystemNode; path: NodeIdPath }[] {
   return unassigned ? [...frames, { frame: unassigned, path: [] }] : frames;
 }
 
+/** An edge that reaches into a node, as a warning names it. */
+type CycleStep = WarningParamsByKind["cyclic-dependency"]["via"][number];
+
 /** A sync edge with the ids of the two children it connects. */
 interface Ends {
   edge: KrsEdge;
   from: string;
   to: string;
+  /** The two ends as paths below the frame, when the edge reaches into a node. */
+  via?: CycleStep;
 }
 
 /**
@@ -162,6 +164,38 @@ function edgesBetweenChildren(block: KrsNode, path: NodeIdPath): Ends[] {
       }
       found.push({ edge, from: edge.from, to });
     }
+  }
+  return found;
+}
+
+/**
+ * The sync edges that make one node of `frame` depend on another without being
+ * written between the two (#4417): from a domain of a service to a domain of
+ * another, which the view gathers into a line between the services, and from a node
+ * of a system into the inside of another one. "Unassigned" has none of the second
+ * kind, whose target settles on no node there. The lines that the views derive from
+ * a `resource` or from `delivers` are not calls and are not counted.
+ */
+function edgesIntoNodes(frame: SystemNode, path: NodeIdPath): Ends[] {
+  const services = frame.children.filter((c) => c.kind === "service");
+  const written = new Set(containerCanvasEdges(frame, path).map(edgeKey));
+  const found: Ends[] = [];
+  for (const { edge, from, to } of gatheredDomainEdges(services, written, path)) {
+    if (edge.kind !== "sync") continue;
+    const via = {
+      from: krsPath([from.service.id, from.domain.id]),
+      to: krsPath([to.service.id, to.domain.id]),
+    };
+    found.push({ edge, from: from.service.id, to: to.service.id, via });
+  }
+  if (isUnassignedSystem(frame)) return found;
+  const childIds = new Set(frame.children.map((c) => c.id));
+  for (const edge of edgesPastPeers(frame)) {
+    const { from, target } = edge;
+    if (edge.kind !== "sync" || target?.[0] !== frame.id || !childIds.has(from)) continue;
+    const below = target.slice(1);
+    if (below[0] === from || !holdsPath(frame, below)) continue;
+    found.push({ edge, from, to: below[0], via: { from: krsPath([from]), to: krsPath(below) } });
   }
   return found;
 }
@@ -225,6 +259,7 @@ function inWrittenOrder(ends: Ends[]): Ends[] {
 /** A sync edge between two numbered nodes. */
 interface Hop {
   edge: KrsEdge;
+  via?: CycleStep;
   from: number;
   to: number;
 }
@@ -303,15 +338,27 @@ function shortestPath(
 }
 
 /**
- * Sets `KrsEdge.cyclic` on exactly the edges `findCyclicDependencies` reports,
- * clearing it everywhere else first so a re-derivation never leaves a stale
- * flag. Called while a model is being built: by the Parser on the file it is
+ * Sets `KrsEdge.cyclic` on the edges to draw as a cycle, clearing it everywhere else
+ * so a re-derivation never leaves a stale flag. Those are the edges of a cycle that
+ * edges written between the nodes of a frame, the children of a system or of
+ * "Unassigned", close on their own. Every other cycle is only warned about
+ * (`findCyclicDependencies`). Domains of one service can be so entangled that nearly
+ * every line between them is on a cycle, and red would then point at nothing
+ * (#4404). A line gathered from the edges of domains is written nowhere, and keeps
+ * the color that says so (#4417).
+ * Called while a model is being built: by the Parser on the file it is
  * constructing, and by the ImportResolver on the merged model, where a cycle
  * split across files first becomes visible (TPL-2221). No pass that is handed
  * a finished model calls it (TPL-2791).
  */
 export function markCyclicEdges(file: KrsFile): void {
-  const { cyclicEdges } = findCyclicDependencies(file, { withWarnings: false });
+  const cyclicEdges = new Set<KrsEdge>();
+  for (const { frame, path } of framesOf(file)) {
+    const { hops, component } = graphOf(edgesBetweenChildren(frame, path));
+    for (const { edge, from, to } of hops) {
+      if (component[from] === component[to]) cyclicEdges.add(edge);
+    }
+  }
   const visit = (edges: KrsEdge[]): void => {
     for (const edge of edges) {
       if (cyclicEdges.has(edge)) edge.cyclic = true;

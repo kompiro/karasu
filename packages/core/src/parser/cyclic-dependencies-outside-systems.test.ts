@@ -34,7 +34,7 @@ function markedOf(roots: readonly KrsNode[]): string[] {
 /** The marked edges in and outside the systems, and the nodes each warning names. */
 function cyclesOf(file: KrsFile) {
   const frames = withUnassignedSystem(file);
-  const groups = findCyclicDependencies(file).warnings.flatMap((w) =>
+  const groups = findCyclicDependencies(file).flatMap((w) =>
     w.kind === "cyclic-dependency"
       ? [[...w.params.cyclePath.slice(1), ...w.params.alsoInCycle].sort().join()]
       : [],
@@ -83,9 +83,9 @@ describe("a cycle between nodes outside every system is found (#4446)", () => {
       outside: ["Cart->Payment", "Payment->Cart"],
       groups: ["Cart,Payment"],
     });
-    expect(findCyclicDependencies(file).warnings).toMatchObject([
+    expect(findCyclicDependencies(file)).toMatchObject([
       {
-        params: { cyclePath: ["Cart", "Payment", "Cart"], alsoInCycle: [] },
+        params: { cyclePath: ["Cart", "Payment", "Cart"], alsoInCycle: [], via: [] },
         loc: { start: { line: 2 } },
       },
     ]);

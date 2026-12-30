@@ -216,7 +216,8 @@ Async edges are excluded because an async dependency represents "intentional loo
 Sync cycles, on the other hand, lead to real failures, so they are worth catching statically and warning about.
 
 When the cycle is between the services of a system, or its other direct children, or between top-level nodes outside every system, its edges receive a `[cyclic]` tag and are rendered in red in the system view and the deploy view (not in diff views). The red can be missing where another line of the same kind joins two nodes with the same ids ([Tags](spec/tags-annotations.md)).
-A cycle between the domains of one service is only reported as a warning, and the service's own view draws its edges like any other. Those domains usually run together, so startup order and call chains suffer less, and they can be so entangled that red on nearly every line would point at nothing.
+Services also depend on each other through the edges of their domains, and those count: when a domain of `Cart` calls one of `Payment` and another domain of `Payment` calls back, the two services make a cycle. Such a cycle is only reported as a warning, which names the edges it runs through. The lines the view gathers from those edges keep their amber, so red always stands for a cycle that is written between the nodes themselves.
+A cycle between the domains of one service is also only reported as a warning, and the service's own view draws its edges like any other. Those domains usually run together, so startup order and call chains suffer less, and they can be so entangled that red on nearly every line would point at nothing.
 Precisely because karasu stays in a **slowly-changing structural context**, the results of such static checks are meaningful — this is not the kind of check whose warnings wobble every time the implementation changes.
 
 Reference: ADR-287.
