@@ -2,6 +2,7 @@ import { useCallback, useRef, type Dispatch } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
+import { openDocument } from "../state/open-document.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /**
@@ -35,7 +36,8 @@ interface UseFileSelectionResult {
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
    * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
    * write from another tab, which the watcher does not see, is not loaded by
-   * this click, only by opening another file and back.
+   * this click, only by opening another file and back. A document opens beside the
+   * diagram, and the editor keeps its file (#4479).
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
@@ -142,7 +144,8 @@ export function useFileSelection(
 
   const clickFile = useCallback(
     (path: string, openFilePath: string | null) => {
-      if (path === openFilePath) keepOpenFile();
+      if (path.endsWith(".md")) openDocument(path);
+      else if (path === openFilePath) keepOpenFile();
       else void selectFile(path);
     },
     [selectFile, keepOpenFile],

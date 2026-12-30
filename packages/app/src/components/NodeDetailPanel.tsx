@@ -1,7 +1,6 @@
 import { useId, useMemo, useRef } from "react";
 import {
   renderPictogram,
-  isSafeLinkUrl,
   NODE_DETAIL_PROPERTY_FIELDS,
   NODE_DETAIL_ROLE_EMOJI,
   NODE_DETAIL_TAGS_EMOJI,
@@ -14,6 +13,7 @@ import { useTranslation } from "../i18n/index.js";
 import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
 import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { LinkList } from "./LinkList.js";
 
 interface NodeDetailPanelProps {
   nodeId: string;
@@ -142,22 +142,7 @@ export function NodeDetailPanel({
       {metadata.links.length > 0 && (
         <div className="node-detail-section">
           <div className="node-detail-section-title">{t("nodeDetail.links.title")}</div>
-          <ul className="node-detail-links">
-            {/* The parser keeps disallowed-scheme links in the AST (so Format
-                doesn't delete the user's source) but warns; the href-render
-                surface is where they must be excluded. React does not block
-                javascript: hrefs, so this scheme filter is the actual XSS
-                gate, not just defense in depth (#1525). */}
-            {metadata.links
-              .filter((link) => isSafeLinkUrl(link.url))
-              .map((link) => (
-                <li key={link.url}>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">
-                    {link.label || link.url} ↗
-                  </a>
-                </li>
-              ))}
-          </ul>
+          <LinkList className="node-detail-links" links={metadata.links} />
         </div>
       )}
 

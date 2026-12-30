@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import type { FacetOverviewEntry } from "@karasu-tools/core";
-import { FACET_OVERLAY_COLORS, isSafeLinkUrl } from "@karasu-tools/core";
+import { FACET_OVERLAY_COLORS } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
+import { LinkList } from "./LinkList.js";
 
 /** Keeps at least this much of the panel on screen, so it can always be grabbed back. */
 const DRAG_MARGIN = 40;
@@ -167,21 +168,7 @@ export function FacetOverviewPanel({
             {facet.description && <p className="facet-overview-description">{facet.description}</p>}
 
             {facet.links.length > 0 && (
-              <ul className="facet-overview-links">
-                {/* Same scheme filter as the node detail panel: the parser keeps
-                    disallowed-scheme links in the AST so Format does not delete
-                    the author's source, and the render surface is where they
-                    must be excluded (#1525). */}
-                {facet.links
-                  .filter((link) => isSafeLinkUrl(link.url))
-                  .map((link) => (
-                    <li key={link.url}>
-                      <a href={link.url} target="_blank" rel="noopener noreferrer">
-                        {link.label || link.url} ↗
-                      </a>
-                    </li>
-                  ))}
-              </ul>
+              <LinkList className="facet-overview-links" links={facet.links} />
             )}
 
             {facet.members.length === 0 ? (

@@ -25,7 +25,13 @@ const SURFACES = [
     name: "app system view",
     handler: "packages/app/src/components/PreviewPane.tsx",
     caller: "packages/app/src/hooks/useSystemView.ts",
-    handles: ["data-info-button", "data-deploy-button"],
+    handles: ["data-deploy-button"],
+  },
+  {
+    name: "app detail panel",
+    handler: "packages/app/src/hooks/useDetailPanel.ts",
+    caller: "packages/app/src/hooks/useSystemView.ts",
+    handles: ["data-info-button", "data-document-button"],
   },
 ];
 

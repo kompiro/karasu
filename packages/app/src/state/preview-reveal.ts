@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
+import { findNodeCards } from "../utils/node-card.js";
 
 /**
  * A request to keep one node of the preview in view (#3583). The first-run
@@ -6,13 +7,17 @@ import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from
  * pane, but a visitor who zoomed or panned keeps that view across the steps
  * drawn on the same diagram, so the step's node can start outside the pane.
  *
- * It lives outside the app state because only the tour asks and only the
+ * A document's link to a node asks too, by the node's path (#4479).
+ *
+ * It lives outside the app state because few ask and only the
  * preview pane answers; threading it through the preview context would touch
  * every view for one caller. `seq` makes a repeated request for the same node
  * a new value.
  */
 export interface RevealRequest {
   nodeId: string;
+  /** Tells two cards of one id apart; `null` takes the first card of the id. */
+  nodePath: string | null;
   seq: number;
 }
 
@@ -25,9 +30,9 @@ function emit(): void {
 }
 
 /** Asks the preview to keep `nodeId` in view, or withdraws the request (`null`). */
-export function requestReveal(nodeId: string | null): void {
+export function requestReveal(nodeId: string | null, nodePath: string | null = null): void {
   if (nodeId === null && current === null) return;
-  current = nodeId === null ? null : { nodeId, seq: nextSeq++ };
+  current = nodeId === null ? null : { nodeId, nodePath, seq: nextSeq++ };
   emit();
 }
 
@@ -125,7 +130,8 @@ export function useRevealNode(
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!reveal || !container || !svgRef.current) return;
-    const target = svgRef.current.querySelector(`[data-node-id="${CSS.escape(reveal.nodeId)}"]`);
+    const { nodeId, nodePath } = reveal;
+    const [target] = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
     if (!target) return;
     const node = target.getBoundingClientRect();
     const pane = container.getBoundingClientRect();

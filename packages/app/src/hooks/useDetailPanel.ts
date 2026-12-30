@@ -4,6 +4,8 @@ import type { SingleEdgeDetail } from "../components/EdgeDetailPanel.js";
 import { readFocusSource, relationsCount } from "../components/focus-canvas/build.js";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { cardAt, pathNow, type DrawnNodes } from "../components/focus-canvas/use-focus-trail.js";
+import { openDocument } from "../state/open-document.js";
+import { readableDocumentsOf } from "../utils/linked-documents.js";
 import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
 import type { PanelFocus } from "./usePanelFocus.js";
@@ -120,6 +122,35 @@ export function useDetailPanel({
     [nodeMetadata, nodeMetadataByPath],
   );
 
+  /** Answers a click on a card's ⓘ, 🔗 or 📖; `false` when `target` is in none of them. */
+  const openCardButton = useCallback(
+    (target: Element) => {
+      const button = target.closest(
+        "[data-info-button], [data-link-button], [data-document-button]",
+      );
+      if (!button) return false;
+      const card = button.closest("[data-node-id]") ?? button;
+      const nodeId =
+        button.getAttribute("data-info-button") ??
+        button.getAttribute("data-link-button") ??
+        button.getAttribute("data-document-button");
+      if (!nodeId) return true;
+      if (button.hasAttribute("data-document-button")) {
+        const nodePath = detailsPathOf(card, nodeMetadataByPath);
+        const metadata = nodePath === undefined ? undefined : metadataAt(nodeId, nodePath);
+        const [only, ...others] = readableDocumentsOf(metadata?.links);
+        // Several documents: the panel lists them.
+        if (only && others.length === 0) {
+          openDocument(only.path);
+          return true;
+        }
+      }
+      openDetailPanel(nodeId, card);
+      return true;
+    },
+    [metadataAt, nodeMetadataByPath, openDetailPanel],
+  );
+
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");
@@ -165,6 +196,7 @@ export function useDetailPanel({
     detailPanel,
     setDetailPanel,
     openDetailPanel,
+    openCardButton,
     calcAnchor,
     nodePanel,
     nodePanelMetadata,

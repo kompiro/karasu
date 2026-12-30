@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { anchorPathIndex, buildOrgAnchorIndex, buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
@@ -29,6 +29,7 @@ import {
   shouldAutoSwitchToDeploy,
   shouldAutoSwitchToOrg,
 } from "./useAutoSwitchView.js";
+import { useRecompile } from "./useRecompile.js";
 import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
 import type { SnapshotManager } from "../fs/snapshot-manager.js";
@@ -414,11 +415,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     dispatch,
   });
 
-  const recompile = useCallback(() => {
-    recompileSystem();
-    recompileDeploy();
-    recompileOrg();
-  }, [recompileSystem, recompileDeploy, recompileOrg]);
+  const recompile = useRecompile(fs, projectRoot, recompileSystem, recompileDeploy, recompileOrg);
 
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({

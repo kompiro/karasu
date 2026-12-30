@@ -230,6 +230,7 @@ export function PreviewPane({
     detailPanel,
     setDetailPanel,
     openDetailPanel,
+    openCardButton,
     calcAnchor,
     nodePanel,
     nodePanelMetadata,
@@ -431,27 +432,7 @@ export function PreviewPane({
         if (opened) return;
       }
 
-      // Check for info button click
-      const infoButton = target.closest("[data-info-button]");
-      if (infoButton) {
-        const nodeId = infoButton.getAttribute("data-info-button");
-        if (nodeId) {
-          const nodeGroup = infoButton.closest("[data-node-id]") ?? infoButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
-
-      // Check for link button click
-      const linkButton = target.closest("[data-link-button]");
-      if (linkButton) {
-        const nodeId = linkButton.getAttribute("data-link-button");
-        if (nodeId) {
-          const nodeGroup = linkButton.closest("[data-node-id]") ?? linkButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
+      if (openCardButton(target)) return;
 
       // Check for deploy button click (system → deploy cross-navigation)
       const deployButton = target.closest("[data-deploy-button]");
@@ -601,6 +582,7 @@ export function PreviewPane({
       drillTo,
       calcAnchor,
       openDetailPanel,
+      openCardButton,
       setDetailPanel,
       openFocus,
       onContainerClick,

@@ -1,9 +1,10 @@
 import { useId, useMemo } from "react";
-import { ghostKeyName, isSafeLinkUrl } from "@karasu-tools/core";
-import type { DomainEdgeDetail } from "@karasu-tools/core";
+import { ghostKeyName } from "@karasu-tools/core";
+import type { DomainEdgeDetail, LinkEntry } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
 import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { LinkList } from "./LinkList.js";
 
 /**
  * One authored edge, as read back from the SVG's `data-edge-*` attributes.
@@ -16,7 +17,7 @@ export interface SingleEdgeDetail {
   kind: "sync" | "async";
   label?: string;
   description?: string;
-  links: { url: string; label?: string }[];
+  links: Pick<LinkEntry, "url" | "label" | "document">[];
 }
 
 type EdgeDetailPanelProps = {
@@ -142,20 +143,7 @@ export function EdgeDetailPanel(props: EdgeDetailPanelProps) {
           {props.edge.links.length > 0 && (
             <div className="node-detail-section">
               <div className="node-detail-section-title">{t("edgeDetail.links.title")}</div>
-              <ul className="node-detail-links">
-                {/* Same trust boundary as NodeDetailPanel: the parser keeps a
-                    disallowed-scheme link in the AST and warns, so the href
-                    surface is where it must be excluded (#1525). */}
-                {props.edge.links
-                  .filter((link) => isSafeLinkUrl(link.url))
-                  .map((link) => (
-                    <li key={link.url}>
-                      <a href={link.url} target="_blank" rel="noopener noreferrer">
-                        {link.label || link.url} ↗
-                      </a>
-                    </li>
-                  ))}
-              </ul>
+              <LinkList className="node-detail-links" links={props.edge.links} />
             </div>
           )}
         </>

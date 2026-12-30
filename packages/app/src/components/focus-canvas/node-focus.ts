@@ -97,6 +97,12 @@ export function edgeMarkHoverCss(svg: string): string {
   );
 }
 
+/** Where the card's own buttons start: the pill stays left of them. */
+function buttonLefts(card: Element): number[] {
+  const buttons = [...card.querySelectorAll(".krs-node-controls")];
+  return buttons.map((button) => button.getBoundingClientRect().left);
+}
+
 /**
  * Attaches node focus to `container` (the element the diagram's `<svg>` is
  * injected into, or an ancestor of it). `options` is read on every event, so
@@ -232,7 +238,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // crossing anything else, and clear of the card's own text. On a card that
     // runs past the pane, the same corner of the part on screen.
     const host = container.getBoundingClientRect();
-    const right = Math.min(box.right, host.right) - host.left;
+    const right = Math.min(box.right, host.right, ...buttonLefts(card)) - host.left;
     pill.style.left = `${Math.max(0, right - size.width - 8)}px`;
     const top = Math.min(box.top - host.top, host.height - size.height / 2);
     pill.style.top = `${Math.max(0, top - size.height / 2)}px`;

@@ -1,0 +1,59 @@
+import { useCallback, type RefObject } from "react";
+import { useAppContext } from "../state/app-context.js";
+import { endDeepLinkRestore } from "../state/deep-link-restore.js";
+import { usePreview } from "../state/preview-context.js";
+import { requestReveal } from "../state/preview-reveal.js";
+import type { ModelNode } from "../utils/document-html.js";
+import { findNodeCards } from "../utils/node-card.js";
+
+/**
+ * Highlights a node for a reader who is reading about it: on the diagram on screen
+ * when its card is there, so that the diagram does not change under them, and
+ * otherwise on the level that has the card.
+ */
+export function useShowModelNode(
+  diagramRef: RefObject<HTMLElement | null>,
+): (node: ModelNode) => void {
+  const { dispatch } = useAppContext();
+  const {
+    activeView,
+    onActiveViewChange,
+    systemView,
+    isAllLayersOpen,
+    onAllLayersToggle,
+    isEntityViewOpen,
+    onEntityViewToggle,
+  } = usePreview();
+  const { onGhostClick } = systemView;
+  return useCallback(
+    ({ path, ref, kind }) => {
+      const nodeId = path.at(-1);
+      const diagram = diagramRef.current;
+      if (nodeId === undefined || !diagram) return;
+      const onScreen =
+        activeView === "system" && findNodeCards(diagram, nodeId, "data-node-id", ref).length > 0;
+      if (onScreen) {
+        endDeepLinkRestore();
+        dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath: ref });
+      } else {
+        if (activeView !== "system") onActiveViewChange("system");
+        if (isAllLayersOpen) onAllLayersToggle();
+        // An entity has a card in the entity view alone, and no other node has one there.
+        if (isEntityViewOpen !== (kind === "entity")) onEntityViewToggle();
+        onGhostClick?.(ref);
+      }
+      requestReveal(nodeId, ref);
+    },
+    [
+      diagramRef,
+      dispatch,
+      activeView,
+      onActiveViewChange,
+      onGhostClick,
+      isAllLayersOpen,
+      onAllLayersToggle,
+      isEntityViewOpen,
+      onEntityViewToggle,
+    ],
+  );
+}
