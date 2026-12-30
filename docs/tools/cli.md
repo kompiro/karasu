@@ -196,16 +196,16 @@ karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
 All of stdin ends up in the file, or the command says what does not and exits
 with 1.
 
-Comments are the exception. When the file already has content, two kinds are
-left out without a warning, and the exit status stays 0: a comment that belongs
-to nothing that is added or replaced, and one right above, or after on the same
-line as, something that replaces what the file has. The file's own comments stay
-there.
+Comments are the exception. When the file already has content, a comment goes in
+only with what is added (above it, on its last line, or inside it) and inside
+what replaces a part of the file. Any other comment in stdin is left out without
+a warning, which does not change the exit status. A comment of the file beside a
+replaced part stays; one inside it goes with it.
 
 | In stdin | When the file has it | When it does not |
 |---|---|---|
-| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. What only the file has stays | Appended |
-| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole, wherever it stands in the file. Without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
+| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. A child is looked for by its id, whatever its kind, among the children of that `system` only. What only the file has stays | Appended |
+| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole: from the top level of stdin, wherever it stands in the file; as a child of a `system`, in that `system`. Either way, without children, edges and boundaries in stdin, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
 | `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
 | `import`, `@import`, `legend` | Left as it is | Added |
 
@@ -219,8 +219,10 @@ there.
   string open, when stdin has a parse error, or when the result would have an
   error that `karasu check` does not report on the file now.
 - A block that has no one place, because the file has it twice, is reported and
-  left out. So is the later one of two in stdin, and a block whose counterpart in the file holds a syntax
-  error that hides where it ends. The others are applied, and the exit status is 1.
+  left out. So is a block that stdin has already had (two children of one
+  `system` with the same id are a parse error instead), and a block whose
+  counterpart in the file holds a syntax error that hides where it ends. The
+  others are applied, and the exit status is 1.
 
 ## `karasu capabilities`: what this CLI accepts
 

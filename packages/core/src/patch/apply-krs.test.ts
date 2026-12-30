@@ -418,6 +418,17 @@ describe("applyKrs: edges of a system", () => {
     expect(system.edges.map((e) => e.label)).toEqual(["calls", undefined]);
   });
 
+  it("adds an edge with only its ends beside one that `#id` moves there", () => {
+    const [system] = parse(applied(edges("A -> B #e"), edges('A -> A "x" #e\nA -> A'))).systems;
+    expect(system.edges.map((e) => [e.to, e.label])).toEqual([
+      ["A", "x"],
+      ["A", undefined],
+    ]);
+    expect(applied(edges('A -> B "x"'), edges('A -> B "x" [t]\nA -> B'))).toBe(
+      edges('A -> B "x" [t]'),
+    );
+  });
+
   it("refuses an edge that is the same as several", () => {
     const file = edges('A -> B "r" [s]\nA -> B "r" [t]');
     expect(applyKrs(file, edges('A -> B "r" [u]'))).toEqual({

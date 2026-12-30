@@ -533,7 +533,8 @@ class Application extends NodeMerger {
       } else {
         free.delete(same[0]);
         placed.delete(same[0]);
-        placed.add(edge);
+        // Moved to other ends by its `#id`, it is new between them.
+        if (ends(same[0]) === ends(edge)) placed.add(edge);
         this.write(edgeSpan(this.old, same[0]), edgeSpan(this.input, edge));
       }
     }
