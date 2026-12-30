@@ -14,7 +14,7 @@ scope:
 assumptions:
   - "symbol: packages/core/src/view/view-extract.ts :: extractView"
   - "symbol: packages/core/src/renderer/canvas-controls.ts :: renderExpandControls"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: resolveGroupBoxes"
+  - "symbol: packages/core/src/renderer/edge-routing-group-parts.ts :: resolveGroupBoxes"
   - "symbol: packages/app/src/hooks/useCollapsibleSet.ts :: useCollapsibleSet"
   - "grep: packages/core/src/compile/compile.ts :: expandedContainers"
 ---

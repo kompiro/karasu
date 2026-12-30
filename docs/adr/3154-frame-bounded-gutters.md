@@ -10,7 +10,7 @@ scope:
   packages:
     - core
 assumptions:
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: contentBounds"
+  - "symbol: packages/core/src/renderer/edge-routing-group-parts.ts :: contentBounds"
   - "symbol: packages/core/src/renderer/layout-reservations.ts :: gutterReservations"
   - "grep: packages/core/src/renderer/layout-reservations.ts :: const FRAME_SIDE_MARGIN = 12"
   - "grep: packages/core/src/renderer/edge-routing-lanes.ts :: right: frame.x \\+ frame.width"
