@@ -128,28 +128,38 @@ focus canvas の上に開く。パネルの「⇄ 関係」は、パネルを閉
 | 押すもの | 開くもの |
 | --- | --- |
 | メインの canvas の、説明かリンクを持つ線 | 線の詳細パネル（今と同じ） |
-| メインの canvas の、集約された線（`N domain edges`） | 内訳のパネル（今と同じ） |
-| メインの canvas の、それ以外の線 | その組の focus canvas（今と同じ） |
+| メインの canvas の、集約された線のラベル（`N domain edges`） | 内訳のパネル（今と同じ） |
+| メインの canvas の、集約された線のラベル以外の所 | 何も開かない（今と同じ） |
+| メインの canvas の、それ以外の線 | その組の focus canvas（今と同じ）。focus canvas が描けない線（下の 1）では何も開かない |
 | 線の詳細パネルと内訳のパネルの `⇄ 関係 N`（新規） | その線の組の focus canvas |
 | focus canvas の行の `ⓘ`（新規） | その線の詳細パネルか内訳のパネル。focus canvas の上に出る |
 | node の canvas の行の、`ⓘ` 以外 | その組の focus canvas（今と同じ） |
 
 1. **線の詳細パネルと内訳のパネルに、`⇄ 関係 N` のボタンを足す。** node の詳細パネルと同じ場所、同じ文言で、N は開く組の
-   canvas に描かれる線の数である。押すとパネルは閉じ、組の canvas が、押した線の向きを先頭にして開く。次のときは出さない
+   canvas に描かれる線の数である。押すとパネルは閉じ、組の canvas が、押した線の向きを先頭にして開く。
+   図から開いたパネルでは新しく開き、node の canvas から開いたパネルでは移動として扱う（`← 戻る` でその node の canvas に
+   戻れる）。組は、focus canvas と同じカードのキー（`edgeEndOf`）でパネルの状態に持たせる。`data-edge-from` / `-to` の id は、
+   同じ id のカードが 2 枚あると別の組を指すからである。編集で描き直されたら N を数え直す。次のときは出さない
    - focus canvas が描けない線: 自分自身への線と、両端がカードでない線（枠に付く線）
-   - 編集で、その組の線が図から無くなったとき
+   - 編集で、その組のカードか線が図から見つからなくなったとき
    - その組の canvas の上に出ているパネル（すでにそこにいる）
 2. **focus canvas の行のうち、説明・リンク・集約の内訳のどれかを持つものに `ⓘ` を付ける。** 組の canvas と node の canvas の
    両方で同じにする。これで #3058 の「線の説明とリンクに focus canvas からたどり着ける」を、どの canvas からも 1 回で満たす
+   - リンクは、`isSafeLinkUrl` を通るものだけを数える。通らないリンクしか無い線に付けると、空のパネルが開くからである
+   - compare では、1 本の線が説明・リンクと内訳の両方を持つことがある。`ⓘ` は 1 つのパネルに、ラベル・説明・リンク・内訳の
+     順で全部を出す。`EdgeDetailPanel` の props は今どちらか一方しか受けないので、両方を受けられるようにする。メインの
+     canvas では、今までどおり、ラベルを押すと内訳、線を押すと説明が開く
    - `ⓘ` はラベルの 1 行目の頭に描く。ラベルの折り返しの幅は変えず、`ⓘ` の幅だけ行の幅を広げる。ラベルの無い行では、
      1 行分の高さを取って `ⓘ` だけを描く。`ⓘ` も、何とも重ならないことを数えるテストの対象に入れる
    - `ⓘ` の無い行の見た目は今と同じである
    - 押せる領域は `ⓘ` を囲む 24 × 24 px（倍率 1 のとき）の透明の要素で、隣の行と重ならない。行の要素の中ではなく隣に描く。
      node の canvas では行そのものがボタンなので、入れ子のボタンにしないためである
    - Tab では、その行のすぐ後に止まる。Enter / Space で開くと focus がパネルに移り、閉じるとその `ⓘ` に戻る。戻り先の
-     決まりはカードの ⓘ と同じで、編集で描き直されたときは、同じ両端で同じラベルの行の `ⓘ` に戻す
+     決まりはカードの ⓘ と同じで、編集で描き直されたときは、両端・種類（sync / async）・ラベルが同じ行の
+     `ⓘ` に戻す。同じものが並んでいれば、その中の順番で決める。押した線も、両端ではなく絵の中の何本目かで見分ける
    - 読み上げの名前は「（線の名前）の詳細」とする
-3. **集約された線の行には、メインの canvas と同じ `N domain edges` を描く。** 今は空になっている（上の「現状」）
+3. **集約された線の行には、メインの canvas が描いているラベルを描く。** ふつうは `N domain edges` で、書かれたラベルを持つ
+   線（compare で起きる）ではそのラベルである。今は `N domain edges` の行が空になっている（上の「現状」）
 4. パネルの中身は `EdgeDetailPanel` のままで、説明とリンクのサニタイズもそこにある。開いたあとの編集に中身が
    追従しないのも今と同じである
 
@@ -175,9 +185,9 @@ focus canvas の上に開く。パネルの「⇄ 関係」は、パネルを閉
 +| Surface | Token | What closes it | With the others |
 +| --- | --- | --- | --- |
 +| Facet overview, first-run tour | `--z-floating-panel` | Its own buttons only | Stay open while the reader uses the diagram |
-+| Detail panel opened from the diagram | `--z-floating-panel` | ×, Esc, a click on the diagram's background | One detail panel at a time (ADR-607). Opening the focus canvas closes it |
++| Detail panel opened from the diagram | `--z-floating-panel` | ×, Esc, a click on the diagram's background, leaving the diagram | One detail panel at a time (ADR-607). Opening the focus canvas closes it |
 +| `⇄ Relations` pill on a hovered card | `--z-panel` | Leaving the diagram, opening the focus canvas | Not shown while the focus canvas is open |
-+| Focus canvas | `--z-panel` | Close, Esc, a click on its backdrop | One at a time. A detail panel the keyboard opens at a card of the diagram closes it |
++| Focus canvas | `--z-panel` | Close, Esc, a click on its backdrop, its subject gone from the diagram, leaving the diagram | One at a time. A detail panel the keyboard opens at a card of the diagram closes it |
 +| Detail panel opened from the focus canvas | `--z-canvas-panel` | ×, Esc, a click on the canvas's drawing or backdrop, a move of the canvas, the canvas closing | The same single detail panel, above the canvas it came from |
 +| Context menus | `--z-context-menu` | Esc, a click or right-click outside | One at a time |
 +| Dialogs, menus, tooltips | `--z-dialog`, `--z-menu`, `--z-tooltip` | Radix (`dialog.md`) | Above everything in the preview |
@@ -229,10 +239,12 @@ Issue ごとに 1 本ずつ、次の順の PR にする。1 本目だけでも�
 2. **#3058**: 線の詳細パネルの `⇄ 関係 N` と、行の `ⓘ`
    - `FocusEdge` に、`readEdgeDetail` と `data-domain-edges` から読んだ詳細を持たせる
    - `readFocusSource` で、集約された線のラベルを `<g data-domain-edges>` の中から読む
-   - `EdgeDetailPanel` に、node の詳細パネルと同じ `relations` と `focus` の props を足す
+   - `EdgeDetailPanel` に、node の詳細パネルと同じ `relations` と `focus` の props を足し、説明と内訳を一緒に受けられるようにする
    - AT は新しい `docs/acceptance/3058-edge-details-from-focus-canvas.md`。パネルの `⇄ 関係 N` で組の canvas が開き、N が行の数と
      同じ、描けない線には出ない、組と node のどちらの canvas でも `ⓘ` から説明・リンク・内訳が読める、許可していない
-     scheme のリンクが出ない、行の `ⓘ` 以外を押すと今までどおり移る、キーボードだけで開いて閉じて `ⓘ` に戻る
+     scheme のリンクが出ない、行の `ⓘ` 以外を押すと今までどおり移る、キーボードだけで開いて閉じて `ⓘ` に戻る、
+     node の canvas のパネルから組へ移ると `← 戻る` で戻れる、同じ id のカードが 2 枚ある図で押した線の組が開く、compare で説明と
+     内訳の両方を持つ線の `ⓘ` から両方が読める、許可していないリンクしか無い線には `ⓘ` が付かない
    - 既存の AT（`edge-label-focus-canvas.md`、`edge-property-block.md`、`0053`、`0059`、`2632`、`1186`）と `docs/spec`・
      `docs/concepts` の「クリックで詳細パネルが開く」は、正しいまま残る
    - `docs/tools/app.md`・`app.ja.md` の「edge を焦点に」に、両方向の入口を書く
