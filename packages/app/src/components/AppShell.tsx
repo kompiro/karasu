@@ -334,7 +334,7 @@ export function AppShell({
     onEditorReady,
     savesRef: editorSavesRef,
   });
-  const { handleEditorChange, settleSaves, isStyleFile } = editorDocument;
+  const { handleEditorChange, trackAfterSaves, isStyleFile } = editorDocument;
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 
@@ -345,7 +345,7 @@ export function AppShell({
     currentFilePath,
     fileContent,
     handleEditorChange,
-    settleSaves,
+    trackAfterSaves,
     onSaveFailed,
     recompile,
   });

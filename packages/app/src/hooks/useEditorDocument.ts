@@ -14,7 +14,7 @@ import {
 import { usePersistEdit } from "./usePersistEdit.js";
 import { useSettleBeforeMove } from "./useSettleBeforeMove.js";
 import { useSourceFormatting } from "./useSourceFormatting.js";
-import { useTrackedSaves } from "./useTrackedSaves.js";
+import { useTrackedSaves, type TrackedSaves } from "./useTrackedSaves.js";
 
 /** The editor's saves, for an operation of the file tree that moves or removes files (#4082). */
 export interface EditorSaves {
@@ -57,11 +57,8 @@ interface EditorDocument {
    * the other content was taken (#4075).
    */
   handleEditorChange: (value: string) => Promise<SaveOutcome>;
-  /**
-   * Resolves once the saves under way have ended, of this file or of one left
-   * before: `replaced` when one of them was given up for another tab's content.
-   */
-  settleSaves: () => Promise<SaveOutcome>;
+  /** For a write that goes with the edits: a rename or deletion waits for it as for a save. */
+  trackAfterSaves: TrackedSaves["trackAfterSaves"];
   handleEditorReady: (instance: editor.IStandaloneCodeEditor) => void;
   focusEditor: () => void;
   /** The question to show about a file that changed outside this tab. */
@@ -117,7 +114,7 @@ export function useEditorDocument({
   const outside = useOutsideChange(store, showContent);
   const { question, ask, isAsking, drop } = outside;
 
-  const { track, settleSaves, hasSaves, dropSaves } = useTrackedSaves();
+  const { track, settleSaves, trackAfterSaves, hasSaves, dropSaves } = useTrackedSaves();
 
   const persist = usePersistEdit({
     fs,
@@ -204,7 +201,7 @@ export function useEditorDocument({
 
   return {
     handleEditorChange,
-    settleSaves,
+    trackAfterSaves,
     handleEditorReady,
     focusEditor,
     outsideChange: question,

@@ -84,7 +84,7 @@ async function setup(files: Record<string, string> = { [A]: "base", [B]: "b" }, 
       currentFilePath,
       fileContent,
       handleEditorChange: doc.handleEditorChange,
-      settleSaves: doc.settleSaves,
+      trackAfterSaves: doc.trackAfterSaves,
       onSaveFailed,
       recompile,
     });
@@ -560,6 +560,38 @@ describe("a file that another tab changed (#4075)", () => {
     expect(await t.disk.readFile(A)).toBe('@import "index.krs.style"\none two');
     expect(t.buffer()).toBe("b");
     expect(t.asked()).toBe(0);
+  });
+
+  // Wherever the pick is by then: reading, writing the import, or writing the rule.
+  describe.each([0, 5, 10, 15, 20, 25])("%i ms after a pick in a file left", (ms) => {
+    const pickAndLeave = async () => {
+      const t = await setup();
+      void t.type("typed");
+      await wait(0);
+      const picked = t.result.current.pick("a->b", "right");
+      await t.result.current.selectFile(B);
+      await wait(ms);
+      return { t, picked };
+    };
+
+    it("a rename takes the import along", async () => {
+      const { t, picked } = await pickAndLeave();
+      await t.result.current.ops.renameItem(A, "new.krs", "file");
+      await picked;
+      await settle();
+      expect(await t.disk.readFile("/p/new.krs")).toBe('@import "index.krs.style"\ntyped');
+      expect(await t.disk.exists(A)).toBe(false);
+      expect(t.failed).toEqual([]);
+    });
+
+    it("a deletion is not undone by the import", async () => {
+      const { t, picked } = await pickAndLeave();
+      await t.result.current.ops.deleteItem(A);
+      await picked;
+      await settle();
+      expect(await t.disk.exists(A)).toBe(false);
+      expect(t.failed).toEqual([]);
+    });
   });
 
   it("leaves the newer text alone when the file is opened again during the pick", async () => {

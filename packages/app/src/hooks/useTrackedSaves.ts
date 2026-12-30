@@ -13,6 +13,11 @@ export interface TrackedSaves {
   track: (path: string, run: (save: TrackedSave) => Promise<SaveOutcome>) => Promise<SaveOutcome>;
   /** Resolves once the saves under way have ended: `replaced` when one of them was. */
   settleSaves: () => Promise<SaveOutcome>;
+  /**
+   * Tracks `run` as a save too, which begins once those under way have ended. It
+   * does not when one of them was replaced: it was asked for on that edit.
+   */
+  trackAfterSaves: (path: string, run: () => Promise<SaveOutcome>) => Promise<SaveOutcome>;
   hasSaves: () => boolean;
   /** Marks the saves at or below `path` as dropped. */
   dropSaves: (path: string) => void;
@@ -39,13 +44,22 @@ export function useTrackedSaves(): TrackedSaves {
     return replaced ? "replaced" : "saved";
   }, []);
 
+  const trackAfterSaves = useCallback<TrackedSaves["trackAfterSaves"]>(
+    (path, run) => {
+      // Before `track`, or it would wait for itself.
+      const before = settleSaves();
+      return track(path, async () => ((await before) === "replaced" ? "replaced" : run()));
+    },
+    [track, settleSaves],
+  );
+
   const hasSaves = useCallback(() => savesRef.current.size > 0, []);
   const dropSaves = useCallback((path: string) => {
     for (const save of savesRef.current.keys()) save.dropped ||= isAtOrBelow(save.path, path);
   }, []);
 
   return useMemo(
-    () => ({ track, settleSaves, hasSaves, dropSaves }),
-    [track, settleSaves, hasSaves, dropSaves],
+    () => ({ track, settleSaves, trackAfterSaves, hasSaves, dropSaves }),
+    [track, settleSaves, trackAfterSaves, hasSaves, dropSaves],
   );
 }
