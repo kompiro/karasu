@@ -923,10 +923,11 @@ An edge or a relation that no view draws is not on this list: it warns
 `edge-endpoint-not-at-scope` when its target exists, and `unresolved-edge-endpoint`
 (bare) or `cross-system-ref-unresolved` (dotted) when nothing declares it (Phase 4
 step 2). The exception is an edge written in a `system` block that starts or ends
-at a `domain` outside every `system`: it can go undrawn with no warning, so keep
-such a domain in a service. What is silent about domain edges is their **absence**: no diagnostic and
-no `coverage` field notices a service whose domains carry no edge at all, which is
-why Phase 3 step 8 has its own reached state.
+at a `domain` outside every `system`: it can go undrawn with no warning. Put
+such a domain in a service; the edge then warns until it is written where a view
+draws it. What is silent about domain edges is their **absence**: no diagnostic
+and no `coverage` field notices a service whose domains carry no edge at all,
+which is why Phase 3 step 8 has its own reached state.
 
 Write a small script that parses the merged `.krs` for `domain`, `service`
 and infra declarations, then reports:
