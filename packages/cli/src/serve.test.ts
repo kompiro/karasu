@@ -199,6 +199,17 @@ describe("collectProjectFiles", () => {
     ]);
   });
 
+  it("still serves the directory when the parser gives up on one model", async () => {
+    await writeFile(join(tmpDir, "deep.krs"), "domain A { ".repeat(20_000));
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" }');
+    await writeFile(join(tmpDir, "a.md"), "a");
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual([
+      "deep.krs",
+      "index.krs",
+      "a.md",
+    ]);
+  });
+
   // TPL-168
   it("does not read a linked .md that is a symlink out of the served directory", async () => {
     await writeFile(join(outside, "secret.md"), "secret");

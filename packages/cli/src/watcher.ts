@@ -26,7 +26,7 @@ function isWatched(filePath: string): boolean {
 export class FileWatcher {
   private clients: Set<SseClient> = new Set();
 
-  /** The running scan of the models, which document events share until a model changes. */
+  /** The running scan of the models. Document events share it, unless a model changed since. */
   private scan: Promise<ReadonlySet<string>> | null = null;
 
   /** `linkedDocuments` reads the documents that the models link to now, relative to `dir`. */
