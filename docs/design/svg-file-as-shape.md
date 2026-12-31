@@ -206,10 +206,11 @@ core が埋める前に確かめるのは、次の 4 つである。どれも、
 
 a では、縦横比を保って 20×20 に収める。横長のロゴは小さくなる。アイコンモードでも同じ位置に置き、文字は組み込みアイコンと同じ場所に書く。
 
-`shape` の効く範囲は、名前のアイコンと同じにする。今の core で確かめたところ、次の 2 つでは名前のアイコンも出ない。どちらも変えず、仕様に書く。
+`shape` の効く範囲は、名前のアイコンと同じにする。今の core で確かめたところ、次の場面では名前のアイコンも出ない。どれも変えず、仕様に書く。
 
-- **アイコンモードで `service { … }` のように種別だけで書いた規則**: 組み込みのアイコンが勝つ。`#Payment { … }` など、詳細度の高いセレクタなら出る
+- **アイコンモードで、組み込みのアイコンの規則と同じか、より弱いセレクタで書いた規則**: 組み込みのアイコンが勝つ。`service` のような種別だけのものと、`client[mobile]` や `resource[table]` のような組み込みの種類のタグ付きのものが当たる。`#Payment` のような id の規則なら出る
 - **組織ビューのチームとメンバー**: `shape` を読まず、決まった絵を描く
+- **枠として描かれる system**: `shape` を読まない
 
 a と b では絵がカードの中に収まるので、**inset と port の宣言は要らない**。d を求める使い方が出てきたら、そのとき設計する。`krs-label` などのテキストスロットは、ファイルの SVG では読まない。中身のサンプル文字がそのまま絵に出ることを、仕様に書く。
 
@@ -237,7 +238,7 @@ GitHub の公開コードを検索したが、karasu の外での利用は見つ
 - [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md): 診断の位置は、`.krs` でなくシートを指す
 - [TPL-2259](../test-perspectives/TPL-2259-shared-budget-enforced-at-every-producer.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md): 共有の上限をどの経路でも守り、アイコンを省いたら知らせる
 - [TPL-1799](../test-perspectives/TPL-1799-raster-pipeline-glyph-coverage.md): PNG では、アイコンを省いてもカードと文字が出る
-- [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md): 受け付けた書き方は、描くか警告する。効かない 2 つの場面（問い 5）は仕様に書く
+- [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md): 受け付けた書き方は、描くか警告する。効かない場面（問い 5）は仕様に書く
 
 ## 現時点の方針
 
