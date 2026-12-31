@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { useReducer, useRef } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { InMemoryFileSystemProvider, type Project } from "@karasu-tools/core";
+import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
+import { META_PATH, ProjectManager } from "../fs/project-manager.js";
+import type { OutsideEvent } from "../fs/tab-store.js";
+import { appReducer, initialState } from "../state/app-reducer.js";
+import type { EditorSaves } from "./useEditorSaves.js";
+import { useFollowOtherTabs } from "./useFollowOtherTabs.js";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const project = (id: string, name = id): Project => ({
+  id,
+  name,
+  rootPath: `/projects/${id}`,
+  createdAt: "",
+  updatedAt: "",
+});
+const SHOP = project("shop");
+const BLOG = project("blog");
+const OPEN = "/projects/shop/parts/a.krs";
+
+function editorSaves() {
+  return {
+    settle: vi.fn<EditorSaves["settle"]>(async () => {}),
+    settleBeforeMove: vi.fn<EditorSaves["settleBeforeMove"]>(async () => {}),
+    moved: vi.fn<EditorSaves["moved"]>(),
+    saveBuffer: vi.fn<EditorSaves["saveBuffer"]>(async () => {}),
+    contentInStep: vi.fn<EditorSaves["contentInStep"]>(),
+    drop: vi.fn<EditorSaves["drop"]>(),
+    follow: vi.fn<EditorSaves["follow"]>(),
+    settleAt: vi.fn<EditorSaves["settleAt"]>(async () => {}),
+    editsOf: vi.fn<EditorSaves["editsOf"]>(() => 0),
+    checkOutside: vi.fn<EditorSaves["checkOutside"]>(async () => {}),
+  };
+}
+
+async function setup(projects = [SHOP, BLOG]) {
+  const store = new InMemoryFileSystemProvider();
+  await store.writeFile(META_PATH, JSON.stringify(projects));
+  await store.writeFile(OPEN, "system A {}");
+  let send: (event: OutsideEvent) => void = () => {};
+  const fs = new ObservableFileSystemProvider(store, {
+    send: () => {},
+    listen: (callback) => {
+      send = callback;
+      return { dispose: () => {} };
+    },
+  });
+  const saves = editorSaves();
+  const recompile = vi.fn<() => void>();
+  const navigateToProject = vi.fn<(to: Project) => void>();
+  const pm = new ProjectManager(fs);
+  const followFileChange = vi.fn<(from: string, to: string | null) => void>();
+  const { result } = renderHook(() => {
+    const [state, dispatch] = useReducer(appReducer, {
+      ...initialState,
+      loading: false,
+      projects,
+      currentProject: projects[0] ?? null,
+      currentFilePath: OPEN,
+      lastKrsFilePath: OPEN,
+    });
+    const editorSavesRef = useRef<EditorSaves | null>(saves);
+    const followed = useFollowOtherTabs({
+      fs,
+      pm,
+      state,
+      dispatch,
+      navigateToProject,
+      followFileChange,
+      editorSavesRef,
+    });
+    followed.recompileRef.current = recompile;
+    return { state, revision: followed.sourceRevision };
+  });
+  const outside = (...events: OutsideEvent[]) =>
+    act(async () => {
+      for (const event of events) send(event);
+    });
+  const openPath = () => result.current.state.currentFilePath;
+  return { store, saves, recompile, navigateToProject, result, outside, openPath };
+}
+
+describe("useFollowOtherTabs", () => {
+  it("reads the diagram anew for a write in the open project only", async () => {
+    const { recompile, result, outside } = await setup();
+    await outside({ type: "change", path: "/projects/blog/index.krs" });
+    expect(recompile).not.toHaveBeenCalled();
+    await outside({ type: "change", path: "/projects/shop/index.krs.style" });
+    expect(recompile).toHaveBeenCalledTimes(1);
+    expect(result.current.revision).toBe(1);
+  });
+
+  it("compares the open file once, after the other tab has paused", async () => {
+    const { saves, outside } = await setup();
+    vi.useFakeTimers();
+    const typed: OutsideEvent = { type: "change", path: OPEN };
+    await outside(typed, typed);
+    await act(() => vi.advanceTimersByTimeAsync(299));
+    await outside(typed);
+    await act(() => vi.advanceTimersByTimeAsync(299));
+    expect(saves.checkOutside).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(saves.checkOutside).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not stop at a name in between", async () => {
+    const { saves, outside, openPath } = await setup();
+    await outside(
+      { type: "delete", path: "/projects/shop/parts", movedTo: "/projects/shop/lib" },
+      { type: "delete", path: "/projects/shop/lib/a.krs", movedTo: "/projects/shop/lib/b.krs" },
+    );
+    expect(openPath()).toBe("/projects/shop/lib/b.krs");
+    expect(saves.follow.mock.calls).toEqual([
+      ["/projects/shop/parts", "/projects/shop/lib"],
+      ["/projects/shop/lib/a.krs", "/projects/shop/lib/b.krs"],
+    ]);
+    expect(saves.checkOutside).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes a deleted file, but not one that is there again", async () => {
+    const { store, outside, openPath } = await setup();
+    const deleted: OutsideEvent = { type: "delete", path: "/projects/shop/parts" };
+    await outside(deleted);
+    expect(openPath()).toBe(OPEN);
+    await store.delete(OPEN);
+    await outside(deleted);
+    expect(openPath()).not.toBe(OPEN);
+  });
+
+  it("keeps the file open when nobody can tell whether it is there", async () => {
+    const { store, outside, openPath } = await setup();
+    vi.spyOn(store, "exists").mockRejectedValue(new Error("store failed"));
+    await outside({ type: "delete", path: OPEN });
+    expect(openPath()).toBe(OPEN);
+  });
+
+  it("looks again when a key was pressed while it looked", async () => {
+    const { store, saves, outside, openPath } = await setup();
+    await store.delete(OPEN);
+    let edits = 0;
+    saves.editsOf.mockImplementation(() => edits);
+    vi.spyOn(store, "exists").mockImplementationOnce(async () => {
+      edits = 1;
+      // That edit is saved, and makes the file again.
+      await store.writeFile(OPEN, "typed");
+      return false;
+    });
+    await outside({ type: "delete", path: OPEN });
+    expect(saves.settleAt).toHaveBeenCalledTimes(2);
+    expect(openPath()).toBe(OPEN);
+  });
+
+  it("leaves a deleted project at once, also while a deletion in it waits", async () => {
+    const { saves, navigateToProject, result, outside } = await setup();
+    let settle = () => {};
+    saves.settleAt.mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    await outside(
+      { type: "delete", path: OPEN },
+      { type: "delete", path: OPEN, movedTo: "/projects/shop/b.krs" },
+      { type: "delete", path: SHOP.rootPath },
+    );
+    expect(saves.drop).toHaveBeenCalledWith(SHOP.rootPath);
+    expect(result.current.state.projects).toEqual([BLOG]);
+    expect(navigateToProject.mock.calls).toEqual([[BLOG]]);
+
+    await act(async () => settle());
+    expect(saves.follow).not.toHaveBeenCalled();
+  });
+
+  it("reads the project list, and keeps the one it has when that fails", async () => {
+    const { store, result, outside } = await setup();
+    const listed: OutsideEvent = { type: "change", path: META_PATH };
+    const renamed = [project("shop", "Store"), BLOG, project("new")];
+    await store.writeFile(META_PATH, JSON.stringify(renamed));
+    await outside(listed);
+    await waitFor(() => expect(result.current.state.projects).toEqual(renamed));
+    expect(result.current.state.currentProject?.name).toBe("Store");
+    expect(result.current.state.currentFilePath).toBe(OPEN);
+
+    vi.spyOn(store, "readFile").mockRejectedValue(new Error("store failed"));
+    await outside(listed);
+    expect(result.current.state.projects).toEqual(renamed);
+  });
+
+  it("opens the first project made after the last was deleted", async () => {
+    const { store, navigateToProject, result, outside } = await setup([SHOP]);
+    await outside({ type: "delete", path: SHOP.rootPath });
+    expect(result.current.state.currentProject).toBeNull();
+    expect(navigateToProject).not.toHaveBeenCalled();
+    await store.writeFile(META_PATH, JSON.stringify([BLOG]));
+    await outside({ type: "change", path: META_PATH });
+    await waitFor(() => expect(navigateToProject.mock.calls).toEqual([[BLOG]]));
+  });
+
+  it("reads the diagram and the list on coming back, for what nobody told of", async () => {
+    const { store, recompile, result } = await setup();
+    await store.writeFile(META_PATH, JSON.stringify([SHOP]));
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(recompile).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(result.current.state.projects).toEqual([SHOP]));
+  });
+});

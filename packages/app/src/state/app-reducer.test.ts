@@ -442,3 +442,32 @@ describe("appReducer — diff swap (Issue #765)", () => {
     expect(next.diffSwapped).toBe(false);
   });
 });
+
+// #4478: another tab may change the list at any time.
+describe("appReducer — the project list", () => {
+  const OTHER = { ...PROJECT, id: "p2", rootPath: "/projects/p2" };
+
+  it("SET_PROJECTS renames the open project, and keeps its file open", () => {
+    const state = stateWith({
+      projects: [PROJECT],
+      currentProject: PROJECT,
+      currentFilePath: "/projects/p1/index.krs",
+    });
+    const renamed = { ...PROJECT, name: "Renamed" };
+    const next = appReducer(state, { type: "SET_PROJECTS", projects: [renamed, OTHER] });
+    expect(next).toEqual({ ...state, projects: [renamed, OTHER], currentProject: renamed });
+  });
+
+  it("SET_PROJECTS leaves a project that is not listed any more", () => {
+    const state = stateWith({ projects: [PROJECT, OTHER], currentProject: PROJECT });
+    expect(
+      appReducer(state, { type: "SET_PROJECTS", projects: [OTHER] }).currentProject,
+    ).toBeNull();
+  });
+
+  it("ADD_PROJECT does not list a project twice", () => {
+    const state = stateWith({ projects: [PROJECT, OTHER] });
+    const next = appReducer(state, { type: "ADD_PROJECT", project: PROJECT });
+    expect(next.projects.map(({ id }) => id).sort()).toEqual(["p1", "p2"]);
+  });
+});
