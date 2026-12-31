@@ -43,9 +43,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a dispersed domain id makes a bare entity relation look local
 
-- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）が、orphan の domain は、システムビューに描画されないが warning が出ない（spec に書いた例外）
+- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）。`system` ブロックに書かれ、両端がその peer で、少なくとも一方が orphan の domain であるエッジは、システムビューに描画されず、warning も出ない（spec に書いた例外）。もう一方の端が peer でなければ warning が出る
 
-  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain
+  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain ／ `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in a system between a child of it and a top-level domain
 
 - [x] AT-E: 描画される dotted ref では発火せず、モデルに存在しない id は `unresolved-edge-endpoint` のみが担当する（二重報告しない）
 
@@ -75,7 +75,7 @@ type: product
 
 ### AC-4: 参照先のあるエッジは、描画されるか診断されるかのどちらかになる（#3655、#4038）
 
-- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる
+- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる。AT-D3 の例外（両端が `system` ブロックの peer で、少なくとも一方が orphan の domain）は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › to … is drawn or reported, not both
 

@@ -261,6 +261,22 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
   });
 });
 
+// `UNREPORTED` skips these pairs above, so this says what happens to them.
+describe("an edge declared in a system between a child of it and a top-level domain", () => {
+  it.each([
+    ["Api", "Orphan"],
+    ["Orphan", "Api"],
+  ])("%s -> %s is neither drawn nor reported", (from, to) => {
+    expect(judge("system", from, to)).toEqual({ drawn: [], reports: [] });
+  });
+
+  it("is reported when the other end is not a peer", () => {
+    const { drawn, reports } = judge("system", "Orphan", "Billing");
+    expect(drawn).toEqual([]);
+    expect(reports.map((w) => w.kind)).toEqual(["edge-endpoint-not-at-scope"]);
+  });
+});
+
 // Two children of one block are nodes of that block's own view, so it draws an
 // edge between them that the block declares (#4050).
 describe("an edge between two children of the block that declares it", () => {
