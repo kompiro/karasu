@@ -8,8 +8,10 @@ import { expect, test } from "../fixtures/serve.js";
  */
 const NOTE = "documents/notes/Orders.md";
 
-const documentButton = (page: Page): Locator =>
-  page.locator('.preview-container svg [data-node-path="Documents.Orders"] [data-document-button]');
+const documentButton = (page: Page, service = "Orders"): Locator =>
+  page.locator(
+    `.preview-container svg [data-node-path="Documents.${service}"] [data-document-button]`,
+  );
 const pane = (page: Page): Locator => page.getByRole("complementary", { name: "Document" });
 
 test("a linked document opens, and follows the file on disk without a reload (AT-A)", async ({
@@ -52,4 +54,16 @@ test("a document that no model links to does not reach the page (AT-B)", async (
   await documentButton(page).click();
   await pane(page).getByText("the private one").click();
   await expect(pane(page)).toContainText("was not found");
+});
+
+test("a document without a label is named by its path in the directory (AT-F)", async ({
+  page,
+  serveProject,
+}) => {
+  await serveProject.open("/documents/index");
+  await documentButton(page, "Mail").click();
+  await expect(page.locator(".node-detail-panel").getByRole("button", { name: "📖" })).toHaveText([
+    "📖 documents/notes/Orders.md",
+    "📖 documents/notes/Mail.md",
+  ]);
 });

@@ -19,6 +19,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4480-serve-documents.spec.ts` › `a linked document opens, and follows the file on disk without a reload (AT-A)`
 
+- [x] AT-F: ラベルを書かない `link` の文書は、配信ディレクトリからのパスで出る
+
+  > ✅ Automated — `packages/e2e/tests/at-4480-serve-documents.spec.ts` › `a document without a label is named by its path in the directory (AT-F)`
+
 ### AC-2: `link` されていない文書は、本文も名前も届かない
 
 - [x] AT-B: `/api/project` の応答に入らず、文書の中のリンクから開こうとしても見つからない

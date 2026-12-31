@@ -21,6 +21,7 @@ import {
   type OpenDocument,
 } from "../state/open-document.js";
 import { usePreview } from "../state/preview-context.js";
+import { displayPath } from "../utils/diagnostic-location.js";
 import { headingSlug, modelNodesOf, renderDocument } from "../utils/document-html.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
@@ -133,10 +134,7 @@ function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
     }
   };
 
-  const shownPath =
-    displayRoot && open.path.startsWith(`${displayRoot}/`)
-      ? open.path.slice(displayRoot.length + 1)
-      : open.path;
+  const shownPath = displayPath(open.path, displayRoot);
 
   return (
     <aside

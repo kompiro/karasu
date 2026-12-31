@@ -1,6 +1,7 @@
 import { isSafeLinkUrl, type LinkEntry } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { openDocument } from "../state/open-document.js";
+import { useDisplayRoot } from "../state/preview-context.js";
 import { closedDocumentText, readableDocumentsOf } from "../utils/linked-documents.js";
 
 interface LinkListProps {
@@ -18,6 +19,7 @@ interface LinkListProps {
  * gate, not just defense in depth (#1525).
  */
 export function LinkList({ links, className }: LinkListProps) {
+  const displayRoot = useDisplayRoot();
   // One block can write a link twice.
   const rows = new Map(
     links.map((link) => [`${link.document?.path ?? link.url}\n${link.label ?? ""}`, link]),
@@ -26,7 +28,7 @@ export function LinkList({ links, className }: LinkListProps) {
     <ul className={className}>
       {[...rows].map(([key, link]) => {
         const { url, label, document } = link;
-        const [readable] = readableDocumentsOf([link]);
+        const [readable] = readableDocumentsOf([link], displayRoot);
         if (readable) {
           return (
             <li key={key}>

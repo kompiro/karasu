@@ -80,7 +80,8 @@ export function displayRootFor(
   return slash <= 0 ? null : entryPath.slice(0, slash);
 }
 
-function displayPath(file: string, displayRoot: string | null): string {
+/** The path a reader knows `file` by. */
+export function displayPath(file: string, displayRoot: string | null): string {
   const fromSnapshot = snapshotViewRelativePath(file);
   if (fromSnapshot !== null) return fromSnapshot;
   if (displayRoot === null) return file;
