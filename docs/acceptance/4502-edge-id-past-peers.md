@@ -35,9 +35,11 @@ edge#pays { color: #FF0000; }
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `a rule for the id of a line reaches it (#4502)`
 
-- [x] AT-B: `#pays` を書いていない線には、`.krs` に書いた両端で `edge#Order->Bank.Pay` と書いた規則が効く
+- [x] AT-B: `#pays` を書いていない線には、`.krs` に書いた両端で `edge#Order->Bank.Pay` と書いた規則が効く。domain どうしの線には、2 つの domain の id で書いた規則が、どちらの service のページでも効く
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ends as the model writes them, where the line has no id of its own`
+  >
+  > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ids of the two domains on %s, for a line between them`
 
 - [x] AT-C: 全ビューの書き出しと比較の図でも同じになる
 
@@ -53,7 +55,7 @@ edge#pays { color: #FF0000; }
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `keeps its id, and only the other one is warned about`
 
-- [x] AT-F: 右クリックの向きのメニューは、向きが効く線（1 つの system の中で別の service の中へ届く線）で開き、向きが効かない線（別の system や ghost に届く線）では開かない
+- [x] AT-F: 右クリックの向きのメニューは、同じ system の別の service の中へ届く線で開き、別の system や ghost に届く、向きが効かない線では開かない
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `opens on a line into another service, where the rule it writes moves the cards`
   >

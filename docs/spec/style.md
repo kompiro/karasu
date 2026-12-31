@@ -257,12 +257,16 @@ edge#A->B { color: #00FF00; }
 /* Async base form */
 edge#A-->B { stroke-width: 2px; }
 
-/* An edge to another system, or into another service. The ends are spelled as in `.krs` */
+/* An edge to another system, or from a service into another one, with the target as `.krs` writes it */
 edge#Order->Bank.Pay { color: #0000FF; }
 
 /* Dot-notation node refs in the base id (e.g. usecase→resource synthesized edges) */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
+
+An edge between domains of two services of one system has the ids of the two
+domains as its base (`edge#Cart->Item`), on the page of either service and also
+when the model writes the whole path of the target.
 
 When two edges share the same computed base id and neither has an
 author id, the parser raises an `ambiguous-edge-base` warning and the

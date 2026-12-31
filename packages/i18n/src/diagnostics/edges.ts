@@ -145,7 +145,7 @@ export const edgesEn: EdgeTranslations = {
   "diagnostic.labelOnLaterLine.link":
     "This label starts on a later line than the link's URL; a link's label sits on the line of its URL",
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
-    `Multiple edges share the base edge#${base} with no #<id> to disambiguate; per-edge style selectors will not match any of them`,
+    `Multiple edges share the base edge#${base} with no #<id> to disambiguate; per-edge style selectors will not match this one`,
 };
 
 export const edgesJa: EdgeTranslations = {
@@ -207,7 +207,7 @@ export const edgesJa: EdgeTranslations = {
   "diagnostic.labelOnLaterLine.link":
     "このラベルは、リンクの URL より後の行にあります。リンクのラベルは URL と同じ行に書きます",
   "diagnostic.ambiguousEdgeBase.message": ({ base }) =>
-    `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。これらのエッジは per-edge style selector では一致しません`,
+    `複数のエッジが base edge#${base} を共有しており、識別する #<id> がありません。このエッジは per-edge style selector では一致しません`,
 };
 
 export const edgesWarnings = {

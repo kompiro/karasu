@@ -525,10 +525,10 @@ function collectEdges(node: KrsNode, path: NodeIdPath): KrsEdge[] {
 }
 
 function resolveEdgeStyle(edge: RespelledEdge, rules: StyleRule[], cyclicTag = true) {
-  const matching = rules.filter(({ selector }) =>
-    [edge, edge.written ?? edge].some((e) => edgeSelectorMatches(e, selector, cyclicTag)),
-  );
-  return toResolvedEdgeStyle(mergeInCascadeOrder(matching));
+  const spellings = [edge, { ...(edge.written ?? edge), canonicalId: edge.canonicalId }];
+  const matches = (rule: StyleRule) =>
+    spellings.some((e) => edgeSelectorMatches(e, rule.selector, cyclicTag));
+  return toResolvedEdgeStyle(mergeInCascadeOrder(rules.filter(matches)));
 }
 
 function deployNodeSelectorMatches(unit: DeployNode, sel: StyleSelector): boolean {

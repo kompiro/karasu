@@ -247,12 +247,15 @@ edge#A->B { color: #00FF00; }
 /* async の base 形式 */
 edge#A-->B { stroke-width: 2px; }
 
-/* 別の system や、別の service の中のノードへのエッジ。端は `.krs` に書いたとおりに書く */
+/* 別の system や、service から別の service の中へのエッジ。target は `.krs` に書いたとおりに書く */
 edge#Order->Bank.Pay { color: #0000FF; }
 
 /* dot-notation を含む base id（usecase→resource 合成エッジなど） */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
+
+1 つの system の 2 つの service の domain を結ぶエッジの base は、2 つの domain の id になる
+（`edge#Cart->Item`）。どちらの service のページでも、モデルが target を全体のパスで書いていても同じである。
 
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
 パーサが `ambiguous-edge-base` warning を出し、`edge#<base>` セレクタは

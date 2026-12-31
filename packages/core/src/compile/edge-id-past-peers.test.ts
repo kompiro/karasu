@@ -72,6 +72,42 @@ describe("a rule for the id of a line reaches it (#4502)", () => {
     expect(lineOf(svg, "checks").color).toBe(RED);
   });
 
+  it.each([
+    ["the page of its source", "Order", ""],
+    ["that page, where a card has the id of its target", "Order", "domain Item {}"],
+    ["the page of its target", "Stock", ""],
+  ])("by the ids of the two domains on %s, for a line between them", (_, service, sibling) => {
+    const source = `
+system Shop {
+  service Order {
+    domain Cart { Cart -> Shop.Stock.Item "takes" }
+    ${sibling}
+  }
+  service Stock { domain Item {} }
+}`;
+    const page = { viewPath: ["Shop", service] };
+    for (const rule of ["edge#Cart->Item", "edge[from=Cart][to=Item]"]) {
+      const { svg } = compiled(source, { ...page, styleSource: red(rule) });
+      expect(lineOf(svg, "takes").color).toBe(RED);
+    }
+  });
+
+  it("of the target's page keeps matching where a card has the id of the source", () => {
+    const source = `
+system Shop {
+  service Order { domain Cart { Cart -> Shop.Stock.Item "takes" } }
+  service Stock {
+    domain Item {}
+    domain Cart {}
+  }
+}`;
+    const { svg } = compiled(source, {
+      viewPath: ["Shop", "Stock"],
+      styleSource: red("edge[from=Cart][to=Item]"),
+    });
+    expect(lineOf(svg, "takes").color).toBe(RED);
+  });
+
   it("in the bundle of all views", () => {
     const { svg } = buildAllViewsSvg(SOURCE, red("edge#pays"));
     expect(lineOf(svg, "pays").color).toBe(RED);
@@ -116,7 +152,7 @@ system Shop {
     domain Item {}
   }
   service Stock {
-    domain Cart { Cart -> Shop.Order.Item "out" }
+    domain Cart { Cart -> Item "out" }
   }
 }`;
   const page = (styleSource: string) =>
