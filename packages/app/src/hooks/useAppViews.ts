@@ -35,6 +35,7 @@ import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
 import type { SnapshotManager } from "../fs/snapshot-manager.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
+import type { ToggleItem } from "./useCollapsibleSet.js";
 
 interface UseAppViewsArgs {
   entryPath: string | null;
@@ -113,8 +114,8 @@ export interface SystemViewBundle {
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
   /** Collapsed external/infra categories on the system view (Issue #1821). */
   collapsedCategories: ReadonlySet<CategoryId>;
-  toggleCategory: (category: CategoryId) => void;
-  toggleGroup: (groupId: string) => void;
+  toggleCategory: ToggleItem<CategoryId>;
+  toggleGroup: ToggleItem<string>;
   /** In-place expanded service ids and their toggle (Issue #1921). */
   expandedContainers: ReadonlySet<string>;
   toggleExpand: (serviceId: string) => void;

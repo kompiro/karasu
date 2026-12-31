@@ -1,5 +1,5 @@
 import { readFile, readlink, writeFile, readdir, realpath, stat } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import type { FileSystemProvider, DirEntry, DocumentStatus } from "@karasu-tools/core";
 
 /**
@@ -45,7 +45,8 @@ export class NodeFileSystemProvider implements FileSystemProvider {
     const root = projectRoot(await realpath(process.cwd()), await realpath(entryPath));
     if (!isInside(root, real)) return "outside";
     if (extname(real) !== ".md") return "missing";
-    const isFile = await stat(real).then(
+    // Of the path as written: `real` is a guess where it leads to nothing.
+    const isFile = await stat(path).then(
       (stats) => stats.isFile(),
       () => false,
     );
@@ -72,7 +73,11 @@ async function realpathOfExisting(path: string, links = 0): Promise<string> {
     const real = join(await realpathOfExisting(parent, links), basename(path));
     const target = links < MAX_LINKS ? await readlink(real).catch(() => null) : null;
     if (target === null) return real;
-    return realpathOfExisting(resolve(dirname(real), target), links + 1);
+    // Not normalized: a `..` is of where a symlink before it leads.
+    return realpathOfExisting(
+      isAbsolute(target) ? target : dirname(real) + sep + target,
+      links + 1,
+    );
   }
 }
 

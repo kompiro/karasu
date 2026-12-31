@@ -32,6 +32,7 @@ import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
 import { useUnfoldForReveal } from "../hooks/useUnfoldForReveal.js";
+import type { ToggleItem } from "../hooks/useCollapsibleSet.js";
 
 interface PreviewPaneProps {
   svg: string;
@@ -71,8 +72,8 @@ interface PreviewPaneProps {
   /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366). */
   onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
-  onCategoryToggle?: (category: CategoryId) => void;
-  onGroupToggle?: (groupId: string) => void;
+  onCategoryToggle?: ToggleItem<CategoryId>;
+  onGroupToggle?: ToggleItem<string>;
   /** Called when the user clicks a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** Called when user clicks an owned service link on an org team node to cross-navigate to system view */

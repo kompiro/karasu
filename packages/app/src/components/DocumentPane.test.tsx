@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { LocaleProvider } from "../i18n/index.js";
 import { AppProvider, useAppContext } from "../state/app-context.js";
-import { closeDocument, openDocument } from "../state/open-document.js";
+import { closeDocument, keepDocumentFor, openDocument } from "../state/open-document.js";
 import { PreviewProvider, type PreviewContextValue } from "../state/preview-context.js";
 import { DocumentSplit } from "./DocumentPane.js";
 import { LevelDocuments } from "./LevelDocuments.js";
@@ -234,8 +234,9 @@ describe("DocumentPane (#4479)", () => {
 
   it("stays when the file the editor was reading before it lands, and closes for the next", async () => {
     show();
-    act(() => openDocument(A, ["/projects/p/index.krs"]));
+    act(() => openDocument(A));
     await pane();
+    keepDocumentFor("/projects/p/index.krs");
     act(() => app.dispatch({ type: "SELECT_FILE", path: "/projects/p/index.krs", content: "" }));
     await pane();
     act(() => app.dispatch({ type: "SELECT_FILE", path: "/projects/p/other.krs", content: "" }));

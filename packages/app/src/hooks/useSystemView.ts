@@ -16,7 +16,7 @@ import {
 } from "@karasu-tools/core";
 import { useCallback, useMemo, useState } from "react";
 import { groupByAxis, type GroupByMode } from "../state/preview-context.js";
-import { useCollapsibleSet } from "./useCollapsibleSet.js";
+import { useCollapsibleSet, type ToggleItem } from "./useCollapsibleSet.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
 import { computeViewResultFingerprint } from "./result-fingerprint.js";
@@ -155,13 +155,13 @@ export function useSystemView(
 ): SystemViewState & {
   recompile: () => void;
   collapsedCategories: ReadonlySet<CategoryId>;
-  toggleCategory: (category: CategoryId) => void;
+  toggleCategory: ToggleItem<CategoryId>;
   groupBy: GroupByMode;
   setGroupBy: (mode: GroupByMode) => void;
   /** Facets selected for the overlay (#2174). Orthogonal to `groupBy`. */
   selectedFacets: readonly string[];
   toggleFacet: (facetId: string) => void;
-  toggleGroup: (groupId: string) => void;
+  toggleGroup: ToggleItem<string>;
   /** Service ids currently expanded in place (#1921/#1923). Several at once in Phase 2. */
   expandedContainers: ReadonlySet<string>;
   /** Expand/collapse a service in place; multiple may be open at once (#1923). */

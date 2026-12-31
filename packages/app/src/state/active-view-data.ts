@@ -8,6 +8,7 @@ import type {
 } from "@karasu-tools/core";
 import { usePreview, type GroupByMode, type PreviewContextValue } from "./preview-context.js";
 import type { HighlightAttribute } from "./app-reducer.js";
+import type { ToggleItem } from "../hooks/useCollapsibleSet.js";
 
 type BreadcrumbItem = { id: string; label: string };
 
@@ -49,9 +50,9 @@ export interface ActiveViewData {
   /** system: click a ghost card → the level its node is on (#4366). */
   onGhostClick?: (sourceNodePath: string) => void;
   /** system: click a category control → collapse/expand it (#1821). */
-  onCategoryToggle?: (category: CategoryId) => void;
+  onCategoryToggle?: ToggleItem<CategoryId>;
   /** system: click a group ⊖/⊕ control (#1858). */
-  onGroupToggle?: (groupId: string) => void;
+  onGroupToggle?: ToggleItem<string>;
   /** system: click a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** system: current Group-by axis (#1858). */

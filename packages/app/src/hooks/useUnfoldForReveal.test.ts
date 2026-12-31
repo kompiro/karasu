@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestReveal } from "../state/preview-reveal.js";
+import { useCollapsibleSet } from "./useCollapsibleSet.js";
 import { useUnfoldForReveal } from "./useUnfoldForReveal.js";
 
 const FOLDED = `
@@ -13,13 +14,11 @@ const CARD = `<g data-node-id="Admin" data-node-path="Shop.Admin"></g>`;
 function mountPane(svg: string, svgViewPath: string[] | null = []) {
   const root = document.createElement("div");
   root.innerHTML = `<svg>${svg}</svg>`;
-  const onGroupToggle = vi.fn<(id: string) => void>();
-  const onCategoryToggle = vi.fn<(id: string) => void>();
+  const onGroupToggle = vi.fn<(id: string, folded?: boolean) => void>();
+  const onCategoryToggle = vi.fn<(id: string, folded?: boolean) => void>();
   const svgRef = { current: root };
-  const hook = renderHook(
-    (drawn: string) =>
-      useUnfoldForReveal({ svgRef, svg: drawn, svgViewPath, onCategoryToggle, onGroupToggle }),
-    { initialProps: svg },
+  const hook = renderHook(() =>
+    useUnfoldForReveal({ svgRef, svg, svgViewPath, onCategoryToggle, onGroupToggle }),
   );
   return { ...hook, onGroupToggle, onCategoryToggle };
 }
@@ -33,8 +32,8 @@ describe("useUnfoldForReveal (#4479)", () => {
   it("opens what is folded on the level of a card that is not drawn", () => {
     const pane = mountPane(FOLDED);
     act(() => requestReveal("Admin", "Shop.Admin"));
-    expect(pane.onGroupToggle.mock.calls).toEqual([["Ops"]]);
-    expect(pane.onCategoryToggle.mock.calls).toEqual([["infra"]]);
+    expect(pane.onGroupToggle.mock.calls).toEqual([["Ops", false]]);
+    expect(pane.onCategoryToggle.mock.calls).toEqual([["infra", false]]);
   });
 
   it("leaves another level, a drawn card and a request without a path alone", () => {
@@ -55,17 +54,15 @@ describe("useUnfoldForReveal (#4479)", () => {
     expect(mountPane(FOLDED).onGroupToggle).not.toHaveBeenCalled();
   });
 
-  it("opens them once for each drawing: a double click does not fold them again", () => {
+  it("asks for them open, so a double click does not fold them again", () => {
+    const groups = renderHook(() => useCollapsibleSet<string>()).result;
+    act(() => groups.current.toggle("Ops"));
     const pane = mountPane(FOLDED);
+    pane.onGroupToggle.mockImplementation((id, folded) => groups.current.toggle(id, folded));
     act(() => requestReveal("Admin", "Shop.Admin"));
+    expect([...groups.current.set]).toEqual([]);
     act(() => requestReveal("Admin", "Shop.Admin"));
-    expect(pane.onGroupToggle).toHaveBeenCalledOnce();
-    expect(pane.onCategoryToggle).toHaveBeenCalledOnce();
-    // Drawn unfolded, and folded by the reader into the drawing of before.
-    pane.rerender(CARD);
-    pane.rerender(FOLDED);
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    expect(pane.onGroupToggle).toHaveBeenCalledTimes(2);
+    expect([...groups.current.set]).toEqual([]);
   });
 
   it("opens nothing for a node that no group can hold", () => {

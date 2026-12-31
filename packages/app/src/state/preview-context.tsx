@@ -14,6 +14,7 @@ import type {
 } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "./app-reducer.js";
 import type { SharePayload } from "../utils/inline-share.js";
+import type { ToggleItem } from "../hooks/useCollapsibleSet.js";
 
 /**
  * System-view grouping axis. `"team"` groups by owning team (#1858, P2a);
@@ -52,9 +53,9 @@ interface SystemViewData {
   /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366) */
   onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category control to collapse/expand it (#1821). */
-  onCategoryToggle?: (category: CategoryId) => void;
+  onCategoryToggle?: ToggleItem<CategoryId>;
   /** Called when the user clicks a group ⊖/⊕ control to collapse/expand a team (#1858). */
-  onGroupToggle?: (groupId: string) => void;
+  onGroupToggle?: ToggleItem<string>;
   /** Called when the user clicks a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** Current system-view grouping axis (#1858). */

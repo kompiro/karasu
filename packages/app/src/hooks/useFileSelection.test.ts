@@ -41,24 +41,67 @@ describe("useFileSelection", () => {
     act(closeDocument);
   });
 
-  it("keeps a document clicked while the first file is still being read (#4479)", async () => {
-    const dispatch = vi.fn<(action: { path: string }) => void>();
-    const { result } = renderHook(() => ({
-      files: useFileSelection(makeFs(), dispatch as never),
-      trail: useDocumentTrail(),
-    }));
-    let landed: Promise<unknown> = Promise.resolve();
-    act(() => {
-      landed = result.current.files.selectFile("/projects/p/index.krs");
-      result.current.files.clickFile("/projects/p/notes/A.md", null);
+  describe("a document clicked while the first file is still being read (#4479)", () => {
+    const INDEX = "/projects/p/index.krs";
+    const NOTE = "/projects/p/notes/A.md";
+
+    /** Runs `act` during the read, and tells whether the document is open after it. */
+    async function staysOpen(
+      during: (files: ReturnType<typeof useFileSelection>) => void,
+      readFile?: FileSystemProvider["readFile"],
+    ) {
+      const opened: string[] = [];
+      const dispatch = (action: { path: string }) => {
+        opened.push(action.path);
+        closeDocumentFor(action.path);
+      };
+      const fs = makeFs(readFile && { readFile });
+      const { result } = renderHook(() => ({
+        files: useFileSelection(fs, dispatch as never),
+        trail: useDocumentTrail(),
+      }));
+      await act(async () => during(result.current.files));
+      const isOpen = result.current.trail.length > 0;
+      act(closeDocument);
+      return { isOpen, opened };
+    }
+
+    it("stays when the file lands, and closes for one asked for after it", async () => {
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+        }),
+      ).toEqual({ isOpen: true, opened: [INDEX] });
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+          files.clickFile(INDEX, null);
+        }),
+      ).toEqual({ isOpen: false, opened: [INDEX] });
     });
-    await act(async () => void (await landed));
-    // The editor gets its file, and that does not close the document.
-    expect(dispatch).toHaveBeenCalledOnce();
-    act(() => closeDocumentFor("/projects/p/index.krs"));
-    expect(result.current.trail).toHaveLength(1);
-    act(() => closeDocumentFor("/projects/p/b.krs"));
-    expect(result.current.trail).toHaveLength(0);
+
+    it("stays when the file is renamed meanwhile, or another one opens instead", async () => {
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+          files.followFileChange(INDEX, "/projects/p/main.krs");
+        }),
+      ).toEqual({ isOpen: true, opened: ["/projects/p/main.krs"] });
+      vi.spyOn(console, "error").mockImplementationOnce(() => {});
+      const readFile = async (path: string) => {
+        if (path === INDEX) return "";
+        throw new Error("cannot be read");
+      };
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile("/projects/p/linked.krs", INDEX);
+          files.clickFile(NOTE, null);
+        }, readFile),
+      ).toEqual({ isOpen: true, opened: [INDEX] });
+    });
   });
 
   describe("keepOpenFile (TPL-1535)", () => {

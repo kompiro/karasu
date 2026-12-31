@@ -2,7 +2,7 @@ import { useCallback, useRef, type Dispatch } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
-import { openDocument } from "../state/open-document.js";
+import { keepDocumentFor, openDocument } from "../state/open-document.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /**
@@ -15,6 +15,8 @@ export type FileSelectionStatus = "opened" | "failed" | "superseded";
 interface InFlightSelection {
   path: string;
   fallback: string | undefined;
+  /** A document was opened after this was asked for, and stays when it lands (#4479). */
+  keepsDocument?: boolean;
   landed: Promise<FileSelectionStatus>;
 }
 
@@ -115,12 +117,16 @@ export function useFileSelection(
               // eslint-disable-next-line no-console
               console.error(`Failed to read file; keeping current selection: ${target}`);
               // Nothing newer was asked for, so the fallback opens instead.
-              if (request.fallback) void select(request.fallback);
+              if (request.fallback) {
+                void select(request.fallback);
+                if (inFlightRef.current) inFlightRef.current.keepsDocument = request.keepsDocument;
+              }
               return "failed";
             }
             content = "";
           }
           if (seq !== latestSelectionRef.current) return "superseded";
+          if (request.keepsDocument) keepDocumentFor(target);
           dispatch({ type: "SELECT_FILE", path: target, content });
           return "opened";
         })().finally(() => {
@@ -150,17 +156,16 @@ export function useFileSelection(
   const clickFile = useCallback(
     (path: string, openFilePath: string | null) => {
       if (path.endsWith(".md")) {
-        const pending = inFlightRef.current;
         // The editor keeps its file. Without one, it still gets the one being read.
         if (openFilePath) dropPending();
-        openDocument(
-          path,
-          openFilePath || !pending
-            ? []
-            : [pending.path, pending.fallback].filter((p) => p !== undefined),
-        );
+        else if (inFlightRef.current) inFlightRef.current.keepsDocument = true;
+        openDocument(path);
       } else if (path === openFilePath) keepOpenFile();
-      else void selectFile(path);
+      else {
+        void selectFile(path);
+        // It can be the file still being read, now asked for after the document.
+        if (inFlightRef.current) inFlightRef.current.keepsDocument = false;
+      }
     },
     [selectFile, keepOpenFile, dropPending],
   );
@@ -175,6 +180,7 @@ export function useFileSelection(
       if (!isAtOrBelow(pending.path, from)) return;
       if (to !== null) {
         void selectFile(pathAfterMove(pending.path, from, to), pending.fallback);
+        if (inFlightRef.current) inFlightRef.current.keepsDocument = pending.keepsDocument;
       } else {
         latestSelectionRef.current++;
         inFlightRef.current = null;

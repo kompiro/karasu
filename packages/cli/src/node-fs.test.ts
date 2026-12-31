@@ -83,6 +83,13 @@ describe("NodeFileSystemProvider", () => {
       await symlink("./gone.md", join(project, "notes/here.md"));
       await symlink("./round.md", join(project, "notes/round.md"));
       await symlink("./deep/x", join(project, "notes/deep"));
+      // `..` after a symlink is of the folder it leads to: this one is no notes/a.md.
+      await mkdir(join(project, "else/dir"), { recursive: true });
+      await symlink("../else/dir", join(project, "notes/sub"));
+      await symlink("sub/../a.md", join(project, "notes/through.md"));
+      await symlink("gone/../a.md", join(project, "notes/absent.md"));
+      expect(await status("notes/through.md")).toBe("missing");
+      expect(await status("notes/absent.md")).toBe("missing");
       expect(await status("notes/away.md")).toBe("outside");
       expect(await status("notes/here.md")).toBe("missing");
       expect(await status("notes/round.md")).toBe("missing");
