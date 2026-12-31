@@ -342,6 +342,12 @@ organization Org { team Ops { owns Admin } }
   await admin.click();
   await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
 
+  // Folded, and asked for before the diagram has drawn that.
+  await fold.click();
+  await admin.click();
+  await page.waitForTimeout(1000);
+  await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
+
   // Folded again, and asked for from another level.
   await fold.click();
   await expect(card(page, "Shop.Admin")).toHaveCount(0);

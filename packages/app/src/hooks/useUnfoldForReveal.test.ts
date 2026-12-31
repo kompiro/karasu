@@ -8,6 +8,7 @@ import { useUnfoldForReveal } from "./useUnfoldForReveal.js";
 const FOLDED = `
   <g data-collapse-group="Ops" data-collapsed=""></g>
   <g data-collapse-group="Web"></g>
+  <g class="krs-cat-collapse" data-collapse-category="external"></g>
   <g class="krs-category-stub" data-collapse-category="infra"></g>`;
 const CARD = `<g data-node-id="Admin" data-node-path="Shop.Admin"></g>`;
 
@@ -36,13 +37,30 @@ describe("useUnfoldForReveal (#4479)", () => {
     expect(pane.onCategoryToggle.mock.calls).toEqual([["infra", false]]);
   });
 
-  it("leaves another level, a drawn card and a request without a path alone", () => {
+  it("leaves another level and a request without a path alone", () => {
     const other = mountPane(FOLDED, ["Shop", "Orders"]);
-    const drawn = mountPane(FOLDED + CARD);
     act(() => requestReveal("Admin", "Shop.Admin"));
+    const pane = mountPane(FOLDED);
+    pane.onGroupToggle.mockClear();
     act(() => requestReveal("Admin"));
     expect(other.onGroupToggle).not.toHaveBeenCalled();
-    expect(drawn.onGroupToggle).not.toHaveBeenCalled();
+    expect(pane.onGroupToggle).not.toHaveBeenCalled();
+  });
+
+  it("takes back a fold that is not drawn yet, and leaves the drawn ones folded", () => {
+    const groups = renderHook(() => useCollapsibleSet<string>()).result;
+    act(() => groups.current.toggle("Ops"));
+    const pane = mountPane(FOLDED + CARD);
+    pane.onGroupToggle.mockImplementation((id, folded) => groups.current.toggle(id, folded));
+    // The diagram still draws the card in its open group.
+    act(() => groups.current.toggle("Web"));
+    act(() => requestReveal("Admin", "Shop.Admin"));
+    expect([...groups.current.set]).toEqual(["Ops"]);
+    expect(pane.onCategoryToggle.mock.calls).toEqual([["external", false]]);
+    // The reader folds it after that: the request is over.
+    act(() => groups.current.toggle("Web"));
+    pane.rerender();
+    expect([...groups.current.set]).toEqual(["Ops", "Web"]);
   });
 
   it("answers a request made before the pane is there, and only once", () => {
