@@ -207,4 +207,26 @@ deploy P { oci "b" { realizes B.Pay } oci "c" { realizes B.Pay } oci "a" { reali
     expect((await compare(one, two)).cards).toEqual(["Api::w unchanged"]);
     expect((await compare(two, one)).cards).toEqual(["S.Api::w unchanged"]);
   });
+
+  it("pairs such a ref with neither of two nodes it would name, in any order of the units", async () => {
+    const web = `system S { service Web {} }`;
+    const units = [`oci "v" { realizes S.Api }`, `oci "w" { realizes T.Api }`];
+    const both = (order: string[]) => `${S}\n${T}\ndeploy P { ${order.join("\n")} }`;
+    const one = `${web}\ndeploy P { oci "w" { realizes Api } }`;
+    const expected = ["Api::w removed", "S.Api::v added", "T.Api::w added"];
+    expect((await compare(one, both(units))).cards).toEqual(expected);
+    expect((await compare(one, both([...units].reverse()))).cards).toEqual(expected);
+  });
+
+  it.each([
+    ["A.Pay", "Pay"],
+    ["Pay", "S.A.Pay"],
+    ["A.Pay", "S.A.Pay"],
+  ])("keeps the container of a domain that comes or goes, `%s` then `%s`", async (none, some) => {
+    const side = (domain: string, ref: string) =>
+      `system S { service A { ${domain} } }\ndeploy P { oci u { realizes ${ref} } }`;
+    const [one, two] = [side("", none), side("domain Pay {}", some)];
+    expect((await compare(one, two)).cards).toEqual([expect.stringMatching(/ unchanged$/)]);
+    expect((await compare(two, one)).cards).toEqual([expect.stringMatching(/ unchanged$/)]);
+  });
 });

@@ -20,9 +20,8 @@ export interface RealizedNode {
    */
   realizedNodePath?: readonly string[];
   /**
-   * `DeployContainer.describedBy`: the node a deploy container's frame takes its
-   * style from, as it takes its label from it (#4505). `null` on a deploy container
-   * no node describes, which has the default style. Unset on every other frame, which
+   * The first of `DeployContainer.realizedPaths`: the node a deploy container's frame
+   * takes its style from (#4505). `null` on a deploy container that realizes no node, which has the default style. Unset on every other frame, which
    * takes its style by `ContainerRect.path` or `id`.
    */
   describedBy?: readonly string[] | null;

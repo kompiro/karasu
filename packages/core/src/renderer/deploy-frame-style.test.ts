@@ -60,6 +60,18 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
       { Foo: "red" },
     ],
     [
+      "the styled one of three domains is not among those that share it",
+      "system S { service C { domain Foo [external] {} } service A { domain Foo {} } service B { domain Foo {} } }",
+      "realizes A.Foo } oci e { realizes B.Foo",
+      { Foo: domain },
+    ],
+    [
+      "it is shared by domains, beside a unit of their id",
+      "system S { service A { domain Foo {} } service B { domain Foo {} } }",
+      "realizes A.Foo } oci Foo { realizes B.Foo",
+      { Foo: domain },
+    ],
+    [
       "it is a top-level database",
       "system S {} database Foo [external] {}",
       "realizes Foo",
@@ -88,6 +100,31 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
       `service[external] { border-color: ${RED}; }`,
     );
     expect(svg).toMatch(new RegExp(`data-container-id="Api"[^>]*>\\s*<rect[^>]*stroke="${RED}"`));
+  });
+
+  it.each([
+    ["domain Foo [external] {}", "domain Foo {}", true],
+    ["domain Foo {}", "domain Foo [external] {}", false],
+  ])("keeps a removed frame of two domains in their style, `%s`", async (own, other, isRed) => {
+    const fs = new InMemoryFileSystemProvider();
+    const file = (services: string, units: string) =>
+      `@import "./s.krs.style"\nsystem S { ${services} service W {} } deploy P { oci x { realizes W } ${units} }`;
+    for (const side of ["b", "a"]) {
+      await fs.writeFile(`/${side}/s.krs.style`, `domain[external] { border-color: ${RED}; }`);
+    }
+    await fs.writeFile(
+      "/b/index.krs",
+      file(
+        `service A { ${own} } service B { ${own} }`,
+        "oci d { realizes A.Foo } oci e { realizes B.Foo }",
+      ),
+    );
+    await fs.writeFile("/a/index.krs", file(`service C { ${other} }`, ""));
+    const paths = { beforeEntryPath: "/b/index.krs", afterEntryPath: "/a/index.krs", fs };
+    const { svg } = await compileDeployDiff(paths);
+    const frame = /data-container-id="Foo"[^>]*>\s*<rect[^>]*stroke="([^"]*)"/.exec(svg)?.[1];
+    expect(frame).toBeDefined();
+    expect(frame === RED).toBe(isRed);
   });
 
   it("keeps the style of a removed container whose system is renamed", async () => {
