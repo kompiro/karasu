@@ -82,7 +82,7 @@ describe("diffSystemViewSlices", () => {
     expect(diff.slice.childNodes.find((n) => n.id === "Orders")).toBeDefined();
   });
 
-  it("keeps the edge that went as the removed one, where only a tag differs (#4497)", () => {
+  it("draws the edge that went beside the one that stayed, where only a tag differs (#4497)", () => {
     const shop = (edges: string) =>
       viewOf(`system Shop { service A {} service B {} ${edges} }`, ["Shop"]);
     const plain = `A -> B "x"`;

@@ -46,7 +46,7 @@ export function pairEdgesOneByOne<E extends Parameters<typeof edgeDiffKey>[0]>(
 /**
  * Which edges of the after side (by index) have a partner on the before side, and the
  * before side's edges that have none, in their order. Equal edges are partners first,
- * then those that share only their `edgeDiffKey`.
+ * then those with the same tags and facets, then those that share only their `edgeDiffKey`.
  */
 function matchEdges<E extends Parameters<typeof edgeDiffKey>[0]>(
   before: readonly E[],
@@ -59,9 +59,13 @@ function matchEdges<E extends Parameters<typeof edgeDiffKey>[0]>(
     const own = model ? edgeOwnStyleKey({ ...model, cyclic: undefined }) : "";
     return JSON.stringify([edgeDiffKey(edge), own]);
   };
+  const ruleKey = (edge: E): string => {
+    const { tags = [], facets = [] } = modelEdgeOf(edge) ?? {};
+    return JSON.stringify([edgeDiffKey(edge), [...tags].sort(), [...facets].sort()]);
+  };
   const kept = new Set<number>();
   let left = [...before];
-  for (const keyOf of [exactKey, edgeDiffKey]) {
+  for (const keyOf of [exactKey, ruleKey, edgeDiffKey]) {
     const unpaired = new Map<string, number>();
     for (const edge of left) unpaired.set(keyOf(edge), (unpaired.get(keyOf(edge)) ?? 0) + 1);
     const taken = new Map<string, number>();

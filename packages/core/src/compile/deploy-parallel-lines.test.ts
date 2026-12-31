@@ -308,6 +308,18 @@ describe("the deploy compare", () => {
       `Order -> Stock "x" [external]`,
       false,
     ],
+    [
+      "one that got an id beside a plain one",
+      `Order -> Stock "x"\n  Order -> Stock "x" [external]`,
+      `Order -> Stock "x" [external] #main`,
+      false,
+    ],
+    [
+      "one whose tags were reordered",
+      `Order -> Stock "x"\n  Order -> Stock "x" [external, legacy]`,
+      `Order -> Stock "x" [legacy, external]`,
+      false,
+    ],
   ])("draws the edge that went as removed, where only a tag differs: %s", async (...row) => {
     const [, before, after, goneIsWide] = row;
     const svg = await compare(before, after, `edge[external] { stroke-width: 5px; }`);
@@ -359,7 +371,12 @@ describe("an id that names two lines (#4497)", () => {
     const fs = new InMemoryFileSystemProvider();
     await fs.writeFile("/b/index.krs", twice);
     await fs.writeFile("/a/index.krs", shop(`Order -> Stock "a"`) + DEPLOY);
-    const paths = { beforeEntryPath: "/b/index.krs", afterEntryPath: "/a/index.krs", fs };
-    expect(ambiguous((await compileDeployDiff(paths)).diagnostics)).toBe(2);
+    const count = async (before: string, after: string) => {
+      const paths = { beforeEntryPath: before, afterEntryPath: after, fs };
+      return ambiguous((await compileDeployDiff(paths)).diagnostics);
+    };
+    expect(await count("/b/index.krs", "/a/index.krs")).toBe(2);
+    expect(await count("/a/index.krs", "/b/index.krs")).toBe(2);
+    expect(await count("/b/index.krs", "/b/index.krs")).toBe(4);
   });
 });
