@@ -435,6 +435,23 @@ test("the last project is deleted, and the next one made is opened (AT-L)", asyn
   await expect(lines(page)).toContainText("system New");
 });
 
+test("the document beside the diagram follows, and the editor keeps its file (AT-N)", async ({
+  page,
+  opfs,
+}) => {
+  const files = { ...FILES, "note.md": "# Note\n" };
+  const { other, errors } = await openTwice(page, opfs, [{ ...SHOP, files }]);
+  await treeItem(page, "note.md").click();
+  const pane = page.getByRole("complementary", { name: "Document" });
+  await expect(pane.getByRole("heading", { name: "Note" })).toBeVisible();
+
+  await treeContextMenuAction(other, "note.md", "Delete");
+  await expect(pane.getByRole("status")).toBeVisible();
+  await expect(treeItem(page, "note.md")).toHaveCount(0);
+  await expect(lines(page)).toContainText("system Shop");
+  expect(errors).toEqual([]);
+});
+
 test("writes that no tab told of show on coming back (AT-M)", async ({ page, opfs }) => {
   await openTwice(page, opfs, [SHOP, BLOG]);
   await inStore(page, `${ROOT}/quiet.krs`, "system Quiet {}\n");

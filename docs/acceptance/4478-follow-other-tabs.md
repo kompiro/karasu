@@ -39,6 +39,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `writes that no tab told of show on coming back (AT-M)`
 
+- [x] AT-N: 図の横に開いているドキュメント（#4479）が、外で変わると新しい内容に、消えると見つからない表示になる。エディタのファイルはそのままである
+
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `the document beside the diagram follows, and the editor keeps its file (AT-N)` ／ `packages/app/src/components/DocumentPane.test.tsx` › `shows what another tab does to it as it happens (#4478)`
+
 ### AC-2: 外で名前が変わったファイルに付いていく
 
 - [x] AT-C: 開いているファイルか、その親のフォルダの名前が変わると付いていく。続けて打った内容は新しい名前だけに残り、元の名前のファイルはできない。続けて 2 回変わっても、途中の名前で止まらない
