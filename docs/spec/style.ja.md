@@ -264,7 +264,8 @@ edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 **どちらにも一致しない**。区別したい場合は `.krs` 側でいずれかに `#<id>` を
 付ける。片方の端がビューの外にあるエッジ（別の system へのもの、service のページの ghost に
 届くもの）は、ビューの中の 2 枚のカードを結ぶエッジから base を奪わない。セレクタは中のエッジに
-一致したままで、warning は外へのエッジにだけ出る。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
+一致したままで、warning は外へのエッジにだけ出る。外へのエッジどうしが同じ base を持つときは、上と同じく
+両方に warning が出て、どちらにも一致しない。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md) を参照。
 
 ### 識別子 1 つで書けない端点

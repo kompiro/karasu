@@ -276,7 +276,9 @@ author id, the parser raises an `ambiguous-edge-base` warning and the
 one of the edges an `#<id>` in `.krs`. An edge that has an end outside the
 view (in another system, or on a ghost card on the page of a service) never
 takes the base from an edge between two cards of the view: the selector still
-matches the one inside, and the warning is raised on the other alone. See
+matches the one inside, and the warning is raised on the other alone. Two
+such edges with the same base both get the warning, and the selector matches
+neither, as above. See
 [`docs/spec/syntax.md`](syntax.md#edge-declaration) and
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md).
 
