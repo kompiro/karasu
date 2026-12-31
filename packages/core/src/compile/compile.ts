@@ -5,6 +5,7 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
+import { resolveDeployStyles } from "../renderer/deploy-styles.js";
 import type { ParseResult, KrsFile, Diagnostic, KrsNode } from "../types/ast.js";
 import { DEPLOY_AFFORDANCE_KIND_SET, OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, collapsedTeamKeys, teamPathOf } from "../types/group-key.js";
@@ -57,7 +58,7 @@ import {
 } from "../view/view-slice.js";
 import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
-import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -201,15 +202,7 @@ function _compileFromPreparedInput(
   const teamLabels = buildTeamLabelIndex(krsFile);
 
   if (diagramType === "deploy") {
-    const styles = resolveStyles(
-      deployStyleSystems(krsFile),
-      resolveSheets,
-      deployUnits,
-      undefined,
-      [...krsFile.services, ...krsFile.domains],
-      undefined,
-      krsFile.nodePathRanking,
-    );
+    const styles = resolveDeployStyles(krsFile, resolveSheets, deployUnits);
     mergeResolvedStyleWarnings(styles);
     const svg = renderDeploy(deploySliceForStyle, styles, displayMode, {
       emptyLabels: emptyStateLabels,
