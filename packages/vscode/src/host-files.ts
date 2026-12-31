@@ -237,6 +237,26 @@ async function realpathOfExisting(
   }
 }
 
+/**
+ * The names a file or a folder goes by: `path`, where that leads after symlinks, and that
+ * place as named in each of `roots`, which can itself be opened through a symlink.
+ */
+export async function namesOf(
+  path: string,
+  roots: readonly string[],
+  deps: DocumentFileDeps,
+): Promise<string[]> {
+  const real = await realpathOfExisting(path, deps);
+  const names = [path, real];
+  for (const root of roots) {
+    const realRoot = await realpathOfExisting(root, deps);
+    if (isWithinRoots(real, [realRoot])) {
+      names.push(nodePath.join(root, nodePath.relative(realRoot, real)));
+    }
+  }
+  return [...new Set(names)];
+}
+
 /** What the viewer is told of a document: the decision its read would get, if there is one. */
 export function documentStatusOf(decision: DocumentReadDecision): DocumentStatus | undefined {
   if (decision.kind === "unreadable") return undefined;
