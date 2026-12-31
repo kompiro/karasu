@@ -4,7 +4,9 @@ import type { FileSystemProvider, Project } from "@karasu-tools/core";
 import { META_PATH, type ProjectManager } from "../fs/project-manager.js";
 import { SerialQueue } from "../fs/serial-queue.js";
 import { isTabStore, type OutsideEvent } from "../fs/tab-store.js";
+import { useTranslation } from "../i18n/index.js";
 import type { AppAction, AppState } from "../state/app-reducer.js";
+import { errorDetail } from "../utils/error-detail.js";
 import { onTabShown } from "../utils/on-tab-shown.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
 import type { EditorSaves } from "./useEditorSaves.js";
@@ -18,6 +20,7 @@ interface UseFollowOtherTabsArgs {
   navigateToProject: (project: Project) => void;
   followFileChange: (from: string, to: string | null) => void;
   editorSavesRef: RefObject<EditorSaves | null>;
+  reportError: (message: string) => void;
 }
 
 /** Props of `AppShell` through which the diagram is read again. */
@@ -80,10 +83,12 @@ export function useFollowOtherTabs({
   navigateToProject,
   followFileChange,
   editorSavesRef,
+  reportError,
 }: UseFollowOtherTabsArgs): FollowOtherTabs {
   const recompileRef = useRef<(() => void) | null>(null);
   const [sourceRevision, setSourceRevision] = useState(0);
-  const latestRef = useLatestRef({ state, navigateToProject, followFileChange });
+  const { t } = useTranslation();
+  const latestRef = useLatestRef({ state, navigateToProject, followFileChange, reportError, t });
   const { receive, handleRef } = useHeldWhileLoading(state.loading);
 
   useEffect(() => {
@@ -127,8 +132,9 @@ export function useFollowOtherTabs({
         }
         if (!isCurrent()) return;
         flushSync(() => {});
-        // Typed during the look: that edit makes the file again.
-        if (editorSavesRef.current?.editsOf(open) !== edits) continue;
+        // Typed during the look, here or in a file opened since: that makes it again.
+        const isOpen = (latestRef.current.state.currentFilePath ?? "") === open;
+        if (!isOpen || editorSavesRef.current?.editsOf(open) !== edits) continue;
         for (const file of gone) {
           // Committed at once: no key pressed from here on saves to it.
           flushSync(() => dispatch({ type: "FILE_OR_FOLDER_DELETED", path: file }));
@@ -161,8 +167,14 @@ export function useFollowOtherTabs({
 
     const readProjects = async () => {
       if (latestRef.current.state.loading) return;
-      const projects = await pm.readProjects().catch(() => null);
-      if (projects) showProjects(projects);
+      try {
+        showProjects(await pm.readProjects());
+      } catch (err) {
+        // The list shown stays.
+        latestRef.current.reportError(
+          latestRef.current.t("project.error.list", { detail: errorDetail(err) }),
+        );
+      }
     };
 
     const handle = ({ type, path, movedTo }: OutsideEvent) => {

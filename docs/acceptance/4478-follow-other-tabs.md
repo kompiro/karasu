@@ -43,7 +43,7 @@ type: product
 
 - [x] AT-C: 開いているファイルか、その親のフォルダの名前が変わると付いていく。続けて打った内容は新しい名前だけに残り、元の名前のファイルはできない。続けて 2 回変わっても、途中の名前で止まらない
 
-  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `the editor goes along when ${what} is renamed (AT-C)` ／ `packages/app/src/hooks/useFollowOtherTabs.test.ts` › `does not stop at a name in between` ／ `packages/app/src/fs/observable-provider.tabs.test.ts` › `has saves that wait write under the new name, in order, before later ones`
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `the editor goes along when ${what} is renamed (AT-C)` ／ `packages/app/src/hooks/useFollowOtherTabs.test.tsx` › `does not stop at a name in between` ／ `packages/app/src/fs/observable-provider.tabs.test.ts` › `has saves that wait write under the new name, in order, before later ones`
 
 - [x] AT-D: 外で編集してすぐに名前を変えても、外の編集はここの内容で上書きされない
 
@@ -75,7 +75,7 @@ type: product
 
 - [x] AT-I: 質問が出ているあいだに外で消えても、エディタは閉じない。答えると、ここの内容でファイルが残る。閉じてよいかを確かめているあいだに打っても閉じない
 
-  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a deletion waits for an open question, "${name}" (AT-I)` ／ `packages/app/src/hooks/useFollowOtherTabs.test.ts` › `looks again when a key was pressed while it looked`
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a deletion waits for an open question, "${name}" (AT-I)` ／ `packages/app/src/hooks/useFollowOtherTabs.test.tsx` › `looks again when a key was pressed while it looked`
 
 - [x] AT-J: 図の入口が消えると、図は `index.krs` に戻る。比較の相手が消えると、比較の無い表示になる。どちらも名前が変わっただけなら、同じファイルの図と比較が続く
 

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { useReducer, useRef } from "react";
+import { useReducer, useRef, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryFileSystemProvider, type Project } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { META_PATH, ProjectManager } from "../fs/project-manager.js";
 import type { OutsideEvent } from "../fs/tab-store.js";
+import { LocaleProvider } from "../i18n/index.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 import type { EditorSaves } from "./useEditorSaves.js";
@@ -27,6 +28,12 @@ const project = (id: string, name = id): Project => ({
 const SHOP = project("shop");
 const BLOG = project("blog");
 const OPEN = "/projects/shop/parts/a.krs";
+const noop = () => {};
+const inEnglish = {
+  wrapper: ({ children }: { children: ReactNode }) => (
+    <LocaleProvider initialLocale="en">{children}</LocaleProvider>
+  ),
+};
 
 function editorSaves() {
   return {
@@ -60,6 +67,7 @@ async function setup(projects = [SHOP, BLOG], loading = false) {
   const navigateToProject = vi.fn<(to: Project) => void>();
   const pm = new ProjectManager(fs);
   const followFileChange = vi.fn<(from: string, to: string | null) => void>();
+  const reportError = vi.fn<(message: string) => void>();
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, {
       ...initialState,
@@ -78,16 +86,17 @@ async function setup(projects = [SHOP, BLOG], loading = false) {
       navigateToProject,
       followFileChange,
       editorSavesRef,
+      reportError,
     });
     followed.recompileRef.current = recompile;
     return { state, dispatch, revision: followed.sourceRevision };
-  });
+  }, inEnglish);
   const outside = (...events: OutsideEvent[]) =>
     act(async () => {
       for (const event of events) send(event);
     });
   const openPath = () => result.current.state.currentFilePath;
-  return { store, saves, recompile, navigateToProject, result, outside, openPath };
+  return { store, saves, recompile, navigateToProject, reportError, result, outside, openPath };
 }
 
 describe("useFollowOtherTabs", () => {
@@ -173,6 +182,21 @@ describe("useFollowOtherTabs", () => {
     expect(openPath()).toBe(OPEN);
   });
 
+  it("looks again when another file was opened while it looked", async () => {
+    const { store, saves, result, outside, openPath } = await setup();
+    const entry = "/projects/shop/parts/b.krs";
+    await store.delete(OPEN);
+    vi.spyOn(store, "exists").mockImplementationOnce(async () => {
+      result.current.dispatch({ type: "SELECT_FILE", path: entry, content: "" });
+      // Typed there, and saved.
+      await store.writeFile(entry, "typed");
+      return false;
+    });
+    await outside({ type: "delete", path: "/projects/shop/parts" });
+    expect(saves.settleAt).toHaveBeenCalledTimes(2);
+    expect(openPath()).toBe(entry);
+  });
+
   it("leaves a deleted project at once, also while a deletion in it waits", async () => {
     const { saves, navigateToProject, result, outside } = await setup();
     let settle = () => {};
@@ -190,8 +214,8 @@ describe("useFollowOtherTabs", () => {
     expect(saves.follow).not.toHaveBeenCalled();
   });
 
-  it("reads the project list, and keeps the one it has when that fails", async () => {
-    const { store, result, outside } = await setup();
+  it("reads the project list, and keeps the one it has, and says so, when that fails", async () => {
+    const { store, reportError, result, outside } = await setup();
     const listed: OutsideEvent = { type: "change", path: META_PATH };
     const renamed = [project("shop", "Store"), BLOG, project("new")];
     await store.writeFile(META_PATH, JSON.stringify(renamed));
@@ -203,6 +227,7 @@ describe("useFollowOtherTabs", () => {
     vi.spyOn(store, "readFile").mockRejectedValue(new Error("store failed"));
     await outside(listed);
     expect(result.current.state.projects).toEqual(renamed);
+    expect(reportError).toHaveBeenCalledWith("⚠ Failed to read the project list: store failed");
   });
 
   it("opens the first project made after the last was deleted", async () => {
@@ -254,6 +279,7 @@ async function setupEditor() {
     },
   });
   const pm = new ProjectManager(fs);
+  const reportError = noop;
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, {
       ...initialState,
@@ -281,16 +307,16 @@ async function setupEditor() {
       navigateToProject: noop,
       followFileChange,
       editorSavesRef,
+      reportError,
     });
-    return { state, selectFile, doc };
-  });
+    return { state, selectFile, doc, savesRef: editorSavesRef };
+  }, inEnglish);
   const outside = (...events: OutsideEvent[]) =>
     act(async () => {
       for (const event of events) send(event);
     });
   return { store, result, outside };
 }
-const noop = () => {};
 
 // The tab was asleep, or held by a confirmation, and hears of both at once.
 describe("another file has taken the name of the open one", () => {
@@ -311,5 +337,28 @@ describe("another file has taken the name of the open one", () => {
     await waitFor(() => expect(result.current.state.fileContent).toBe("BBB"));
     await act(async () => void (await result.current.doc.handleEditorChange("BBB typed")));
     expect(await store.readFile(A)).toBe("BBB typed");
+  });
+
+  it("waits for a save begun during the wait for another", async () => {
+    const { store, result } = await setupEditor();
+    await store.writeFile(A, "AAA");
+    await act(() => result.current.selectFile(A));
+    const write = store.writeFile.bind(store);
+    const goOn: Array<() => void> = [];
+    vi.spyOn(store, "writeFile").mockImplementation(async (path, content) => {
+      await new Promise<void>((resolve) => goOn.push(resolve));
+      await write(path, content);
+    });
+    await act(async () => void result.current.doc.handleEditorChange("one"));
+    await waitFor(() => expect(goOn).toHaveLength(1));
+    let settled = false;
+    const waiting = result.current.savesRef.current?.settleAt(A).then(() => (settled = true));
+    await act(async () => void result.current.doc.handleEditorChange("two"));
+    await act(async () => goOn[0]());
+    await waitFor(() => expect(goOn).toHaveLength(2));
+    expect(settled).toBe(false);
+    await act(async () => goOn[1]());
+    await waiting;
+    expect(await store.readFile(A)).toBe("two");
   });
 });

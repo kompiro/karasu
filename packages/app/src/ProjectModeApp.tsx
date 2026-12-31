@@ -192,6 +192,7 @@ export function ProjectModeApp() {
     navigateToProject,
     followFileChange,
     editorSavesRef,
+    reportError,
   });
 
   const handleSelectProject = useCallback(

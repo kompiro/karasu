@@ -26,6 +26,8 @@ interface Ask {
   change: OutsideChange;
   answered: Promise<SaveOutcome>;
   resolve: (outcome: SaveOutcome) => void;
+  /** How often its file was moved. A read begun before the last time is out of date. */
+  moves: number;
 }
 
 interface UseOutsideChangeResult {
@@ -58,8 +60,19 @@ function amend(ask: Ask, next: Partial<OutsideChange>): void {
 function moveAsks(asksRef: RefObject<Map<string, Ask>>, from: string, to: string): Ask[] {
   const asks = [...asksRef.current.values()];
   const moved = asks.filter(({ change }) => isAtOrBelow(change.path, from));
-  for (const ask of moved) amend(ask, { path: pathAfterMove(ask.change.path, from, to) });
-  asksRef.current = new Map(asks.map((ask) => [ask.change.path, ask]));
+  for (const ask of moved) {
+    ask.moves++;
+    amend(ask, { path: pathAfterMove(ask.change.path, from, to) });
+    // Another file had that name, and nobody told of its end. Nothing can be kept there.
+    const displaced = asksRef.current.get(ask.change.path);
+    if (displaced && !moved.includes(displaced)) displaced.resolve("replaced");
+  }
+  const displacing = new Set(moved.map((ask) => ask.change.path));
+  asksRef.current = new Map(
+    asks
+      .filter((ask) => moved.includes(ask) || !displacing.has(ask.change.path))
+      .map((ask) => [ask.change.path, ask]),
+  );
   return moved;
 }
 
@@ -85,9 +98,11 @@ function useFollowMove({
   const compareAgain = useCallback(
     async (files: FileSystemProvider & EditorStore, asked: Ask) => {
       const { path } = asked.change;
+      const { moves } = asked;
       // When it cannot be read, the answer reads it again, and says so.
       const disk = await files.readFile(path).catch(() => undefined);
-      if (disk === undefined || busyRef.current || asksRef.current.get(path) !== asked) return;
+      if (disk === undefined || busyRef.current || asked.moves !== moves) return;
+      if (asksRef.current.get(path) !== asked) return;
       if (disk === asked.change.mine) {
         files.setInStep(path, disk);
         close(path, "saved");
@@ -171,6 +186,7 @@ export function useOutsideChange(
         change: { path, mine, outside, notice: null },
         answered,
         resolve,
+        moves: 0,
       });
       if (asksRef.current.size === 1)
         guardedUntilRef.current = Date.now() + NEW_DIFFERENCE_GUARD_MS;

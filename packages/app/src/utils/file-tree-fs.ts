@@ -47,15 +47,17 @@ export async function loadTree(
 /**
  * Copies `srcPath` to `destPath` recursively. `destPath` must not already exist,
  * nor be inside `srcPath`: the copy would list its own output and never end
- * (#4081). Used by rename when the target is a directory.
+ * (#4081). Used by rename when the target is a directory. `onCopied` is told of each
+ * file, and of each folder with `null`.
  */
 export async function copyDirRecursive(
   fs: FileSystemProvider,
   srcPath: string,
   destPath: string,
-  onCopied?: (path: string, content: string) => void,
+  onCopied?: (path: string, content: string | null) => void,
 ): Promise<void> {
   await fs.mkdir(destPath);
+  onCopied?.(destPath, null);
   const entries = await fs.readDir(srcPath);
   for (const entry of entries) {
     const srcChild = `${srcPath}/${entry.name}`;
@@ -127,6 +129,7 @@ async function catchUp(
   to: string,
   kind: "file" | "directory",
   copied: ReadonlyMap<string, string>,
+  copiedDirs: ReadonlySet<string>,
   savedByEditor: SavedByEditor | null,
 ): Promise<void> {
   const oldEntries: DirEntry[] =
@@ -162,9 +165,9 @@ async function catchUp(
   );
   for (const dir of oldDirs) if (!(await fs.exists(dir))) await fs.mkdir(dir);
   // Folders deleted below `from`, the innermost first. One in use at `to` stays.
-  const newDirs = (await listBelow(fs, to)).filter((entry) => entry.kind === "directory");
-  for (const { name } of newDirs.reverse()) {
-    if (!oldDirs.has(name) && (await fs.readDir(name)).length === 0) await fs.delete(name);
+  for (const dir of [...copiedDirs].reverse()) {
+    if (dir === to || oldDirs.has(dir) || !(await fs.exists(dir))) continue;
+    if ((await fs.readDir(dir)).length === 0) await fs.delete(dir);
   }
 }
 
@@ -187,18 +190,22 @@ export async function copyForRename(
   moveEditor: (copied: ReadonlyMap<string, string>) => Promise<SavedByEditor | null>,
 ): Promise<void> {
   const copied = new Map<string, string>();
+  const copiedDirs = new Set<string>();
   try {
     if (kind === "file") {
       const content = await fs.readFile(from);
       await fs.writeFile(to, content);
       copied.set(to, content);
     } else {
-      await copyDirRecursive(fs, from, to, (path, content) => copied.set(path, content));
+      await copyDirRecursive(fs, from, to, (path, content) => {
+        if (content === null) copiedDirs.add(path);
+        else copied.set(path, content);
+      });
     }
   } catch (err) {
     await fs.delete(to).catch(() => {});
     throw err;
   }
   const savedByEditor = await moveEditor(copied);
-  await catchUp(fs, from, to, kind, copied, savedByEditor);
+  await catchUp(fs, from, to, kind, copied, copiedDirs, savedByEditor);
 }

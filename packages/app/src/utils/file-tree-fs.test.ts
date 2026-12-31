@@ -234,12 +234,14 @@ describe("copyForRename, right before the old name is removed", () => {
       await fs.delete(`${OLD}/kept`);
       await fs.writeFile(`${NEW}/kept/used.krs`, "used");
       await fs.mkdir(`${OLD}/empty`);
+      await fs.mkdir(`${NEW}/made-there`);
       await fs.writeFile(`${OLD}/made/new.krs`, "new");
       return null;
     });
     expect(await fs.exists(`${NEW}/gone`)).toBe(false);
     expect(await fs.readFile(`${NEW}/kept/used.krs`)).toBe("used");
     expect(await fs.exists(`${NEW}/empty`)).toBe(true);
+    expect(await fs.exists(`${NEW}/made-there`)).toBe(true);
     expect(await fs.readFile(`${NEW}/made/new.krs`)).toBe("new");
   });
 });

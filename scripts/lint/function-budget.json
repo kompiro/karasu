@@ -1,7 +1,7 @@
 {
   "max": 150,
   "pins": {
-    "packages/app/src/ProjectModeApp.tsx::ProjectModeApp": 283,
+    "packages/app/src/ProjectModeApp.tsx::ProjectModeApp": 284,
     "packages/app/src/components/AppShell.tsx::AppShell": 451,
     "packages/app/src/components/FacetOverviewPanel.tsx::FacetOverviewPanel": 174,
     "packages/app/src/components/FileTree.tsx::FileTree": 285,

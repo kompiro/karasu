@@ -103,5 +103,5 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - `packages/app/src/lib/append-style-rule.test.ts`（`upsertEdgeDirectionRule` › `does not clobber a concurrent editor save when run through the serialized provider`: スタイル追記とエディタ保存が同じストアに並行 write しても上書き消失しない）
 - `packages/app/src/fs/observable-provider.tabs.test.ts`（別のタブの write が `watch` に流れない / `has saves that wait write under the new name, in order, before later ones`: 待っている保存が、消えた元の名前のファイルを作り直さない）
 - `packages/app/src/utils/file-tree-fs.test.ts`（`copyForRename, right before the old name is removed`: 元と写した先のそれぞれを、名前の変更の途中に、知らせを出さずに書き換える）
-- `packages/app/src/hooks/useFollowOtherTabs.test.ts`（続けて名前が変わっても途中で止まらない、確かめているあいだに打たれたら閉じない）
+- `packages/app/src/hooks/useFollowOtherTabs.test.tsx`（続けて名前が変わっても途中で止まらない、確かめているあいだに打たれたら閉じない）
 - `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts`（同じことを、実ブラウザの 2 つのタブで確かめる）

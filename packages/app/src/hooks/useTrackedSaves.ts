@@ -14,7 +14,7 @@ export interface TrackedSaves {
   track: (path: string, run: (save: TrackedSave) => Promise<SaveOutcome>) => Promise<SaveOutcome>;
   /** Resolves once the saves under way have ended. */
   settleSaves: () => Promise<void>;
-  /** The same for those of files at or below `path` only. */
+  /** Resolves once no save of a file at or below `path` is left, also of those begun meanwhile. */
   settleSavesAt: (path: string) => Promise<void>;
   /**
    * Tracks `run` as a save too, which begins once those under way have ended. It
@@ -51,8 +51,11 @@ export function useTrackedSaves(): TrackedSaves {
   }, []);
 
   const settleSavesAt = useCallback(async (path: string) => {
-    const there = [...savesRef.current].filter(([save]) => isAtOrBelow(save.path, path));
-    await Promise.allSettled(there.map(([, ended]) => ended));
+    for (;;) {
+      const there = [...savesRef.current].filter(([save]) => isAtOrBelow(save.path, path));
+      if (there.length === 0) return;
+      await Promise.allSettled(there.map(([, ended]) => ended));
+    }
   }, []);
 
   const trackAfterSaves = useCallback<TrackedSaves["trackAfterSaves"]>(

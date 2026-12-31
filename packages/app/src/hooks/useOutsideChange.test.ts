@@ -12,6 +12,7 @@ import type { EditorSaves } from "./useEditorSaves.js";
 import { useFileSelection } from "./useFileSelection.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { useOpenFileTracking } from "./useOpenFileTracking.js";
+import { useOutsideChange } from "./useOutsideChange.js";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** Longer than any chain of reads and writes below. */
@@ -797,5 +798,51 @@ describe("a file that another tab changed (#4075)", () => {
     await saved;
     await picked;
     expect(await t.disk.readFile("/p/look.krs.style")).toBe("");
+  });
+});
+
+// #4478
+describe("a question whose file another tab renames", () => {
+  const setupQuestion = async () => {
+    const disk = new InMemoryFileSystemProvider();
+    const fs = new ObservableFileSystemProvider(disk);
+    const { result } = renderHook(() => useOutsideChange(fs, () => {}));
+    return { disk, result };
+  };
+  afterEach(cleanup);
+
+  it("does not leave another question at that name without an end", async () => {
+    const { disk, result } = await setupQuestion();
+    await disk.writeFile(B, "outside a");
+    const ends: string[] = [];
+    void result.current.ask(A, "mine a", "outside a").then((end) => ends.push(`a ${end}`));
+    void result.current.ask(B, "mine b", "outside b").then((end) => ends.push(`b ${end}`));
+    result.current.follow(A, B);
+    await settle();
+    expect(ends).toEqual(["b replaced"]);
+    expect(result.current.question.change).toMatchObject({ path: B, mine: "mine a" });
+    result.current.drop(B);
+    await settle();
+    expect(ends).toEqual(["b replaced", "a replaced"]);
+  });
+
+  it("is not settled by a read from before the last rename", async () => {
+    const { disk, result } = await setupQuestion();
+    await disk.writeFile(B, "mine");
+    const held = signal();
+    const read = disk.readFile.bind(disk);
+    vi.spyOn(disk, "readFile").mockImplementationOnce(async (path) => {
+      const content = await read(path);
+      await held.given;
+      return content;
+    });
+    void result.current.ask(A, "mine", "outside");
+    result.current.follow(A, B);
+    result.current.follow(B, A);
+    await disk.writeFile(B, "newer");
+    result.current.follow(A, B);
+    held.give();
+    await settle();
+    expect(result.current.question.change).toMatchObject({ path: B, outside: "newer" });
   });
 });
