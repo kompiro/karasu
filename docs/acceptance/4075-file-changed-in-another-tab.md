@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2026-12-30
 - **関連 Issue**: [#4075](https://github.com/kompiro/karasu/issues/4075)
-- **関連 ADR**: [ADR-1148](../adr/1148-observable-fs-provider.md)、[ADR-1150](../adr/1150-editor-external-refresh.md)
+- **関連 ADR**: [ADR-1148](../adr/1148-observable-fs-provider.md)、[ADR-1150](../adr/1150-editor-external-refresh.md)、[ADR-4075](../adr/4075-ask-about-file-changed-in-another-tab.md)
 - **Related TPLs**: [TPL-1535](../test-perspectives/TPL-1535-edit-and-watch-same-store.md)
 - **対象ファイル**: `packages/app/src/fs/`（`observable-provider.ts`・`editor-store.ts`）、`packages/app/src/hooks/`（`useEditorDocument.ts`・`usePersistEdit.ts`・`useEditorExternalRefresh.ts`・`useOutsideChange.ts`・`useOpenFileTracking.ts`・`useEdgeDirectionWriter.ts`・`useSettleBeforeMove.ts`・`useActionError.ts`）、`packages/app/src/components/`（`OutsideChangeDialog.tsx`・`EditorPane.tsx`・`use-buffer-value.ts`・`replace-changed-range.ts`）
 
