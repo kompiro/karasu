@@ -15,10 +15,12 @@ karasu adopted shadcn/ui in [ADR-1368](../../docs/adr/1368-adopt-shadcn-ui.md).
 The legacy `toolbar-btn` / `toolbar-btn--actionable` / `toolbar-btn--<name>`
 class system is deprecated — no new code should add those classes.
 
-A control drawn inside the diagram's SVG (`packages/core/src/renderer/`,
-`components/focus-canvas/*.ts`) is the exception, before every other section
-here: it is an SVG element with `role="button"`, `tabindex="0"` and an
-`aria-label`, not a `Button`. Only the Label rule below applies to it.
+The `Button` rule above does not apply to a control drawn inside the diagram's
+SVG (`packages/core/src/renderer/`, `components/focus-canvas/*.ts`). Draw a new
+one as an SVG element with `role="button"`, `tabindex="0"` and an `aria-label`.
+Of the sections below, only the Label rule applies to it. The ⓘ, `D` and chips
+that a card of the main canvas draws are older and have none of the three
+(ADR-4495).
 
 ## The two tiers map to Button variants
 
@@ -68,10 +70,10 @@ A caller may use these two exceptions without asking. Both still need an
 
 - **The `×` in the corner of a panel** that closes it (kompiro's decision,
   [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
-- **An icon that assists an operation on a card or a line**, drawn inside the
-  card, on a corner of the card or of the frame it expands into, or in front of a
-  line's label, such as ⊕/⊖ and ⓘ: that space is for the text of the node or the
-  edge
+- **An icon that assists an operation on a card**, drawn inside the card, or on a
+  corner of the card or of the frame it expands into, such as ⊕/⊖ and ⓘ, **and
+  the ⓘ in front of a line's label** on the focus canvas: that space is for the
+  text of the node or the edge
   ([ADR-4495](../../docs/adr/4495-assist-icon-without-label.md)). A control
   whose label takes no room from that text keeps the label, such as
   **↓ Drill down** across the lower edge of a focus-canvas card.
