@@ -25,7 +25,7 @@ export interface JudgedFile<Decision> {
  */
 export class PreviewFiles {
   /** The names of each file on disk, by the path the viewer asks with. */
-  private readonly asked = new Map<string, string[]>();
+  private asked = new Map<string, string[]>();
   private readonly platform: NodeJS.Platform;
 
   constructor(private readonly deps: DocumentFileDeps) {
@@ -33,20 +33,24 @@ export class PreviewFiles {
   }
 
   clear(): void {
-    this.asked.clear();
+    // A new map, so that what is still being judged for the last entry stays out of it.
+    this.asked = new Map();
   }
 
   /** Judges a model or style file. */
   async judgeSource(path: string, roots: readonly string[]): Promise<JudgedFile<FileReadDecision>> {
-    const names = await this.follow(path, roots);
+    const followed = await this.follow(path, roots);
+    // A symlink named `.krs` to a file that is not on disk may lead to an editor's other file.
+    const names = followed.filter((name) => isKarasuSourcePath(name, this.platform));
     return { decision: await decideFileRead(path, this.depsFor(names)), names };
   }
 
   /** Follows a file or a folder, of which nothing is judged. Returns its names. */
   async follow(path: string, roots: readonly string[]): Promise<string[]> {
     this.expect(path);
+    const { asked } = this;
     const names = await namesOf(path, roots, this.deps);
-    this.asked.set(path, names);
+    asked.set(path, names);
     return names;
   }
 
@@ -54,9 +58,14 @@ export class PreviewFiles {
   async judgeDocument(path: string, root: string): Promise<JudgedFile<DocumentReadDecision>> {
     // One that leads outside may become a file of the project; one written outside is not ours.
     if (isWithinRoots(path, [root])) this.expect(path);
-    const names = await namesOf(path, [root], this.deps);
+    const { asked } = this;
+    let names = await namesOf(path, [root], this.deps);
     const decision = await decideDocumentRead(path, root, this.depsFor(names));
-    if (decision.kind !== "refused") this.asked.set(path, names);
+    // A symlink that changed in the meantime: the names are of a file that was not judged.
+    if (decision.kind === "read" && !names.includes(decision.diskPath)) {
+      names = [path, decision.diskPath];
+    }
+    if (decision.kind !== "refused") asked.set(path, names);
     return { decision, names };
   }
 

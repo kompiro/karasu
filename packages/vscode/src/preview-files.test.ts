@@ -101,6 +101,17 @@ describe("PreviewFiles (#4481)", () => {
     expect(files.affectedBy(at("ws/parts"))).toEqual([at("ws/parts")]);
   });
 
+  it("reads an editor's model behind a symlink that leads to nothing, and no other file", async () => {
+    await fs.symlink("notes/new.krs", at("ws/model.krs"));
+    await fs.symlink("notes/.env", at("ws/secret.krs"));
+    open.add(at("ws/notes/new.krs")).add(at("ws/notes/.env"));
+    const judge = (path: string) => files.judgeSource(at(path), [at("ws")]);
+    expect((await judge("ws/model.krs")).decision.kind).toBe("read");
+    const secret = await judge("ws/secret.krs");
+    expect(secret.decision.kind).toBe("notFound");
+    expect(secret.names).not.toContain(at("ws/notes/.env"));
+  });
+
   it("reports a model file nobody asked about", () => {
     expect(files.affectedBy(at("ws/new.krs"))).toEqual([at("ws/new.krs")]);
   });
@@ -114,9 +125,38 @@ describe("PreviewFiles (#4481)", () => {
     expect(files.affectedBy(at(`ws/${changed}`))).toEqual([at(`ws/${asked}`)]);
   });
 
-  it("forgets them for another entry", async () => {
+  it("takes no name from before a symlink was changed", async () => {
+    await fs.writeFile(at("secret.md"), "");
+    await fs.symlink(at("secret.md"), at("ws/link.md"));
+    let followed = 0;
+    const real = (path: string) => fs.realpath(path);
+    files = new PreviewFiles({
+      realpath: async (path) => {
+        const target = await real(path);
+        // After the names are found, and before the file is judged.
+        if (path === at("ws/link.md") && followed++ === 0) {
+          await fs.rm(path);
+          await fs.symlink("notes/A.md", path);
+        }
+        return target;
+      },
+      readlink: (path) => fs.readlink(path),
+      isFile: async () => true,
+      hasBuffer: () => false,
+    });
+    const { decision, names } = await files.judgeDocument(at("ws/link.md"), at("ws"));
+    expect(decision.kind).toBe("read");
+    expect(names).toEqual([at("ws/link.md"), at("ws/notes/A.md")]);
+  });
+
+  it("forgets them for another entry, and what is judged at the time", async () => {
     await statusOf("ws/notes/A.md");
+    const judging = [
+      files.judgeDocument(at("ws/notes/B.md"), at("ws")),
+      files.judgeSource(at("ws/notes/api.krs"), [at("ws")]),
+    ];
     files.clear();
+    await Promise.all(judging);
     expect(files.affectedBy(at("ws/notes"))).toEqual([]);
   });
 });
