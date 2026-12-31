@@ -33,11 +33,15 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a panel right of its card shrinks with the pane, on the diagram too (AC-2)`
 
-- [x] 途中で切れない長い URL があっても、ノードのパネルも線のパネルも収まり、× を押せる
+- [x] カードの左の余地が最大幅に満たないときは、パネルが縮んでカードのすぐ横に出る。説明の中の表は、語の途中で折り返さない
+
+  > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a wide panel gets narrower beside the card, and a table in it keeps its words (AC-2)`
+
+- [x] 空白の無い長い URL があっても、ノードのパネルも線のパネルも収まり、× を押せて、URL は途中で切れずに読める
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a long URL does not push the panel out of the pane (AC-2)`
 
-- [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る。右の余地が 200 px に満たなければ左に出る
+- [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る。右の余地が 200 px に満たなければ左に出る。左右とも足りなければ、カードに重なる
 
   > ✅ Automated — `packages/app/src/utils/panel-anchor.test.ts` › `puts the panel %s`
 

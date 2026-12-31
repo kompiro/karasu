@@ -49,7 +49,7 @@ export function panelPosition({
     return { maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${start} - ${GAP}px)`, marginLeft: start };
   }
   return {
-    maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${2 * GAP}px)`,
+    maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${2 * GAP}px, ${Math.max(PANEL_MIN_WIDTH, anchorX - GAP)}px)`,
     marginLeft: `min(0px, 100% - ${anchorX + GAP}px)`,
     transform: `translateX(max(${GAP}px, ${anchorX}px - 100%))`,
   };

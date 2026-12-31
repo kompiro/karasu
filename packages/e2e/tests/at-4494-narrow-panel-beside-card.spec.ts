@@ -64,7 +64,7 @@ test("a wide panel stays in the pane, also when the pane gets narrower (AC-2)", 
   page,
   opfs,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1500, height: 720 });
   await bootProjectApp(page, opfs, KRS.replace("Counts what is left.", LONG.repeat(4)));
   await openStock(page);
   expect((await box(panel(page))).width).toBeCloseTo(360, 0);
@@ -106,6 +106,29 @@ test("a panel right of its card shrinks with the pane, on the diagram too (AC-2)
   expect((await box(panel(page))).width).toBeGreaterThan(195);
 });
 
+test("a wide panel gets narrower beside the card, and a table in it keeps its words (AC-2)", async ({
+  page,
+  opfs,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  const table = `| Status | Owner | Meaning |\n|---|---|---|\n| Cancelled | Orders | ${LONG.repeat(2)} |`;
+  const krs = KRS.replace('"Counts what is left."', `"""\n${LONG}\n\n${table}\n"""`);
+  await bootProjectApp(page, opfs, krs);
+  await openStock(page);
+  const width = (await box(panel(page))).width;
+  expect(width).toBeGreaterThan(195);
+  expect(width).toBeLessThan(355);
+  await expectBeside(page, page.locator('.focus-canvas [data-focus-node="Stock"]'));
+  const lines = await panel(page)
+    .getByRole("cell", { name: "Cancelled" })
+    .evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), (r) => r.top)).size;
+    });
+  expect(lines).toBe(1);
+});
+
 test("a long URL does not push the panel out of the pane (AC-2)", async ({ page, opfs }) => {
   const url = "https://runbook.example.com/InventoryReservationServiceOperationsHandbook";
   await page.setViewportSize({ width: 1000, height: 720 });
@@ -117,6 +140,10 @@ test("a long URL does not push the panel out of the pane (AC-2)", async ({ page,
 
   const expectInside = async () => {
     await expect(panel(page)).toBeVisible();
+    // None of the URL is cut off either.
+    const link = await box(panel(page).getByRole("link"));
+    const frame = await box(panel(page));
+    expect(link.x + link.width).toBeLessThan(frame.x + frame.width);
     await expect(panel(page).locator(".node-detail-close")).toBeInViewport({ ratio: 1 });
     const pane = await box(page.locator(".preview-container"));
     const { x, width } = await box(panel(page));

@@ -195,13 +195,23 @@
   background: var(--bg-overlay);
 }
 
-/* A URL breaks, so that the panel can be as narrow as the room beside its card (#4494). */
+/* A long URL or id breaks, so that none of it is cut off in a panel that is as narrow as
+   the room beside its card (#4494). */
 .node-detail-description,
 .node-detail-links,
 .node-detail-prop,
+.node-detail-resource-id,
+.node-detail-resource-usecases,
+.node-detail-client-storage,
+.node-detail-capability-title,
+.node-detail-capability-description,
 .edge-detail-route,
 .edge-detail-label-text {
   overflow-wrap: anywhere;
+}
+/* `anywhere` would let a wide column squeeze the others to a letter. A table scrolls. */
+.node-detail-description :is(th, td) {
+  overflow-wrap: break-word;
 }
 
 .node-detail-description {
