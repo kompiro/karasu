@@ -35,8 +35,7 @@ export interface DeployContainer {
    * nodes and nothing else.
    *
    * A consumer that matches a container against the node it realizes — the
-   * system view's deploy-jump button, the draw.io metadata lookup — keys on
-   * this, not on {@link serviceId}. `serviceId` is the container's identity,
+   * system view's deploy-jump button — keys on this, not on {@link serviceId}. `serviceId` is the container's identity,
    * and identity can need spelling a node's own id space has no word for: a
    * qualified path when two containers share the bare id (#2549), quotes when
    * a segment carries the separator (#2714).
@@ -67,8 +66,8 @@ export interface DeployContainer {
    * its label, and what an export says about the frame (tags, annotations) is
    * read from it (#4499). {@link nodePath} where that is set. Of the several nodes
    * of a broadcast ref it is the one `KrsFile.nodePathRanking` puts first. Unset
-   * where the ref names no node, and where the container is shared by domains of
-   * one id in different services: its units realize different ones.
+   * where the ref names no node, and where two refs that share the container name
+   * different domains (`A.Pay` and `B.Pay`).
    */
   describedBy?: NodeIdPath;
   /**
@@ -241,9 +240,8 @@ export function extractDeployView(
     if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
       containerIdByBareId.set(group.bareId, serviceId);
     }
-    const domains = new Map(group.nestedMatches.map((n) => [nodePathRefId(n.modelPath), n]));
-    const onlyDomain = domains.size === 1 ? group.nestedMatches[0] : undefined;
-    const node = group.matches.length > 0 ? rankedFirst(group.matches) : onlyDomain;
+    const nested = group.hasMixedDomains ? [] : group.nestedMatches;
+    const node = rankedFirst(group.matches.length > 0 ? group.matches : nested);
     // A container is a job band member only when *every* unit is a `job`. A
     // mixed container (job + other kinds) stays on the dependency DAG so its
     // `realizes`-labelled cluster is not split (#1738).

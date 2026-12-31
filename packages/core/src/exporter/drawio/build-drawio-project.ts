@@ -46,13 +46,9 @@ function metaOfNode(node: KrsNode): DrawioNodeMeta {
 
 /**
  * Walk the logical node trees of `systems` and collect tags/annotations for every
- * node, keyed by its full path under `nodePathRefId` — the encoding a deploy
- * container's id already uses when it is qualified (#2549) or quoted (#2714).
- * Used for the badges of the deploy containers, which do not carry these fields.
- *
- * The bare-id map cannot serve those containers: two same-named services
- * collide in it, so the last one walked would hand its tags to both. Keying by
- * path makes the container's own id the lookup key, with no aliasing needed.
+ * node, keyed by its full path under `nodePathRefId`. Used for the badges of the
+ * deploy containers, which do not carry these fields but say by path which node
+ * describes them (`DeployContainer.describedBy`). A bare id can be two nodes'.
  */
 function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, DrawioNodeMeta> {
   const byPath = new Map<string, DrawioNodeMeta>();

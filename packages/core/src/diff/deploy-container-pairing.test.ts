@@ -132,4 +132,27 @@ deploy P {
     expect(drawn.containers).toEqual(["Api added", "S.Api unchanged"]);
     expect(drawn.cards).toEqual(["Api::v added", "S.Api::w unchanged"]);
   });
+
+  it("keeps the units of two containers that become one when a ref starts naming its node", async () => {
+    const units = `deploy P { oci "a" { realizes Api } oci "b" { realizes S.Api } oci "x" { realizes Web } }`;
+    const drawn = await compare(`system S { service Web {} } ${units}`, `${S} ${units}`);
+    expect(drawn.containers).toEqual(["Api unchanged"]);
+    expect(drawn.cards).toEqual(["Api::a unchanged", "Api::b unchanged"]);
+  });
+
+  it("pairs a ref that names no node with no unrelated container", async () => {
+    const drawn = await compare(model("Nope.Api"), model("S.Api"));
+    expect(drawn.containers).toEqual(["Api added", "Nope.Api removed"]);
+  });
+
+  it("does not pair two containers with one whose ref stops naming their node", async () => {
+    const T2 = "system T { service Api {} }";
+    const units = (extra: string) =>
+      `deploy P { oci "w" { realizes S.Api } ${extra} oci "x" { realizes Web } }`;
+    const drawn = await compare(
+      `${S} ${T2} ${units(`oci "all" { realizes Api }`)}`,
+      `system S { service Web {} } ${T2} ${units("")}`,
+    );
+    expect(drawn.containers).toEqual(["Api removed", "S.Api unchanged"]);
+  });
 });

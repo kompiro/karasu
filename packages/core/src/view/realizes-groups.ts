@@ -79,6 +79,8 @@ export interface RealizesGroup {
   matches: RealizesTarget[];
   /** The nodes below that level its refs name. */
   nestedMatches: RealizesTarget[];
+  /** Whether two of its refs name different nodes below that level. */
+  hasMixedDomains: boolean;
   /** The ref, when it names no node. */
   unresolvedRef?: NodeIdPath;
   units: DeployNode[];
@@ -124,14 +126,21 @@ export function groupByRealizes(
             bareId,
             path: resolved?.path,
             matches: [],
-            nestedMatches: [],
+            nestedMatches,
+            hasMixedDomains: false,
             unresolvedRef: isUnresolved ? target.path : undefined,
             units: [],
           };
           groupedByRealizes.set(key, group);
         }
         group.matches.push(...matches);
-        group.nestedMatches.push(...nestedMatches);
+        if (nestedMatches.length > 0) {
+          const known = new Set(group.nestedMatches);
+          const isSame =
+            known.size === nestedMatches.length && nestedMatches.every((n) => known.has(n));
+          group.hasMixedDomains ||= known.size > 0 && !isSame;
+          group.nestedMatches = nestedMatches;
+        }
         // One unit joins one container once (#2552). The parser already drops
         // a target spelled identically twice, but the key here is the node a
         // ref RESOLVES to, so two refs it cannot collapse — `realizes Api` and

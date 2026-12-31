@@ -28,19 +28,22 @@ function isSameBySpelling(before: DeployContainer, after: DeployContainer): bool
   return before.nodeId !== undefined && after.nodeId !== undefined;
 }
 
-/**
- * Whether one of two containers of different ids has the ref that names the other's
- * node: the ref named no node on its side, so the container is spelled by the ref (#4499).
- */
-function isSameByRef(before: DeployContainer, after: DeployContainer): boolean {
-  const names = (a: DeployContainer, b: DeployContainer): boolean =>
-    a.unresolvedRef !== undefined &&
-    b.describedBy !== undefined &&
-    nodePathMatchesSuffix(a.unresolvedRef, b.describedBy);
-  return names(before, after) || names(after, before);
+/** Whether the ref `a` is spelled by, as it names no node on its side, names the node of `b` (#4499). */
+function namesNodeOf(
+  { unresolvedRef }: DeployContainer,
+  { describedBy }: DeployContainer,
+): boolean {
+  return (
+    unresolvedRef !== undefined &&
+    describedBy !== undefined &&
+    nodePathMatchesSuffix(unresolvedRef, describedBy)
+  );
 }
 
-/** The after container each before container continues as. */
+/**
+ * The after container each before container continues as. Two of them can continue as
+ * one, when a ref that named no node starts to name that of the other.
+ */
 function pairContainers(
   before: readonly DeployContainer[],
   after: readonly DeployContainer[],
@@ -53,21 +56,26 @@ function pairContainers(
     const match = container.nodePath && byPath.get(nodePathIdentityKey(container.nodePath));
     if (match) pairs.set(container, match);
   }
-  // Before the spellings: beside an unresolved `S.Api`, the id `Api` can be another node.
   const taken = new Set(pairs.values());
+  // Before the spellings: beside an unresolved `S.Api`, the id `Api` can be another node.
+  const joined = new Set<DeployContainer>();
   for (const container of before) {
     if (pairs.has(container)) continue;
-    const match = after.find((c) => !taken.has(c) && isSameByRef(container, c));
-    if (!match) continue;
-    pairs.set(container, match);
-    taken.add(match);
+    const start = after.find((c) => namesNodeOf(container, c));
+    const stop = after.find((c) => !taken.has(c) && namesNodeOf(c, container));
+    if (start) joined.add(start);
+    else if (stop) taken.add(stop);
+    const match = start ?? stop;
+    if (match) pairs.set(container, match);
   }
-
   const byId = new Map(after.filter((c) => !taken.has(c)).map((c) => [c.serviceId, c]));
   for (const container of before) {
     if (pairs.has(container)) continue;
     const match = byId.get(container.serviceId);
-    if (match && isSameBySpelling(container, match)) pairs.set(container, match);
+    if (!match || !isSameBySpelling(container, match)) continue;
+    // Beside a container that joined it, only one that is not another node's.
+    if (joined.has(match) && container.nodePath !== undefined) continue;
+    pairs.set(container, match);
   }
   return pairs;
 }
@@ -75,9 +83,20 @@ function pairContainers(
 function respell(slice: DeployViewSlice, idOf: (c: DeployContainer) => string): DeployViewSlice {
   const ids = new Map(slice.containers.map((c) => [c.serviceId, idOf(c)]));
   const renamed = (id: string): string => ids.get(id) ?? id;
+  // Two containers that continue as one have one id, and are one on this canvas.
+  const containers = new Map<string, DeployContainer>();
+  for (const container of slice.containers) {
+    const serviceId = renamed(container.serviceId);
+    const units = containers.get(serviceId)?.units ?? [];
+    containers.set(serviceId, {
+      ...container,
+      serviceId,
+      units: [...units, ...container.units.filter((u) => !units.includes(u))],
+    });
+  }
   return {
     ...slice,
-    containers: slice.containers.map((c) => ({ ...c, serviceId: renamed(c.serviceId) })),
+    containers: [...containers.values()],
     ghostEdges: slice.ghostEdges.map((e) => ({ ...e, from: renamed(e.from), to: renamed(e.to) })),
   };
 }

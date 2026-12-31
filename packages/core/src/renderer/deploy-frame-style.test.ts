@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { compileDeployDiff } from "../compile/compile-diff.js";
 import { compile } from "../compile/compile.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 
 // #4505: a deploy frame looked its style up by the bare id, which another node can have.
 
@@ -63,5 +65,25 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
     expect(borders(`${model("", "")} deploy P { oci Bar { realizes Bar } }`)).toEqual({
       Bar: plain,
     });
+  });
+
+  it("keeps the style of a removed container whose system is renamed", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    const units = (extra: string) => `deploy P { oci x { realizes Web } ${extra} }`;
+    const style = `@import "./s.krs.style"\n`;
+    await fs.writeFile("/b/s.krs.style", `service[external] { border-color: ${RED}; }`);
+    await fs.writeFile("/a/s.krs.style", `service[external] { border-color: ${RED}; }`);
+    const services = "service Api [external] {} service Web {}";
+    await fs.writeFile(
+      "/b/index.krs",
+      `${style}system S { ${services} } ${units("oci d { realizes Api }")}`,
+    );
+    await fs.writeFile("/a/index.krs", `${style}system R { ${services} } ${units("")}`);
+    const { svg } = await compileDeployDiff({
+      beforeEntryPath: "/b/index.krs",
+      afterEntryPath: "/a/index.krs",
+      fs,
+    });
+    expect(svg).toMatch(new RegExp(`data-container-id="Api"[^>]*>\\s*<rect[^>]*stroke="${RED}"`));
   });
 });

@@ -21,7 +21,7 @@ function containers(source: string): string[] {
       .map((m) => m[0])
       .find(
         (tag) =>
-          tag.includes(`data-karasu-id="${c.serviceId}"`) &&
+          tag.includes(`data-karasu-id="${c.serviceId.replaceAll('"', "&quot;")}"`) &&
           tag.includes('data-karasu-kind="container"'),
       );
     expect(cell).toBeDefined();
@@ -81,6 +81,21 @@ describe("a deploy container is described by one node (#4499)", () => {
       ["Foo | Foo | - | Foo"],
     ],
     [
+      "a broadcast ref to domains takes both from the ranked one",
+      `system S { service A { domain Foo { label "One" } } service B { domain Foo @migration_target { label "Two" } } } deploy P { oci a { realizes Foo } }`,
+      ["Foo | Two | migration_target | Foo"],
+    ],
+    [
+      "a broadcast ref takes them from the ranked node, not from the first written",
+      `system S { service Foo @deprecated { label "Foo of S" } } system T { service Foo @migration_target { label "Foo of T" } } deploy P { oci d { realizes Foo } }`,
+      ["Foo | Foo of T | migration_target | Foo"],
+    ],
+    [
+      "a quoted id that names no node is labelled without the quotes",
+      `${TWO} deploy P { oci d { realizes "Nope.Foo" } }`,
+      ['"Nope.Foo" | Nope.Foo | - | -'],
+    ],
+    [
       "a user is no node a unit realizes",
       `system S { user Foo { label "Customer" } service A {} } deploy P { oci d { realizes S.Foo } }`,
       ["S.Foo | S.Foo | - | -"],
@@ -104,6 +119,24 @@ describe("a deploy container is described by one node (#4499)", () => {
 system S { service A { domain Foo {} } }
 system T { service Foo { -> Bar } service Bar {} }
 deploy P { oci d { realizes A.Foo } oci b { realizes Bar } }`),
+    ).toEqual([]);
+  });
+
+  it("draws a line to the one container of an id beside a ref that names no node", () => {
+    expect(
+      lines(`
+system S { service A { -> Db } }
+system T { database Db {} }
+deploy P { oci a { realizes A } store c { realizes X.Db } store b { realizes T.Db } }`),
+    ).toEqual(["A -> Db"]);
+  });
+
+  it("does not take the line of a user for one of a service with its id", () => {
+    expect(
+      lines(`
+system S { user Foo { -> A } service A {} }
+system T { service Foo {} }
+deploy P { oci a { realizes A } oci f { realizes Foo } }`),
     ).toEqual([]);
   });
 
