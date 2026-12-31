@@ -57,7 +57,7 @@ import {
 } from "../view/view-slice.js";
 import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
-import { extractModelDeployView } from "../view/deploy-view-extract.js";
+import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -202,7 +202,7 @@ function _compileFromPreparedInput(
 
   if (diagramType === "deploy") {
     const styles = resolveStyles(
-      krsFile.systems,
+      deployStyleSystems(krsFile),
       resolveSheets,
       deployUnits,
       undefined,

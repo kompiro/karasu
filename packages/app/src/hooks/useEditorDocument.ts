@@ -1,8 +1,37 @@
-import { useCallback, useRef } from "react";
-import { format, FormatError, tidyStyleSheet } from "@karasu-tools/core";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { FileSystemProvider } from "@karasu-tools/core";
-import type { AppAction } from "../state/app-reducer.js";
+import type { editor } from "monaco-editor";
+import { isEditorStore } from "../fs/editor-store.js";
+import type { AppAction, AppState } from "../state/app-reducer.js";
 import { useEditorExternalRefresh } from "./useEditorExternalRefresh.js";
+import { useEditorInstance } from "./useEditorInstance.js";
+import {
+  useOutsideChange,
+  type OutsideChangeQuestion,
+  type SaveOutcome,
+} from "./useOutsideChange.js";
+import { usePersistEdit } from "./usePersistEdit.js";
+import { useSettleBeforeMove } from "./useSettleBeforeMove.js";
+import { useSourceFormatting } from "./useSourceFormatting.js";
+import { useTrackedSaves, type TrackedSaves } from "./useTrackedSaves.js";
+
+/** The editor's saves, for an operation of the file tree that moves or removes files (#4082). */
+export interface EditorSaves {
+  /** Resolves once the saves under way have ended, and the questions they led to are answered. */
+  settle: () => Promise<void>;
+  /**
+   * Before the file or folder `from` moves: resolves once the open file there has
+   * no save under way and no change from another tab that the editor lacks (#4075).
+   */
+  settleBeforeMove: (from: string) => Promise<void>;
+  /** `from` is `to` now, for the editor too. */
+  moved: (from: string, to: string) => void;
+  /** Saves the buffer over the copy that this tab has just made at its new path. */
+  saveBuffer: () => Promise<void>;
+  /** What is at or below `path` is being deleted: what was typed there is not asked about. */
+  drop: (path: string) => void;
+}
 
 interface UseEditorDocumentArgs {
   fs: FileSystemProvider;
@@ -11,13 +40,29 @@ interface UseEditorDocumentArgs {
   dispatch: (action: AppAction) => void;
   /** Re-run the active view's compile after a document mutation. */
   recompile: () => void;
+  /** What the last selection of a file brought (`AppState.loadedFile`). */
+  loadedFile?: AppState["loadedFile"];
+  /** Set where no editor is shown: then nobody can be asked about outside changes. */
+  hideEditor?: boolean;
+  /** Told of an edit that could not be saved. */
+  onSaveFailed?: (path: string, error: unknown) => void;
+  onEditorReady?: (instance: editor.IStandaloneCodeEditor) => void;
+  savesRef?: RefObject<EditorSaves | null>;
 }
 
 interface EditorDocument {
-  /** Persist an editor edit: update state, write, recompile. */
-  handleEditorChange: (value: string) => Promise<void>;
-  /** Resolves once the saves under way have ended, of this file or of one left before. */
-  settleSaves: () => Promise<void>;
+  /**
+   * Persist an editor edit: update state, write, recompile. Another tab may have
+   * written the file: then the edit waits for the answer, and is `replaced` when
+   * the other content was taken (#4075).
+   */
+  handleEditorChange: (value: string) => Promise<SaveOutcome>;
+  /** For a write that goes with the edits: a rename or deletion waits for it as for a save. */
+  trackAfterSaves: TrackedSaves["trackAfterSaves"];
+  handleEditorReady: (instance: editor.IStandaloneCodeEditor) => void;
+  focusEditor: () => void;
+  /** The question to show about a file that changed outside this tab. */
+  outsideChange: OutsideChangeQuestion;
   /** Format the current `.krs` source; no-op on parse error or no change. */
   handleFormat: () => void;
   /** Tidy the current `.krs.style` source; no-op when nothing changes. */
@@ -44,76 +89,124 @@ export function useEditorDocument({
   fileContent,
   dispatch,
   recompile,
+  loadedFile = null,
+  hideEditor = false,
+  onSaveFailed,
+  onEditorReady,
+  savesRef: exposedSavesRef,
 }: UseEditorDocumentArgs): EditorDocument {
+  const store = useMemo(() => (!hideEditor && isEditorStore(fs) ? fs : null), [fs, hideEditor]);
   const editCountsRef = useRef(new Map<string, number>());
+  const { handleEditorReady, composingRef, focusEditor } = useEditorInstance(onEditorReady);
 
-  const savesRef = useRef(new Set<Promise<void>>());
-  const settleSaves = useCallback(async () => {
-    await Promise.allSettled(savesRef.current);
-  }, []);
+  // Before the first key can be pressed in the file, and only here: a read that
+  // did not reach the editor must not count as seen (#4075).
+  useLayoutEffect(() => {
+    if (loadedFile) store?.setInStep(loadedFile.path, loadedFile.content);
+  }, [store, loadedFile]);
 
-  const handleEditorChange = useCallback(
-    async (value: string) => {
-      dispatch({ type: "UPDATE_FILE_CONTENT", path: currentFilePath, content: value });
-      if (!currentFilePath) return;
-      const countEdit = () => {
-        const counts = editCountsRef.current;
-        counts.set(currentFilePath, (counts.get(currentFilePath) ?? 0) + 1);
-      };
-      countEdit();
-      const save = fs.writeFile(currentFilePath, value);
-      savesRef.current.add(save);
-      try {
-        await save;
-      } catch (e) {
-        // The disk keeps an older save. Counting the failure drops a read that
-        // is about to return it, so what was typed stays in the editor.
-        countEdit();
-        throw e;
-      } finally {
-        savesRef.current.delete(save);
-      }
-      recompile();
-    },
-    [currentFilePath, fs, dispatch, recompile],
+  const showContent = useCallback(
+    // Committed at once: a key pressed before would save the old text over it.
+    (path: string, content: string) =>
+      flushSync(() => dispatch({ type: "UPDATE_FILE_CONTENT", path, content })),
+    [dispatch],
   );
+  const outside = useOutsideChange(store, showContent);
+  const { question, ask, isAsking, drop } = outside;
+
+  const { track, settleSaves, trackAfterSaves, hasSaves, dropSaves } = useTrackedSaves();
+
+  const persist = usePersistEdit({
+    fs,
+    store,
+    currentFilePath,
+    dispatch,
+    recompile,
+    editCountsRef,
+    composingRef,
+    outside,
+    showContent,
+    track,
+    onSaveFailed,
+  });
+  const handleEditorChange = useCallback((value: string) => persist(value, true), [persist]);
 
   // External writes (GUI direction append, AI translate, snapshot writes, …)
   // reach the editor via the ObservableFileSystemProvider. Refresh Monaco's
   // buffer when disk diverges from state — but not for our own auto-save
   // (#1535).
-  useEditorExternalRefresh({
+  const checkOutside = useEditorExternalRefresh({
     fs,
     currentFilePath,
     fileContent,
     dispatch,
     onRefresh: recompile,
     editCountsRef,
+    outside: store
+      ? {
+          composingRef,
+          isAsking,
+          onConflict: (path, mine, disk) =>
+            void track(path, () => ask(path, mine, disk)).then(recompile),
+        }
+      : undefined,
   });
 
-  const handleFormat = useCallback(() => {
-    if (!fileContent) return;
-    let formatted: string;
-    try {
-      formatted = format(fileContent);
-    } catch (e) {
-      if (e instanceof FormatError) return;
-      throw e;
-    }
-    if (formatted !== fileContent) {
-      handleEditorChange(formatted);
-    }
-  }, [fileContent, handleEditorChange]);
+  // The checks of the time the question was open were skipped.
+  const asking = question.change !== null;
+  const wasAskingRef = useRef(false);
+  useEffect(() => {
+    if (wasAskingRef.current && !asking) void checkOutside();
+    wasAskingRef.current = asking;
+  }, [asking, checkOutside]);
 
-  const handleTidyStyle = useCallback(() => {
-    if (!fileContent) return;
-    const result = tidyStyleSheet(fileContent);
-    if (result.changed) {
-      handleEditorChange(result.output);
-    }
-  }, [fileContent, handleEditorChange]);
+  const settleBeforeMove = useSettleBeforeMove({
+    store,
+    currentFilePath,
+    composingRef,
+    settleSaves,
+    hasSaves,
+    checkOutside,
+  });
+
+  useEffect(() => {
+    if (!exposedSavesRef) return;
+    exposedSavesRef.current = {
+      settle: settleSaves,
+      settleBeforeMove,
+      moved: (from, to) => store?.moveInStep(from, to),
+      saveBuffer: async () => void (await persist(fileContent, false)),
+      drop: (path) => {
+        dropSaves(path);
+        drop(path);
+      },
+    };
+    return () => {
+      exposedSavesRef.current = null;
+    };
+  }, [
+    exposedSavesRef,
+    settleSaves,
+    settleBeforeMove,
+    store,
+    persist,
+    fileContent,
+    dropSaves,
+    drop,
+  ]);
+
+  const { handleFormat, handleTidyStyle } = useSourceFormatting(fileContent, handleEditorChange);
 
   const isStyleFile = currentFilePath?.endsWith(".krs.style") ?? false;
 
-  return { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile };
+  return {
+    handleEditorChange,
+    trackAfterSaves,
+    handleEditorReady,
+    focusEditor,
+    outsideChange: question,
+    handleFormat,
+    handleTidyStyle,
+    isStyleFile,
+  };
 }

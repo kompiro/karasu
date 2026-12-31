@@ -138,9 +138,9 @@ function diffGhostEdges(
 ): DeployGhostEdge[] {
   // One by one, as the system view (#4175): the one line a container pair
   // draws is its first edge, so a relabel, or losing that first edge, changes
-  // which edge the line is. Each line carries its own state, because the
-  // layout drops `kind` (a ghost line is drawn the same for every kind) and the
-  // renderer could not tell an old line from a new one by the key.
+  // which edge the line is. Each line carries its own state, because an old
+  // and a new line share their two ends, and may share their kind, so the
+  // renderer could not tell one from the other by the key.
   return pairEdgesOneByOne(before, after, diff).map(({ edge, state }) => ({
     ...edge,
     diffState: state,
