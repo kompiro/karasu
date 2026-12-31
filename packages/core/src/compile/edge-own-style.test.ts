@@ -179,6 +179,14 @@ describe("in a compare, where the state sets the color and the rule the width (#
   });
 
   it.each([
+    ["in one system", oneSystem(line("same"), line("same")), oneSystem(line("same"), "")],
+    ["in two systems", twoSystems(line("same"), line("same")), twoSystems(line("same"), "")],
+  ])("also where the removed one has the same label, %s", async (_, before, after) => {
+    const widthOf = await compare("edge#Order->Stock", before, after);
+    expect(widthOf("same")).toContain("4");
+  });
+
+  it.each([
     ["first", ["{ facets pii }", ""]],
     ["second", ["", "{ facets pii }"]],
   ])("a line removed from the %s of two systems keeps its own style", async (_, [a, b]) => {

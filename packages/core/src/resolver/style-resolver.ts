@@ -754,9 +754,9 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style a slice's edges under the spelling the view gave their ends (#3655). Each has its
- * own entry ({@link edgeOwnStyleKey}). The last written edge decides the entry of a pair; a
- * derived one gives way to any before it, but not to one of another page (#4413).
+ * Style a slice's edges under the spelling the view gave their ends (#3655). An edge that
+ * kept its id decides its own entry ({@link edgeOwnStyleKey}). The last written edge decides
+ * the entry of a pair; a derived one gives way, but not to one of another page (#4413).
  */
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
@@ -767,7 +767,9 @@ function styleSliceEdges(
   const onSlice = new Set<string>();
   for (const edge of edges) {
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    edgeStyles.set(edgeOwnStyleKey(edge), style);
+    const own = edgeOwnStyleKey(edge);
+    if (edge.canonicalId !== undefined || !onSlice.has(own)) edgeStyles.set(own, style);
+    onSlice.add(own);
     for (const kind of [edge.kind, undefined]) {
       const key = edgeStyleKey(edge.from, edge.to, kind);
       if (edge.target !== undefined || !onSlice.has(key)) edgeStyles.set(key, style);

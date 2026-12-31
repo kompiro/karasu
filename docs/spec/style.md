@@ -829,10 +829,12 @@ karasu layered layout.
   convention. See
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md).
 
-A hint places the two cards an edge joins, so several edges from one node to
+A hint places the two cards an edge joins, so the edges from one card to
 another share one hint: the last one whose `direction` is not `auto` applies
-to all of them. Edges written at the level of the system count as written before
-those inside its services. In a diagram with several systems, each system frame
+to all of them. The edges written directly in the system come first, then the
+ones written inside its services, and last the ones whose target is a path to
+something inside the other card (`A -> Shop.B.Cart`). On the page of a service,
+its own edges come before the ones written inside its domains. In a diagram with several systems, each system frame
 reads only its own edges.
 
 #### Cycle / forced-layer fallback

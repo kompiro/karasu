@@ -107,8 +107,9 @@ export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefine
  * `canonicalId`, which `edge#<id>` reads, is not in the key: a static bundle settles
  * it on copies of a page's edges. What it is made from is (`authorId`, the ends and
  * the kind); two edges of one revision that agree on those have the same id, or have
- * both lost it. A compare settles the ids of each revision apart, so the key holds the
- * label too, which tells a removed edge from the one that stayed.
+ * both lost it. A compare settles the ids of each revision apart: the key holds the
+ * label too, which tells most removed edges from the one that stayed, and where the
+ * labels agree the edge that has its id decides the entry (`styleSliceEdges`).
  *
  * It is a JSON array, so it starts with `["` and no {@link edgeStyleKey} does: one
  * map holds both forms. Never parsed back.

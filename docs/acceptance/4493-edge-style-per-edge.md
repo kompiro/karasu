@@ -60,6 +60,8 @@ edge#main { color: #FF0000; }
 
   > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `a line keeps the style of its id beside a removed one`
   >
+  > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `also where the removed one has the same label, %s`
+  >
   > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `a line removed from the %s of two systems keeps its own style`
 
 - [x] AT-G: service の中の図で、畳んだ team に届く線も自分の規則の色で描かれる
