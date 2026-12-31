@@ -13,13 +13,13 @@ type: product
 
 ## 受け入れ条件
 
-### AC-1: 狭いパネルが、カードのすぐ左に出る
+### AC-1: 狭いパネルが、カードのすぐ横に出る
 
 - [x] focus canvas の右のカードの ⓘ から開くと、パネルの右端がカードのすぐ左に来る（ウィンドウの幅 1280 px と 800 px）
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a narrow panel stands beside the card on the focus canvas, 1280 px (AC-1)`、`a narrow panel stands beside the card on the focus canvas, 800 px (AC-1)`
 
-- [x] 図のカードの ⓘ から開いても同じである
+- [x] 図のカードの ⓘ から開いても、左右どちらに出てもカードのすぐ横に来る
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a narrow panel stands beside the card on the diagram (AC-1)`
 
@@ -28,6 +28,14 @@ type: product
 - [x] 幅が最大のパネルも収まり、focus canvas の上では、開いたあとにプレビューが狭くなっても収まる
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a wide panel stays in the pane, also when the pane gets narrower (AC-2)`
+
+- [x] 図のカードの右に開いたパネルは、開いたあとにプレビューが狭くなると、それに合わせて縮む
+
+  > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a panel right of its card shrinks with the pane, on the diagram too (AC-2)`
+
+- [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る
+
+  > ✅ Automated — `packages/app/src/utils/panel-anchor.test.ts` › `puts the panel %s`
 
 - [x] 図の外に出たカードから開いても、プレビューの中に出る
 

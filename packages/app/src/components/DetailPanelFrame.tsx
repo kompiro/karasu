@@ -49,6 +49,7 @@ export function DetailPanelFrame({
         ...panelPosition({ anchorX, endsAtAnchor }),
         ...(!isOverCanvas && {
           position: "absolute",
+          left: 0,
           top: anchorY,
           maxHeight: 400,
           zIndex: "var(--z-floating-panel)",

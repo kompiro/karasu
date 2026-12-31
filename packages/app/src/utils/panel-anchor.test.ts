@@ -17,6 +17,11 @@ it.each([
     { anchorX: 792, anchorY: 100, endsAtAnchor: true },
   ],
   [
+    "right of a card with more room there, though a wide panel does not fit",
+    at(420, 150, 340, 60),
+    { anchorX: 668, anchorY: 100, endsAtAnchor: false },
+  ],
+  [
     "inside, for a card above the pane",
     at(200, -400, 100, 60),
     { anchorX: 208, anchorY: 0, endsAtAnchor: false },

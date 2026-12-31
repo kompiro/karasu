@@ -28,10 +28,11 @@ async function openStock(page: Page) {
   await expect(panel(page)).toContainText("Counts what is left");
 }
 
-/** The panel ends about 8 px left of `card`: the border of the pane takes one. */
+/** The panel is about 8 px left or right of `card`: the border of the pane takes one. */
 async function expectBeside(page: Page, card: Locator) {
   const { x, width } = await box(panel(page));
-  const gap = (await box(card)).x - (x + width);
+  const at = await box(card);
+  const gap = Math.max(at.x - (x + width), x - (at.x + at.width));
   expect(gap).toBeGreaterThan(5);
   expect(gap).toBeLessThan(11);
 }
@@ -79,4 +80,28 @@ test("a wide panel stays in the pane, also when the pane gets narrower (AC-2)", 
       })
       .toBe(true);
   }
+});
+
+test("a panel right of its card shrinks with the pane, on the diagram too (AC-2)", async ({
+  page,
+  opfs,
+}) => {
+  await page.setViewportSize({ width: 2200, height: 720 });
+  await bootProjectApp(page, opfs, KRS.replace("Counts what is left.", LONG.repeat(4)));
+  const card = page.locator('.preview-container svg [data-node-path="Shop.Stock"]');
+  await card.locator("[data-info-button]").click();
+  const { x, width } = await box(panel(page));
+  expect(width).toBeCloseTo(360, 0);
+  expect(x).toBeGreaterThan((await box(card)).x);
+  await expectBeside(page, card);
+
+  await page.setViewportSize({ width: 1300, height: 720 });
+  await expect
+    .poll(async () => {
+      const pane = await box(page.locator(".preview-container"));
+      const now = await box(panel(page));
+      return pane.x + pane.width - (now.x + now.width);
+    })
+    .toBeGreaterThan(7);
+  expect((await box(panel(page))).width).toBeGreaterThan(195);
 });

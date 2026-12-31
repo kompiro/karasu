@@ -1,5 +1,7 @@
 /** The widest a detail panel gets. One with little text is narrower. */
 const PANEL_MAX_WIDTH = 360;
+/** The narrowest it is squeezed to before it moves over its card. */
+const PANEL_MIN_WIDTH = 200;
 const GAP = 8;
 /** What stays visible of a panel whose card is below the pane: its header. */
 const HEADER_HEIGHT = 48;
@@ -14,40 +16,42 @@ export interface PanelAnchor {
 
 /**
  * Where a detail panel for `target` goes in `container`: right of it, or left
- * near the right edge. Kept inside the pane, because a node chosen from the
+ * when there is no room for a wide panel on the right and more room on the left. Kept inside the pane, because a node chosen from the
  * keyboard may be zoomed or panned off screen (#3083).
  */
 export function panelAnchor(target: Element, container: Element): PanelAnchor {
   const rect = target.getBoundingClientRect();
   const pane = container.getBoundingClientRect();
-  const right = rect.right - pane.left + GAP;
-  const endsAtAnchor = right + PANEL_MAX_WIDTH > pane.width;
+  const start = Math.max(GAP, rect.right - pane.left + GAP);
+  const end = Math.min(rect.left - pane.left, pane.width) - GAP;
+  const roomOnRight = pane.width - GAP - start;
+  const endsAtAnchor = roomOnRight < PANEL_MAX_WIDTH && end - GAP >= roomOnRight;
   return {
-    anchorX: endsAtAnchor
-      ? Math.min(rect.left - pane.left, pane.width) - GAP
-      : Math.max(GAP, right),
+    anchorX: endsAtAnchor ? end : start,
     anchorY: Math.max(0, Math.min(rect.top - pane.top, pane.height - HEADER_HEIGHT)),
     endsAtAnchor,
   };
 }
 
 /**
- * The style that puts a panel at its anchor. It stays `GAP` inside the pane, also when the
- * pane got narrower since: `100cqi` is the width of the pane for a panel over the focus
- * canvas, whose layer is a size container (`.canvas-panel-layer`).
+ * The style that puts a panel at its anchor, from the left edge of the pane. The percentages
+ * keep it inside the pane when that gets narrower: all but the one in the translation, which
+ * is the panel's own width, are of the pane.
  */
 export function panelPosition({
   anchorX,
   endsAtAnchor,
 }: Pick<PanelAnchor, "anchorX" | "endsAtAnchor">) {
-  const paneEnd = `100cqi - ${GAP}px`;
-  const start = endsAtAnchor
-    ? `min(${anchorX}px, ${paneEnd}) - 100%`
-    : `min(${anchorX}px, ${paneEnd} - 100%)`;
+  if (!endsAtAnchor) {
+    return {
+      maxWidth: PANEL_MAX_WIDTH,
+      marginLeft: `max(${GAP}px, min(${anchorX}px, 100% - ${PANEL_MIN_WIDTH + GAP}px))`,
+      marginRight: GAP,
+    };
+  }
   return {
-    left: 0,
     maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${2 * GAP}px)`,
-    // In a translation, 100% is the panel's own width.
-    transform: `translateX(max(${GAP}px, ${start}))`,
+    marginLeft: `min(0px, 100% - ${anchorX + GAP}px)`,
+    transform: `translateX(max(${GAP}px, ${anchorX}px - 100%))`,
   };
 }
