@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import type { CategoryId } from "@karasu-tools/core";
-import type { GroupByMode } from "../state/preview-context.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
 
 /** The groups and categories folded in the system view, as one value (#4479). */
@@ -17,7 +16,7 @@ export interface Folds {
  * system view recompiles with (`collapsedCategories`, `collapsedGroups`), because a fold is
  * a layout transform; the `.krs` is untouched. `key` changes with any of it.
  */
-export function useFolds(groupBy: GroupByMode) {
+export function useFolds(groupBy: string) {
   const categories = useCollapsibleSet<CategoryId>();
   const groups = useCollapsibleSet<string>();
   const key = `${groupBy}|${groups.key}|${categories.key}`;
