@@ -12,7 +12,7 @@ scope:
   packages: [core]
 assumptions:
   - "symbol: packages/core/src/parser/deploy-parser.ts :: parseRealizesList"
-  - "grep: packages/core/src/view/deploy-view-extract.ts :: seenMembership"
+  - "grep: packages/core/src/view/realizes-groups.ts :: seenMembership"
   - "grep: packages/core/src/renderer/deploy-layout.ts :: placeGroupBlock"
   - "file: docs/test-perspectives/TPL-2552-repeated-relation-is-idempotent-across-counting-and-keyed-consumers.md"
   - "file: docs/acceptance/2552-duplicate-realizes-target.md"
@@ -27,7 +27,7 @@ assumptions:
   - PR: [#2700](https://github.com/kompiro/karasu/pull/2700)（Design Doc）, [#2711](https://github.com/kompiro/karasu/pull/2711)（実装。本 ADR に集約して Design Doc を削除）
   - 関連 ADR: [ADR-2167](2167-realizes-comma-list.md)（`realizes` を reference list と定め、カンマ形を sugar として受理）, [ADR-1566](1566-ownership-during-migration.md)（`duplicate-owner-assignment` の register）, [ADR-2161](2161-boundary-membership-1n.md)（boundary membership 1:N）
   - 関連 TPL: [TPL-2552](../test-perspectives/TPL-2552-repeated-relation-is-idempotent-across-counting-and-keyed-consumers.md)（本 Issue で新設）, [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md), [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md), [TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md)
-  - コード: `packages/core/src/parser/parser.ts`, `packages/core/src/view/deploy-view-extract.ts`
+  - コード: `packages/core/src/parser/parser.ts`, `packages/core/src/view/realizes-groups.ts`
 
 ## 背景
 
