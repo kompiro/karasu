@@ -1220,9 +1220,8 @@ top-level `domain` are outside this rule in two cases:
   node below a `system`.
 
 Nothing reports such an edge, and the system view does not draw it, in the SVG or
-in the draw.io export. The deploy view draws the first case, when units of one
-`deploy` block realize both ends. No view draws the second when its target is not
-in `peers(C)`.
+in the draw.io export. Only the deploy view can draw it, when units of one
+`deploy` block realize both ends.
 
 The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn,
 unless the change makes it one of these edges:
