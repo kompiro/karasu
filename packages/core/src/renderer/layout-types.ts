@@ -130,6 +130,8 @@ export interface LayoutEdge {
    */
   canonicalId?: string;
   ghost?: boolean;
+  /** A routed loop of the deploy view, whose edges are all `ghost` (`routeDeployLoops`). */
+  loop?: boolean;
   /** Set where one end is the service this page is of: its frame, not a card. */
   frameEnd?: FrameEnd;
   /**

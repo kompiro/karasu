@@ -68,9 +68,13 @@ deploy "prod" {
   >
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `adds no line where a cycle opens elsewhere`
 
-- [x] AT-H: service から自分自身への 2 本の edge は、コンテナの外の別々の輪で描かれる
+- [x] AT-H: service から自分自身への 2 本の edge は、コンテナの外の別々の輪で描かれる。ラベルは図の中に収まり、輪の線と重ならない
 
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws two edges from a service to itself as two loops outside its frame (#4497)`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `fits on the canvas, on %s`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `is below a loop around a bottom corner`
 
 ## 手動確認
 

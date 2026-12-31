@@ -1,5 +1,6 @@
 import type { DeployNode } from "../types/ast.js";
-import type { LayoutResult, LayoutNode, ContainerRect, LayoutEdge } from "./layout-types.js";
+import type { LayoutResult, LayoutNode, ContainerRect, LayoutEdge, Rect } from "./layout-types.js";
+import { CANVAS_LABEL_MARGIN } from "./layout-constants.js";
 import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 import { sortByBarycenter, gridColumnCount } from "./layer-layout-logics.js";
 import {
@@ -14,7 +15,8 @@ import {
 import { searchWidthBudget } from "./aspect-search.js";
 import { NO_BAND, runRoutingChain } from "./layout-edges.js";
 import { normalizeCoordinates } from "./layout-geometry.js";
-import { routeCanvasLoops } from "./self-loop.js";
+import { assignLayers, predecessorsOf } from "./deploy-layers.js";
+import { routeDeployLoops } from "./deploy-loops.js";
 import { edgeOwnStyleKey } from "../view/edge-key.js";
 const CONTAINER_GAP = 48;
 const OUTER_PADDING = 40;
@@ -37,74 +39,6 @@ type Group = {
   realizedNodePath?: readonly string[];
   describedBy?: readonly string[] | null;
 };
-
-/**
- * Assigns a layer number to each container using Longest Path Layering (BFS).
- * Containers with no incoming edges are placed at layer 0.
- * Back edges (cycles) are detected and skipped to prevent infinite loops.
- * Returns a map from container id to layer number.
- */
-function assignLayers(
-  containerIds: string[],
-  edges: Array<{ from: string; to: string }>,
-): Map<string, number> {
-  const layer = new Map<string, number>();
-  const inDegree = new Map<string, number>();
-  const successors = new Map<string, string[]>();
-  const containerSet = new Set(containerIds);
-
-  for (const id of containerIds) {
-    layer.set(id, 0);
-    inDegree.set(id, 0);
-    successors.set(id, []);
-  }
-
-  for (const edge of edges) {
-    if (!containerSet.has(edge.from) || !containerSet.has(edge.to)) continue;
-    inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1);
-    successors.get(edge.from)!.push(edge.to);
-  }
-
-  // BFS from roots (in-degree = 0), updating layer to max(current, predecessor+1)
-  const queue: string[] = [];
-  for (const id of containerIds) {
-    if ((inDegree.get(id) ?? 0) === 0) queue.push(id);
-  }
-
-  const processed = new Set<string>();
-  while (queue.length > 0) {
-    const node = queue.shift()!;
-    if (processed.has(node)) continue;
-    processed.add(node);
-
-    for (const successor of successors.get(node) ?? []) {
-      const newLayer = (layer.get(node) ?? 0) + 1;
-      if (newLayer > (layer.get(successor) ?? 0)) {
-        layer.set(successor, newLayer);
-      }
-      const deg = (inDegree.get(successor) ?? 1) - 1;
-      inDegree.set(successor, deg);
-      if (deg === 0) queue.push(successor);
-    }
-  }
-
-  return layer;
-}
-
-/**
- * The containers each container has a line from, once each however many lines come from
- * one: a second line does not move the container it ends on (#4497).
- */
-function predecessorsOf(
-  containerIds: string[],
-  edges: ReadonlyArray<{ from: string; to: string }>,
-): Map<string, string[]> {
-  const predecessors = new Map<string, Set<string>>(containerIds.map((id) => [id, new Set()]));
-  for (const { from, to } of edges) {
-    if (predecessors.has(from)) predecessors.get(to)?.add(from);
-  }
-  return new Map([...predecessors].map(([id, from]) => [id, [...from]]));
-}
 
 /**
  * Compute ghost edge connection points between two containers.
@@ -285,6 +219,9 @@ interface DeployBandLabels {
   unclassified?: string;
 }
 
+/** The label boxes the canvas has to hold, which only a caller with styles can measure (`loopLabelBoxes`). */
+type LabelBoxes = (edges: readonly LayoutEdge[]) => Rect[];
+
 function groupOfContainer(c: DeployContainer): Group {
   return {
     id: c.serviceId,
@@ -299,6 +236,31 @@ function groupOfContainer(c: DeployContainer): Group {
   };
 }
 
+/** The canvas that holds the `placed` blocks, and every container, line and label box. */
+function canvasSizeOf(
+  placed: { width: number; height: number },
+  containers: readonly ContainerRect[],
+  edges: readonly LayoutEdge[],
+  labels: readonly Rect[],
+): { width: number; height: number } {
+  let { width, height } = placed;
+  for (const label of labels) {
+    width = Math.max(width, label.x + label.width + CANVAS_LABEL_MARGIN);
+    height = Math.max(height, label.y + label.height + CANVAS_LABEL_MARGIN);
+  }
+  for (const c of containers) {
+    width = Math.max(width, c.x + c.width + OUTER_PADDING);
+    height = Math.max(height, c.y + c.height + OUTER_PADDING);
+  }
+  for (const e of edges) {
+    for (const p of [e.fromPoint, e.toPoint, ...(e.waypoints ?? [])]) {
+      width = Math.max(width, p.x + OUTER_PADDING);
+      height = Math.max(height, p.y + OUTER_PADDING);
+    }
+  }
+  return { width, height };
+}
+
 /**
  * Lay the deploy canvas out for one candidate row-width budget. Pure — every
  * map and array it touches is built inside — so the search can call it once
@@ -308,6 +270,7 @@ function layoutDeployForBudget(
   slice: DeployViewSlice,
   labels: DeployBandLabels | undefined,
   widthBudget: number,
+  labelBoxes: LabelBoxes,
 ): LayoutResult {
   const jobBandLabel = labels?.jobBand ?? JOB_BAND_LABEL;
   const unclassifiedLabel = labels?.unclassified ?? UNCLASSIFIED_LABEL;
@@ -469,19 +432,14 @@ function layoutDeployForBudget(
   // canvas from the containers and the routed edges. A view whose edges all
   // stay inside keeps the exact dimensions it had (`totalWidth` / `currentY`
   // are the same maxima, computed the old way).
-  normalizeCoordinates(containers, layoutNodes, layoutEdges);
-  let width = totalWidth;
-  let height = currentY;
-  for (const c of containers) {
-    width = Math.max(width, c.x + c.width + OUTER_PADDING);
-    height = Math.max(height, c.y + c.height + OUTER_PADDING);
-  }
-  for (const e of layoutEdges) {
-    for (const p of [e.fromPoint, e.toPoint, ...(e.waypoints ?? [])]) {
-      width = Math.max(width, p.x + OUTER_PADDING);
-      height = Math.max(height, p.y + OUTER_PADDING);
-    }
-  }
+  const loopLabels = labelBoxes(layoutEdges);
+  normalizeCoordinates(containers, layoutNodes, layoutEdges, loopLabels);
+  const { width, height } = canvasSizeOf(
+    { width: totalWidth, height: currentY },
+    containers,
+    layoutEdges,
+    loopLabels,
+  );
 
   return {
     nodes: layoutNodes,
@@ -548,10 +506,7 @@ function routeDeployEdges(containers: ContainerRect[], edges: LayoutEdge[]): voi
     enclosure: undefined,
     band: NO_BAND,
   });
-  // An edge from a container to itself is a loop, as on a card of the system view: a
-  // straight line would run across the frame, and a second one on top of it (#4497).
-  const bands = containers.filter((c) => c.ghost);
-  routeCanvasLoops(boxes, edges, bands, undefined, undefined);
+  routeDeployLoops(boxes, edges, containers);
   for (const e of edges) e.ghost = true;
 }
 
@@ -567,9 +522,13 @@ function routeDeployEdges(containers: ContainerRect[], edges: LayoutEdge[]): voi
  * uses, since both call `searchWidthBudget`. The floor candidate is today's
  * constant, so a deploy view that already fits is untouched.
  */
-export function layoutDeploy(slice: DeployViewSlice, labels?: DeployBandLabels): LayoutResult {
+export function layoutDeploy(
+  slice: DeployViewSlice,
+  labels?: DeployBandLabels,
+  labelBoxes: LabelBoxes = () => [],
+): LayoutResult {
   const found = searchWidthBudget(
-    (budget) => layoutDeployForBudget(slice, labels, budget),
+    (budget) => layoutDeployForBudget(slice, labels, budget, labelBoxes),
     (result) => ({
       width: result.width,
       height: result.height,

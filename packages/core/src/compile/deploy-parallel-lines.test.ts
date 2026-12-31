@@ -144,6 +144,34 @@ it("draws two edges from a service to itself as two loops outside its frame (#44
   expect(edges[0].waypoints).not.toEqual(edges[1].waypoints);
 });
 
+describe("the label of a loop (#4497)", () => {
+  const LONG = "retries the reservation until it succeeds";
+  /** The middle, the baseline and the text of each label of a line. */
+  const textOf = (svg: string, label: string) => {
+    const match = new RegExp(`<text x="([^"]*)" y="([^"]*)"[^>]*>${label}<`).exec(svg)!;
+    return { x: Number(match[1]), y: Number(match[2]) };
+  };
+
+  it.each(["Order", "Stock"])("fits on the canvas, on %s", (id) => {
+    const svg = compiled(shop(`${id} -> ${id} "${LONG}"`) + DEPLOY);
+    const width = Number(/viewBox="0 0 ([\d.]+)/.exec(svg)![1]);
+    const { x } = textOf(svg, LONG);
+    // The estimate of the layout, or a bit less, so that a change of font size shows.
+    const half = (LONG.length * 6) / 2;
+    expect(x - half).toBeGreaterThan(0);
+    expect(x + half).toBeLessThan(width);
+  });
+
+  it("is below a loop around a bottom corner", () => {
+    const model = shop(`Stock -> Stock "first"\n  Stock --> Stock "second"`) + DEPLOY;
+    const { edges } = layoutDeploy(extractModelDeployView(Parser.parse(model).value));
+    const second = edges[1];
+    const run = second.waypoints![0].y;
+    expect(run).toBeGreaterThan(second.fromPoint.y);
+    expect(textOf(compiled(model), "second").y).toBeGreaterThan(run);
+  });
+});
+
 describe("a container that stands for a node of each of two systems", () => {
   const two = (first: string, second: string) => `
 system Shop { service Order {} service Stock {} Order -> Stock ${first} }

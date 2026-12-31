@@ -65,7 +65,9 @@ export function isSelfLoop(edge: {
   fromKey?: string;
   toKey?: string;
   ghost?: boolean;
+  loop?: boolean;
 }): boolean {
+  if (edge.loop === true) return true;
   if (edge.ghost === true) return false;
   return edge.fromKey !== undefined && edge.toKey !== undefined
     ? edge.fromKey === edge.toKey
