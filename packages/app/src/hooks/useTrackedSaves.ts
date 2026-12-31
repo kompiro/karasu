@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from "react";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import type { SaveOutcome } from "./useOutsideChange.js";
 
-export interface TrackedSave {
+interface TrackedSave {
   /** Where its file is by now: another tab may rename it before the save ends (#4478). */
   path: string;
   /** Its file is being deleted: nobody is asked about it. */
