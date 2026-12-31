@@ -79,6 +79,12 @@ export interface DeployContainer {
    * label are the ref (#4499).
    */
   unresolvedRef?: NodeIdPath;
+  /**
+   * The full path of every node the container stands for, first the one its frame takes
+   * its style from (#4505): {@link describedBy} where that is set. Empty where the ref
+   * names no node.
+   */
+  realizedPaths?: readonly NodeIdPath[];
   /** The refs that put a unit here, as written, in the form of `nodePathRefId`. */
   refs?: ReadonlySet<string>;
   /** Human-readable label resolved from the system hierarchy */
@@ -195,6 +201,15 @@ function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
 }
 
 /**
+ * A container is a job band member only when *every* unit is a `job`. A mixed container
+ * (job + other kinds) stays on the dependency DAG so its `realizes`-labelled cluster is
+ * not split (#1738).
+ */
+function isJobOnly({ units }: RealizesGroup): boolean {
+  return units.length > 0 && units.every((u) => u.kind === "job");
+}
+
+/**
  * Extracts a DeployViewSlice from deploy blocks + system nodes.
  * Groups deploy units by their `realizes` value and derives ghost edges
  * from system-level edges between the realized services.
@@ -289,22 +304,20 @@ export function extractDeployView(
     if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
       containerIdByBareId.set(group.bareId, serviceId);
     }
-    const nested = group.hasMixedDomains ? [] : group.nestedMatches;
-    const node = rankedFirst(group.matches.length > 0 ? group.matches : nested);
-    // A container is a job band member only when *every* unit is a `job`. A
-    // mixed container (job + other kinds) stays on the dependency DAG so its
-    // `realizes`-labelled cluster is not split (#1738).
-    const isJobOnly = group.units.length > 0 && group.units.every((u) => u.kind === "job");
+    const realized = group.matches.length > 0 ? group.matches : group.nestedMatches;
+    const first = rankedFirst(realized);
+    const node = group.matches.length === 0 && group.hasMixedDomains ? undefined : first;
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
       ...(group.path && node ? { nodePath: node.modelPath } : {}),
       ...(node ? { describedBy: node.modelPath } : {}),
       ...(group.unresolvedRef ? { unresolvedRef: group.unresolvedRef } : {}),
+      realizedPaths: first ? [...new Set([first, ...realized])].map((n) => n.modelPath) : [],
       refs: group.refs,
       serviceLabel: node?.label ?? (hasBareId(group) ? group.bareId : serviceId),
       units: group.units,
-      ...(isJobOnly ? { kindBand: "job" as const } : {}),
+      ...(isJobOnly(group) ? { kindBand: "job" as const } : {}),
     });
   }
 
