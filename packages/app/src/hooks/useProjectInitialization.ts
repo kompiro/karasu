@@ -13,6 +13,7 @@ import {
   type FileSystemProvider,
   type Project,
 } from "@karasu-tools/core";
+import { PASTE_COMPARE_FILE } from "../fs/paste-compare-file.js";
 import type { ProjectManager } from "../fs/project-manager.js";
 import { resolveLocale } from "../i18n/locale.js";
 import type { AppAction } from "../state/app-reducer.js";
@@ -34,8 +35,6 @@ interface UseProjectInitializationArgs {
    */
   bootFile?: RefObject<string | null>;
 }
-
-const PASTE_COMPARE_FILE = ".karasu-paste-compare.krs";
 
 /**
  * Best-effort cleanup of stale paste-compare temp files (Issue #739).

@@ -1,4 +1,5 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { linkKey } from "../parser/link-url.js";
 import { topLevelHomes } from "./merge-identity.js";
 import { StubTextRecord, type StubTexts } from "./stub-texts.js";
 import { Twins, type Twin } from "./twins.js";
@@ -560,7 +561,7 @@ function hasTextOfItsOwn(held: KrsNode, node: KrsNode): boolean {
     (properties.description !== undefined &&
       properties.description !== held.properties.description) ||
     properties.links.some(
-      (link) => !held.properties.links.some((l) => l.url === link.url && l.label === link.label),
+      (link) => !held.properties.links.some((l) => linkKey(l) === linkKey(link)),
     )
   );
 }

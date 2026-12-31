@@ -15,6 +15,7 @@ import { frameBordersOf } from "./container-frame.js";
 import { el } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
 import type { DiagramPalette } from "./palette.js";
+import type { RenderOptions } from "./render-options.js";
 import { FACET_DIM_OPACITY, type FacetOverlay } from "./facet-overlay.js";
 
 /**
@@ -108,7 +109,7 @@ export function renderEdgeLayer(
   palette: DiagramPalette,
   facetsFor: (nodeId: string, layoutId: string, path?: readonly string[]) => readonly string[],
   overlay: FacetOverlay | undefined,
-  edgeDiffState: Map<string, string> | undefined,
+  options: Pick<RenderOptions, "edgeDiffState" | "nodeControls"> | undefined,
 ): string[] {
   const parts: string[] = [];
   // Ghost edges — ghost wrapper dims children to GHOST_OPACITY so they read
@@ -138,11 +139,8 @@ export function renderEdgeLayer(
   // stub edge keeps its `data-diff-state` (#1886). Stub keys use the reserved
   // `__group_collapsed_*__` prefix, so they never collide with real edge keys.
   const effectiveEdgeDiffState = layoutResult.foldedEdgeDiffState
-    ? new Map<string, string>([
-        ...(edgeDiffState ?? new Map<string, string>()),
-        ...layoutResult.foldedEdgeDiffState,
-      ])
-    : edgeDiffState;
+    ? new Map([...(options?.edgeDiffState ?? []), ...layoutResult.foldedEdgeDiffState])
+    : options?.edgeDiffState;
   // Resolved stroke of each edge, indexed to match `layoutResult.edges` — so a
   // crossing mark can be drawn in its own edge's colour/width (#1859 P2c-C),
   // not a fixed default that detaches from a coloured diagram.
@@ -220,6 +218,7 @@ export function renderEdgeLayer(
       deferredLabels.has(edgeIndex),
       markedEdges.has(edgeIndex) ? edgeIndex : undefined,
       { from: endOf("from"), to: endOf("to") },
+      options?.nodeControls,
     );
     if (edgeDimmed) markState.dimmed.add(edgeIndex);
     markState.diffStates[edgeIndex] = diffState;

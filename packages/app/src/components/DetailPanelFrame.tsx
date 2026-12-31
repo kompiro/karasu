@@ -2,11 +2,10 @@ import { useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
 import { useTranslation } from "../i18n/index.js";
+import { panelPosition, type PanelAnchor } from "../utils/panel-anchor.js";
 
 /** Where a detail panel stands, and what every one of them takes. */
-export interface DetailPanelPlace {
-  anchorX: number;
-  anchorY: number;
+export interface DetailPanelPlace extends PanelAnchor {
   onClose: () => void;
   /** Opened from the focus canvas: `CanvasPanelLayer` has its height in the pane and its layer. */
   isOverCanvas?: boolean;
@@ -24,6 +23,7 @@ interface DetailPanelFrameProps extends Omit<DetailPanelPlace, "onClose"> {
 export function DetailPanelFrame({
   anchorX,
   anchorY,
+  endsAtAnchor,
   isOverCanvas,
   focus,
   titleId,
@@ -46,17 +46,14 @@ export function DetailPanelFrame({
       // stopPropagation can't stop it, so it reads this attribute instead (#1537).
       data-wheel-zoom-ignore
       style={{
-        maxWidth: 360,
-        ...(isOverCanvas
-          ? // The pane may be narrower than when it opened, and the layer cuts off what leaves it.
-            { marginLeft: `max(8px, min(${anchorX}px, 100% - 368px))` }
-          : {
-              position: "absolute",
-              left: anchorX,
-              top: anchorY,
-              maxHeight: 400,
-              zIndex: "var(--z-floating-panel)",
-            }),
+        ...panelPosition({ anchorX, endsAtAnchor }),
+        ...(!isOverCanvas && {
+          position: "absolute",
+          left: 0,
+          top: anchorY,
+          maxHeight: 400,
+          zIndex: "var(--z-floating-panel)",
+        }),
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}

@@ -18,7 +18,7 @@ a case of its own there. `CI=1` and a free port keep it off a dev server of
 another worktree.
 
 ```
-CI=1 PLAYWRIGHT_PORT=5199 pnpm --filter @karasu-tools/e2e exec playwright test at-3932 z-index-scale
+CI=1 PLAYWRIGHT_PORT=5199 pnpm --filter @karasu-tools/e2e exec playwright test at-3932 at-4479 z-index-scale
 ```
 
 From the bottom up. The `z-index` comes from the `--z-*` token named here
@@ -29,8 +29,9 @@ From the bottom up. The `z-index` comes from the `--z-*` token named here
 | Facet overview, first-run tour | `--z-floating-panel` | Its own buttons only | Stay open while the reader uses the diagram |
 | Detail panel opened from the diagram | `--z-floating-panel` | ×, Esc, a click on the diagram's background, leaving the diagram | One detail panel at a time (ADR-607). Opening the focus canvas closes it |
 | `⇄ Relations` pill on a hovered card | `--z-panel` | A press on the diagram, leaving the diagram, opening the focus canvas | Not shown while the focus canvas is open |
-| Focus canvas | `--z-panel` | Close, Esc, a click on its backdrop, its subject gone from the diagram, leaving the diagram | One at a time. A detail panel the keyboard opens at a card of the diagram closes it |
+| Focus canvas | `--z-panel` | Close, Esc, a click on its backdrop, its subject gone from the diagram, leaving the diagram, an id pressed in a project document | One at a time. A detail panel the keyboard opens at a card of the diagram closes it |
 | Detail panel opened from the focus canvas | `--z-canvas-panel` | ×, Esc, a click on the canvas's drawing or backdrop, a move of the canvas, the canvas closing | The same single detail panel, above the canvas it came from |
+| Project document (`DocumentPane`) | `--z-canvas-panel`, only where it covers a narrow preview | ×, Esc while the focus is in it, opening a file or another project | Beside the diagram: opening it closes nothing, and its own Esc closes nothing else. The facet overview moves to stand beside it. Where it covers the preview, everything over the diagram is under it |
 | Context menus | `--z-context-menu` | Esc, a click or right-click outside | One at a time |
 | Dialogs, menus, tooltips | `--z-dialog`, `--z-menu`, `--z-tooltip` | Radix (`dialog.md`) | Above everything in the preview |
 

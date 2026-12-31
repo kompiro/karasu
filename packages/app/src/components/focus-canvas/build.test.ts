@@ -152,6 +152,18 @@ describe("readFocusSource", () => {
     expect(both.details?.edge?.label).toBe("reserves stock");
   });
 
+  it("has details for an edge whose only link is a document, and none for a refused scheme (#4479)", () => {
+    const edge = (link: object) => `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-edge-from="Api" data-edge-to="Store" data-edge-links="${JSON.stringify([link]).replaceAll('"', "&quot;")}" class="krs-edge">
+<line x1="0" y1="0" x2="10" y2="0" stroke="#94A3B8"/></g></svg>`;
+    const detailsOf = (link: object) => readFocusSource(edge(link)).edges[0].details;
+    for (const status of ["found", "missing", undefined]) {
+      const document = { path: "/projects/p/notes/a.md", status };
+      expect(detailsOf({ url: "./notes/a.md", document })?.edge?.links).toHaveLength(1);
+    }
+    expect(detailsOf({ url: "javascript:alert(1)" })).toBeNull();
+  });
+
   it("returns an empty source for markup that is not a diagram", () => {
     expect(readFocusSource("").cards.size).toBe(0);
     expect(readFocusSource("<div>no diagram</div>").edges).toEqual([]);

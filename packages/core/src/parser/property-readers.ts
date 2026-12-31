@@ -7,7 +7,8 @@ import type {
   HandlesTarget,
 } from "../types/ast.js";
 import { isRecognizedResourceOperation } from "../spec/operations.js";
-import { ALLOWED_LINK_SCHEMES, parseUrlScheme } from "./link-url.js";
+import { resolvePath } from "../fs/path-utils.js";
+import { ALLOWED_LINK_SCHEMES, isDocumentUrl, parseUrlScheme } from "./link-url.js";
 import { endLine, opensEdgeOnLaterLine, readNodeIdPathTail, pathPastLeaf } from "./node-path.js";
 import type { ParseContext } from "./parse-context.js";
 import { rejectConstruct, rejectProperty } from "./rejected-construct.js";
@@ -124,7 +125,16 @@ export function readOptionalLabel(
  * rejected whole rather than kept with a token it never read as its URL
  * (#3767, TPL-3072).
  */
-export function parseLink(ctx: ParseContext, keyword: Token): LinkEntry | undefined {
+/**
+ * Read `link "<url>" "<label>"`. `documents` says that a panel lists this block's links,
+ * so a Markdown file of the project can be opened from it (#4447). Elsewhere the path
+ * would be accepted and do nothing (TPL-1503).
+ */
+export function parseLink(
+  ctx: ParseContext,
+  keyword: Token,
+  { documents = false }: { documents?: boolean } = {},
+): LinkEntry | undefined {
   const start = ctx.peek().loc;
   const url = readValueAfter(ctx, keyword, TokenType.StringLiteral);
   if (!url) {
@@ -133,6 +143,10 @@ export function parseLink(ctx: ParseContext, keyword: Token): LinkEntry | undefi
   }
   const label = readOptionalLabel(ctx, url, "link");
   const loc = ctx.range(start, (label ?? url).loc);
+  if (documents && isDocumentUrl(url.value)) {
+    const path = resolvePath(loc.file ?? "", url.value);
+    return { url: url.value, label: label?.value, loc, document: { path } };
+  }
   // Trust-boundary scheme allowlist (#1525 / TPL-168): link URLs are
   // untrusted .krs content rendered as <a href> in the app and the VS Code
   // webview, where a javascript: URL executes in the app origin. We WARN here

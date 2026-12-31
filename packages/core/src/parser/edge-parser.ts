@@ -30,9 +30,13 @@ export function isEdgeStart(ctx: ParseContext, token: Token): boolean {
 }
 /**
  * Parse an edge, or return `undefined` when it has no target: the edge is then
- * read whole, reported once, and kept out of the model (#3767).
+ * read whole, reported once, and kept out of the model (#3767). `documents` says that a panel shows the edge's links.
  */
-export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | undefined {
+export function parseEdge(
+  ctx: ParseContext,
+  implicitFrom?: string,
+  { documents = true }: { documents?: boolean } = {},
+): KrsEdge | undefined {
   let fromValue: string;
   let startLoc: SourceLocation;
   if (implicitFrom) {
@@ -63,7 +67,7 @@ export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | u
     // is not read: with no target, a string here is not one.
     parseTags(ctx);
     parseAuthorIdSuffix(ctx);
-    parseEdgeBlock(ctx, undefined);
+    parseEdgeBlock(ctx, undefined, documents);
     return undefined;
   }
 
@@ -99,7 +103,7 @@ export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | u
 
   const tags = parseTags(ctx);
   const authorId = parseAuthorIdSuffix(ctx);
-  const block = parseEdgeBlock(ctx, label);
+  const block = parseEdgeBlock(ctx, label, documents);
   if (block.label !== undefined) label = block.label;
 
   return {
@@ -137,6 +141,7 @@ export function parseEdge(ctx: ParseContext, implicitFrom?: string): KrsEdge | u
 function parseEdgeBlock(
   ctx: ParseContext,
   positionalLabel: string | undefined,
+  documents: boolean,
 ): {
   label?: string;
   description?: string;
@@ -182,7 +187,7 @@ function parseEdgeBlock(
     }
 
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents });
       if (link) (links ??= []).push(link);
       continue;
     }

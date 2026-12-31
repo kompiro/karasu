@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { nodePathRefId, parseNodePathRefId, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
+import { useRevealRequest } from "../../state/preview-reveal.js";
 
 /** The nodes of one diagram, by their paths, and the systems of its model, by their ids. */
 export interface DrawnNodes {
@@ -223,5 +224,12 @@ export function useFocusTrail(svg: string, systems: ReadonlySet<string>) {
     setStep((n) => n + 1);
   }, []);
   const close = useCallback(() => setTrail([]), []);
+  // A document's link shows a card of the diagram, which the canvas covers (#4479).
+  const reveal = useRevealRequest();
+  const [answered, setAnswered] = useState(reveal);
+  if (answered !== reveal) {
+    setAnswered(reveal);
+    if (reveal?.nodePath) setTrail([]);
+  }
   return { step, canGoBack: trail.length > 1, isOpen, shown, open, move, back, close };
 }

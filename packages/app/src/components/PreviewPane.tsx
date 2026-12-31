@@ -31,6 +31,8 @@ import { useTranslation } from "../i18n/index.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
+import { useUnfoldForReveal } from "../hooks/useUnfoldForReveal.js";
+import type { Folds } from "../hooks/useFolds.js";
 
 interface PreviewPaneProps {
   svg: string;
@@ -72,6 +74,8 @@ interface PreviewPaneProps {
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   onGroupToggle?: (groupId: string) => void;
+  /** The folds of the system view, which a document can ask to open (#4479). */
+  folds?: Folds;
   /** Called when the user clicks a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** Called when user clicks an owned service link on an org team node to cross-navigate to system view */
@@ -190,6 +194,7 @@ export function PreviewPane({
   onGhostClick,
   onCategoryToggle,
   onGroupToggle,
+  folds,
   onExpandToggle,
   onOwnedServiceClick,
   highlightedNodeId,
@@ -219,6 +224,8 @@ export function PreviewPane({
     diagramKey,
     fitRequest,
   });
+  const drawnLevel = svgViewPath === undefined ? viewPath : svgViewPath;
+  useUnfoldForReveal({ svgRef, svg, svgViewPath: drawnLevel, folds });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
   // The focus canvas (#3031) over the diagram.
   const focusTrail = useFocusTrail(svg, systemIds);
@@ -229,7 +236,7 @@ export function PreviewPane({
     containerRef,
     svgRef,
     svg,
-    svgViewPath: svgViewPath === undefined ? viewPath : svgViewPath,
+    svgViewPath: drawnLevel,
     viewPath,
     nodeMetadata,
     nodeMetadataByPath,
@@ -240,7 +247,7 @@ export function PreviewPane({
     canvas: focusOpen ? focusTrail.step : null,
     uncover: closeFocus,
   });
-  const { setDetailPanel, openDetailPanel, openEdgePanel } = details;
+  const { setDetailPanel, openDetailPanel, openCardButton, openEdgePanel } = details;
   const closeDetails = details.isShown ? details.closeDetailPanel : null;
   usePaneEscape(closeDetails ?? (focusOpen ? closeFocus : null));
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
@@ -414,27 +421,7 @@ export function PreviewPane({
         if (opened) return;
       }
 
-      // Check for info button click
-      const infoButton = target.closest("[data-info-button]");
-      if (infoButton) {
-        const nodeId = infoButton.getAttribute("data-info-button");
-        if (nodeId) {
-          const nodeGroup = infoButton.closest("[data-node-id]") ?? infoButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
-
-      // Check for link button click
-      const linkButton = target.closest("[data-link-button]");
-      if (linkButton) {
-        const nodeId = linkButton.getAttribute("data-link-button");
-        if (nodeId) {
-          const nodeGroup = linkButton.closest("[data-node-id]") ?? linkButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
+      if (openCardButton(target)) return;
 
       // Check for deploy button click (system → deploy cross-navigation)
       const deployButton = target.closest("[data-deploy-button]");
@@ -584,6 +571,7 @@ export function PreviewPane({
       drillTo,
       openEdgePanel,
       openDetailPanel,
+      openCardButton,
       setDetailPanel,
       openFocus,
       onContainerClick,

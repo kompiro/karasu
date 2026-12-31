@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
+import { findNodeCards } from "../utils/node-card.js";
 
 /**
  * A request to keep one node of the preview in view (#3583). The first-run
@@ -6,29 +7,50 @@ import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from
  * pane, but a visitor who zoomed or panned keeps that view across the steps
  * drawn on the same diagram, so the step's node can start outside the pane.
  *
- * It lives outside the app state because only the tour asks and only the
+ * A document's link to a node asks too, by the node's path (#4479).
+ *
+ * It lives outside the app state because few ask and only the
  * preview pane answers; threading it through the preview context would touch
  * every view for one caller. `seq` makes a repeated request for the same node
  * a new value.
  */
 export interface RevealRequest {
   nodeId: string;
+  /** Tells two cards of one id apart; `null` takes the first card of the id. */
+  nodePath: string | null;
   seq: number;
 }
 
 let current: RevealRequest | null = null;
 let nextSeq = 1;
+/** The request that has had its chance to unfold; a pane that mounts later asks here. */
+let unfoldTaken: RevealRequest | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** Asks the preview to keep `nodeId` in view, or withdraws the request (`null`). */
-export function requestReveal(nodeId: string | null): void {
+/**
+ * Asks the preview to keep `nodeId` in view, or withdraws the request (`null`). `folds` is
+ * false for a node that no folded group can hold.
+ */
+export function requestReveal(
+  nodeId: string | null,
+  nodePath: string | null = null,
+  { folds = true }: { folds?: boolean } = {},
+): void {
   if (nodeId === null && current === null) return;
-  current = nodeId === null ? null : { nodeId, seq: nextSeq++ };
+  current = nodeId === null ? null : { nodeId, nodePath, seq: nextSeq++ };
+  if (!folds) unfoldTaken = current;
   emit();
+}
+
+/** Whether `request` may unfold: once, however often the pane is mounted (#4479). */
+export function takeUnfold(request: RevealRequest): boolean {
+  if (unfoldTaken === request) return false;
+  unfoldTaken = request;
+  return true;
 }
 
 /** Withdraws the current request: the user has panned or zoomed themselves. */
@@ -81,6 +103,22 @@ export function revealDelta(node: Rect, pane: Rect): { x: number; y: number } {
   };
 }
 
+/** The least width beside a document that a card is moved into. */
+const MIN_CLEAR_WIDTH = 80;
+
+/** Where `container` can be seen: a document can lie over its right side (#4479). */
+function clearRect(container: Element): Rect {
+  const { left, top, right, bottom } = container.getBoundingClientRect();
+  const over = container.closest(".document-split")?.querySelector(":scope > .document-pane");
+  const edge = over ? over.getBoundingClientRect().left : right;
+  return {
+    left,
+    top,
+    bottom,
+    right: edge - left < MIN_CLEAR_WIDTH ? right : Math.min(right, edge),
+  };
+}
+
 type Pan = { scale: number; x: number; y: number };
 
 /**
@@ -91,7 +129,9 @@ type Pan = { scale: number; x: number; y: number };
  * pan is set from where the node sits with no pan (only a reveal moves it while
  * a request stands: a press or wheel in the pane, or "fit to screen", withdraws
  * the request), so the result does not depend on the steps the visitor took to
- * get here, and it never fights the user.
+ * get here, and it never fights the user. A document's request, which has a path,
+ * starts from the pan as it is instead: the reader placed the diagram, and a card
+ * already in view must not move under them (#4479).
  *
  * While a request stands it applies to whatever this pane shows, so a visitor
  * who switches tabs during a tour step sees the node kept in view there too.
@@ -125,23 +165,27 @@ export function useRevealNode(
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!reveal || !container || !svgRef.current) return;
-    const target = svgRef.current.querySelector(`[data-node-id="${CSS.escape(reveal.nodeId)}"]`);
+    const { nodeId, nodePath } = reveal;
+    const [target] = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
     if (!target) return;
     const node = target.getBoundingClientRect();
-    const pane = container.getBoundingClientRect();
+    const pane = clearRect(container);
     setTransform((prev) => {
       // The translate is in screen pixels, so taking it off gives the node's
       // box with no pan; the reveal's shift from there is the pan to set.
+      const from = nodePath === null ? { x: 0, y: 0 } : prev;
       const d = revealDelta(
         {
-          left: node.left - prev.x,
-          right: node.right - prev.x,
-          top: node.top - prev.y,
-          bottom: node.bottom - prev.y,
+          left: node.left - prev.x + from.x,
+          right: node.right - prev.x + from.x,
+          top: node.top - prev.y + from.y,
+          bottom: node.bottom - prev.y + from.y,
         },
         pane,
       );
-      return d.x === prev.x && d.y === prev.y ? prev : { ...prev, x: d.x, y: d.y };
+      const x = from.x + d.x;
+      const y = from.y + d.y;
+      return x === prev.x && y === prev.y ? prev : { ...prev, x, y };
     });
     // `svg` and `diagramKey` are triggers: a new diagram (or the transform
     // reset that comes with a new key) moves the node again. So is `scale`: a

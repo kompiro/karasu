@@ -31,59 +31,62 @@ export function edgeBaseId(edge: KrsEdge): string {
  *    cleared — the corresponding `duplicate-edge-id` error is raised
  *    project-wide by `validateProjectEdgeIdUniqueness`, so emitting the
  *    same diagnostic again here would just double up.
+ *  - An edge of `foreign`, one that leaves the canvas, takes no id from one of
+ *    `edges`: a line another service writes with the same two ends must not switch
+ *    off a rule for the line of this one. It has no id itself then, and is warned
+ *    about (#4502).
  *
  * Edges are mutated in place; callers receive the diagnostics list to merge
  * with their own collection.
  */
-export function assignEdgeCanonicalIds(edges: readonly RespelledEdge[]): Diagnostic[] {
+export function assignEdgeCanonicalIds(
+  edges: readonly RespelledEdge[],
+  foreign: readonly RespelledEdge[] = [],
+): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-  /** The edge as the model spells it: a view may call an end by its card's key (#4383). */
-  const spelled = (edge: RespelledEdge): KrsEdge => edge.written ?? edge;
-
-  for (const edge of edges) {
-    edge.canonicalId = edge.authorId ?? edgeBaseId(spelled(edge));
+  const own = groupById(edges);
+  for (const group of own.values()) {
+    if (group.length > 1) diagnostics.push(...clearSharedId(group));
   }
+  for (const [id, group] of groupById(foreign)) {
+    if (group.length > 1 || own.has(id)) diagnostics.push(...clearSharedId(group));
+  }
+  return diagnostics;
+}
 
+/** The edge as its id spells it: a view may call an end by its card's key (#4383). */
+const spelled = (edge: RespelledEdge): KrsEdge => {
+  const written = edge.written ?? edge;
+  return edge.idTo === undefined ? written : { ...written, to: edge.idTo };
+};
+
+/** Gives each edge the id it would have alone, and groups the edges by it. */
+function groupById(edges: readonly RespelledEdge[]): Map<string, RespelledEdge[]> {
   const groups = new Map<string, RespelledEdge[]>();
   for (const edge of edges) {
-    const id = edge.canonicalId;
-    if (id === undefined) continue;
-    const bucket = groups.get(id);
-    if (bucket) {
-      bucket.push(edge);
-    } else {
-      groups.set(id, [edge]);
-    }
+    const id = edge.authorId ?? edgeBaseId(spelled(edge));
+    edge.canonicalId = id;
+    const group = groups.get(id);
+    if (group) group.push(edge);
+    else groups.set(id, [edge]);
   }
+  return groups;
+}
 
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-
-    const anyAuthored = group.some((e) => e.authorId !== undefined);
-    if (!anyAuthored) {
-      const sample = group[0];
-      const arrow = edgeArrow(sample.kind);
-      for (const edge of group) {
-        diagnostics.push({
-          severity: "warning",
-          code: "ambiguous-edge-base",
-          params: {
-            fromId: spelled(edge).from,
-            toId: spelled(edge).to,
-            arrow,
-            base: edgeBaseId(spelled(edge)),
-          },
-          ...(edge.loc ? { loc: edge.loc } : {}),
-        });
-      }
-    }
-
-    for (const edge of group) {
-      edge.canonicalId = undefined;
-    }
-  }
-
-  return diagnostics;
+/** Clears an id that names more than one edge. Warns unless an author wrote it. */
+function clearSharedId(group: readonly RespelledEdge[]): Diagnostic[] {
+  const anyAuthored = group.some((e) => e.authorId !== undefined);
+  for (const edge of group) edge.canonicalId = undefined;
+  if (anyAuthored) return [];
+  return group.map((edge) => {
+    const { from, to, kind } = spelled(edge);
+    return {
+      severity: "warning",
+      code: "ambiguous-edge-base",
+      params: { fromId: from, toId: to, arrow: edgeArrow(kind), base: edgeBaseId(spelled(edge)) },
+      ...(edge.loc ? { loc: edge.loc } : {}),
+    };
+  });
 }
 
 interface AuthorIdSite {
