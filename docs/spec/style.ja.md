@@ -247,6 +247,9 @@ edge#A->B { color: #00FF00; }
 /* async の base 形式 */
 edge#A-->B { stroke-width: 2px; }
 
+/* 別の system や、別の service の中のノードへのエッジ。端は `.krs` に書いたとおりに書く */
+edge#Order->Bank.Pay { color: #0000FF; }
+
 /* dot-notation を含む base id（usecase→resource 合成エッジなど） */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
@@ -254,7 +257,9 @@ edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
 パーサが `ambiguous-edge-base` warning を出し、`edge#<base>` セレクタは
 **どちらにも一致しない**。区別したい場合は `.krs` 側でいずれかに `#<id>` を
-付ける。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
+付ける。片方の端がビューの外にあるエッジ（別の system へのもの、service のページの ghost に
+届くもの）は、ビューの中の 2 枚のカードを結ぶエッジから base を奪わない。セレクタは中のエッジに
+一致したままで、warning は外へのエッジにだけ出る。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md) を参照。
 
 ### 識別子 1 つで書けない端点
@@ -288,9 +293,7 @@ edge#"a-"->c   { stroke-style: dashed; } /* sync。async の a-->c とは別 */
 ```
 
 `"a->b" -> c` と `a -> "b->c"` は別々の base（`"a->b"->c` と `a->"b->c"`）になるので、
-この組に warning は出なくなった。ただし [#3481](https://github.com/kompiro/karasu/issues/3481)
-が直るまでは、2 本が同じビューにあると解決済みのスタイルを 1 つ共有するので、片方への rule が
-両方に描かれる。
+この組に warning は出ず、片方への rule はそのエッジだけに効く。
 
 パーサも同じ規則で base を正規化するので、不要な引用符（`edge#"a"->c`）は
 `edge#a->c` と同じセレクタになり、空白を挟んだ `edge#a- -> c` は

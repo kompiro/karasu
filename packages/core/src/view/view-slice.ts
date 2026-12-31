@@ -415,9 +415,12 @@ export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   const onlyInFrame = [...(slice.systemEdges?.values() ?? [])].flatMap(({ edges }) =>
     edges.filter((edge) => !child.has(edge)),
   );
+  return [...onlyInFrame, ...slice.childEdges, ...foreignEdges(slice)];
+}
+
+/** The edges of a slice that `childEdges` does not hold: one end is no card of the canvas. */
+export function foreignEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   return [
-    ...onlyInFrame,
-    ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
     ...slice.ghostSystemEdges,

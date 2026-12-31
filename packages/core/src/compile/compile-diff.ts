@@ -28,7 +28,7 @@ import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
-import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
+import { foreignEdges, viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
 import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
@@ -263,8 +263,8 @@ export async function compileSystemDiff(
   );
   const { systems: beforeSystems, slice: beforeSlice } = before;
   const { systems: afterSystems, slice: afterSlice } = after;
-  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges));
-  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges));
+  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges, foreignEdges(beforeSlice)));
+  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges, foreignEdges(afterSlice)));
 
   const diffed = diffSystemViewSlices(
     beforeSlice,

@@ -48,7 +48,7 @@ function edgesOf(svg: string): Record<string, { stroke?: string; diff?: string; 
   );
 }
 
-/** A path has no canonical id on this view, so its edge opens no menu. */
+/** The two edges have different ids: only the styles are compared. */
 const withoutEdgeId = (svg: string) =>
   svg.replace(/ data-edge-canonical-id="[^"]*"/g, "").replace(/ krs-edge--interactive/g, "");
 

@@ -23,7 +23,7 @@
     "packages/app/src/state/app-reducer.ts::appReducer": 177,
     "packages/cli/src/serve.ts::serve": 161,
     "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 303,
-    "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 223,
+    "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 222,
     "packages/core/src/parser/block-contents.ts::parseBlockContentsWithProperties": 268,
     "packages/core/src/parser/node-parser.ts::parseNodeDecl": 163,
     "packages/core/src/parser/node-parser.ts::parseResourceDecl": 168,

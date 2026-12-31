@@ -21,7 +21,7 @@ import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
 import { unquoteString } from "../formatter/quote-string.js";
-import { viewSpelledEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
+import { foreignEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -799,13 +799,13 @@ export function pageStyles(
   const rules = flattenSheetsInCascadeOrder(sheets);
   const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
     const edges = new Map(base.edges);
-    // `edge#` rules match the id an edge has on this page (#4097). Pages share the
-    // edges of the model: the ids go on copies, and an ambiguous one is reported once.
-    const childEdges = slice.childEdges.map((edge) => ({ ...edge }));
-    for (const d of assignEdgeCanonicalIds(childEdges)) {
+    // Pages share the edges, so the ids go on copies (#4097). Each problem is told once.
+    const own = slice.childEdges.map((edge) => ({ ...edge }));
+    const foreign = foreignEdges(slice).map((edge) => ({ ...edge }));
+    for (const d of assignEdgeCanonicalIds(own, foreign)) {
       if (!diagnostics.some((o) => o.code === d.code && o.loc === d.loc)) diagnostics.push(d);
     }
-    styleSliceEdges(edges, rules, viewSpelledEdges({ ...slice, childEdges }));
+    styleSliceEdges(edges, rules, [...own, ...foreign]);
     return { ...base, edges };
   };
   return { warnings: base.warnings, stylesOf };

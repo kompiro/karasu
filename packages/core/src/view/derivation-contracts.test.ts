@@ -714,6 +714,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   resolveContainerChain: "resolves a view path to nodes",
   emptySlice: "the empty slice",
   systemFrameKey: "a map key for a system frame",
+  foreignEdges: "concatenates the edge lists of a slice beside `childEdges`, unchanged",
   viewSpelledEdges: "concatenates two edge lists of a slice, unchanged, for the style map",
   physicalTargetsOf:
     "re-exported index of what a `<Parent>.<Child>` can name (#3794); builds no node or edge",
