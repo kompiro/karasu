@@ -15,6 +15,11 @@ karasu adopted shadcn/ui in [ADR-1368](../../docs/adr/1368-adopt-shadcn-ui.md).
 The legacy `toolbar-btn` / `toolbar-btn--actionable` / `toolbar-btn--<name>`
 class system is deprecated — no new code should add those classes.
 
+A control drawn inside the diagram's SVG (`packages/core/src/renderer/`,
+`components/focus-canvas/*.ts`) is the exception, before every other section
+here: it is an SVG element with `role="button"`, `tabindex="0"` and an
+`aria-label`, not a `Button`. Only the Label rule below applies to it.
+
 ## The two tiers map to Button variants
 
 The tier model from ADR-307 is preserved, now expressed as
