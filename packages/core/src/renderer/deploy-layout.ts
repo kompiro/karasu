@@ -91,6 +91,21 @@ function assignLayers(
 }
 
 /**
+ * The containers each container has a line from, once each however many lines come from
+ * one: a second line does not move the container it ends on (#4497).
+ */
+function predecessorsOf(
+  containerIds: string[],
+  edges: ReadonlyArray<{ from: string; to: string }>,
+): Map<string, string[]> {
+  const predecessors = new Map<string, Set<string>>(containerIds.map((id) => [id, new Set()]));
+  for (const { from, to } of edges) {
+    if (predecessors.has(from)) predecessors.get(to)?.add(from);
+  }
+  return new Map([...predecessors].map(([id, from]) => [id, [...from]]));
+}
+
+/**
  * Compute ghost edge connection points between two containers.
  * - Different layers (different Y): connect bottom-center → top-center (or top → bottom for reverse)
  * - Same layer (same Y): connect right/left edges at mid-height
@@ -328,19 +343,7 @@ function layoutDeployForBudget(
   const sortedLayerNums = [...layerBuckets.keys()].sort((a, b) => a - b);
 
   // Build predecessors map for barycenter heuristic:
-  // predecessorsMap[containerId] = list of container ids that point TO this container
-  const predecessorsMap = new Map<string, string[]>();
-  for (const id of classifiedIds) {
-    predecessorsMap.set(id, []);
-  }
-  for (const edge of slice.ghostEdges) {
-    if (predecessorsMap.has(edge.to) && predecessorsMap.has(edge.from)) {
-      // Once per container, however many lines come from it: a second line does not
-      // move the container it ends on (#4497).
-      const predecessors = predecessorsMap.get(edge.to)!;
-      if (!predecessors.includes(edge.from)) predecessors.push(edge.from);
-    }
-  }
+  const predecessorsMap = predecessorsOf(classifiedIds, slice.ghostEdges);
 
   // Tracks the X-center of each placed container (used by barycenter sort for subsequent layers)
   const containerCenterX = new Map<string, number>();
