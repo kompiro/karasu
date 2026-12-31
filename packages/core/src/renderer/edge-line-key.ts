@@ -11,9 +11,9 @@ import { edgeDiffStateOf } from "./card-edge.js";
 import type { LayoutEdge } from "./layout-types.js";
 
 /**
- * The resolved style an edge is drawn with: the edge's own entry (#4493). A line of
- * the deploy view stands for every edge between two containers and has no key of its
- * own: it takes the entry of its ends.
+ * The resolved style an edge is drawn with: the edge's own entry (#4493), which a
+ * line of the deploy view has too (#4497). A collapse stub finds none, and takes the
+ * entry of its ends.
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,

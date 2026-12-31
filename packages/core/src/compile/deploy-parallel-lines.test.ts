@@ -140,6 +140,39 @@ system Admin { service Order {} service Stock {} Order -> Stock ${second} }${DEP
   });
 });
 
+describe("the red of a cycle (#4417)", () => {
+  const nodes = "service Order {}\n service Stock {}\n";
+  const DEPLOY_BOTH = `
+deploy P {
+  oci a { realizes Shop.Order }
+  oci b { realizes Shop.Stock }
+  oci c { realizes Order }
+  oci d { realizes Stock }
+}`;
+  const round = "service Order { -> Stock }\n service Stock { -> Order }\n";
+  const oneWay = "service Order { -> Stock }\n service Stock {}\n";
+
+  it("marks only the pair on the cycle, of a system and of the nodes outside", () => {
+    const colors = (inside: string, outside: string) => {
+      const svg = compiled(
+        `system Shop { ${inside} }\n${outside}${DEPLOY_BOTH}`,
+        `edge[cyclic] { color: ${RED}; }`,
+      );
+      return [...svg.matchAll(/data-edge-from="([^"]*)"[^]*?stroke="(#[0-9A-Fa-f]{6})"/g)]
+        .map(([, from, color]) => `${from} ${color}`)
+        .sort();
+    };
+    const inShop = colors(round, oneWay);
+    expect(inShop.filter((l) => l.endsWith(RED))).toHaveLength(2);
+    expect(inShop).toHaveLength(3);
+    const outside = colors(oneWay, round);
+    expect(outside.filter((l) => l.endsWith(RED))).toHaveLength(2);
+    expect(outside).toHaveLength(3);
+    expect(outside).not.toEqual(inShop);
+    expect(colors(nodes, oneWay)).toHaveLength(1);
+  });
+});
+
 describe("a line derived from a `resource`", () => {
   const model = (edge: string, outside = "") => `
 system Shop {

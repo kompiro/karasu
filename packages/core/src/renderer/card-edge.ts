@@ -76,8 +76,7 @@ export function isSelfLoop(edge: {
  * The compare-mode state of the edge the model wrote, from a diff map. The diff
  * writes each edge under its own {@link edgeDiffKey}, so two edges of one pair
  * keep their own states (#4102), and each pair under its {@link edgeKey}. The
- * pair entry answers an edge the diff did not write by itself: a collapse stub,
- * or a deploy ghost edge, which that view draws once per pair.
+ * pair entry answers an edge the diff did not write by itself: a collapse stub.
  */
 export function edgeDiffStateOf(
   edgeDiffState: ReadonlyMap<string, string> | undefined,

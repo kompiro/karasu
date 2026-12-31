@@ -329,7 +329,7 @@ system Shop {
 
 > ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `decorates the stub edge when one of two edges to the folded card was added`
 
-The Deploy view draws one line per pair of containers, the pair's first edge (Issue #4175). Compare this `before.krs` with an `index.krs` whose edge reads `"writes"`:
+The Deploy view draws each edge between two containers as a line of its own, and compares them one by one (Issues #4175, #4497). Compare this `before.krs` with an `index.krs` whose edge reads `"writes"`:
 
 ```krs
 system Shop {
@@ -343,13 +343,13 @@ deploy Prod {
 }
 ```
 
-- [x] On the **Deploy** tab, the `api` → `db` line is drawn twice: `reads` removed, `writes` added. A change of arrow kind reads the same way, and so does removing the first of two edges between `Api` and `Db`
+- [x] On the **Deploy** tab, the `api` → `db` line is drawn twice: `reads` removed, `writes` added. A change of arrow kind reads the same way, and removing the first of two edges between `Api` and `Db` leaves the other `unchanged`
 
-> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `draws a relabelled line twice, removed and added`, `draws a line whose arrow kind changed twice, removed and added` and `draws the old line removed when the first of two edges goes`
+> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `draws a relabelled line twice, removed and added`, `draws a line whose arrow kind changed twice, removed and added` and `leaves the other line unchanged when the first of two edges goes`
 
-- [x] A second edge between `Api` and `Db` that the Deploy view does not draw leaves the pair's one line `unchanged`
+- [x] A second edge added between `Api` and `Db` is drawn `added`, and the first stays `unchanged`
 
-> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `leaves a pair's line unchanged when only an edge it does not draw is added`
+> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `draws a second edge of a pair added, and the first unchanged`
 
 ### TC-11: A service edge derived from domain edges changes with them (Issue #4179)
 
