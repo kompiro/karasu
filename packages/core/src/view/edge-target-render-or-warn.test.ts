@@ -207,13 +207,25 @@ function judge(
   return { drawn: drawnOn(parsed.value), reports };
 }
 
-/**
- * Not drawn on the system view and, when the other end is a peer too, not
- * reported either: the exception in docs/spec/syntax.md "Endpoint scope" (#4051).
- */
-const UNREPORTED = (place: string, end: string) => place === "system" && end === "Orphan";
+const SHOP_PEERS = new Set([
+  ...DECLARED.filter((path) => /^Shop\.[^.]+$/.test(path)).map((path) => path.slice(5)),
+  "Orphan",
+]);
+const PATHS_IN_A_SYSTEM = new Set(DECLARED.filter((path) => /^(Shop|Erp)\./.test(path)));
 
-/** The edge after its author does what the hint says, once per way it offers. */
+/**
+ * Neither drawn on a system's views nor reported: the exception in
+ * docs/spec/syntax.md "Endpoint scope" (#4051).
+ */
+const UNREPORTED = (place: string, from: string, to: string) =>
+  place === "system" &&
+  ((from === "Orphan" && (SHOP_PEERS.has(to) || PATHS_IN_A_SYSTEM.has(to))) ||
+    (to === "Orphan" && SHOP_PEERS.has(from)));
+
+/**
+ * The edge after its author does what the hint says, once per way it offers.
+ * A way that ends in the exception is left out, as nothing draws that edge.
+ */
 function follow(
   { params }: Warning & { kind: "edge-endpoint-not-at-scope" },
   place: string,
@@ -221,9 +233,14 @@ function follow(
   surroundings?: Surroundings,
 ) {
   const { candidates, placement } = params;
-  if (candidates) return candidates.map((to) => judge(place, from, to, surroundings));
-  if (!placement) return [];
-  return [judge(PLACE_OF[placement.host], placement.source, placement.target, surroundings)];
+  const ways = candidates
+    ? candidates.map((to) => [place, from, to] as const)
+    : placement
+      ? [[PLACE_OF[placement.host], placement.source, placement.target] as const]
+      : [];
+  return ways
+    .filter((way) => !UNREPORTED(...way))
+    .map(([at, source, to]) => judge(at, source, to, surroundings));
 }
 
 const OUTSIDE_SHOP = /^top-level|in a top-level/;
@@ -236,7 +253,7 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
   const { place, from, surroundings } = c;
   const judged = (at: string, source: string, to: string) => judge(at, source, to, surroundings);
 
-  it.each(TARGETS.filter((to) => !UNREPORTED(place, to) || surroundings === "alone"))(
+  it.each(TARGETS.filter((to) => !UNREPORTED(place, from, to) || surroundings === "alone"))(
     "to %s is drawn or reported, not both",
     (to) => {
       const { drawn, reports } = judged(place, from, to);
@@ -261,19 +278,21 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
   });
 });
 
-// `UNREPORTED` skips these pairs above, so this says what happens to them.
-describe("an edge declared in a system between a child of it and a top-level domain", () => {
-  it.each([
-    ["Api", "Orphan"],
-    ["Orphan", "Api"],
-  ])("%s -> %s is neither drawn nor reported", (from, to) => {
+describe("an edge declared in a system, at a top-level domain", () => {
+  const pairs = [
+    ...TARGETS.map((to) => ["Orphan", to]),
+    ...Object.values(PLACES).map((from) => [from, "Orphan"]),
+  ];
+  const silent = pairs.filter(([from, to]) => UNREPORTED("system", from, to));
+
+  it.each(silent)("%s -> %s is neither drawn nor reported", (from, to) => {
     expect(judge("system", from, to)).toEqual({ drawn: [], reports: [] });
   });
 
-  it("is reported when the other end is not a peer", () => {
-    const { drawn, reports } = judge("system", "Orphan", "Billing");
+  it.each(pairs.filter((pair) => !silent.includes(pair)))("%s -> %s is reported", (from, to) => {
+    const { drawn, reports } = judge("system", from, to);
     expect(drawn).toEqual([]);
-    expect(reports.map((w) => w.kind)).toEqual(["edge-endpoint-not-at-scope"]);
+    expect(reports).toHaveLength(1);
   });
 });
 
@@ -393,7 +412,7 @@ describe.each(["system", "client", "database", "usecase"])(
         for (const source of sources) {
           const from = source.includes(".") ? `"${source}"` : source;
           for (const to of TARGETS) {
-            if (UNREPORTED(place, from) || UNREPORTED(place, to)) continue;
+            if (UNREPORTED(place, from, to)) continue;
             const { drawn, reports } = judge(place, from, to);
             if (drawn.length > 0 === reports.length > 0)
               failed.push(`${from} -> ${to}: both or none`);

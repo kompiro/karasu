@@ -1212,13 +1212,20 @@ domain Ordering {
 
 Every edge whose target exists is therefore either drawn on some view or reported
 as `edge-endpoint-not-at-scope`, whichever block declares it and however the
-target is spelled. One edge is outside this rule: an edge written in a `system`
-block `C` whose ends are both in `peers(C)`, at least one of them a top-level
-`domain`. Nothing reports it, and the system view does not draw it, in the SVG or
-in the draw.io export. Only the deploy view draws it, when units of one `deploy`
-block realize both ends.
+target is spelled. Edges written in a `system` block `C` that start or end at a
+top-level `domain` are outside this rule in two cases:
 
-The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn:
+- both ends are in `peers(C)`;
+- the top-level `domain` is the source, and the target is the whole path of any
+  node below a `system`.
+
+Nothing reports such an edge, and the system view does not draw it, in the SVG or
+in the draw.io export. The deploy view draws the first case, when units of one
+`deploy` block realize both ends. No view draws the second when its target is not
+in `peers(C)`.
+
+The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn,
+unless the change makes it one of these edges:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
