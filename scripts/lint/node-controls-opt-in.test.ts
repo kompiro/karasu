@@ -29,7 +29,7 @@ const SURFACES = [
   },
   {
     name: "app detail panel",
-    handler: "packages/app/src/hooks/useDetailPanel.ts",
+    handler: "packages/app/src/hooks/useCardButton.ts",
     caller: "packages/app/src/hooks/useSystemView.ts",
     handles: ["data-info-button", "data-document-button"],
   },
