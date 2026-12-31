@@ -60,24 +60,21 @@ export class NodeFileSystemProvider implements FileSystemProvider {
   }
 }
 
-/** How many symlinks to nothing are followed: they can lead in a circle. */
+/** How many symlinks to nothing one path may follow in all: they can lead in a circle. */
 const MAX_LINKS = 40;
 
 /** `path` after symlinks, of which the part that exists is followed when the file does not. */
-async function realpathOfExisting(path: string, links = 0): Promise<string> {
+async function realpathOfExisting(path: string, budget = { links: MAX_LINKS }): Promise<string> {
   try {
     return await realpath(path);
   } catch {
     const parent = dirname(path);
     if (parent === path) return path;
-    const real = join(await realpathOfExisting(parent, links), basename(path));
-    const target = links < MAX_LINKS ? await readlink(real).catch(() => null) : null;
+    const real = join(await realpathOfExisting(parent, budget), basename(path));
+    const target = budget.links-- > 0 ? await readlink(real).catch(() => null) : null;
     if (target === null) return real;
     // Not normalized: a `..` is of where a symlink before it leads.
-    return realpathOfExisting(
-      isAbsolute(target) ? target : dirname(real) + sep + target,
-      links + 1,
-    );
+    return realpathOfExisting(isAbsolute(target) ? target : dirname(real) + sep + target, budget);
   }
 }
 
