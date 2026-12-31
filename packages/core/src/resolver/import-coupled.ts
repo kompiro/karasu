@@ -8,7 +8,8 @@ import type { KrsFile } from "../types/ast.js";
  * silent there. The merged model the App and the CLI analyze has no
  * `nodeImports`, so they decide every such reference, and a document with no
  * imports is decided as before. `SINGLE_DOCUMENT_CONTEXT` in the LSP records the
- * kinds that read this as `declines-with-imports`.
+ * kinds that read this as `declines-with-imports`. `cyclic-dependency` reads it for
+ * the edges between domains only, which an edge in another file can replace (#4417).
  */
 export function targetsMayBeImported(file: KrsFile): boolean {
   return file.nodeImports.length > 0;
