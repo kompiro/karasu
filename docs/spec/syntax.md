@@ -1212,8 +1212,8 @@ domain Ordering {
 Every edge whose target exists is therefore either drawn on some view or reported
 as `edge-endpoint-not-at-scope`, whichever block declares it and however the
 target is spelled. One edge is outside this rule: from a `system` block to a
-top-level `domain`, which only the draw.io export draws and nothing reports. The
-hint names a change that gets the edge drawn:
+top-level `domain`. Neither a view nor the draw.io export draws it, and nothing
+reports it. The hint names a change that gets the edge drawn:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
