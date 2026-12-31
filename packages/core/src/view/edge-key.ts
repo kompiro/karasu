@@ -91,18 +91,42 @@ export function edgeDiffKey(edge: {
  * `"a->b" -> c` keep two entries instead of sharing `a->b->c` (#3481). An
  * ordinary edge keys `A->B` / `A->B#sync` as before.
  *
- * An `implicit` edge has an entry of its own (`A->B#sync#implicit`). Two systems
- * may each have an `A` and a `B`, joined by a written edge in one and by a derived
- * one in the other, and both are lines of one canvas (#4413).
+ * Several edges may share this key, and one entry then answers for all of them.
+ * An edge the resolver saw has an entry of its own under {@link edgeOwnStyleKey};
+ * the deploy view reads this one, as its lines stand for every edge of a pair.
  */
-export function edgeStyleKey(
-  from: string,
-  to: string,
-  kind: EdgeKind | undefined,
-  implicit = false,
-): string {
-  const key = kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
-  return implicit ? `${key}#implicit` : key;
+export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
+  return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
+}
+
+/**
+ * The style-map key of one edge: everything an `edge` selector reads of it, so two
+ * edges share an entry only when no rule can tell them apart (#4493). The two may
+ * join the same two cards, or the cards of the same ids in two systems.
+ *
+ * `canonicalId`, which `edge#<id>` reads, is not in the key: a static bundle settles
+ * it on copies of a page's edges. What it is made from is (`authorId`, the ends and
+ * the kind); two edges of one revision that agree on those have the same id, or have
+ * both lost it. A compare settles the ids of each revision apart: the key holds the
+ * label too, which tells most removed edges from the one that stayed, and where the
+ * labels agree the edge that has its id decides the entry (`styleSliceEdges`).
+ *
+ * It is a JSON array, so it starts with `["` and no {@link edgeStyleKey} does: one
+ * map holds both forms. Never parsed back.
+ */
+export function edgeOwnStyleKey(edge: KrsEdge & { written?: KrsEdge }): string {
+  const { kind, label, authorId, tags, facets, cyclic, toPath, written } = edge;
+  return JSON.stringify([
+    edgeKey(edge),
+    kind,
+    label ?? null,
+    authorId ?? null,
+    tags ?? [],
+    facets ?? [],
+    cyclic === true,
+    toPath ?? null,
+    written ? edgeKey(written) : null,
+  ]);
 }
 
 function quoteEdgeEndpoint(endpoint: string): string {

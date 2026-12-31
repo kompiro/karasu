@@ -23,7 +23,7 @@ export interface RevealRequest {
 
 let current: RevealRequest | null = null;
 let nextSeq = 1;
-/** The request that has had its chance to open folded groups; a pane that mounts later asks here. */
+/** The request that has had its chance to unfold; a pane that mounts later asks here. */
 let unfoldTaken: RevealRequest | null = null;
 const listeners = new Set<() => void>();
 
@@ -46,7 +46,7 @@ export function requestReveal(
   emit();
 }
 
-/** Whether `request` may open folded groups: once, however often the pane is mounted (#4479). */
+/** Whether `request` may unfold: once, however often the pane is mounted (#4479). */
 export function takeUnfold(request: RevealRequest): boolean {
   if (unfoldTaken === request) return false;
   unfoldTaken = request;

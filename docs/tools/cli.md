@@ -40,7 +40,8 @@ them in your browser every time you save. Imports resolve as they do in
 `karasu render`, so saving a file the open one imports redraws it too. The `.md` files
 that a `link` in one of the models names
 ([syntax](../spec/syntax.md#documents-of-the-project)) open beside the diagram and are
-watched as well; other `.md` files are not served. You keep editing in your own editor; the preview
+watched as well; other `.md` files are not served, and
+neither is a symbolic link, wherever it leads. You keep editing in your own editor; the preview
 follows along. Reach for it during **local authoring**.
 
 ```bash

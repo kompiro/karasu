@@ -5,7 +5,11 @@ import { renderRelatedLocation } from "@karasu-tools/i18n";
 import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
 import { useFormattedWarning } from "../i18n/format-warning.js";
 import { useTranslation } from "../i18n/index.js";
-import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
+import {
+  diagnosticLocationLabel,
+  findingKeys,
+  withDisplayPaths,
+} from "../utils/diagnostic-location.js";
 import { DiagnosticIdLink } from "./DiagnosticIdLink.js";
 import { Button } from "@/components/ui/button";
 
@@ -81,7 +85,7 @@ export function DiagnosticsPanel({
       loc: d.loc,
       code: d.code,
       id: <DiagnosticIdLink code={d.code} />,
-      message: formatDiagnostic(d),
+      message: formatDiagnostic(withDisplayPaths(d, displayRoot)),
       details: [],
       related: d.related ?? [],
     })),

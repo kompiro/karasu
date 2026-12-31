@@ -247,14 +247,25 @@ edge#A->B { color: #00FF00; }
 /* async の base 形式 */
 edge#A-->B { stroke-width: 2px; }
 
+/* 別の system や、service から別の service の中へのエッジ。target は `.krs` に書いたとおりに書く */
+edge#Order->Bank.Pay { color: #0000FF; }
+
 /* dot-notation を含む base id（usecase→resource 合成エッジなど） */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
 
+1 つの system の 2 つの service の domain を結ぶエッジの base は、2 つの domain の id になる
+（`edge#Cart->Item`）。どちらの service のページでも、モデルが target を全体のパスで書いていても同じである。
+2 つの domain の entity を結ぶエッジでは、target にその domain も付く（`edge#Order->Billing.Invoice`）。
+どちらの entity のページでも同じである。
+
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
 パーサが `ambiguous-edge-base` warning を出し、`edge#<base>` セレクタは
 **どちらにも一致しない**。区別したい場合は `.krs` 側でいずれかに `#<id>` を
-付ける。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
+付ける。片方の端がビューの外にあるエッジ（別の system へのもの、service のページの ghost に
+届くもの）は、ビューの中の 2 枚のカードを結ぶエッジから base を奪わない。セレクタは中のエッジに
+一致したままで、warning は外へのエッジにだけ出る。外へのエッジどうしが同じ base を持つときは、上と同じく
+両方に warning が出て、どちらにも一致しない。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md) を参照。
 
 ### 識別子 1 つで書けない端点
@@ -288,9 +299,7 @@ edge#"a-"->c   { stroke-style: dashed; } /* sync。async の a-->c とは別 */
 ```
 
 `"a->b" -> c` と `a -> "b->c"` は別々の base（`"a->b"->c` と `a->"b->c"`）になるので、
-この組に warning は出なくなった。ただし [#3481](https://github.com/kompiro/karasu/issues/3481)
-が直るまでは、2 本が同じビューにあると解決済みのスタイルを 1 つ共有するので、片方への rule が
-両方に描かれる。
+この組に warning は出ず、片方への rule はそのエッジだけに効く。
 
 パーサも同じ規則で base を正規化するので、不要な引用符（`edge#"a"->c`）は
 `edge#a->c` と同じセレクタになり、空白を挟んだ `edge#a- -> c` は
@@ -780,6 +789,12 @@ edge#criticalWrite { direction: down; }
   （target の `column` は尊重）。同じ source への矛盾するヒントは
   **last-wins** で、cascade 規約と一貫する。詳細は
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md)
+
+ヒントは edge が結ぶ 2 枚のカードの置き方を決めるので、同じカードから同じカードへの
+edge が複数あるとき、ヒントは 1 つを共有する。`direction` が `auto` でない edge のうち、
+最後のもののヒントが効く。順は、system の直下に書いた edge、service の中に書いた edge、
+相手のカードの中をパスで指す edge（`A -> Shop.B.Cart`）である。
+system が複数ある図では、system の枠ごとに、その枠の edge だけを読む。
 
 #### サイクル / forced-layer フォールバック
 

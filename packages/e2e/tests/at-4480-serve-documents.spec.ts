@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures/serve.js";
 
@@ -7,6 +8,10 @@ import { expect, test } from "../fixtures/serve.js";
  * `fixtures/serve-project/documents/`.
  */
 const NOTE = "documents/notes/Orders.md";
+const MODEL = readFileSync(
+  new URL("../fixtures/serve-project/documents/index.krs", import.meta.url),
+  "utf-8",
+);
 
 const documentButton = (page: Page, service = "Orders"): Locator =>
   page.locator(
@@ -29,6 +34,12 @@ test("a linked document opens, and follows the file on disk without a reload (AT
 
   await serveProject.writeFile(NOTE, "# Orders, second edition\n");
   await expect(pane(page).getByRole("heading", { name: "Orders, second edition" })).toBeVisible();
+
+  // An error in a half-edited model hides its links, and the open document stays.
+  await serveProject.writeFile("documents/index.krs", 'system Documents { label "Doc');
+  await expect(page.locator(".diagnostics-panel__header")).toHaveAccessibleName(/errors [1-9]/);
+  await expect(pane(page).getByRole("heading", { name: "Orders, second edition" })).toBeVisible();
+  await serveProject.writeFile("documents/index.krs", MODEL);
 
   await serveProject.remove(NOTE);
   await expect(pane(page)).toContainText("was not found");
@@ -66,4 +77,6 @@ test("a document without a label is named by its path in the directory (AT-F)", 
     "📖 documents/notes/Orders.md",
     "📖 documents/notes/Mail.md",
   ]);
+  // A link out of the directory is a name, even one that spells the app's own mirror.
+  await expect(page.locator(".node-detail-panel")).toContainText("Not in this directory");
 });

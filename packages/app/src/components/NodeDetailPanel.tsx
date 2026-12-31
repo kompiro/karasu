@@ -63,16 +63,13 @@ const KIND_FALLBACK_ICONS: Record<string, string> = {
 export function NodeDetailPanel({
   nodeId,
   metadata,
-  anchorX,
-  anchorY,
   onClose,
-  isOverCanvas,
-  focus,
   onNavigateToDeploy,
   onNavigateToOrg,
   onJumpToEditor,
   annotationDiff,
   relations,
+  ...place
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -88,13 +85,7 @@ export function NodeDetailPanel({
   const fallbackIcon = KIND_FALLBACK_ICONS[metadata.kind] ?? "■";
 
   return (
-    <DetailPanelFrame
-      titleId={titleId}
-      anchorX={anchorX}
-      anchorY={anchorY}
-      isOverCanvas={isOverCanvas}
-      focus={focus}
-    >
+    <DetailPanelFrame titleId={titleId} {...place}>
       <div className="node-detail-header">
         {pictogramSvg ? (
           <InjectedHtml as="span" className="node-detail-icon" html={pictogramSvg} />

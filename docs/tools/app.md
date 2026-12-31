@@ -71,6 +71,14 @@ same app with the editor enabled:
   listed too, and opens beside the diagram.
 - The same live **preview pane** described below, updating as you type.
 
+You can open the playground in two browser tabs, for example to edit in one window
+and watch the whole diagram in another. Each tab follows what the other does: the
+file tree, the diagram, the project list, the open file and the document beside the
+diagram change without a reload.
+A file renamed in the other tab stays open under its new name, and one deleted there
+is closed. When both tabs changed the same file, karasu shows the difference and asks
+which content to keep.
+
 The playground opens `index.krs` by default. See
 [The editor](#the-editor-playground) for the editing features.
 

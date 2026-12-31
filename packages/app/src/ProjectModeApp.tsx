@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
@@ -21,8 +21,10 @@ import { useTranslation } from "./i18n/index.js";
 import { ProjectManager } from "./fs/project-manager.js";
 import { SnapshotManager } from "./fs/snapshot-manager.js";
 import { useProjectNavigation, type DecideInitialHash } from "./hooks/useProjectNavigation.js";
-import type { EditorSaves } from "./hooks/useEditorDocument.js";
+import type { EditorSaves } from "./hooks/useEditorSaves.js";
+import { useExampleDeepLink } from "./hooks/useExampleDeepLink.js";
 import { useFileSelection } from "./hooks/useFileSelection.js";
+import { useFollowOtherTabs } from "./hooks/useFollowOtherTabs.js";
 import { useOpenFileTracking } from "./hooks/useOpenFileTracking.js";
 import { useProjectInitialization } from "./hooks/useProjectInitialization.js";
 import { useProjectActions } from "./hooks/useProjectActions.js";
@@ -146,18 +148,7 @@ export function ProjectModeApp() {
     reportError,
   });
 
-  // Deep-link (#1646): `?example=<slug>&lang=<lang>` opens a gallery example once
-  // on load (the gallery's "Open in the app" button builds this link). slug/lang
-  // are validated inside openExample; an unknown one surfaces an error banner.
-  const exampleDeepLinkHandled = useRef(false);
-  useEffect(() => {
-    if (exampleDeepLinkHandled.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const slug = params.get("example");
-    if (!slug) return;
-    exampleDeepLinkHandled.current = true;
-    void openExample(slug, params.get("lang") ?? "en");
-  }, [openExample]);
+  useExampleDeepLink(openExample);
 
   const paste = usePasteCompare({ fs, projectRoot, compareSource, dispatch });
   const snapshot = useSnapshotCompare({
@@ -192,6 +183,16 @@ export function ProjectModeApp() {
     followFileChange,
     readAfterCopy,
     editorSavesRef,
+  });
+  const followOtherTabs = useFollowOtherTabs({
+    fs,
+    pm,
+    state,
+    dispatch,
+    navigateToProject,
+    followFileChange,
+    editorSavesRef,
+    reportError,
   });
 
   const handleSelectProject = useCallback(
@@ -259,6 +260,7 @@ export function ProjectModeApp() {
     <>
       {actionError && <ErrorBanner message={actionError} onDismiss={clearError} />}
       <AppShell
+        {...followOtherTabs}
         entryPath={entryPath}
         sidebarHeaderContent={sidebarHeader}
         sidebarContent={sidebarContent}

@@ -275,10 +275,10 @@ describe("buildDrawio: nodes outside every system (#4484)", () => {
     const xml = buildDrawio(
       parse(`
         service Foo [loose] {}
-        system S { service Q {} }
+        system S { service Q { domain Foo {} } }
         deploy P {
           oci c { realizes Foo }
-          oci d { realizes Nope.Foo }
+          oci d { realizes Q.Foo }
         }
       `),
       { view: "deploy" },

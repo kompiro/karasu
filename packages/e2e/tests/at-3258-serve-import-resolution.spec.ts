@@ -120,8 +120,6 @@ test.describe("AT-3258: karasu serve resolves imports", () => {
     // any error, so it is not what this checks. The list was closed for the
     // clean model and stays so (ADR-3179): the header counts the error.
     await expect(diagnosticsHeader(page)).toHaveAccessibleName(/errors 1\b/);
-    await expect(await openDiagnostics(page)).toContainText(
-      /File not found: \S*imports\/editor\.krs/,
-    );
+    await expect(await openDiagnostics(page)).toContainText("File not found: imports/editor.krs");
   });
 });

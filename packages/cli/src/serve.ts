@@ -5,7 +5,7 @@ import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, join, resolve, extname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isSafeRelativePath } from "@karasu-tools/core";
-import { linkedDocuments } from "./serve-documents.js";
+import { linkedDocuments, linkedFiles } from "./serve-documents.js";
 import { FileWatcher } from "./watcher.js";
 import { handleRender } from "./render-endpoint.js";
 import { RENDER_MARKER_HEADER } from "./render-fetch.js";
@@ -184,13 +184,17 @@ export interface ProjectFile {
 
 const isModelFile = (name: string): boolean => name.endsWith(".krs") || name.endsWith(".krs.style");
 
-/** The files at `paths`, less those that are gone. */
-async function readProjectFiles(root: string, paths: readonly string[]): Promise<ProjectFile[]> {
+/** The files at `paths`, less those that `read` finds gone. */
+async function readProjectFiles(
+  root: string,
+  paths: readonly string[],
+  read = readFileInside,
+): Promise<ProjectFile[]> {
   const files = await mapWithLimit(
     paths,
     PROJECT_READ_CONCURRENCY,
     async (path): Promise<ProjectFile | null> => {
-      const content = await readFileInside(root, path);
+      const content = await read(root, path);
       return content === null ? null : { path, content };
     },
   );
@@ -209,12 +213,17 @@ export async function collectProjectFiles(dir: string): Promise<ProjectFile[]> {
   const paths = await walkFiles(dir, (name) => isModelFile(name) || name.endsWith(".md"));
   const root = await realpath(dir);
   const models = await readProjectFiles(root, paths.filter(isModelFile));
-  const linked = linkedDocuments(models);
-  const documents = await readProjectFiles(
-    root,
-    paths.filter((path) => linked.has(path)),
+  const documents = linkedFiles(
+    linkedDocuments(models),
+    paths.filter((path) => path.endsWith(".md")),
   );
-  return [...models, ...documents];
+  const read = await readProjectFiles(
+    root,
+    [...documents.keys()],
+    // The diagram can do without a document it has no permission to read.
+    (at, link) => readFileInside(at, documents.get(link) as string).catch(() => null),
+  );
+  return [...models, ...read];
 }
 
 /** The documents that the models under `dir` link to now, there or not. */
@@ -224,9 +233,10 @@ async function linkedDocumentsUnder(dir: string): Promise<Set<string>> {
 }
 
 /** Names what the listener hands to anyone who reaches it, when that is not this machine alone. */
-function warnReadableFrom(listening: string, dir: string): void {
+function warnIfReadableFromOutside(address: string, listening: string | null, dir: string): void {
+  if (isLoopbackAddress(address)) return;
   process.stderr.write(
-    `\nWarning: listening on ${listening}, not loopback. ` +
+    `\nWarning: listening on ${listening ?? address}, not loopback. ` +
       `Anyone who can reach this address can read the .krs and .krs.style files in ${dir}, ` +
       `and the .md files there that a link in a .krs file names.\n`,
   );
@@ -449,9 +459,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
       `\nWatching for changes of .krs and .krs.style files, and the .md files they link to...\n`,
     );
     if (missingApp !== null) process.stderr.write(`\nWarning: ${missingApp}`);
-    if (!isLoopbackAddress(address.address)) {
-      warnReadableFrom(banner.listening ?? address.address, absDir);
-    }
+    warnIfReadableFromOutside(address.address, banner.listening, absDir);
     if (banner.probeIpv6) void warnIfIpv6Shadowed(address.port);
   });
   return server;

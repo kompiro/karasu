@@ -65,6 +65,7 @@ export const ja: Partial<Translations> = {
   "project.error.import": ({ detail }) => `⚠ インポートに失敗しました: ${detail}`,
   "project.error.openExample": ({ detail }) => `⚠ example を開けませんでした: ${detail}`,
   ...partsJa,
+  "project.error.list": ({ detail }) => `⚠ プロジェクトの一覧の読み取りに失敗しました: ${detail}`,
   "project.error.save": ({ file, detail }) => `⚠ ${file} の保存に失敗しました: ${detail}`,
   "project.error.snapshot": ({ detail }) => `⚠ スナップショットの取得に失敗しました: ${detail}`,
   "project.error.dismiss": "✕ 閉じる",

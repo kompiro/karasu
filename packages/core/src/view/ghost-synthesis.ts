@@ -159,7 +159,11 @@ function buildGhostDomains(
     for (const edge of anchoredEdgesOf(domain)) {
       const target = targetOf(edge);
       if (!target || target.service === container) continue;
-      ghostDomainEdges.push(withTarget(edge, keyOf(target.domain, target.service)));
+      // The id of the line is made of the ids of the two domains, on both pages and
+      // whatever the key of the ghost is (#4502).
+      const written = withTarget(edge, target.domain.id);
+      const to = keyOf(target.domain, target.service);
+      ghostDomainEdges.push(to === written.to ? written : { ...written, to, written });
     }
   }
 

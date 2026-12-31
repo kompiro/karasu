@@ -7,7 +7,7 @@
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import type { EdgeDirection } from "../types/style.js";
-import { edgeDirectionOf } from "./card-edge.js";
+import { edgeDirectionsIn } from "./card-edge.js";
 
 function buildGraph(
   nodeIds: string[],
@@ -28,10 +28,11 @@ function buildGraph(
   // assignment stays valid. `down` / `auto` / `left` / `right` use the
   // natural `from -> to` orientation (left/right are not honored by the
   // layered layout — see docs/spec/style.md).
+  const { directionOf } = edgeDirectionsIn(edges, edgeDirections);
   const dependencyPairs: Array<{ from: string; to: string }> = [];
   for (const edge of edges) {
     if (!idSet.has(edge.from) || !idSet.has(edge.to)) continue;
-    const direction = edgeDirectionOf(edgeDirections, edge);
+    const direction = directionOf(edge);
     if (direction === "up") {
       dependencyPairs.push({ from: edge.to, to: edge.from });
     } else {
@@ -89,8 +90,9 @@ function applyDirectionHintsToForcedLayers(
   edgeDirections: Map<string, EdgeDirection>,
 ): Map<string, number> {
   const adjusted = new Map(layers);
-  for (const edge of edges) {
-    const dir = edgeDirectionOf(edgeDirections, edge);
+  const { directionOf, hinted } = edgeDirectionsIn(edges, edgeDirections);
+  for (const edge of hinted) {
+    const dir = directionOf(edge);
     if (dir === undefined || dir === "auto") continue;
     if (!adjusted.has(edge.from) || !adjusted.has(edge.to)) continue;
     const targetLayer = adjusted.get(edge.to)!;

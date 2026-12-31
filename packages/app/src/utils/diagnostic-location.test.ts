@@ -1,8 +1,10 @@
+import type { Diagnostic } from "@karasu-tools/core";
 import { describe, expect, it } from "vitest";
 import {
   diagnosticLocationLabel,
   displayRootFor,
   findingKeys,
+  withDisplayPaths,
   type DiagnosticDocumentContext,
 } from "./diagnostic-location.js";
 
@@ -115,5 +117,19 @@ describe("findingKeys (#2715)", () => {
     expect(
       findingKeys([{ loc: at(3, "/p/a.krs") }, { loc: at(3, "/p/a.krs") }, {}], ["m", "m", "m"]),
     ).toEqual(["/p/a.krs:0:m", "/p/a.krs:0:m#1", "::m"]);
+  });
+});
+
+describe("withDisplayPaths (#4480)", () => {
+  it.each([
+    ["file-not-found", { filePath: "/serve?/sub/a.krs" }, { filePath: "sub/a.krs" }],
+    ["style-file-not-found", { filePath: "/serve?/a.krs.style" }, { filePath: "a.krs.style" }],
+    ["circular-import", { filePath: "/serve?/a.krs" }, { filePath: "a.krs" }],
+    ["directory-not-found", { dirPath: "/serve?/parts" }, { dirPath: "parts" }],
+    // Outside the root, the path is all there is to say.
+    ["file-not-found", { filePath: "/a.krs" }, { filePath: "/a.krs" }],
+  ])("shows the path of %s from the display root", (code, params, shown) => {
+    const diagnostic = { severity: "error", code, params } as unknown as Diagnostic;
+    expect(withDisplayPaths(diagnostic, "/serve?").params).toEqual(shown);
   });
 });

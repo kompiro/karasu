@@ -195,6 +195,28 @@ describe("FileWatcher", () => {
       expect(written.filter((text) => text.includes("notes/B.md"))).toHaveLength(1);
     });
 
+    it("knows a linked document by a name composed otherwise (macOS)", async () => {
+      const client = makeMockClient();
+      watcher.addClient(client as unknown as ServerResponse);
+      linkedDocuments.mockResolvedValue(new Set(["\u30ac.md"]));
+      mockFsWatcher.emit("change", "/test/dir/\u30ab\u3099.md");
+      await settle();
+      expect(client.write).toHaveBeenCalledOnce();
+    });
+
+    it("says nothing of a document whose link may have gone during the scan", async () => {
+      const client = makeMockClient();
+      watcher.addClient(client as unknown as ServerResponse);
+
+      mockFsWatcher.emit("change", "/test/dir/notes/A.md");
+      mockFsWatcher.emit("change", "/test/dir/index.krs");
+      await settle();
+
+      const written = client.write.mock.calls.map(([text]) => text as string);
+      expect(written).toHaveLength(1);
+      expect(written[0]).toContain("index.krs");
+    });
+
     it("goes on after the models could not be read", async () => {
       const client = makeMockClient();
       watcher.addClient(client as unknown as ServerResponse);

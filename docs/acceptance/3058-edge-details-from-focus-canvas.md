@@ -6,6 +6,7 @@ type: product
 
 - **日付**: 2026-12-30
 - **関連 Issue**: [#3058](https://github.com/kompiro/karasu/issues/3058)
+- **設計 (ADR)**: [ADR-3932](../adr/3932-preview-layers-and-edge-details.md)
 - **Related TPLs**: [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)、[TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)、[TPL-3180](../test-perspectives/TPL-3180-svg-control-hit-area-is-its-region.md)、[TPL-3437](../test-perspectives/TPL-3437-tap-target-needs-its-own-pressability-cue.md)
 - **対象ファイル**: `packages/app/src/components/EdgeDetailPanel.tsx`、`packages/app/src/hooks/useEdgePanel.ts`、`packages/app/src/components/focus-canvas/info-button.ts`、`packages/app/src/components/focus-canvas/lane.ts`、`packages/app/src/utils/edge-detail.ts`
 

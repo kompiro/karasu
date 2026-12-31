@@ -88,3 +88,17 @@ export function displayPath(file: string, displayRoot: string | null): string {
   const rootPrefix = `${displayRoot.replace(/\/+$/, "")}/`;
   return file.startsWith(rootPrefix) ? file.slice(rootPrefix.length) : file;
 }
+
+/**
+ * `diagnostic` with the paths its message prints as a reader knows them: core resolves
+ * an import to a path in the app's own store, whose root the reader never chose.
+ */
+export function withDisplayPaths(diagnostic: Diagnostic, displayRoot: string | null): Diagnostic {
+  const { params } = diagnostic;
+  if (!params) return diagnostic;
+  const shown: { filePath?: string; dirPath?: string } = {};
+  if ("filePath" in params) shown.filePath = displayPath(params.filePath, displayRoot);
+  if ("dirPath" in params) shown.dirPath = displayPath(params.dirPath, displayRoot);
+  // The code and the names of its params stay: only the text of a path changes.
+  return { ...diagnostic, params: { ...params, ...shown } } as Diagnostic;
+}

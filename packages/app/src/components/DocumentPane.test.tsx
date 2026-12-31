@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
+import type { OutsideEvent } from "../fs/tab-store.js";
 import { LocaleProvider } from "../i18n/index.js";
 import { AppProvider, useAppContext } from "../state/app-context.js";
 import { closeDocument, keepDocumentFor, openDocument } from "../state/open-document.js";
@@ -199,6 +200,28 @@ describe("DocumentPane (#4479)", () => {
     await store.writeFile(A, "# Changed");
     act(() => void window.dispatchEvent(new Event("focus")));
     expect(await within(opened).findByRole("heading", { name: "Changed" })).toBeTruthy();
+  });
+
+  it("shows what another tab does to it as it happens (#4478)", async () => {
+    const store = new InMemoryFileSystemProvider();
+    await store.writeFile(A, "# A");
+    const listeners = new Set<(event: OutsideEvent) => void>();
+    fs = new ObservableFileSystemProvider(store, {
+      send: () => {},
+      listen: (callback) => {
+        listeners.add(callback);
+        return { dispose: () => listeners.delete(callback) };
+      },
+    });
+    show();
+    act(() => openDocument(A));
+    const opened = await pane();
+    await within(opened).findByRole("heading", { name: "A" });
+    await store.writeFile(A, "# Changed");
+    act(() => listeners.forEach((tell) => tell({ type: "change", path: A })));
+    expect(await within(opened).findByRole("heading", { name: "Changed" })).toBeTruthy();
+    act(closeDocument);
+    expect(listeners.size).toBe(0);
   });
 
   it("highlights a node on the diagram on screen without leaving it", async () => {

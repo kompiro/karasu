@@ -69,12 +69,15 @@ export interface GhostSystem {
 /**
  * An edge with an end that a view renamed: it is a ghost there, or a domain of an
  * expanded service (#4383), named by the card's key (`Portal.Web`). `written` is the edge before that, as the page of
- * its source spells it or, for an edge to another
- * system or domain, as the model does. A
+ * its source spells it or, for an edge to another system or to an entity, as the
+ * model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
+ * `idTo` is the target in the id of the edge, where the model may write it in more
+ * than one way (#4502).
  */
 export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
+  idTo?: string;
 }
 
 export interface GhostUser {
@@ -395,6 +398,7 @@ export type ViewSpelledEdges = Pick<
   | "callerGhostSystemEdges"
   | "ghostDomainEdges"
   | "ghostEntityEdges"
+  | "systemEdges"
 >;
 
 /**
@@ -404,10 +408,22 @@ export type ViewSpelledEdges = Pick<
  * whole path to the service is its id, and
  * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
+ *
+ * An edge that only a system frame has comes first. A compare makes one: it pairs the
+ * edges of `childEdges` across the frames, so a removed line may be in its own frame
+ * alone (#4493).
  */
 export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
+  const child = new Set(slice.childEdges);
+  const onlyInFrame = [...(slice.systemEdges?.values() ?? [])].flatMap(({ edges }) =>
+    edges.filter((edge) => !child.has(edge)),
+  );
+  return [...onlyInFrame, ...slice.childEdges, ...foreignEdges(slice)];
+}
+
+/** The edges of a slice that `childEdges` does not hold: one end is no card of the canvas. */
+export function foreignEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   return [
-    ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
     ...slice.ghostSystemEdges,
