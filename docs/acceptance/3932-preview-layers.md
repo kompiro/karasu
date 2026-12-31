@@ -6,6 +6,7 @@ type: product
 
 - **日付**: 2026-12-30
 - **関連 Issue**: [#3932](https://github.com/kompiro/karasu/issues/3932)
+- **設計 (ADR)**: [ADR-3932](../adr/3932-preview-layers-and-edge-details.md)
 - **Related TPLs**: [TPL-1468](../test-perspectives/TPL-1468-overlay-z-index-scale.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)、[TPL-3437](../test-perspectives/TPL-3437-tap-target-needs-its-own-pressability-cue.md)
 - **対象ファイル**: `.claude/rules/app-layers.md`（面の重なりと閉じ方の表）、`packages/app/src/hooks/usePaneEscape.ts`、`packages/app/src/hooks/useDetailPanel.ts`、`packages/app/src/components/focus-canvas/info-button.ts`、`packages/app/src/components/file-tree/use-dismiss-menu.ts`
 
