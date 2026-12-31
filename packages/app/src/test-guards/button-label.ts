@@ -33,7 +33,7 @@ function visibleText(el: Element): string {
  * The buttons allowed to stay icon-only, each with why. A button matching none
  * of these selectors needs a text label. Two kinds may be added here without
  * asking: the × in the corner of a panel, and an icon that assists an operation
- * on a card (.claude/rules/app-ui.md, Label rule; ADR-4495).
+ * on a card or a line (.claude/rules/app-ui.md, Label rule; ADR-4495).
  * The guard's own test checks that every class in a selector is still written
  * in the app or the renderer; an attribute part is not checked.
  */

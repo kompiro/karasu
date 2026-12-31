@@ -63,10 +63,11 @@ A caller may use these two exceptions without asking. Both still need an
 
 - **The `×` in the corner of a panel** that closes it (kompiro's decision,
   [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
-- **An icon that assists an operation on a card**, drawn inside the card, or on a
-  corner of the card or of the frame it expands into, such as ⊕/⊖ and ⓘ: the
-  space on a card is for the node's own text
-  ([ADR-4495](../../docs/adr/4495-card-assist-icon-without-label.md)). A control
+- **An icon that assists an operation on a card or a line**, drawn inside the
+  card, on a corner of the card or of the frame it expands into, or in front of a
+  line's label, such as ⊕/⊖ and ⓘ: that space is for the text of the node or the
+  edge
+  ([ADR-4495](../../docs/adr/4495-assist-icon-without-label.md)). A control
   whose label takes no room from that text keeps the label, such as
   **↓ Drill down** across the lower edge of a focus-canvas card.
 
