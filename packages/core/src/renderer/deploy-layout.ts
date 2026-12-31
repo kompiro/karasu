@@ -14,6 +14,7 @@ import {
 import { searchWidthBudget } from "./aspect-search.js";
 import { NO_BAND, runRoutingChain } from "./layout-edges.js";
 import { normalizeCoordinates } from "./layout-geometry.js";
+import { edgeOwnStyleKey } from "../view/edge-key.js";
 const CONTAINER_GAP = 48;
 const OUTER_PADDING = 40;
 const ROW_GAP = 64; // vertical gap between layers (larger than CONTAINER_GAP to leave room for edges)
@@ -334,7 +335,10 @@ function layoutDeployForBudget(
   }
   for (const edge of slice.ghostEdges) {
     if (predecessorsMap.has(edge.to) && predecessorsMap.has(edge.from)) {
-      predecessorsMap.get(edge.to)!.push(edge.from);
+      // Once per container, however many lines come from it: a second line does not
+      // move the container it ends on (#4497).
+      const predecessors = predecessorsMap.get(edge.to)!;
+      if (!predecessors.includes(edge.from)) predecessors.push(edge.from);
     }
   }
 
@@ -448,6 +452,7 @@ function layoutDeployForBudget(
       to: edge.to,
       label: edge.label,
       kind: edge.kind,
+      ...(edge.modelEdge === undefined ? {} : { styleKey: edgeOwnStyleKey(edge.modelEdge) }),
       ...points,
       ...(edge.diffState === undefined ? {} : { diffState: edge.diffState }),
     });

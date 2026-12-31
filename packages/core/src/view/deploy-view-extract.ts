@@ -10,15 +10,17 @@ import type {
 import type { EdgeKind } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { childEnd, holdsPath } from "../resolver/edge-target.js";
+import { assignEdgeCanonicalIds } from "../resolver/canonical-id.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
   indexPhysicalTargets,
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { synthesizeUnassignedSystem, withUnassignedSystem } from "./unassigned-system.js";
-import { anchoredEdgesOf, isAnchoredAt } from "./anchored-edges.js";
+import { withUnassignedSystem } from "./unassigned-system.js";
+import { anchoredEdgesOf, drawnEdgeKey, withTarget } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
+import { edgeKey, edgeOwnStyleKey } from "./edge-key.js";
 import { bareIdView, nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import {
   collectRealizesTargets,
@@ -99,6 +101,11 @@ export interface DeployGhostEdge {
   label?: string;
   kind: EdgeKind;
   /**
+   * The edge the line stands for, its ends spelled as the system view spells them
+   * and not as containers: what the style of the line is resolved from (#4497).
+   */
+  modelEdge?: KrsEdge;
+  /**
    * Set only on the union slice of a compare (`diffDeployViewSlices`): the
    * line's own diff state, since two lines of one container pair share their
    * endpoints (#4175).
@@ -130,24 +137,6 @@ export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): D
     physicalTargetsOf(krsFile),
     krsFile.nodePathRanking,
   );
-}
-
-/**
- * The systems to resolve the styles of the deploy view from: those of the file, and
- * a stand-in for "Unassigned" that holds the edges between its nodes, as a line may
- * stand for one of them (#4446). It leaves the nodes out, so that they do not answer
- * for the frame of a system's node that has their id.
- *
- * It comes first. Edge styles are held by the ids of the two ends and the last
- * system to have the pair wins, so an edge written in a system keeps its own style.
- * A line derived from a `resource` has none, and takes that of an edge outside with
- * the same two ids.
- */
-export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
-  const unassigned = synthesizeUnassignedSystem(krsFile);
-  if (!unassigned) return krsFile.systems;
-  const edges = unassigned.children.flatMap(anchoredEdgesOf);
-  return [{ ...unassigned, children: [], edges }, ...krsFile.systems];
 }
 
 /**
@@ -279,9 +268,14 @@ export function extractDeployView(
   //      from usecase `resource <Infra>.<Sub>` refs) — so a service container
   //      connects to the realized store's container (#1658). The same helper
   //      backs the system view, keeping both views' dependency sets in sync.
-  // Both endpoints must be realized (have a deploy unit); dedup by `from->to`.
+  // Both endpoints must be realized (have a deploy unit). Each written edge is a line
+  // of its own, as in the system view (#4497). A derived one is drawn only between two
+  // containers that have no line yet.
   const ghostEdges: DeployGhostEdge[] = [];
-  const seenGhost = new Set<string>();
+  const joinedPairs = new Set<string>();
+  // A broadcast container stands for a node in each of several systems. An edge that
+  // says the same in two of them is one line: which system it was drawn for, by line.
+  const systemOfLine = new Map<string, SystemNode>();
 
   // An endpoint is a bare id in its system's scope, so it addresses a
   // container by path first: the id alone cannot tell two systems' same-named
@@ -306,19 +300,17 @@ export function extractDeployView(
     return groupsByBareId.get(endpointId) === 1 ? containerIdByBareId.get(endpointId) : undefined;
   };
 
-  const pushGhost = (
-    edge: { from: string; to: string; label?: string; kind: EdgeKind },
-    systemId: string,
-  ): void => {
-    const from = containerIdFor(edge.from, systemId);
-    const to = containerIdFor(edge.to, systemId);
+  const pushGhost = (edge: KrsEdge, system: SystemNode, derived = false): void => {
+    const from = containerIdFor(edge.from, system.id);
+    const to = containerIdFor(edge.to, system.id);
     if (from === undefined || to === undefined) return;
-    // `\u0000` and not `->`: both halves are author-chosen ids, and an id may
-    // contain the arrow (`service "b->c"` needs no quoting, holding no `.`).
-    const key = `${from}\u0000${to}`;
-    if (seenGhost.has(key)) return;
-    seenGhost.add(key);
-    ghostEdges.push({ from, to, label: edge.label, kind: edge.kind });
+    const pair = edgeKey({ from, to });
+    if (derived && joinedPairs.has(pair)) return;
+    const line = JSON.stringify([pair, edgeOwnStyleKey(edge)]);
+    if ((systemOfLine.get(line) ?? system) !== system) return;
+    systemOfLine.set(line, system);
+    joinedPairs.add(pair);
+    ghostEdges.push({ from, to, label: edge.label, kind: edge.kind, modelEdge: { ...edge } });
   };
 
   for (const system of systems) {
@@ -335,17 +327,23 @@ export function extractDeployView(
       const source = system.children.find((c) => c.id === edge.from);
       return source && holdsPath(source, [edge.to]) ? undefined : edge.to;
     };
+    const spelled = (edges: KrsEdge[]): KrsEdge[] =>
+      edges.flatMap((edge) => {
+        const to = endOf(edge);
+        return to === undefined ? [] : [withTarget(edge, to)];
+      });
     // The system's edges, and the edges a service block declares from the
-    // service itself (`isAnchoredAt`), as the system view lifts them (#2223).
+    // service itself (`anchoredEdgesOf`), as the system view lifts them (#2223): one
+    // that repeats an edge already drawn adds no line.
     // A block's edge from another source is the parser's `edge-source-mismatch`.
-    const written = [
-      ...system.edges,
-      ...system.children.flatMap((child) => child.edges.filter((e) => isAnchoredAt(child, e))),
-    ];
-    for (const edge of written) {
-      const to = endOf(edge);
-      if (to === undefined) continue;
-      pushGhost({ from: edge.from, to, label: edge.label, kind: edge.kind }, system.id);
+    const scopeEdges = spelled(system.edges);
+    const drawn = new Set(scopeEdges.map(drawnEdgeKey));
+    for (const edge of scopeEdges) pushGhost(edge, system);
+    for (const edge of spelled(system.children.flatMap(anchoredEdgesOf))) {
+      const key = drawnEdgeKey(edge);
+      if (drawn.has(key)) continue;
+      drawn.add(key);
+      pushGhost(edge, system);
     }
   }
 
@@ -365,9 +363,13 @@ export function extractDeployView(
   for (const system of systems) {
     const services = system.children.filter((n) => n.kind === "service");
     for (const edge of deriveInfraEdges([...services, ...allInfra], entityResolver)) {
-      pushGhost({ from: edge.from, to: edge.to, kind: edge.kind }, system.id);
+      pushGhost(edge, system, true);
     }
   }
+
+  // `edge#<id>` rules read the id an edge has on this view, so it goes on the copies. An
+  // ambiguous one is not reported here: the system view, which draws these edges, does.
+  assignEdgeCanonicalIds(ghostEdges.flatMap((line) => line.modelEdge ?? []));
 
   return {
     deployLabel: deployBlock.label ?? deployBlock.id,

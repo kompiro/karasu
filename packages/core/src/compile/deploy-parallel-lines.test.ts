@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest";
+import { buildDrawio } from "../exporter/drawio/build-drawio-project.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+import { Parser } from "../parser/parser.js";
+import { compileDeployDiff } from "./compile-diff.js";
+import { buildAllViewsSvg, compile } from "./compile.js";
+
+/**
+ * The deploy view drew one line for all the edges between two services, with the label of
+ * the first and the style of the last (#4497). It draws each edge, as the system view does.
+ */
+
+const RED = "#FF0000";
+const GRAY = "#94A3B8";
+
+/** `<label or "-"> <colour> [dashed]` of each line between two services, in drawing order. */
+const linesOf = (svg: string, from = "Order", to = "Stock"): string[] =>
+  svg
+    .split("<g ")
+    .filter((g) => g.includes(`data-edge-from="${from}"`) && g.includes(`data-edge-to="${to}"`))
+    .map((g) => {
+      const label = /data-edge-label="([^"]*)"/.exec(g)?.[1] ?? "-";
+      const color = /stroke="(#[0-9A-Fa-f]{6})"/.exec(g)?.[1];
+      return `${label} ${color}${/stroke-dasharray="[^"]+"/.test(g) ? " dashed" : ""}`;
+    });
+
+const compiled = (source: string, style?: string, diagramType: "deploy" | "system" = "deploy") => {
+  const result = compile(source, { diagramType, ...(style ? { styleSource: style } : {}) });
+  expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  return result.svg;
+};
+
+const DEPLOY = `
+deploy "prod" {
+  oci "order" { realizes Order }
+  oci "stock" { realizes Stock }
+}`;
+const shop = (edges: string) => `
+system Shop {
+  service Order {}
+  service Stock {}
+  ${edges}
+}`;
+const MIXED = `Order -> Stock "reserves"
+  Order --> Stock "notifies"`;
+
+describe("each edge between two services is a line of the deploy view (#4497)", () => {
+  it("draws a sync and an async one, each with its label and dash, as the system view", () => {
+    const lines = linesOf(compiled(shop(MIXED) + DEPLOY));
+    expect(lines).toEqual([`reserves ${GRAY}`, `notifies ${GRAY} dashed`]);
+    expect(linesOf(compiled(shop(MIXED), undefined, "system"))).toEqual(lines);
+  });
+
+  it("draws them in the bundle of all views and on the Deploy page of draw.io", () => {
+    const file = Parser.parse(shop(MIXED) + DEPLOY).value;
+    const each = [`reserves ${GRAY}`, `notifies ${GRAY} dashed`];
+    expect(linesOf(buildAllViewsSvg(shop(MIXED) + DEPLOY).svg)).toEqual([...each, ...each]);
+    const xml = buildDrawio(file, { view: "deploy" });
+    expect(
+      [...xml.matchAll(/<mxCell [^>]*edge="1"[^>]*>/g)].map(
+        ([c]) => /value="([^"]*)"/.exec(c)?.[1],
+      ),
+    ).toEqual(["reserves", "notifies"]);
+  });
+
+  it.each([
+    ["first", "#main", "", [`a ${RED}`, `b ${GRAY}`]],
+    ["second", "", "#main", [`a ${GRAY}`, `b ${RED}`]],
+  ])("colors only the %s of two lines of one kind", (_, first, second, expected) => {
+    const model = shop(`Order -> Stock "a" ${first}\n  Order -> Stock "b" ${second}`) + DEPLOY;
+    expect(linesOf(compiled(model, `edge#main { color: ${RED}; }`))).toEqual(expected);
+  });
+
+  it("gives the lines different routes", () => {
+    const svg = compiled(shop(MIXED) + DEPLOY);
+    const paths = svg
+      .split("<g ")
+      .filter((g) => g.includes('data-edge-from="Order"'))
+      .map((g) => /<(?:path|line)[^>]*? (?:d="[^"]*"|x1="[^>]*)/.exec(g)?.[0]);
+    expect(paths).toHaveLength(2);
+    expect(paths[0]).not.toBe(paths[1]);
+  });
+
+  it("draws an edge once where the block of the service repeats it", () => {
+    const model = `
+system Shop {
+  service Order { -> Stock "reserves" }
+  service Stock {}
+  Order -> Stock "reserves"
+}${DEPLOY}`;
+    expect(linesOf(compiled(model))).toEqual([`reserves ${GRAY}`]);
+  });
+
+  it("leaves the containers where one line puts them", () => {
+    const chain = (extra: string) => `
+system Shop {
+  service A {}
+  service B {}
+  service C {}
+  service D {}
+  service E {}
+  A -> D
+  B -> D
+  C -> E
+  B -> E
+  ${extra}
+}
+deploy P {
+  oci a { realizes A }
+  oci b { realizes B }
+  oci c { realizes C }
+  oci d { realizes D }
+  oci e { realizes E }
+}`;
+    const frames = (src: string) =>
+      [...compiled(src).matchAll(/data-container-id="([^"]*)"[^>]*>\s*<rect x="([^"]*)"/g)]
+        .sort((a, b) => Number(a[2]) - Number(b[2]))
+        .map((m) => m[1]);
+    const one = frames(chain(""));
+    expect(one).toHaveLength(5);
+    expect(frames(chain(`C -> E "x"\n  C -> E "y"\n  A -> D "z"`))).toEqual(one);
+  });
+});
+
+describe("a container that stands for a node of each of two systems", () => {
+  const two = (first: string, second: string) => `
+system Shop { service Order {} service Stock {} Order -> Stock ${first} }
+system Admin { service Order {} service Stock {} Order -> Stock ${second} }${DEPLOY}`;
+
+  it("draws the same edge of both systems once", () => {
+    expect(linesOf(compiled(two(`"reserves"`, `"reserves"`)))).toEqual([`reserves ${GRAY}`]);
+  });
+
+  it("draws two that differ, each in its own style", () => {
+    const style = `edge[external] { color: ${RED}; }`;
+    expect(linesOf(compiled(two(`"reserves"`, `"reserves" [external]`), style))).toEqual([
+      `reserves ${GRAY}`,
+      `reserves ${RED}`,
+    ]);
+  });
+});
+
+describe("a line derived from a `resource`", () => {
+  const model = (edge: string, outside = "") => `
+system Shop {
+  service Order { domain D { usecase U { resource Stock.items } } }
+  database Stock { table items {} }
+  ${edge}
+}
+${outside}${DEPLOY}`;
+
+  it("is not drawn beside a written edge", () => {
+    expect(linesOf(compiled(model(`Order --> Stock "loads"`)))).toEqual([`loads ${GRAY} dashed`]);
+  });
+
+  it("does not take the style of an edge elsewhere between the same two ids", () => {
+    const admin = `system Admin { service Order {} service Stock {} Order -> Stock "x" [external] }\n`;
+    const deploy = `deploy P { oci o { realizes Shop.Order } oci s { realizes Shop.Stock } }`;
+    const src = model("", admin).replace(DEPLOY, `\n${deploy}`);
+    expect(linesOf(compiled(src, `edge[external] { color: ${RED}; }`))).toEqual([`- ${GRAY}`]);
+  });
+});
+
+describe("the deploy compare", () => {
+  const compare = async (before: string, after: string, style: string) => {
+    const fs = new InMemoryFileSystemProvider();
+    for (const [dir, src] of [
+      ["b", before],
+      ["a", after],
+    ]) {
+      await fs.writeFile(`/${dir}/index.krs`, `@import "./s.krs.style"\n${shop(src)}${DEPLOY}`);
+      await fs.writeFile(`/${dir}/s.krs.style`, style);
+    }
+    const paths = { beforeEntryPath: "/b/index.krs", afterEntryPath: "/a/index.krs", fs };
+    return (await compileDeployDiff(paths)).svg;
+  };
+
+  /** The state of each line, and whether a rule made it wide. */
+  const widthsOf = (svg: string) =>
+    svg
+      .split("<g ")
+      .filter((g) => g.includes('data-edge-from="Order"'))
+      .map((g) => [/data-diff-state="([^"]*)"/.exec(g)?.[1], /stroke-width="5"/.test(g)]);
+
+  it("keeps the style of the line that stayed beside a removed one", async () => {
+    const svg = await compare(
+      `Order -> Stock "a"\n  Order --> Stock "b" [external]`,
+      `Order -> Stock "a"`,
+      `edge[external] { stroke-width: 5px; }`,
+    );
+    expect(widthsOf(svg)).toEqual([
+      ["unchanged", false],
+      ["removed", true],
+    ]);
+  });
+
+  it("reads the id of a line in its own revision", async () => {
+    const svg = await compare(
+      `Order -> Stock "kept"\n  Order -> Stock "gone"`,
+      `Order -> Stock "kept"`,
+      `edge#Order->Stock { stroke-width: 5px; }`,
+    );
+    // The two shared the base id before, so there neither had it.
+    expect(widthsOf(svg)).toEqual([
+      ["unchanged", true],
+      ["removed", false],
+    ]);
+  });
+});

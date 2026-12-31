@@ -601,15 +601,11 @@ export async function compileDeployDiff(
     options.annotationBadgeLabels,
     displayMode,
   );
-  const deployUnits = [
-    ...diffed.slice.containers.flatMap((c) => c.units),
-    ...diffed.slice.unclassifiedUnits,
-  ];
   const styles = resolveDeployDiffStyles(
     beforeResolved.krsFile,
     afterResolved.krsFile,
     resolveSheets,
-    deployUnits,
+    diffed.slice,
   );
 
   // Per card, not per unit: one unit is a card in each container it realizes.

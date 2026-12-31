@@ -429,13 +429,9 @@ function collectDeployLevel(
   const deployView = extractModelDeployView(krsFile);
   if (deployView.containers.length === 0 && deployView.unclassifiedUnits.length === 0) return null;
 
-  // The units this level draws, as the per-view compile resolves them: the
+  // Its units are those this level draws, as the per-view compile resolves them: the
   // first deploy block's, not every block's (#3097).
-  const deployUnits = [
-    ...deployView.containers.flatMap((c) => c.units),
-    ...deployView.unclassifiedUnits,
-  ];
-  const styles = resolveDeployStyles(krsFile, sheets, deployUnits);
+  const styles = resolveDeployStyles(krsFile, sheets, deployView);
   styleWarningPasses?.push(styles.warnings);
   const svg = renderDeploy(deployView, styles, displayMode, {
     theme,
