@@ -145,6 +145,25 @@ describe("a key on a control", () => {
   });
 });
 
+it("a press that replaces the pane leaves focus on the tab of the view, not on the page", () => {
+  const pane = (key: string) => (
+    <LocaleProvider initialLocale="en">
+      <div className="diagram-tab-bar" role="tablist">
+        <button role="tab" aria-selected="true">
+          Org
+        </button>
+      </div>
+      <Pane key={key} />
+    </LocaleProvider>
+  );
+  const { getByRole, rerender } = render(pane("diagram"));
+  const chip = getByRole("button", { name: "Show Core team in the Org view" });
+  (chip as unknown as SVGElement).focus();
+  fireEvent.keyDown(chip, { key: "Enter" });
+  rerender(pane("org-tree"));
+  expect(document.activeElement).toBe(getByRole("tab"));
+});
+
 it("a click on ⓘ takes no focus into the panel", async () => {
   const { user, button, panel } = open();
   await user.click(button("Details of Web"));
@@ -170,7 +189,7 @@ it("an exported file keeps the chips as text, and no button", () => {
   const out = stripInteractiveChrome(
     new XMLSerializer().serializeToString(container.querySelector(".preview-zoom-layer > svg")!),
   );
-  const chips = [...out.matchAll(/<g[^>]*data-(?:link|team)-button[^>]*>/g)].map((m) => m[0]);
-  expect(chips).toHaveLength(2);
-  for (const chip of chips) expect(chip).not.toMatch(/role=|tabindex=|aria-label=/);
+  expect(out).toContain("data-link-button=");
+  expect(out).toContain("data-team-button=");
+  expect(out).not.toMatch(/role="button"|tabindex=|aria-label=/);
 });

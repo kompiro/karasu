@@ -5,6 +5,9 @@ import { triggerBlobDownload } from "./trigger-download.js";
 const INTERACTIVE_CHROME_CLASSES = [
   // ⊖ buttons + hover frames of the collapsible categories (Issue #1821).
   "krs-category-controls",
+  // ⊕/⊖ of the team frames (Issue #1858) and of the services (Issue #1921).
+  "krs-group-controls",
+  "krs-expand-controls",
   // Per-node i / D buttons in the card's corner lane (Issue #2420).
   "krs-node-controls",
 ];

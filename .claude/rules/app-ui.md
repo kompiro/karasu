@@ -21,9 +21,10 @@ class system is deprecated — no new code should add those classes.
 The `Button` rule above does not apply to a control drawn inside the diagram's
 SVG (`packages/core/src/renderer/`, `components/focus-canvas/*.ts`). Draw a new
 one as an SVG element with `role="button"`, `tabindex="0"` and an `aria-label`,
-and only where the viewer answers it: a static SVG has no buttons. `PreviewPane`
-presses any such control on Enter and Space (`useControlKeys`). Of the sections
-below, only the Label rule applies to it.
+and only where the viewer answers it: a static SVG has no buttons. SVG has no
+Enter and Space of its own: `useControlKeys` presses the controls of the diagram,
+and `FocusCanvas` those of its canvas. Of the sections below, only the Label rule
+applies to it.
 
 ## The two tiers map to Button variants
 

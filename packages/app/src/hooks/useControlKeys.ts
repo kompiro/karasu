@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { CARD_BUTTONS } from "./useCardButton.js";
 import { returnFocusTo } from "../keyboard/return-place.js";
 
@@ -37,6 +37,15 @@ export function useControlKeys({ svgRef, svg, press }: UseControlKeysArgs) {
     // `svg` is the trigger: the control is looked for in the DOM it was injected into.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [svg, svgRef]);
+
+  // A press can also replace this pane with another one (the Org view in Tree View).
+  useEffect(
+    () => () => {
+      if (pressed.current && document.activeElement === document.body) returnFocusTo(null);
+      pressed.current = null;
+    },
+    [],
+  );
 
   return (e: KeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
