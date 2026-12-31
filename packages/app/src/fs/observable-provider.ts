@@ -1,12 +1,21 @@
 import type { DirEntry, Disposable, FileSystemProvider, FsEvent } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
-import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
+import { isAtOrBelow, moveKeys, pathAfterMove } from "../utils/path-scope.js";
 import type { EditorStore, SaveResult } from "./editor-store.js";
 import { SerialQueue } from "./serial-queue.js";
+import type { TabChannel } from "./tab-channel.js";
+import type { OutsideEvent, TabStore } from "./tab-store.js";
 
 interface Subscription {
   rootPath: string;
   callback: (event: FsEvent) => void;
+}
+
+/** A save of the editor that has not begun to write. */
+interface WaitingSave {
+  path: string;
+  /** Takes a turn on the queue of the `path` it has by now. */
+  queue: () => void;
 }
 
 /**
@@ -43,13 +52,20 @@ interface Subscription {
  * with (`EditorStore`), so a save can tell that another tab has written the file
  * since (#4075). Writes from this tab go through the queue and move that content
  * along; a write from another tab is only seen by comparing.
+ *
+ * With `tabs`, every event also goes to the other tabs, and theirs come in through
+ * `watchOutside` (#4478).
  */
-export class ObservableFileSystemProvider implements FileSystemProvider, EditorStore {
+export class ObservableFileSystemProvider implements FileSystemProvider, EditorStore, TabStore {
   private readonly subscriptions = new Set<Subscription>();
   private readonly pathQueues = new Map<string, SerialQueue>();
   private readonly inStep = new Map<string, string>();
+  private readonly waitingSaves = new Set<WaitingSave>();
 
-  constructor(private readonly delegate: FileSystemProvider) {}
+  constructor(
+    private readonly delegate: FileSystemProvider,
+    private readonly tabs?: TabChannel,
+  ) {}
 
   /** The serial queue for a path, created on first use. Keyed by normalized path. */
   private queueFor(path: string): SerialQueue {
@@ -133,42 +149,75 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   }
 
   moveInStep(from: string, to: string): void {
-    for (const [path, content] of [...this.inStep]) {
-      if (!isAtOrBelow(path, normalizePath(from))) continue;
-      this.inStep.delete(path);
-      this.inStep.set(pathAfterMove(path, normalizePath(from), normalizePath(to)), content);
+    moveKeys(this.inStep, normalizePath(from), normalizePath(to));
+  }
+
+  followMove(from: string, to: string): void {
+    this.moveInStep(from, to);
+    for (const waiting of this.waitingSaves) {
+      if (!isAtOrBelow(waiting.path, normalizePath(from))) continue;
+      waiting.path = pathAfterMove(waiting.path, normalizePath(from), normalizePath(to));
+      waiting.queue();
     }
   }
 
+  /**
+   * Runs `task` with what the disk has, on the queue of the file. When the file is
+   * moved by another tab before `task` begins, both happen under the new name:
+   * a write to the old one would make the file again.
+   */
+  private withDisk<T>(
+    path: string,
+    task: (path: string, disk: string | undefined) => Promise<T>,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const run = async (at: string) => {
+        const movedOn = () => waiting.path !== at || !this.waitingSaves.has(waiting);
+        if (movedOn()) return;
+        try {
+          const disk = await this.readOrMissing(at);
+          if (movedOn()) return;
+          this.waitingSaves.delete(waiting);
+          resolve(await task(at, disk));
+        } catch (err) {
+          // Of a read under the old name: the one under the new name answers.
+          if (waiting.path !== at) return;
+          this.waitingSaves.delete(waiting);
+          reject(err);
+        }
+      };
+      const waiting: WaitingSave = {
+        path: normalizePath(path),
+        queue: () => {
+          const at = waiting.path;
+          void this.queueFor(at).run(() => run(at));
+        },
+      };
+      this.waitingSaves.add(waiting);
+      waiting.queue();
+    });
+  }
+
   save(path: string, content: string, expected?: string): Promise<SaveResult> {
-    return this.queueFor(path).run(async () => {
-      const disk = await this.readOrMissing(path);
-      const known = expected ?? this.contentInStep(path);
+    return this.withDisk<SaveResult>(path, async (at, disk) => {
+      const known = expected ?? this.contentInStep(at);
       if (disk !== undefined && known !== undefined && disk !== known) {
         if (disk !== content) return { conflict: disk };
       } else {
-        await this.write(path, content, disk !== undefined);
+        await this.write(at, content, disk !== undefined);
       }
-      this.setInStep(path, content);
+      this.setInStep(at, content);
       return "saved";
     });
   }
 
   takeOutside(path: string, shown: string, mine: string): Promise<SaveResult | "unchanged"> {
-    return this.queueFor(path).run(async () => {
-      const disk = await this.readOrMissing(path);
+    return this.withDisk<SaveResult | "unchanged">(path, async (at, disk) => {
       if (disk === shown) return "unchanged";
       if (disk !== undefined && disk !== mine) return { conflict: disk };
-      if (disk === undefined) await this.write(path, mine, false);
-      this.setInStep(path, mine);
+      if (disk === undefined) await this.write(at, mine, false);
+      this.setInStep(at, mine);
       return "saved";
-    });
-  }
-
-  saveUnchecked(path: string, content: string): Promise<void> {
-    return this.queueFor(path).run(async () => {
-      await this.write(path, content, await this.delegate.exists(path).catch(() => false));
-      this.setInStep(path, content);
     });
   }
 
@@ -181,6 +230,14 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   }
 
   delete(path: string): Promise<void> {
+    return this.remove(path);
+  }
+
+  deleteMoved(from: string, to: string): Promise<void> {
+    return this.remove(from, normalizePath(to));
+  }
+
+  private remove(path: string, movedTo?: string): Promise<void> {
     // Serialized on the same per-path queue so a delete can't interleave with a
     // queued write/update of the same file.
     return this.queueFor(path).run(async () => {
@@ -188,7 +245,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
       for (const kept of [...this.inStep.keys()]) {
         if (isAtOrBelow(kept, normalizePath(path))) this.inStep.delete(kept);
       }
-      this.emit({ type: "delete", path: normalizePath(path) });
+      this.emit({ type: "delete", path: normalizePath(path) }, movedTo);
     });
   }
 
@@ -203,12 +260,23 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
     return { dispose: () => this.subscriptions.delete(sub) };
   }
 
-  private emit(event: FsEvent): void {
+  watchOutside(rootPath: string, callback: (event: OutsideEvent) => void): Disposable {
+    const root = normalizePath(rootPath);
+    const listening = this.tabs?.listen((event) => {
+      if (isDescendant(event.path, root)) callback(event);
+    });
+    return { dispose: () => listening?.dispose() };
+  }
+
+  private emit(event: FsEvent, movedTo?: string): void {
     for (const sub of this.subscriptions) {
       if (isDescendant(event.path, sub.rootPath)) {
         sub.callback(event);
       }
     }
+    // Snapshots and temporary files, which no tab shows.
+    if (event.path.includes("/.")) return;
+    this.tabs?.send(movedTo === undefined ? event : { ...event, movedTo });
   }
 }
 

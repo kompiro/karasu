@@ -18,6 +18,11 @@ export interface EditorStore {
   /** The file or folder `from` is `to` now. */
   moveInStep(from: string, to: string): void;
   /**
+   * As `moveInStep`, after another tab renamed it: the saves asked for below `from`
+   * that have not begun to write go to `to`, before any asked for from here on (#4478).
+   */
+  followMove(from: string, to: string): void;
+  /**
    * Writes `content` unless the file changed since: the disk is compared with
    * `expected`, by default the content kept. A missing file is created. Rejects
    * when the file is there and cannot be read, or the write fails.
@@ -28,8 +33,6 @@ export interface EditorStore {
    * still has it, and nothing is written. A file that is gone gets `mine` back.
    */
   takeOutside(path: string, shown: string, mine: string): Promise<SaveResult | "unchanged">;
-  /** Writes without comparing, for a file this tab has just made. */
-  saveUnchecked(path: string, content: string): Promise<void>;
 }
 
 export function isEditorStore(fs: FileSystemProvider): fs is FileSystemProvider & EditorStore {

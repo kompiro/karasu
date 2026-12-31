@@ -14,6 +14,8 @@ export type FileTreeTranslations = {
   /** The store failed, and the banner says so: the name input is closed by then. */
   "fileTree.error.create": (params: { name: string; detail: string }) => string;
   "fileTree.error.rename": (params: { name: string; detail: string }) => string;
+  /** The detail of a failed rename: another tab edited `file` during it (#4478). */
+  "fileTree.error.changedUnderBothNames": (params: { file: string }) => string;
   "fileTree.error.delete": (params: { name: string; detail: string }) => string;
 };
 
@@ -24,6 +26,8 @@ export const fileTreeEn: FileTreeTranslations = {
     `"${name}" cannot be moved into itself. Choose another name.`,
   "fileTree.error.create": ({ name, detail }) => `⚠ Failed to create "${name}": ${detail}`,
   "fileTree.error.rename": ({ name, detail }) => `⚠ Failed to rename "${name}": ${detail}`,
+  "fileTree.error.changedUnderBothNames": ({ file }) =>
+    `"${file}" was changed under both names meanwhile. Nothing was overwritten or removed.`,
   "fileTree.error.delete": ({ name, detail }) => `⚠ Failed to delete "${name}": ${detail}`,
 };
 
@@ -36,5 +40,7 @@ export const fileTreeJa: Partial<FileTreeTranslations> = {
   "fileTree.error.create": ({ name, detail }) => `⚠ "${name}" の作成に失敗しました: ${detail}`,
   "fileTree.error.rename": ({ name, detail }) =>
     `⚠ "${name}" の名前の変更に失敗しました: ${detail}`,
+  "fileTree.error.changedUnderBothNames": ({ file }) =>
+    `"${file}" が、その間に両方の名前で変更されました。どちらも上書きせず、消していません。`,
   "fileTree.error.delete": ({ name, detail }) => `⚠ "${name}" の削除に失敗しました: ${detail}`,
 };

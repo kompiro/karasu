@@ -52,6 +52,7 @@ export function useEdgeDirectionWriter({
   );
 
   const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
+  const handleEditorChangeRef = useLatestRef(handleEditorChange);
 
   const onPickEdgeDirection = useCallback(
     async (canonicalId: string, direction: EdgeDirection) => {
@@ -63,29 +64,28 @@ export function useEdgeDirectionWriter({
         });
       // Not when an edit before it is given up: it was picked on the diagram of that
       // (#4075). As a save, or a rename could remove the file before the import is in it.
-      const outcome = await trackAfterSaves(currentFilePath, async () => {
+      const outcome = await trackAfterSaves(currentFilePath, async (save) => {
+        // Another tab may have renamed the file during the wait (#4478).
+        const { path } = save;
         // The buffer may have gone on meanwhile, or belong to another file by now.
         const open = openRef.current;
-        const inEditor = open.path === currentFilePath;
-        const activeContent = inEditor
-          ? open.content
-          : await reported(currentFilePath, fs.readFile(currentFilePath));
-        let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
+        const inEditor = open.path === path;
+        const activeContent = inEditor ? open.content : await reported(path, fs.readFile(path));
+        let targetPath = resolveStyleAppendTarget(activeContent, path);
         if (!targetPath) {
           // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
           // the source, inject the directive at line 1 of the `.krs`, and let
           // upsertEdgeDirectionRule create the style file on its first write.
-          targetPath = deriveStyleFilePath(currentFilePath);
+          targetPath = deriveStyleFilePath(path);
           const styleFileName = basename(targetPath);
           const inject = (content: string) => injectStyleImport(content, styleFileName);
           const updated = inject(activeContent);
           if (updated !== activeContent) {
             if (!inEditor) {
               // Into what the file has by then: it may be written, or opened, meanwhile.
-              const write =
-                fs.update?.(currentFilePath, inject) ?? fs.writeFile(currentFilePath, updated);
-              await reported(currentFilePath, write);
-            } else if ((await handleEditorChange(updated)) === "replaced") return "replaced";
+              await reported(path, fs.update?.(path, inject) ?? fs.writeFile(path, updated));
+            } else if ((await handleEditorChangeRef.current(updated)) === "replaced")
+              return "replaced";
           }
         }
         await reported(targetPath, upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction));
@@ -93,7 +93,7 @@ export function useEdgeDirectionWriter({
       });
       if (outcome === "saved") recompile();
     },
-    [currentFilePath, fs, handleEditorChange, trackAfterSaves, onSaveFailed, recompile, openRef],
+    [currentFilePath, fs, handleEditorChangeRef, trackAfterSaves, onSaveFailed, recompile, openRef],
   );
 
   return { onPickEdgeDirection, styleTargetPath };

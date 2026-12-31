@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { FileSystemProvider } from "@karasu-tools/core";
 import type { EditorStore, SaveResult } from "../fs/editor-store.js";
-import { isAtOrBelow } from "../utils/path-scope.js";
+import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /** How an edit ended: it is on the disk, or its file went on without it. */
 export type SaveOutcome = "saved" | "replaced";
@@ -42,6 +43,71 @@ interface UseOutsideChangeResult {
   settle: (path: string) => void;
   /** `path` is being deleted: nobody needs the answer for what is at or below it. */
   drop: (path: string) => void;
+  /**
+   * Another tab renamed `from` to `to`: the questions below it are about the file
+   * at its new path from now on, with the difference to what that has (#4478).
+   */
+  follow: (from: string, to: string) => void;
+}
+
+function amend(ask: Ask, next: Partial<OutsideChange>): void {
+  ask.change = { ...ask.change, ...next };
+}
+
+/** Moves the questions below `from`, in order: the first is the one the visitor looks at. */
+function moveAsks(asksRef: RefObject<Map<string, Ask>>, from: string, to: string): Ask[] {
+  const asks = [...asksRef.current.values()];
+  const moved = asks.filter(({ change }) => isAtOrBelow(change.path, from));
+  for (const ask of moved) amend(ask, { path: pathAfterMove(ask.change.path, from, to) });
+  asksRef.current = new Map(asks.map((ask) => [ask.change.path, ask]));
+  return moved;
+}
+
+interface UseFollowMoveArgs {
+  store: (FileSystemProvider & EditorStore) | null;
+  asksRef: RefObject<Map<string, Ask>>;
+  busyRef: RefObject<boolean>;
+  showFirst: () => void;
+  close: (path: string, outcome: SaveOutcome) => void;
+  stay: (asked: Ask, next: Partial<OutsideChange>) => void;
+}
+
+/** `follow` of the questions. */
+function useFollowMove({
+  store,
+  asksRef,
+  busyRef,
+  showFirst,
+  close,
+  stay,
+}: UseFollowMoveArgs): UseOutsideChangeResult["follow"] {
+  /** Shows the difference to what the file of a question has by now. */
+  const compareAgain = useCallback(
+    async (files: FileSystemProvider & EditorStore, asked: Ask) => {
+      const { path } = asked.change;
+      // When it cannot be read, the answer reads it again, and says so.
+      const disk = await files.readFile(path).catch(() => undefined);
+      if (disk === undefined || busyRef.current || asksRef.current.get(path) !== asked) return;
+      if (disk === asked.change.mine) {
+        files.setInStep(path, disk);
+        close(path, "saved");
+      } else if (disk !== asked.change.outside) {
+        stay(asked, { outside: disk, notice: "changed" });
+      }
+    },
+    [asksRef, busyRef, close, stay],
+  );
+
+  return useCallback(
+    (from: string, to: string) => {
+      if (!store) return;
+      const moved = moveAsks(asksRef, from, to);
+      if (moved.length === 0) return;
+      showFirst();
+      for (const asked of moved) void compareAgain(store, asked);
+    },
+    [store, asksRef, showFirst, compareAgain],
+  );
 }
 
 /** A press this soon after a difference came up was aimed at what was there before. */
@@ -56,7 +122,7 @@ const NEW_DIFFERENCE_GUARD_MS = 500;
  * cannot answer for content that has just come in.
  */
 export function useOutsideChange(
-  store: EditorStore | null,
+  store: (FileSystemProvider & EditorStore) | null,
   /** Puts `content` in the editor when `path` is the open file. */
   showContent: (path: string, content: string) => void,
 ): UseOutsideChangeResult {
@@ -86,7 +152,7 @@ export function useOutsideChange(
     (path: string, mine: string) => {
       const asked = asksRef.current.get(path);
       if (!asked) return;
-      asked.change = { ...asked.change, mine };
+      amend(asked, { mine });
       showFirst();
     },
     [showFirst],
@@ -114,30 +180,38 @@ export function useOutsideChange(
     [showFirst, join],
   );
 
+  /** The question stays open, with `next` in it. */
+  const stay = useCallback(
+    (asked: Ask, next: Partial<OutsideChange>) => {
+      amend(asked, next);
+      guardedUntilRef.current = Date.now() + NEW_DIFFERENCE_GUARD_MS;
+      showFirst();
+    },
+    [showFirst],
+  );
+
   const answer = useCallback(
     async (keep: "mine" | "outside") => {
       const [asked] = asksRef.current.values();
       if (!store || !asked || busyRef.current || Date.now() < guardedUntilRef.current) return;
-      const { path, mine, outside } = asked.change;
-      const stay = (next: Partial<OutsideChange>) => {
-        asked.change = { ...asked.change, ...next };
-        guardedUntilRef.current = Date.now() + NEW_DIFFERENCE_GUARD_MS;
-        showFirst();
-      };
+      const { mine, outside } = asked.change;
+      // Another tab may rename the file while the answer is carried out.
+      const pathNow = () => asked.change.path;
       busyRef.current = true;
       try {
         let result: SaveResult | "unchanged" =
           keep === "mine"
-            ? await store.save(path, mine, outside)
-            : await store.takeOutside(path, outside, mine);
+            ? await store.save(pathNow(), mine, outside)
+            : await store.takeOutside(pathNow(), outside, mine);
         // An edit that joined meanwhile, such as the end of a composition.
         for (let saved = mine; result === "saved" && saved !== asked.change.mine;) {
           saved = asked.change.mine;
-          result = await store.save(path, saved);
+          result = await store.save(pathNow(), saved);
         }
+        const path = pathNow();
         if (asksRef.current.get(path) !== asked) return;
         if (result === "unchanged" && asked.change.mine !== mine) {
-          stay({});
+          stay(asked, {});
         } else if (result === "unchanged") {
           store.setInStep(path, outside);
           showContent(path, outside);
@@ -147,15 +221,15 @@ export function useOutsideChange(
           showContent(path, asked.change.mine);
           close(path, "saved");
         } else {
-          stay({ outside: result.conflict, notice: "changed" });
+          stay(asked, { outside: result.conflict, notice: "changed" });
         }
       } catch {
-        if (asksRef.current.get(path) === asked) stay({ notice: "failed" });
+        if (asksRef.current.get(pathNow()) === asked) stay(asked, { notice: "failed" });
       } finally {
         busyRef.current = false;
       }
     },
-    [store, showContent, close, showFirst],
+    [store, showContent, close, stay],
   );
 
   const isAsking = useCallback(
@@ -172,6 +246,8 @@ export function useOutsideChange(
     [close],
   );
 
+  const follow = useFollowMove({ store, asksRef, busyRef, showFirst, close, stay });
+
   const asking = change !== null;
   useEffect(() => {
     if (!asking) return;
@@ -180,5 +256,5 @@ export function useOutsideChange(
     return () => window.removeEventListener("beforeunload", warn);
   }, [asking]);
 
-  return { question: { change, answer }, ask, join, isAsking, settle, drop };
+  return { question: { change, answer }, ask, join, isAsking, settle, drop, follow };
 }

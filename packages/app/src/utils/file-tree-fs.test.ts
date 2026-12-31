@@ -121,7 +121,7 @@ describe("copyForRename", () => {
       await fs.writeFile("/project/sub/b.krs", "saved late");
       await fs.writeFile("/project/sub/open.krs", "saved late");
       await fs.writeFile("/project/lib/open.krs", "saved by the editor");
-      return "/project/lib/open.krs";
+      return { path: "/project/lib/open.krs", inStep: "saved late" };
     });
 
     expect(await fs.readFile("/project/lib/b.krs")).toBe("saved late");

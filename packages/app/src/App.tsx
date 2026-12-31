@@ -10,6 +10,7 @@ import { CommandPalette } from "./components/CommandPalette.js";
 import { TranslateProvider } from "./components/TranslateProvider.js";
 import { OpfsFileSystemProvider } from "./fs/opfs-provider.js";
 import { ObservableFileSystemProvider } from "./fs/observable-provider.js";
+import { openTabChannel } from "./fs/tab-channel.js";
 import { detectAppMode, type AppMode } from "./fs/detect-storage-mode.js";
 import { readSharedProjectFromHash } from "./utils/inline-share.js";
 import { resolveDeepLinkHash } from "./utils/deep-link-anchor.js";
@@ -88,9 +89,10 @@ function ModeWrapper({
   restoreFailed?: boolean;
 }) {
   const fs = useMemo(() => {
-    const delegate =
-      mode === "opfs" ? new OpfsFileSystemProvider() : new InMemoryFileSystemProvider();
-    return new ObservableFileSystemProvider(delegate);
+    // Only OPFS is shared with other tabs.
+    return mode === "opfs"
+      ? new ObservableFileSystemProvider(new OpfsFileSystemProvider(), openTabChannel())
+      : new ObservableFileSystemProvider(new InMemoryFileSystemProvider());
   }, [mode]);
 
   return (

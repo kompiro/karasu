@@ -1,10 +1,10 @@
 {
   "max": 150,
   "pins": {
-    "packages/app/src/ProjectModeApp.tsx::ProjectModeApp": 284,
+    "packages/app/src/ProjectModeApp.tsx::ProjectModeApp": 283,
     "packages/app/src/components/AppShell.tsx::AppShell": 451,
     "packages/app/src/components/FacetOverviewPanel.tsx::FacetOverviewPanel": 174,
-    "packages/app/src/components/FileTree.tsx::FileTree": 291,
+    "packages/app/src/components/FileTree.tsx::FileTree": 285,
     "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 255,
     "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 474,
     "packages/app/src/components/PreviewPane.tsx::PreviewPane": 513,
@@ -20,7 +20,7 @@
     "packages/app/src/hooks/usePreviewContextValue.ts::usePreviewContextValue": 242,
     "packages/app/src/hooks/useSystemView.ts::useSystemView": 351,
     "packages/app/src/hooks/useViewSvg.ts::useViewSvg": 230,
-    "packages/app/src/state/app-reducer.ts::appReducer": 177,
+    "packages/app/src/state/app-reducer.ts::appReducer": 176,
     "packages/cli/src/serve.ts::serve": 161,
     "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 303,
     "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 223,
