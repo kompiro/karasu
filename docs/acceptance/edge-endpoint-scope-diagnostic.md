@@ -79,7 +79,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › to … is drawn or reported, not both
 
-- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される
+- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › is drawn after the hint is followed
 
