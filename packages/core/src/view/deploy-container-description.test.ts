@@ -101,9 +101,14 @@ describe("a deploy container is described by one node (#4499)", () => {
       ["S.Foo | S.Foo | - | -"],
     ],
     [
+      "nor does it make a ref to a service of its id one of several",
+      `system S { user Foo {} } system T { service Foo { label "Foo of T" } } deploy P { oci d { realizes Foo } }`,
+      ["Foo | Foo of T | - | Foo"],
+    ],
+    [
       "nor does it hide a domain of its id",
       `system S { user Foo { label "Customer" } service A { domain Foo { label "The domain" } } } deploy P { oci d { realizes Foo } }`,
-      ["Foo | The domain | - | -"],
+      ["Foo | The domain | - | Foo"],
     ],
   ])("%s", (_name, source, expected) => {
     expect(containers(source)).toEqual(expected);

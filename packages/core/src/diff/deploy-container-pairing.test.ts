@@ -155,4 +155,36 @@ deploy P {
     );
     expect(drawn.containers).toEqual(["Api removed", "S.Api unchanged"]);
   });
+
+  it.each([
+    ["first", `oci "all" { realizes Api } oci "w" { realizes S.Api }`],
+    ["last", `oci "w" { realizes S.Api } oci "all" { realizes Api }`],
+  ])("follows each ref when one of two nodes goes, a broadcast written %s", async (_n, refs) => {
+    const units = `deploy P { ${refs} oci "x" { realizes Web } }`;
+    const both = `${S} ${T} ${units}`;
+    const one = `system S { service Web {} } ${T} ${units}`;
+    for (const drawn of [await compare(both, one), await compare(one, both)]) {
+      expect(drawn.containers).toEqual(["Api unchanged", "S.Api unchanged"]);
+      expect(drawn.cards).toEqual(["Api::all unchanged", "S.Api::w unchanged"]);
+    }
+  });
+
+  it("joins a ref to the domains it starts to share a container with", async () => {
+    const shop = (a: string) => `
+system S { service Web {} service A { ${a} } service B { domain Pay {} } }
+deploy P { oci "a" { realizes A.Pay } oci "b" { realizes B.Pay } oci "x" { realizes Web } }`;
+    const drawn = await compare(shop(""), shop("domain Pay {}"));
+    expect(drawn.containers).toEqual(["Pay unchanged"]);
+    expect(drawn.cards).toEqual(["Pay::a unchanged", "Pay::b unchanged"]);
+  });
+
+  it("keeps a container whose system is renamed beside a user of its id", async () => {
+    const units = `deploy P { oci "f" { realizes Api } oci "x" { realizes Web } }`;
+    const user = "system S { user Api {} service Web {} }";
+    const drawn = await compare(
+      `${user} ${T} ${units}`,
+      `${user} system R { service Api {} } ${units}`,
+    );
+    expect(drawn.containers).toEqual(["Api unchanged"]);
+  });
 });

@@ -1,4 +1,4 @@
-import { nodePathIdentityKey, nodePathMatchesSuffix, nodePathRefId } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 
@@ -28,21 +28,18 @@ function isSameBySpelling(before: DeployContainer, after: DeployContainer): bool
   return before.nodeId !== undefined && after.nodeId !== undefined;
 }
 
-/** Whether the ref `a` is spelled by, as it names no node on its side, names the node of `b` (#4499). */
-function namesNodeOf(
-  { unresolvedRef }: DeployContainer,
-  { describedBy }: DeployContainer,
-): boolean {
-  return (
-    unresolvedRef !== undefined &&
-    describedBy !== undefined &&
-    nodePathMatchesSuffix(unresolvedRef, describedBy)
-  );
+/**
+ * Whether `a` is spelled by its ref, as that names no node on its side (#4499), and `b`
+ * is where the same ref leads on the other side.
+ */
+function isLedToByRefOf(b: DeployContainer, { unresolvedRef }: DeployContainer): boolean {
+  return unresolvedRef !== undefined && b.refs?.has(nodePathRefId(unresolvedRef)) === true;
 }
 
 /**
  * The after container each before container continues as. Two of them can continue as
- * one, when a ref that named no node starts to name that of the other.
+ * one, when a ref that named no node starts to name that of the other. The other way
+ * round, a container that splits continues as one of its parts: the after side has both.
  */
 function pairContainers(
   before: readonly DeployContainer[],
@@ -61,8 +58,8 @@ function pairContainers(
   const joined = new Set<DeployContainer>();
   for (const container of before) {
     if (pairs.has(container)) continue;
-    const start = after.find((c) => namesNodeOf(container, c));
-    const stop = after.find((c) => !taken.has(c) && namesNodeOf(c, container));
+    const start = after.find((c) => isLedToByRefOf(c, container));
+    const stop = after.find((c) => !taken.has(c) && isLedToByRefOf(container, c));
     if (start) joined.add(start);
     else if (stop) taken.add(stop);
     const match = start ?? stop;

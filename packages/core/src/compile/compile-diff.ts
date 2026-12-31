@@ -30,7 +30,7 @@ import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
 import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
-import { resolveDeployDiffStyles } from "./deploy-diff-styles.js";
+import { resolveDeployDiffStyles } from "../renderer/deploy-styles.js";
 import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";

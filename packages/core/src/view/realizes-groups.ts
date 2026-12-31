@@ -39,7 +39,7 @@ export function collectRealizesTargets(systems: readonly SystemNode[]): Realizes
   const systemChildren: RealizesTarget[] = [];
   const candidates: RealizesTarget[] = [];
   const nestedCandidates: RealizesTarget[] = [];
-  // How many system-level children answer to each bare id — what decides whether a bare id
+  // How many of the candidates answer to each bare id — what decides whether a bare id
   // can be handed to a consumer that matches nodes by it (see `nodeId`).
   const candidatesByBareId = new Map<string, number>();
   for (const system of systems) {
@@ -61,8 +61,10 @@ export function collectRealizesTargets(systems: readonly SystemNode[]): Realizes
       const path = [system.id, child.id];
       const candidate = candidateOf(child, path);
       systemChildren.push(candidate);
-      if (REALIZES_TARGET_KIND_SET.has(child.kind)) candidates.push(candidate);
-      candidatesByBareId.set(child.id, countOf(candidatesByBareId, child.id) + 1);
+      if (REALIZES_TARGET_KIND_SET.has(child.kind)) {
+        candidates.push(candidate);
+        candidatesByBareId.set(child.id, countOf(candidatesByBareId, child.id) + 1);
+      }
       walkBelow(child, path);
     }
   }
@@ -81,6 +83,8 @@ export interface RealizesGroup {
   nestedMatches: RealizesTarget[];
   /** Whether two of its refs name different nodes below that level. */
   hasMixedDomains: boolean;
+  /** Its refs as written, as `nodePathRefId` spells them. */
+  refs: Set<string>;
   /** The ref, when it names no node. */
   unresolvedRef?: NodeIdPath;
   units: DeployNode[];
@@ -127,12 +131,14 @@ export function groupByRealizes(
             path: resolved?.path,
             matches: [],
             nestedMatches,
+            refs: new Set(),
             hasMixedDomains: false,
             unresolvedRef: isUnresolved ? target.path : undefined,
             units: [],
           };
           groupedByRealizes.set(key, group);
         }
+        group.refs.add(nodePathRefId(target.path));
         group.matches.push(...matches);
         if (nestedMatches.length > 0) {
           const known = new Set(group.nestedMatches);

@@ -23,7 +23,7 @@
     "packages/app/src/state/app-reducer.ts::appReducer": 177,
     "packages/cli/src/serve.ts::serve": 161,
     "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 303,
-    "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 223,
+    "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 215,
     "packages/core/src/parser/block-contents.ts::parseBlockContentsWithProperties": 268,
     "packages/core/src/parser/node-parser.ts::parseNodeDecl": 163,
     "packages/core/src/parser/node-parser.ts::parseResourceDecl": 168,
@@ -50,7 +50,7 @@
     "packages/core/src/resolver/style-resolver.ts::resolveStyles": 218,
     "packages/core/src/style/value-validator.ts::collectMismatch": 218,
     "packages/core/src/view/crud-matrix-extract.ts::extractCrudMatrix": 152,
-    "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 208,
+    "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 209,
     "packages/mcp/src/server.ts::createKarasuMcp": 200,
     "packages/vscode/src/extension.ts::activate": 228
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileDeployDiff } from "../compile/compile-diff.js";
-import { compile } from "../compile/compile.js";
+import { buildAllViewsSvg, compile } from "../compile/compile.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 
 // #4505: a deploy frame looked its style up by the bare id, which another node can have.
@@ -11,7 +11,7 @@ const RED = "#ff0000";
 function borders(source: string): Record<string, string> {
   const { svg } = compile(source, {
     diagramType: "deploy",
-    styleSource: `service[external] { border-color: ${RED}; } domain[external] { border-color: ${RED}; } oci { border-color: #00ff00; }`,
+    styleSource: `service[external] { border-color: ${RED}; } domain[external] { border-color: ${RED}; } database[external] { border-color: ${RED}; } oci { border-color: #00ff00; }`,
   });
   const frames = [
     ...svg.matchAll(/data-container-id="([^"]*)"[^>]*>\s*<rect[^>]*stroke="([^"]*)"/g),
@@ -23,6 +23,9 @@ const model = (s: string, t: string) =>
   `system S { service Foo ${s} {} service Bar {} } system T { service Foo ${t} {} }`;
 const plain = borders(`${model("", "")} deploy P { oci d { realizes Bar } }`).Bar;
 const none = borders(`${model("", "")} deploy P { oci d { realizes Nope } }`).Nope;
+const domain = borders(
+  "system S { service A { domain Foo {} } } deploy P { oci d { realizes Foo } }",
+).Foo;
 
 describe("a deploy frame has the style of the node it realizes (#4505)", () => {
   it("tells the style of a service from the default one", () => {
@@ -46,8 +49,20 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
     ],
     [
       "it is a domain",
-      "system S { service A { domain Foo [external] {} } } system T { service Foo {} }",
+      "system S { service A { domain Foo {} } } system T { service Foo [external] {} }",
       "realizes A.Foo",
+      { Foo: domain },
+    ],
+    [
+      "it is shared by styled domains",
+      "system S { service A { domain Foo [external] {} } service B { domain Foo [external] {} } }",
+      "realizes A.Foo } oci e { realizes B.Foo",
+      { Foo: "red" },
+    ],
+    [
+      "it is a top-level database",
+      "system S {} database Foo [external] {}",
+      "realizes Foo",
       { Foo: "red" },
     ],
     ["the ref names no node", model("[external]", ""), "realizes Nope.Foo", { "Nope.Foo": none }],
@@ -65,6 +80,14 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
     expect(borders(`${model("", "")} deploy P { oci Bar { realizes Bar } }`)).toEqual({
       Bar: plain,
     });
+  });
+
+  it("has the style of a top-level node in the all-views bundle too", () => {
+    const { svg } = buildAllViewsSvg(
+      "system S { service W {} } service Api [external] {} deploy P { oci d { realizes Api } }",
+      `service[external] { border-color: ${RED}; }`,
+    );
+    expect(svg).toMatch(new RegExp(`data-container-id="Api"[^>]*>\\s*<rect[^>]*stroke="${RED}"`));
   });
 
   it("keeps the style of a removed container whose system is renamed", async () => {

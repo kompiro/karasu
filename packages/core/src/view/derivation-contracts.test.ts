@@ -654,6 +654,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   // deploy-view-extract.ts
   deployStyleSystems:
     "gathers the authored edges of the top-level nodes for the style pass; draws none",
+  deployStyleNodes: "lists the top-level nodes for the style pass",
   extractModelDeployView:
     "calls extractDeployView with a file's deploys, wrapped systems and model-wide target index (#3794)",
   extractDeployView:

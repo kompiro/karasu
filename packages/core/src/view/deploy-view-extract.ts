@@ -3,6 +3,7 @@ import type {
   DeployNode,
   KrsEdge,
   KrsFile,
+  KrsNode,
   NodeIdPath,
   SystemNode,
 } from "../types/ast.js";
@@ -66,8 +67,8 @@ export interface DeployContainer {
    * its label, and what an export says about the frame (tags, annotations) is
    * read from it (#4499). {@link nodePath} where that is set. Of the several nodes
    * of a broadcast ref it is the one `KrsFile.nodePathRanking` puts first. Unset
-   * where the ref names no node, and where two refs that share the container name
-   * different domains (`A.Pay` and `B.Pay`).
+   * where the ref names no node, and where two refs that share the container do not
+   * name the same domains (`A.Pay` beside `B.Pay` or `Pay`).
    */
   describedBy?: NodeIdPath;
   /**
@@ -76,6 +77,8 @@ export interface DeployContainer {
    * label are the ref (#4499).
    */
   unresolvedRef?: NodeIdPath;
+  /** The refs that put a unit here, as written, in the form of `nodePathRefId`. */
+  refs?: ReadonlySet<string>;
   /** Human-readable label resolved from the system hierarchy */
   serviceLabel: string;
   units: DeployNode[];
@@ -145,6 +148,15 @@ export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
   if (!unassigned) return krsFile.systems;
   const edges = unassigned.children.flatMap(anchoredEdgesOf);
   return [{ ...unassigned, children: [], edges }, ...krsFile.systems];
+}
+
+/**
+ * The nodes outside every system, for the same style pass: a frame that realizes one
+ * is drawn in its style, which it looks up by path (#4505).
+ */
+export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {
+  const { services, domains, databases, queues, storages } = krsFile;
+  return [...services, ...domains, ...databases, ...queues, ...storages];
 }
 
 /**
@@ -252,6 +264,7 @@ export function extractDeployView(
       ...(group.path && node ? { nodePath: node.modelPath } : {}),
       ...(node ? { describedBy: node.modelPath } : {}),
       ...(group.unresolvedRef ? { unresolvedRef: group.unresolvedRef } : {}),
+      refs: group.refs,
       serviceLabel: node?.label ?? (hasBareId(group) ? group.bareId : serviceId),
       units: group.units,
       ...(isJobOnly ? { kindBand: "job" as const } : {}),
