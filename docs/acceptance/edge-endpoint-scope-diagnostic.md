@@ -43,7 +43,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a dispersed domain id makes a bare entity relation look local
 
-- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）が、orphan の domain は、どこにも描画されないが warning が出ない（spec に書いた例外）
+- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）が、orphan の domain は、システムビューに描画されないが warning が出ない（spec に書いた例外）
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain
 
