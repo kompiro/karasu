@@ -5,6 +5,8 @@ import { EditorPane } from "./EditorPane.js";
 import { EditTabBar, type EditTab } from "./EditTabBar.js";
 import { EditTabShortcuts } from "./EditTabShortcuts.js";
 import { EditPaneToolbar } from "./EditPaneToolbar.js";
+import type { OutsideChangeQuestion } from "../hooks/useOutsideChange.js";
+import { OutsideChangeDialog } from "./OutsideChangeDialog.js";
 import { SettingsPane } from "./SettingsPane.js";
 
 interface EditPaneProps {
@@ -25,6 +27,9 @@ interface EditPaneProps {
   /** Node display mode, surfaced by the Settings tab's Display section (#2376). */
   displayMode: DisplayMode;
   onDisplayModeChange: (mode: DisplayMode) => void;
+  /** About a file that changed outside this tab, open or left a moment ago (#4075). */
+  outsideChange: OutsideChangeQuestion;
+  focusEditor: () => void;
 }
 
 export function EditPane({
@@ -37,6 +42,8 @@ export function EditPane({
   hasParseErrors,
   displayMode,
   onDisplayModeChange,
+  outsideChange,
+  focusEditor,
 }: EditPaneProps) {
   const [activeTab, setActiveTab] = useState<EditTab>("editor");
 
@@ -62,6 +69,7 @@ export function EditPane({
       {activeTab === "settings" && (
         <SettingsPane displayMode={displayMode} onDisplayModeChange={onDisplayModeChange} />
       )}
+      <OutsideChangeDialog question={outsideChange} focusEditor={focusEditor} />
     </div>
   );
 }

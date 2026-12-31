@@ -433,13 +433,13 @@ function layoutDeployForBudget(
     const toContainer = containerById.get(edge.to);
     if (!fromContainer || !toContainer) continue;
 
-    const { fromPoint, toPoint } = ghostEdgePoints(fromContainer, toContainer);
+    const points = ghostEdgePoints(fromContainer, toContainer);
     layoutEdges.push({
       from: edge.from,
       to: edge.to,
       label: edge.label,
-      fromPoint,
-      toPoint,
+      kind: edge.kind,
+      ...points,
       ...(edge.diffState === undefined ? {} : { diffState: edge.diffState }),
     });
   }

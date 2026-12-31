@@ -195,6 +195,15 @@
   background: var(--bg-overlay);
 }
 
+/* A URL breaks, so that the panel can be as narrow as the room beside its card (#4494). */
+.node-detail-description,
+.node-detail-links,
+.node-detail-prop,
+.edge-detail-route,
+.edge-detail-label-text {
+  overflow-wrap: anywhere;
+}
+
 .node-detail-description {
   padding: 10px 12px;
   font-size: 13px;

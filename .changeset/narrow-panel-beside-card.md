@@ -3,4 +3,4 @@
 "karasu-vscode": patch
 ---
 
-A narrow detail panel that opens to the left of its card now stands right beside it (#4494). It used to leave a wide gap, and on the **⇄ Relations** canvas it covered more of the node in the middle.
+A detail panel now stands right beside its card (#4494). A narrow one that opened to the left used to leave a wide gap, and where the preview has little room, a panel now gets narrower or opens on the other side instead of covering its own card.

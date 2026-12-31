@@ -1,6 +1,4 @@
 import { useId, useMemo } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import {
   renderPictogram,
   isSafeLinkUrl,
@@ -18,6 +16,7 @@ import {
   type DetailPanelPlace,
   type Relations,
 } from "./DetailPanelFrame.js";
+import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 interface NodeDetailPanelProps extends DetailPanelPlace {
@@ -76,8 +75,7 @@ export function NodeDetailPanel({
   const titleId = useId();
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
-    const raw = marked.parse(metadata.description, { async: false }) as string;
-    return DOMPurify.sanitize(raw);
+    return renderMarkdown(metadata.description);
   }, [metadata.description]);
 
   // Prefer SVG pictogram from the icon registry for consistency with icon cards.

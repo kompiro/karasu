@@ -105,3 +105,36 @@ test("a panel right of its card shrinks with the pane, on the diagram too (AC-2)
     .toBeGreaterThan(7);
   expect((await box(panel(page))).width).toBeGreaterThan(195);
 });
+
+test("a long URL does not push the panel out of the pane (AC-2)", async ({ page, opfs }) => {
+  const url = "https://runbook.example.com/InventoryReservationServiceOperationsHandbook";
+  await page.setViewportSize({ width: 1000, height: 720 });
+  const krs = KRS.replace("Counts what is left.", `See ${url}`).replace(
+    '"reserves"',
+    `"reserves" { link "${url}" }`,
+  );
+  await bootProjectApp(page, opfs, krs);
+
+  const expectInside = async () => {
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator(".node-detail-close")).toBeInViewport({ ratio: 1 });
+    const pane = await box(page.locator(".preview-container"));
+    const { x, width } = await box(panel(page));
+    expect(x).toBeGreaterThan(pane.x + 7);
+    expect(x + width).toBeLessThan(pane.x + pane.width - 7);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+  };
+  await page
+    .locator('.preview-container svg [data-node-path="Shop.Stock"] [data-info-button]')
+    .click();
+  await expectInside();
+
+  await page.locator('.preview-container svg [data-node-path="Shop.Orders"]').hover();
+  await page.locator(".node-focus-pill").click();
+  await page
+    .locator(".focus-canvas")
+    .getByRole("button", { name: /Details of Orders →/ })
+    .click();
+  await expectInside();
+});

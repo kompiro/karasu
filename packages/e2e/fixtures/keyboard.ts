@@ -91,3 +91,16 @@ export async function typeAtEditorEnd(page: Page, text: string, delay: number): 
     await page.waitForTimeout(delay);
   }
 }
+
+/**
+ * Put `text` at the end of the editor as one edit, for a spec where the first
+ * character already takes the focus away. The page needs the clipboard
+ * permissions, which `playwright.config.ts` grants.
+ */
+export async function pasteAtEditorEnd(page: Page, text: string): Promise<void> {
+  await focusEditor(page);
+  const textbox = editorTextbox(page);
+  await textbox.press("Control+End");
+  await page.evaluate((pasted) => navigator.clipboard.writeText(pasted), text);
+  await textbox.press("Control+V");
+}

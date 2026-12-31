@@ -1,10 +1,9 @@
 import { useId, useMemo } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import { ghostKeyName, isSafeLinkUrl } from "@karasu-tools/core";
 import type { DomainEdgeDetail } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
 import type { EdgeDetails, SingleEdgeDetail } from "../utils/edge-detail.js";
+import { renderMarkdown } from "../utils/render-markdown.js";
 import {
   DetailPanelFrame,
   RelationsSection,
@@ -67,8 +66,7 @@ function AuthoredDetails({ edge }: { edge: SingleEdgeDetail }) {
   const { t } = useTranslation();
   const descriptionHtml = useMemo(() => {
     if (!edge.description) return "";
-    const raw = marked.parse(edge.description, { async: false }) as string;
-    return DOMPurify.sanitize(raw);
+    return renderMarkdown(edge.description);
   }, [edge.description]);
   // Same trust boundary as NodeDetailPanel: the parser keeps a disallowed-scheme link in
   // the AST and warns, so the href surface is where it must be excluded (#1525).

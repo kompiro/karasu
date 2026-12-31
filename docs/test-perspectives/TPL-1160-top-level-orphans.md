@@ -11,9 +11,11 @@ known_consumers:
   - matrix
   - org-view
   - deploy-view
+  - exporter
 discovered_from:
   - issue: "#1160"
   - issue: "#412"
+  - issue: "#4484"
   - root_cause_file: "packages/core/src/view/unassigned-system.ts"
   - root_cause_file: "packages/core/src/fs/import-resolver.ts:mergeNamedImport"
 related_to: []
@@ -59,3 +61,4 @@ renderer は `synthesizeUnassignedSystem()`（`packages/core/src/view/unassigned
 - `packages/core/src/view/crud-matrix-extract.test.ts`
 - `packages/core/src/parser/facet.test.ts` — `indexes top-level orphan nodes and their descendants`：top-level の `service` / `domain` / `database` / `client` とその子孫も `facetIndex` に載ることを固定する（orphan を走査から落とさない）
 - `packages/core/src/fs/import-resolver.test.ts` — `node imports` の top-level service を名前で import する系統（`fills stub in system.children when importing a top-level service by name` ほか）と `ec-platform/05-multifile end-to-end (#412 / TPL-1160)`：top-level 宣言を named import で `system` 内に取り込む `.krs` が、stub を埋めて内容を失わずにマージされることを固定する
+- `packages/core/src/exporter/drawio/build-drawio-project.test.ts` — `draws the same cards and lines on its first page as the system view, beside a system too`：draw.io の書き出しが、orphan のみ・system と混在・system のみのどのモデルでも、SVG の system の図と同じカードと線を持つことを固定する（#4484）

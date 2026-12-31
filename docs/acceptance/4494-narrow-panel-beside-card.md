@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-12-30
 - **関連 Issue**: [#4494](https://github.com/kompiro/karasu/issues/4494)
 - **Related TPLs**: [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)
-- **対象ファイル**: `packages/app/src/utils/panel-anchor.ts`、`packages/app/src/components/DetailPanelFrame.tsx`
+- **対象ファイル**: `packages/app/src/utils/panel-anchor.ts`、`packages/app/src/components/DetailPanelFrame.tsx`、`packages/app/src/styles/components/panels.css`
 
 > 詳細パネルの幅は中身で決まり、最大 360 px である。左に開くときは、いつも 360 px として場所を決めていたので、狭いパネルはカードから離れた。focus canvas では、中央のカードに重なっていた。
 
@@ -32,6 +32,10 @@ type: product
 - [x] 図のカードの右に開いたパネルは、開いたあとにプレビューが狭くなると、それに合わせて縮む
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a panel right of its card shrinks with the pane, on the diagram too (AC-2)`
+
+- [x] 途中で切れない長い URL があっても、ノードのパネルも線のパネルも収まり、× を押せる
+
+  > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a long URL does not push the panel out of the pane (AC-2)`
 
 - [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る。右の余地が 200 px に満たなければ左に出る
 

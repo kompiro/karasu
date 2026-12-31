@@ -45,11 +45,8 @@ export function panelPosition({
   endsAtAnchor,
 }: Pick<PanelAnchor, "anchorX" | "endsAtAnchor">) {
   if (!endsAtAnchor) {
-    return {
-      maxWidth: PANEL_MAX_WIDTH,
-      marginLeft: `max(${GAP}px, min(${anchorX}px, 100% - ${PANEL_MIN_WIDTH + GAP}px))`,
-      marginRight: GAP,
-    };
+    const start = `max(${GAP}px, min(${anchorX}px, 100% - ${PANEL_MIN_WIDTH + GAP}px))`;
+    return { maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${start} - ${GAP}px)`, marginLeft: start };
   }
   return {
     maxWidth: `min(${PANEL_MAX_WIDTH}px, 100% - ${2 * GAP}px)`,
