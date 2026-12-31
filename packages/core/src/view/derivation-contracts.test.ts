@@ -648,9 +648,14 @@ const NOT_A_DERIVATION: Record<string, string> = {
   formatCell: "formats a table cell",
   formatMatrixAsMarkdown: "serializes the CRUD matrix",
   formatMatrixAsCsv: "serializes the CRUD matrix",
+  // realizes-groups.ts
+  countOf: "reads one count from a map",
+  collectRealizesTargets: "lists the nodes a `realizes` ref can name, in declaration order",
+  groupByRealizes: "groups deploy units by the ref they already carry; draws no edge",
   // deploy-view-extract.ts
   deployStyleSystems:
     "gathers the authored edges of the top-level nodes for the style pass; draws none",
+  deployStyleNodes: "lists the top-level nodes for the style pass",
   extractModelDeployView:
     "calls extractDeployView with a file's deploys, wrapped systems and model-wide target index (#3794)",
   extractDeployView:
