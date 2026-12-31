@@ -48,3 +48,7 @@ type: product
 - [x] 図の外に出たカードから開いても、プレビューの中に出る
 
   > ✅ Automated — `packages/app/src/utils/panel-anchor.test.ts` › `puts the panel %s`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている
