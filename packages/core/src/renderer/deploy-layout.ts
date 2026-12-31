@@ -1,6 +1,6 @@
 import type { DeployNode } from "../types/ast.js";
 import type { LayoutResult, LayoutNode, ContainerRect, LayoutEdge } from "./layout-types.js";
-import type { DeployViewSlice } from "../view/deploy-view-extract.js";
+import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 import { sortByBarycenter, gridColumnCount } from "./layer-layout-logics.js";
 import {
   CONTAINER_PADDING_BOTTOM,
@@ -33,6 +33,7 @@ type Group = {
   realizedNodeId?: string;
   /** `DeployContainer.nodePath`, handed through the same way (#2935). */
   realizedNodePath?: readonly string[];
+  describedBy?: readonly string[] | null;
 };
 
 /**
@@ -205,6 +206,7 @@ function placeGroupBlock(
       kindBand: group.kindBand,
       realizedNodeId: group.realizedNodeId,
       realizedNodePath: group.realizedNodePath,
+      describedBy: group.describedBy,
     });
 
     let unitY = subRowY + CONTAINER_PADDING_TOP;
@@ -266,6 +268,18 @@ interface DeployBandLabels {
   unclassified?: string;
 }
 
+function groupOfContainer(c: DeployContainer): Group {
+  return {
+    id: c.serviceId,
+    label: c.serviceLabel,
+    units: c.units,
+    kindBand: c.kindBand,
+    realizedNodeId: c.nodeId,
+    realizedNodePath: c.nodePath,
+    describedBy: c.describedBy ?? null,
+  };
+}
+
 /**
  * Lay the deploy canvas out for one candidate row-width budget. Pure — every
  * map and array it touches is built inside — so the search can call it once
@@ -281,14 +295,7 @@ function layoutDeployForBudget(
   const layoutNodes = new Map<string, LayoutNode>();
   const containers: ContainerRect[] = [];
 
-  const classifiedGroups: Group[] = slice.containers.map((c) => ({
-    id: c.serviceId,
-    label: c.serviceLabel,
-    units: c.units,
-    kindBand: c.kindBand,
-    realizedNodeId: c.nodeId,
-    realizedNodePath: c.nodePath,
-  }));
+  const classifiedGroups = slice.containers.map(groupOfContainer);
 
   // Job-only containers leave the dependency DAG and cluster into a dedicated
   // job band below it (#1738). Their DAG position is accidental (the depth of

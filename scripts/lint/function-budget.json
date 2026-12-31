@@ -30,7 +30,7 @@
     "packages/core/src/parser/reference-validation.ts::buildNodePathIndex": 188,
     "packages/core/src/renderer/band-routing.ts::stepOffBoxes": 164,
     "packages/core/src/renderer/crossing-marks.ts::detectMarks": 230,
-    "packages/core/src/renderer/deploy-layout.ts::layoutDeployForBudget": 207,
+    "packages/core/src/renderer/deploy-layout.ts::layoutDeployForBudget": 200,
     "packages/core/src/renderer/edge-layer.ts::renderEdgeLayer": 169,
     "packages/core/src/renderer/edge-routing-groups.ts::routeGroupedEdges": 287,
     "packages/core/src/renderer/edge-routing-gutter-ports.ts::fanOutGutterPorts": 216,

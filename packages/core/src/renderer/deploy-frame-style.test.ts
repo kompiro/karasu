@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { compile } from "../compile/compile.js";
+
+// #4505: a deploy frame looked its style up by the bare id, which another node can have.
+
+const RED = "#ff0000";
+
+/** The border colour of each frame, by the container's id. */
+function borders(source: string): Record<string, string> {
+  const { svg } = compile(source, {
+    diagramType: "deploy",
+    styleSource: `service[external] { border-color: ${RED}; } domain[external] { border-color: ${RED}; } oci { border-color: #00ff00; }`,
+  });
+  const frames = [
+    ...svg.matchAll(/data-container-id="([^"]*)"[^>]*>\s*<rect[^>]*stroke="([^"]*)"/g),
+  ];
+  return Object.fromEntries(frames.map((m) => [m[1], m[2] === RED ? "red" : m[2]]));
+}
+
+const model = (s: string, t: string) =>
+  `system S { service Foo ${s} {} service Bar {} } system T { service Foo ${t} {} }`;
+const plain = borders(`${model("", "")} deploy P { oci d { realizes Bar } }`).Bar;
+const none = borders(`${model("", "")} deploy P { oci d { realizes Nope } }`).Nope;
+
+describe("a deploy frame has the style of the node it realizes (#4505)", () => {
+  it("tells the style of a service from the default one", () => {
+    expect(new Set([plain, none, "red"]).size).toBe(3);
+  });
+
+  it.each([
+    ["the other one is styled", model("[external]", ""), "realizes T.Foo", { Foo: plain }],
+    ["it is styled", model("", "[external]"), "realizes T.Foo", { Foo: "red" }],
+    [
+      "both are deployed",
+      model("[external]", ""),
+      "realizes S.Foo } oci e { realizes T.Foo",
+      { "S.Foo": "red", "T.Foo": plain },
+    ],
+    [
+      "it is a top-level node",
+      "system S { service A { domain Foo {} } } service Foo [external] {}",
+      "realizes Foo",
+      { Foo: "red" },
+    ],
+    [
+      "it is a domain",
+      "system S { service A { domain Foo [external] {} } } system T { service Foo {} }",
+      "realizes A.Foo",
+      { Foo: "red" },
+    ],
+    ["the ref names no node", model("[external]", ""), "realizes Nope.Foo", { "Nope.Foo": none }],
+    [
+      "the ref names a user",
+      "system S { user Foo {} service Bar {} }",
+      "realizes Foo",
+      { Foo: none },
+    ],
+  ])("when %s", (_name, source, realizes, expected) => {
+    expect(borders(`${source} deploy P { oci d { ${realizes} } }`)).toEqual(expected);
+  });
+
+  it("does not take the style of a deploy unit with the id of the service", () => {
+    expect(borders(`${model("", "")} deploy P { oci Bar { realizes Bar } }`)).toEqual({
+      Bar: plain,
+    });
+  });
+});
