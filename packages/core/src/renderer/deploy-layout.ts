@@ -14,6 +14,7 @@ import {
 import { searchWidthBudget } from "./aspect-search.js";
 import { NO_BAND, runRoutingChain } from "./layout-edges.js";
 import { normalizeCoordinates } from "./layout-geometry.js";
+import { routeCanvasLoops } from "./self-loop.js";
 import { edgeOwnStyleKey } from "../view/edge-key.js";
 const CONTAINER_GAP = 48;
 const OUTER_PADDING = 40;
@@ -547,6 +548,10 @@ function routeDeployEdges(containers: ContainerRect[], edges: LayoutEdge[]): voi
     enclosure: undefined,
     band: NO_BAND,
   });
+  // An edge from a container to itself is a loop, as on a card of the system view: a
+  // straight line would run across the frame, and a second one on top of it (#4497).
+  const bands = containers.filter((c) => c.ghost);
+  routeCanvasLoops(boxes, edges, bands, undefined, undefined);
   for (const e of edges) e.ghost = true;
 }
 

@@ -65,6 +65,12 @@ deploy "prod" {
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `keeps the style of the line that stayed beside a removed one`
   >
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `reads the id of a line in its own revision`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `adds no line where a cycle opens elsewhere`
+
+- [x] AT-H: service から自分自身への 2 本の edge は、コンテナの外の別々の輪で描かれる
+
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws two edges from a service to itself as two loops outside its frame (#4497)`
 
 ## 手動確認
 

@@ -589,8 +589,8 @@ export async function compileDeployDiff(
 
   // Orphan-wrap so `realizes` targets that point at top-level (unassigned)
   // services/domains resolve to their declared labels (see extractDeployView).
-  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId);
-  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId);
+  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId, false);
+  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId, false);
 
   const diffed = diffDeployViewSlices(beforeSlice, afterSlice);
 

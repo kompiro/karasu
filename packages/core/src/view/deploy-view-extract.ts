@@ -129,13 +129,18 @@ export interface DeployViewSlice {
  * systems with top-level nodes wrapped (so `realizes` reaches them), and the
  * model-wide `<Parent>.<Child>` target index (#3794).
  */
-export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): DeployViewSlice {
+export function extractModelDeployView(
+  krsFile: KrsFile,
+  selectedId?: string,
+  marksCycles = true,
+): DeployViewSlice {
   return extractDeployView(
     krsFile.deploys,
     withUnassignedSystem(krsFile),
     selectedId,
     physicalTargetsOf(krsFile),
     krsFile.nodePathRanking,
+    marksCycles,
   );
 }
 
@@ -154,8 +159,11 @@ export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {
  * system view draws them: its own, and those a service block declares from the service
  * itself (#2223), of which one that repeats an edge already drawn adds no line. A
  * block's edge from another source is the parser's `edge-source-mismatch`.
+ *
+ * Without the marks of the cycles, two edges that only a mark tells apart are one line
+ * (`pushGhost`): a cycle that opens elsewhere then adds no line to a compare.
  */
-function writtenPeerEdges(system: SystemNode): KrsEdge[] {
+function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
   // The end is the node the edge settled on when that is a child of the
   // system or a top-level node, else the bare id, which `containerIdFor`
   // looks up outside the system as the system-scope spelling always has. A
@@ -182,7 +190,8 @@ function writtenPeerEdges(system: SystemNode): KrsEdge[] {
     drawn.add(key);
     return true;
   });
-  return [...scopeEdges, ...anchored];
+  const written = [...scopeEdges, ...anchored];
+  return marksCycles ? written : written.map(({ cyclic: _cyclic, ...edge }) => edge);
 }
 
 /**
@@ -191,6 +200,7 @@ function writtenPeerEdges(system: SystemNode): KrsEdge[] {
  * from system-level edges between the realized services.
  *
  * @param selectedId - id of the deploy block to render; falls back to the first block if not found
+ * @param marksCycles - `false` for a side of a compare, which draws no cycle (#2791)
  */
 export function extractDeployView(
   deploys: DeployBlock[],
@@ -200,6 +210,7 @@ export function extractDeployView(
   physicalTargets: PhysicalTargetIndex = indexPhysicalTargets(systems),
   /** Which of several same-named nodes stands for a broadcast ref. */
   nodePathRanking: KrsFile["nodePathRanking"] = new Map(),
+  marksCycles = true,
 ): DeployViewSlice {
   const empty: DeployViewSlice = {
     deployLabel: "",
@@ -350,7 +361,7 @@ export function extractDeployView(
   };
 
   for (const system of systems) {
-    for (const edge of writtenPeerEdges(system)) pushGhost(edge, system);
+    for (const edge of writtenPeerEdges(system, marksCycles)) pushGhost(edge, system);
   }
 
   // Derive service→infra dependencies one system's services at a time, against
@@ -373,8 +384,7 @@ export function extractDeployView(
     }
   }
 
-  // `edge#<id>` rules read the id an edge has on this view, so it goes on the copies. An
-  // ambiguous one is not reported here: the system view, which draws these edges, does.
+  // For `edge#<id>` rules. The system view reports an ambiguous id, so it is not repeated here.
   assignEdgeCanonicalIds(ghostEdges.flatMap((line) => line.modelEdge ?? []));
 
   return {

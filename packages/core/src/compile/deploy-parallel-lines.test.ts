@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildDrawio } from "../exporter/drawio/build-drawio-project.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { Parser } from "../parser/parser.js";
+import { layoutDeploy } from "../renderer/deploy-layout.js";
+import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { compileDeployDiff } from "./compile-diff.js";
 import { buildAllViewsSvg, compile } from "./compile.js";
 
@@ -122,6 +124,26 @@ deploy P {
   });
 });
 
+it("draws two edges from a service to itself as two loops outside its frame (#4497)", () => {
+  const model = `${shop(`Order -> Order "retries"\n  Order --> Order "replays"`)}${DEPLOY}`;
+  const slice = extractModelDeployView(Parser.parse(model).value);
+  const { edges, containers } = layoutDeploy(slice);
+  const frame = containers.find((c) => c.id === "Order")!;
+  expect(edges).toHaveLength(2);
+  for (const { waypoints = [] } of edges) {
+    expect(waypoints.length).toBeGreaterThan(0);
+    for (const p of waypoints) {
+      const inside =
+        p.x > frame.x &&
+        p.x < frame.x + frame.width &&
+        p.y > frame.y &&
+        p.y < frame.y + frame.height;
+      expect(inside).toBe(false);
+    }
+  }
+  expect(edges[0].waypoints).not.toEqual(edges[1].waypoints);
+});
+
 describe("a container that stands for a node of each of two systems", () => {
   const two = (first: string, second: string) => `
 system Shop { service Order {} service Stock {} Order -> Stock ${first} }
@@ -238,5 +260,20 @@ describe("the deploy compare", () => {
       ["unchanged", true],
       ["removed", false],
     ]);
+  });
+
+  it("adds no line where a cycle opens elsewhere", async () => {
+    // The container stands for a node of both systems, whose two edges only the mark of
+    // the cycle tells apart.
+    const fs = new InMemoryFileSystemProvider();
+    const model = (back: string) => `
+system Shop { service Order {} service Stock {} Order -> Stock ${back} }
+system Admin { service Order {} service Stock {} Order -> Stock }${DEPLOY}`;
+    await fs.writeFile("/b/index.krs", model("\n Stock -> Order"));
+    await fs.writeFile("/a/index.krs", model(""));
+    const paths = { beforeEntryPath: "/b/index.krs", afterEntryPath: "/a/index.krs", fs };
+    const { svg } = await compileDeployDiff(paths);
+    expect(widthsOf(svg)).toEqual([["unchanged", false]]);
+    expect(linesOf(svg, "Stock", "Order")).toHaveLength(1);
   });
 });
