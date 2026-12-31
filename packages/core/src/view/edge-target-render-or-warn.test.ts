@@ -208,10 +208,10 @@ function judge(
 }
 
 /**
- * Drawn by the drawio export, which puts a top-level domain beside a system's
- * own children, and by no SVG view; the diagnostic counts it as drawn (ADR-2075).
+ * Not drawn on the system view and not reported either: the exception in
+ * docs/spec/syntax.md "Endpoint scope" (#4051).
  */
-const DRAWIO_ONLY = (place: string, end: string) => place === "system" && end === "Orphan";
+const UNREPORTED = (place: string, end: string) => place === "system" && end === "Orphan";
 
 /** The edge after its author does what the hint says, once per way it offers. */
 function follow(
@@ -236,7 +236,7 @@ describe.each(CASES)("an edge declared in: $place ($surroundings)", (c) => {
   const { place, from, surroundings } = c;
   const judged = (at: string, source: string, to: string) => judge(at, source, to, surroundings);
 
-  it.each(TARGETS.filter((to) => !DRAWIO_ONLY(place, to) || surroundings === "alone"))(
+  it.each(TARGETS.filter((to) => !UNREPORTED(place, to) || surroundings === "alone"))(
     "to %s is drawn or reported, not both",
     (to) => {
       const { drawn, reports } = judged(place, from, to);
@@ -377,7 +377,7 @@ describe.each(["system", "client", "database", "usecase"])(
         for (const source of sources) {
           const from = source.includes(".") ? `"${source}"` : source;
           for (const to of TARGETS) {
-            if (DRAWIO_ONLY(place, from) || DRAWIO_ONLY(place, to)) continue;
+            if (UNREPORTED(place, from) || UNREPORTED(place, to)) continue;
             const { drawn, reports } = judge(place, from, to);
             if (drawn.length > 0 === reports.length > 0)
               failed.push(`${from} -> ${to}: both or none`);
