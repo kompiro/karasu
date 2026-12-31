@@ -1457,8 +1457,8 @@ store の両方が realize されているとき、deploy 図は service のコ�
 描く（[ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)）。
 
 deploy 図は、realize 済みの 2 つの node の間に書いたエッジを、system の図と同じように 1 本ずつ、それぞれのラベルと
-スタイルで描く。`resource` から導いた線は、その 2 つの間に書いたエッジが無いときだけ描く
-（[ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)）。
+スタイルで描く。1 つのコンテナが複数の system の node を表すとき、どのスタイル規則でも見分けられないエッジは 1 本にする。
+`resource` から導いた線は、2 つのコンテナの間に、書いたエッジの線が無いときだけ描く（[ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)）。
 
 > スコープ: これは `deploy` の **ランタイム契約層**（どの concrete な形態がストアを裏付けるか）に収まる。
 > インフラのトポロジ（リージョン・AZ・クラスタ・ノード）は依然として対象外（[concepts.ja.md](../concepts.ja.md) 参照）。

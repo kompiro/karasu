@@ -251,7 +251,7 @@ describe("the deploy view styles the edges outside every system (#4446, TPL-219)
 service Payment { -> Cart }
 ${DEPLOYED}`;
     expect(lines(compile(src, { diagramType: "deploy" }).svg)).toEqual({
-      "Cart->Payment": [RED, expect.stringMatching(/ dashed$/)],
+      "Cart->Payment": [RED, expect.stringMatching(new RegExp(`^(?!${RED}).* dashed$`))],
       "Payment->Cart": [RED],
     });
   });
