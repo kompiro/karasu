@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { FileSystemProvider, Project } from "@karasu-tools/core";
 import { META_PATH, type ProjectManager } from "../fs/project-manager.js";
@@ -39,6 +39,31 @@ function filesInUse({ currentFilePath, lastKrsFilePath, compareSource }: AppStat
 }
 
 /**
+ * `receive` hands what it gets to `handleRef`, but not before the app has started:
+ * until then it opens files that the events may be about.
+ */
+function useHeldWhileLoading(loading: boolean) {
+  const handleRef = useRef<((event: OutsideEvent) => void) | null>(null);
+  const heldRef = useRef<OutsideEvent[]>([]);
+  const loadingRef = useLatestRef(loading);
+  const receive = useCallback(
+    (event: OutsideEvent) => {
+      if (loadingRef.current) heldRef.current.push(event);
+      else handleRef.current?.(event);
+    },
+    [loadingRef],
+  );
+  useEffect(() => {
+    if (loading) return;
+    // Not within the effect, where nothing can be committed at once.
+    queueMicrotask(() => {
+      for (const event of heldRef.current.splice(0)) handleRef.current?.(event);
+    });
+  }, [loading]);
+  return { receive, handleRef };
+}
+
+/**
  * Keeps the diagram, the open file and the project list in line with what other
  * tabs do (#4478). Each write there is heard of as it happens; coming back to this
  * tab reads everything anew, for the writes that nobody told of.
@@ -59,9 +84,7 @@ export function useFollowOtherTabs({
   const recompileRef = useRef<(() => void) | null>(null);
   const [sourceRevision, setSourceRevision] = useState(0);
   const latestRef = useLatestRef({ state, navigateToProject, followFileChange });
-  const handleRef = useRef<((event: OutsideEvent) => void) | null>(null);
-  /** What came while the app was starting, which opens files that it is about. */
-  const heldRef = useRef<OutsideEvent[]>([]);
+  const { receive, handleRef } = useHeldWhileLoading(state.loading);
 
   useEffect(() => {
     if (!isTabStore(fs)) return;
@@ -119,6 +142,7 @@ export function useFollowOtherTabs({
       turn = new SerialQueue();
       clearTimeout(pause);
       editorSavesRef.current?.drop(project.rootPath);
+      flushSync(() => dispatch({ type: "REMOVE_PROJECT", id: project.id }));
     };
 
     const showProjects = (listed: Project[]) => {
@@ -169,10 +193,7 @@ export function useFollowOtherTabs({
       }
     };
     handleRef.current = handle;
-    const listening = fs.watchOutside("/", (event) => {
-      if (latestRef.current.state.loading) heldRef.current.push(event);
-      else handle(event);
-    });
+    const listening = fs.watchOutside("/", receive);
 
     const endShown = onTabShown(() => {
       refreshDiagram();
@@ -185,12 +206,7 @@ export function useFollowOtherTabs({
       clearTimeout(pause);
       turn = new SerialQueue();
     };
-  }, [fs, pm, dispatch, editorSavesRef, latestRef]);
-
-  useEffect(() => {
-    if (state.loading) return;
-    for (const event of heldRef.current.splice(0)) handleRef.current?.(event);
-  }, [state.loading]);
+  }, [fs, pm, dispatch, editorSavesRef, latestRef, receive, handleRef]);
 
   return { recompileRef, sourceRevision };
 }

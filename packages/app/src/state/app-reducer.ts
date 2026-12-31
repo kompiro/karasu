@@ -225,11 +225,14 @@ function entryAfterOpening(path: string, entry: string | null): string | null {
   return isKrsFile(path) ? path : entry;
 }
 
-/** The open project may have a new name in the list, or be gone from it (#4478). */
+/**
+ * The open project may have a new name in the list (#4478). One that is not in it
+ * stays open: a list may be older than the project.
+ */
 function withProjects(state: AppState, projects: Project[]): AppState {
   const { currentProject } = state;
   if (!currentProject) return { ...state, projects };
-  const listed = projects.find(({ id }) => id === currentProject.id) ?? null;
+  const listed = projects.find(({ id }) => id === currentProject.id) ?? currentProject;
   return { ...state, projects, currentProject: listed };
 }
 

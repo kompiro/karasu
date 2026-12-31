@@ -458,11 +458,10 @@ describe("appReducer — the project list", () => {
     expect(next).toEqual({ ...state, projects: [renamed, OTHER], currentProject: renamed });
   });
 
-  it("SET_PROJECTS leaves a project that is not listed any more", () => {
+  it("SET_PROJECTS keeps a project open that is not in the list", () => {
     const state = stateWith({ projects: [PROJECT, OTHER], currentProject: PROJECT });
-    expect(
-      appReducer(state, { type: "SET_PROJECTS", projects: [OTHER] }).currentProject,
-    ).toBeNull();
+    const next = appReducer(state, { type: "SET_PROJECTS", projects: [OTHER] });
+    expect(next).toMatchObject({ projects: [OTHER], currentProject: PROJECT });
   });
 
   it("ADD_PROJECT does not list a project twice", () => {

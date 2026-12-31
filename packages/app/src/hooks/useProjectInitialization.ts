@@ -106,47 +106,29 @@ export function useProjectInitialization({
         const projectList = await pm.listProjects();
 
         if (projectList.length === 0) {
-          const initialProjects: Project[] = [];
           // Pick the locale-matching content (Getting Started, ec-platform,
           // multi-file-system) at seed time. Once seeded it is user content — we
           // do not re-seed when the locale changes later. Users whose browser is
           // Japanese get the Japanese variants; everyone else gets English.
           const isJa = resolveLocale() === "ja";
           const gsTemplate = isJa ? GETTING_STARTED_PROJECT : GETTING_STARTED_PROJECT_EN;
-          const gsProject = await pm.createProject(gsTemplate.name, gsTemplate.files);
-          initialProjects.push(gsProject);
+          await pm.createProject(gsTemplate.name, gsTemplate.files);
           const ecPlatformProjects = isJa ? EC_PLATFORM_PROJECTS : EC_PLATFORM_PROJECTS_EN;
           for (const example of ecPlatformProjects) {
-            const project = await pm.createProject(example.name, example.files);
-            initialProjects.push(project);
+            await pm.createProject(example.name, example.files);
           }
-          const clientMcpProject = await pm.createProject(
-            CLIENT_MCP_PROJECT.name,
-            CLIENT_MCP_PROJECT.files,
-          );
-          initialProjects.push(clientMcpProject);
+          await pm.createProject(CLIENT_MCP_PROJECT.name, CLIENT_MCP_PROJECT.files);
           const mfsTemplate = isJa ? MULTI_FILE_SYSTEM_PROJECT : MULTI_FILE_SYSTEM_PROJECT_EN;
-          const multiFileSystemProject = await pm.createProject(
-            mfsTemplate.name,
-            mfsTemplate.files,
-          );
-          initialProjects.push(multiFileSystemProject);
-          const featureSamplesProject = await pm.createProject(
-            FEATURE_SAMPLES_PROJECT.name,
-            FEATURE_SAMPLES_PROJECT.files,
-          );
-          initialProjects.push(featureSamplesProject);
+          await pm.createProject(mfsTemplate.name, mfsTemplate.files);
+          await pm.createProject(FEATURE_SAMPLES_PROJECT.name, FEATURE_SAMPLES_PROJECT.files);
           // Seeded as a pair: the `.krs` alone shows nothing of what this
           // example is about, since the whole demonstration lives in the
           // `.krs.style` it imports (#2175).
           const facetStylingTemplate = isJa ? FACET_STYLING_PROJECT : FACET_STYLING_PROJECT_EN;
-          const facetStylingProject = await pm.createProject(
-            facetStylingTemplate.name,
-            facetStylingTemplate.files,
-          );
-          initialProjects.push(facetStylingProject);
+          await pm.createProject(facetStylingTemplate.name, facetStylingTemplate.files);
           setSeededDefaults(true);
-          dispatch({ type: "SET_PROJECTS", projects: initialProjects });
+          // Not only those: an example link may have added its project meanwhile.
+          dispatch({ type: "SET_PROJECTS", projects: await pm.listProjects() });
         } else {
           dispatch({ type: "SET_PROJECTS", projects: projectList });
           // `useProjectNavigation` initialization reads URL / localStorage to restore the selection.
