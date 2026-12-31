@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures/serve.js";
 
@@ -7,6 +8,10 @@ import { expect, test } from "../fixtures/serve.js";
  * `fixtures/serve-project/documents/`.
  */
 const NOTE = "documents/notes/Orders.md";
+const MODEL = readFileSync(
+  new URL("../fixtures/serve-project/documents/index.krs", import.meta.url),
+  "utf-8",
+);
 
 const documentButton = (page: Page, service = "Orders"): Locator =>
   page.locator(
@@ -29,6 +34,13 @@ test("a linked document opens, and follows the file on disk without a reload (AT
 
   await serveProject.writeFile(NOTE, "# Orders, second edition\n");
   await expect(pane(page).getByRole("heading", { name: "Orders, second edition" })).toBeVisible();
+
+  // A half-edited model keeps the documents of its last valid text.
+  await serveProject.writeFile("documents/index.krs", 'system Documents { label "Doc');
+  await expect(page.locator(".diagnostics-panel__header")).toHaveAccessibleName(/errors [1-9]/);
+  await serveProject.writeFile(NOTE, "# Orders, third edition\n");
+  await expect(pane(page).getByRole("heading", { name: "Orders, third edition" })).toBeVisible();
+  await serveProject.writeFile("documents/index.krs", MODEL);
 
   await serveProject.remove(NOTE);
   await expect(pane(page)).toContainText("was not found");

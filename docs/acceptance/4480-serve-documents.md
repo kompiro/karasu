@@ -15,7 +15,7 @@ type: product
 
 ### AC-1: `link` された文書が開き、ディスクの変更に追従する
 
-- [x] AT-A: カードの 📖 で文書が開く。ファイルを変えると中身が変わる。消すと、見つからないことが出て 📖 も消える。戻すと、どちらも戻る。その間、ページは再読み込みされない
+- [x] AT-A: カードの 📖 で文書が開く。ファイルを変えると中身が変わる。モデルが書きかけで構文エラーになっても、開いた文書は残る。消すと、見つからないことが出て 📖 も消える。戻すと、どちらも戻る。その間、ページは再読み込みされない
 
   > ✅ Automated — `packages/e2e/tests/at-4480-serve-documents.spec.ts` › `a linked document opens, and follows the file on disk without a reload (AT-A)`
 

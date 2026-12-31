@@ -1,6 +1,7 @@
 import { watch } from "chokidar";
 import type { ServerResponse } from "node:http";
 import { relative, sep } from "node:path";
+import { linkedFiles } from "./serve-documents.js";
 
 type SseClient = ServerResponse;
 
@@ -70,7 +71,7 @@ export class FileWatcher {
     if (asOf !== this.modelChanges) return;
     if (this.scan === scan) this.scan = null;
     const payload = this.payload(filePath, event);
-    if (linked?.has(payload.path)) this.broadcast(event, payload);
+    if (linked && linkedFiles(linked, [payload.path]).size > 0) this.broadcast(event, payload);
   }
 
   addClient(client: SseClient): void {
