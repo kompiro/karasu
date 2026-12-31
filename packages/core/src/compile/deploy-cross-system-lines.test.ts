@@ -125,6 +125,24 @@ system X { service Stock {} service Pay {} }${deploy("Shop.Order", "X.Stock", "X
     },
   );
 
+  it("keeps the line from a domain outside every system, and takes no other node for it", () => {
+    const model = (refs: string[]) => `
+domain D {}
+system Shop { service Order {} D -> Order "q" }
+system X { service D {} }${deploy("Shop.Order", ...refs)}`;
+    expect(linesOf(compiled(model(["D"])))).toEqual(["D -> Order q"]);
+    expect(linesOf(compiled(model(["X.D"])))).toEqual([]);
+  });
+
+  it.each(["X.Alice", "Bob"])("draws no line to the user `%s` for services of its id", (target) => {
+    const model = `
+system A { service Alice {} service Bob {} }
+system B { service Alice {} service Bob {} }
+system X { user Alice {} }
+system Shop { user Bob {} service Order { -> ${target} "q" } }${deploy("Alice", "Bob", "Shop.Order")}`;
+    expect(linesOf(compiled(model))).toEqual([]);
+  });
+
   it("draws the edge to an id that holds a dot beside the one to the path", () => {
     const model = `
 system Shop {

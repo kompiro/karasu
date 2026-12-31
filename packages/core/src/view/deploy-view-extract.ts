@@ -17,7 +17,11 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { withUnassignedSystem } from "./unassigned-system.js";
+import {
+  isUnassignedSystem,
+  UNASSIGNED_SYSTEM_ID,
+  withUnassignedSystem,
+} from "./unassigned-system.js";
 import { anchoredEdgesOf, drawnEdgeKey, withTarget } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import { edgeKey, edgeOwnStyleKey } from "./edge-key.js";
@@ -164,7 +168,11 @@ export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {
  * Without the marks of the cycles, two edges that only a mark tells apart are one line
  * (`pushGhost`): a cycle that opens elsewhere then adds no line to a compare.
  */
-function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
+function writtenPeerEdges(
+  system: SystemNode,
+  topLevelDomains: ReadonlySet<string>,
+  marksCycles: boolean,
+): KrsEdge[] {
   // The end is the node the edge settled on when that is a child of the
   // system or a top-level node, else the bare id, which `containerIdFor`
   // looks up outside the system as the system-scope spelling always has. A
@@ -183,9 +191,9 @@ function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
       const to = endOf(edge);
       return to === undefined ? [] : [withTarget(edge, to)];
     });
-  // An edge from no child of the system is `edge-endpoint-not-at-scope`: no view draws it.
-  const childIds = new Set(system.children.map((c) => c.id));
-  const scopeEdges = spelled(system.edges.filter((edge) => childIds.has(edge.from)));
+  // An edge from another node is `edge-endpoint-not-at-scope`: no view draws it.
+  const sourceIds = new Set([...system.children.map((c) => c.id), ...topLevelDomains]);
+  const scopeEdges = spelled(system.edges.filter((edge) => sourceIds.has(edge.from)));
   // `"X.Stock"` and `X.Stock` read the same, and are two nodes.
   const keyOf = (edge: KrsEdge) => JSON.stringify([drawnEdgeKey(edge), edge.target ?? null]);
   const drawn = new Set(scopeEdges.map(keyOf));
@@ -203,13 +211,13 @@ interface ContainerIndex {
   /** The paths of the children of every system. */
   declaredPaths: ReadonlySet<string>;
   containerIdByPath: ReadonlyMap<string, string>;
-  unpathedContainerIdByBareId: ReadonlyMap<string, string>;
+  broadcastIdByPath: ReadonlyMap<string, string>;
   uniqueIdByBareId: (id: string) => string | undefined;
 }
 
 /** Which container answers for the end of an edge that a system holds. */
 function containerLookup(index: ContainerIndex) {
-  const { declaredPaths, containerIdByPath, unpathedContainerIdByBareId, uniqueIdByBareId } = index;
+  const { declaredPaths, containerIdByPath, broadcastIdByPath, uniqueIdByBareId } = index;
 
   // An endpoint is a bare id in its system's scope, so it addresses a
   // container by path first: the id alone cannot tell two systems' same-named
@@ -217,7 +225,7 @@ function containerLookup(index: ContainerIndex) {
   //
   // When the path misses, what may answer depends on whether the system
   // declares the id itself. If it does, the endpoint IS that node, so only a
-  // container realizing it without a path (a broadcast) is a match; another
+  // container of a broadcast ref that stands for it is a match; another
   // system's same-named container is not, and would draw `B.Api` depending on
   // `A.Db` when only `A.Db` is deployed. If it does not, the endpoint lives
   // outside the system (shared infra declared at the top level, or a store
@@ -227,10 +235,8 @@ function containerLookup(index: ContainerIndex) {
   // the first would draw a dependency the model never states.
   const containerIdFor = (endpointId: string, systemId: string): string | undefined => {
     const pathKey = nodePathIdentityKey([systemId, endpointId]);
-    const byPath = containerIdByPath.get(pathKey);
-    if (byPath !== undefined) return byPath;
-    if (declaredPaths.has(pathKey)) return unpathedContainerIdByBareId.get(endpointId);
-    return uniqueIdByBareId(endpointId);
+    const byPath = containerIdByPath.get(pathKey) ?? broadcastIdByPath.get(pathKey);
+    return byPath ?? (declaredPaths.has(pathKey) ? undefined : uniqueIdByBareId(endpointId));
   };
   // An edge into another system settled on the node it names there, so no container
   // but one that realizes that node may answer (#4512).
@@ -239,7 +245,7 @@ function containerLookup(index: ContainerIndex) {
     if (target === undefined || target.length === 1 || childEnd(edge, [systemId]) !== undefined) {
       return containerIdFor(edge.to, systemId);
     }
-    // A path that ends below a service, or on a node that no unit can realize.
+    // A path that ends below a service.
     if (target.length > 2 || !declaredPaths.has(nodePathIdentityKey(target))) return undefined;
     return containerIdFor(target[1], target[0]);
   };
@@ -330,14 +336,15 @@ export function extractDeployView(
   const containers: DeployContainer[] = [];
   const containerIdByPath = new Map<string, string>();
   const containerIdByBareId = new Map<string, string>();
-  // Containers whose ref named no single node (a broadcast over same-named
-  // nodes), by bare id. The only containers that realize a node the path
-  // lookup cannot reach.
-  const unpathedContainerIdByBareId = new Map<string, string>();
+  // The same for the nodes that a container of a broadcast ref stands for, a container
+  // of one of them alone first.
+  const broadcastIdByPath = new Map<string, string>();
   for (const group of groups) {
     const serviceId = containerIdOf(group);
     if (group.path) containerIdByPath.set(nodePathIdentityKey(group.path), serviceId);
-    else if (group.matches.length > 0) unpathedContainerIdByBareId.set(group.bareId, serviceId);
+    else
+      for (const { path } of group.matches)
+        broadcastIdByPath.set(nodePathIdentityKey(path), serviceId);
     if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
       containerIdByBareId.set(group.bareId, serviceId);
     }
@@ -380,14 +387,15 @@ export function extractDeployView(
   const { containerIdFor, targetContainerIdFor } = containerLookup({
     declaredPaths,
     containerIdByPath,
-    unpathedContainerIdByBareId,
+    broadcastIdByPath,
     // Only while one container holds the id does the id alone name it.
     uniqueIdByBareId: (id) =>
       groupsByBareId.get(id) === 1 ? containerIdByBareId.get(id) : undefined,
   });
 
   const pushGhost = (edge: KrsEdge, system: SystemNode, derived = false): void => {
-    const from = containerIdFor(edge.from, system.id);
+    const isChild = declaredPaths.has(nodePathIdentityKey([system.id, edge.from]));
+    const from = containerIdFor(edge.from, isChild ? system.id : UNASSIGNED_SYSTEM_ID);
     const to = targetContainerIdFor(edge, system.id);
     if (from === undefined || to === undefined) return;
     const pair = edgeKey({ from, to });
@@ -399,8 +407,13 @@ export function extractDeployView(
     ghostEdges.push({ from, to, label: edge.label, kind: edge.kind, modelEdge: { ...edge } });
   };
 
+  // A system may write an edge from a domain outside every system.
+  const topLevel = systems.find(isUnassignedSystem)?.children ?? [];
+  const topLevelDomains = new Set(topLevel.filter((n) => n.kind === "domain").map((n) => n.id));
   for (const system of systems) {
-    for (const edge of writtenPeerEdges(system, marksCycles)) pushGhost(edge, system);
+    for (const edge of writtenPeerEdges(system, topLevelDomains, marksCycles)) {
+      pushGhost(edge, system);
+    }
   }
 
   // Derive service→infra dependencies one system's services at a time, against
