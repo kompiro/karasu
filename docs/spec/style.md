@@ -29,54 +29,52 @@ A string is written in double quotes and reads as a `.krs` string does ([syntax.
 
 ## Selector types
 
-| Selector                           | Example                                         | Target                                      |
-| ---------------------------------- | ----------------------------------------------- | ------------------------------------------- |
-| Kind                               | `service`                                       | All nodes of the given kind                 |
-| Multiple kinds                     | `service, domain`                               | All nodes of any listed kind                |
-| Tag                                | `[external]`                                    | All nodes with the given tag                |
-| Annotation                         | `@deprecated`                                   | All nodes with the given annotation         |
-| Compound (kind + tag)              | `service[external]`                             | Matches both kind and tag                   |
-| Compound (tag + annotation)        | `[external]@deprecated`                         | Matches both tag and annotation             |
-| Compound (kind + tag + annotation) | `service[external]@deprecated`                  | Matches all three                           |
-| Facet                              | `[facets=pii]`                                  | All elements belonging to the given `facet` |
-| Compound (kind + facet)            | `service[facets=pii]`                           | Matches both kind and facet membership      |
-| ID                                 | `#ECommerce`                                    | A specific node only                        |
-| Compound (kind + ID)               | `team#Platform`                                 | One team only (its card and its frame)      |
-| Edge                               | `edge`                                          | All edges                                   |
-| Edge + tag                         | `edge[async]`                                   | Edges with the given tag                    |
-| Edge source                        | `edge[from=ApiGateway]`                         | All edges originating at the node           |
-| Edge target                        | `edge[to=ApiGateway]`                           | All edges terminating at the node           |
-| Edge + facet                       | `edge[facets=pii]`                              | Edges belonging to the given `facet`        |
-| Edge ID                            | `edge#criticalWrite`, `edge#A->B`, `edge#A-->B` | A specific edge only                        |
-| Boundary                           | `boundary`                                      | All boundary frames (_Group by: boundary_)  |
-| Boundary ID                        | `boundary#pci`                                  | One boundary's frame only                   |
+| Selector | Example | Target |
+|----------|---------|--------|
+| Kind | `service` | All nodes of the given kind |
+| Multiple kinds | `service, domain` | All nodes of any listed kind |
+| Tag | `[external]` | All nodes with the given tag |
+| Annotation | `@deprecated` | All nodes with the given annotation |
+| Compound (kind + tag) | `service[external]` | Matches both kind and tag |
+| Compound (tag + annotation) | `[external]@deprecated` | Matches both tag and annotation |
+| Compound (kind + tag + annotation) | `service[external]@deprecated` | Matches all three |
+| Facet | `[facets=pii]` | All elements belonging to the given `facet` |
+| Compound (kind + facet) | `service[facets=pii]` | Matches both kind and facet membership |
+| ID | `#ECommerce` | A specific node only |
+| Compound (kind + ID) | `team#Platform` | One team only (its card and its frame) |
+| Edge | `edge` | All edges |
+| Edge + tag | `edge[async]` | Edges with the given tag |
+| Edge source | `edge[from=ApiGateway]` | All edges originating at the node |
+| Edge target | `edge[to=ApiGateway]` | All edges terminating at the node |
+| Edge + facet | `edge[facets=pii]` | Edges belonging to the given `facet` |
+| Edge ID | `edge#criticalWrite`, `edge#A->B`, `edge#A-->B` | A specific edge only |
+| Boundary | `boundary` | All boundary frames (*Group by: boundary*) |
+| Boundary ID | `boundary#pci` | One boundary's frame only |
 
 ---
 
 ## Specificity rules (cascade)
 
 <!-- gen:reference:selector-specificity — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| Selector                | Example                        | Score |
-| ----------------------- | ------------------------------ | ----- |
-| Kind                    | `service`                      | 1     |
-| Tag                     | `[external]`                   | 10    |
-| Annotation              | `@deprecated`                  | 10    |
-| Kind + tag              | `service[external]`            | 11    |
-| Tag + annotation        | `[external]@deprecated`        | 20    |
-| Kind + tag + annotation | `service[external]@deprecated` | 21    |
-| Facet                   | `[facets=pii]`                 | 10    |
-| Kind + facet            | `service[facets=pii]`          | 11    |
-| ID                      | `#ECommerce`                   | 100   |
-| Kind + ID               | `team#Platform`                | 101   |
-| Edge                    | `edge`                         | 1     |
-| Edge + tag              | `edge[async]`                  | 11    |
-| Edge source/target      | `edge[from=ApiGateway]`        | 11    |
-| Edge + facet            | `edge[facets=pii]`             | 11    |
-| Edge ID                 | `edge#criticalWrite`           | 101   |
-| Boundary                | `boundary`                     | 1     |
-| Boundary ID             | `boundary#pci`                 | 101   |
-
+| Selector | Example | Score |
+|----------|---------|-------|
+| Kind | `service` | 1 |
+| Tag | `[external]` | 10 |
+| Annotation | `@deprecated` | 10 |
+| Kind + tag | `service[external]` | 11 |
+| Tag + annotation | `[external]@deprecated` | 20 |
+| Kind + tag + annotation | `service[external]@deprecated` | 21 |
+| Facet | `[facets=pii]` | 10 |
+| Kind + facet | `service[facets=pii]` | 11 |
+| ID | `#ECommerce` | 100 |
+| Kind + ID | `team#Platform` | 101 |
+| Edge | `edge` | 1 |
+| Edge + tag | `edge[async]` | 11 |
+| Edge source/target | `edge[from=ApiGateway]` | 11 |
+| Edge + facet | `edge[facets=pii]` | 11 |
+| Edge ID | `edge#criticalWrite` | 101 |
+| Boundary | `boundary` | 1 |
+| Boundary ID | `boundary#pci` | 101 |
 <!-- /gen:reference:selector-specificity -->
 
 `edge#criticalWrite` scores 101 = 100 for the id + 1 for the `edge` kind.
@@ -92,18 +90,18 @@ Style the elements belonging to a declared `facet` (see
 [syntax.md § Cross-cutting membership](syntax.md#cross-cutting-membership-facet)).
 
 ```css
-[facets="pii"] {
-  border-color: #14b8a6;
+[facets=pii] {
+  border-color: #14B8A6;
   border-width: 2px;
 }
 
 /* Compound with a kind — only the databases in PCI scope. */
-database[facets="pci_scope"] {
-  background-color: #fef3c7;
+database[facets=pci_scope] {
+  background-color: #FEF3C7;
 }
 
 /* Repeat to require several memberships at once (AND, like tags). */
-[facets="pii"][facets="gdpr"] {
+[facets=pii][facets=gdpr] {
   border-style: dashed;
 }
 ```
@@ -125,7 +123,7 @@ database[facets="pci_scope"] {
   says nothing about it — `[facets=pcl]` matches whatever wrote `facets pcl`,
   exactly as it would a declared id, because membership is the only test.
   Reporting it twice would ask the author to fix one mistake in two places. The
-  rule the typo does break is the _intended_ one: `[facets=pci]` no longer
+  rule the typo does break is the *intended* one: `[facets=pci]` no longer
   reaches the element, which is the symptom that sends the author to the
   warning.
 - **Fact and style stay split.** Membership is a fact and lives in `.krs`;
@@ -155,7 +153,7 @@ system Shop {
 
 ```css
 [pci] {
-  border-color: #f59e0b;
+  border-color: #F59E0B;
 }
 ```
 
@@ -176,8 +174,8 @@ system Shop {
 ```
 
 ```css
-[facets="pci"] {
-  border-color: #f59e0b;
+[facets=pci] {
+  border-color: #F59E0B;
 }
 ```
 
@@ -204,15 +202,9 @@ otherwise need one `edge#Hub->Target` rule per target.
 - `edge[to=<id>]` — every edge whose **target** is the node `<id>`
 
 ```css
-edge[from="ApiGateway"] {
-  color: #3b82f6;
-} /* whole ApiGateway fan-out in one color */
-edge[from="Scheduler"] {
-  color: #10b981;
-}
-edge[to="AuthService"] {
-  color: #f59e0b;
-} /* everything calling AuthService */
+edge[from=ApiGateway] { color: #3B82F6; }   /* whole ApiGateway fan-out in one color */
+edge[from=Scheduler] { color: #10B981; }
+edge[to=AuthService] { color: #F59E0B; } /* everything calling AuthService */
 ```
 
 `<id>` is a node id. It may be a **dot-notation endpoint** (e.g.
@@ -228,9 +220,7 @@ tier as `edge[<tag>]`. They combine with tags and a single edge can match both
 a `from=` and a `to=` rule:
 
 ```css
-edge[from="ApiGateway"][async] {
-  stroke-style: dashed;
-} /* async edges out of ApiGateway */
+edge[from=ApiGateway][async] { stroke-style: dashed; }  /* async edges out of ApiGateway */
 ```
 
 An endpoint that is not one identifier is written as a string literal, as
@@ -238,9 +228,7 @@ in `edge#<id>` ([Endpoints that are not one identifier](#endpoints-that-are-not-
 and is compared without its quotes:
 
 ```css
-edge[from="Card Vault"] {
-  color: #ef4444;
-}
+edge[from="Card Vault"] { color: #EF4444; }
 ```
 
 Any attribute other than `from` / `to` (e.g. `edge[source=X]`) raises an
@@ -261,24 +249,16 @@ Targets a single edge for surgical overrides. The `<id>` is the edge's
 
 ```css
 /* Author-supplied id from `.krs`:  A -> B "primary" #criticalWrite */
-edge#criticalWrite {
-  color: #ef4444;
-}
+edge#criticalWrite { color: #EF4444; }
 
 /* Base form for an unauthored edge */
-edge#A- > B {
-  color: #00ff00;
-}
+edge#A->B { color: #00FF00; }
 
 /* Async base form */
-edge#A-- > B {
-  stroke-width: 2px;
-}
+edge#A-->B { stroke-width: 2px; }
 
 /* Dot-notation node refs in the base id (e.g. usecase→resource synthesized edges) */
-edge#PlaceOrder- > OrderDB.OrderTable {
-  direction: down;
-}
+edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
 
 When two edges share the same computed base id and neither has an
@@ -345,7 +325,7 @@ For classification overrides like read vs. write, use the tag form
 follow the logical classification — when a `usecase`'s `operations`
 change, the matching edges follow automatically. Per-edge `edge#<id>`
 overrides are best reserved for genuinely one-off styling decisions
-where the identity of _that specific edge_ is what matters.
+where the identity of *that specific edge* is what matters.
 
 ---
 
@@ -359,36 +339,36 @@ where the identity of _that specific edge_ is what matters.
 
 ```css
 /* Node properties */
-background-color: #1d4ed8;
-color: #dbeafe; /* text color */
-border-color: #1e40af;
-border-width: 2px;
-border-style: solid; /* solid | dashed | dotted */
-border-radius: 8px;
-font-size: 13px;
-font-weight: bold; /* normal | bold */
-font-family: "Noto Sans JP", sans-serif;
-opacity: 0.6;
+background-color: #1D4ED8;
+color:            #DBEAFE;       /* text color */
+border-color:     #1E40AF;
+border-width:     2px;
+border-style:     solid;         /* solid | dashed | dotted */
+border-radius:    8px;
+font-size:        13px;
+font-weight:      bold;          /* normal | bold */
+font-family:      "Noto Sans JP", sans-serif;
+opacity:          0.6;
 
 /* Edge properties */
-color: #94a3b8;
-stroke-width: 1.5px;
-font-size: 11px;
-stroke-style: solid; /* solid | dashed | dotted (canonical, see below) */
-border-style: solid; /* solid | dashed | dotted (edge alias of stroke-style) */
-direction: auto; /* up | down | left | right | auto (hint, see below) */
-label-position: middle; /* start | middle | end | <0.0..1.0> */
-label-offset: 0 0; /* <dy>px or <dx>px <dy>px (screen-axis) */
-label-max-chars: 48; /* <n> | none (characters of the label drawn on the canvas) */
-label-display: auto; /* auto | always | hover */
+color:            #94A3B8;
+stroke-width:     1.5px;
+font-size:        11px;
+stroke-style:     solid;         /* solid | dashed | dotted (canonical, see below) */
+border-style:     solid;         /* solid | dashed | dotted (edge alias of stroke-style) */
+direction:        auto;          /* up | down | left | right | auto (hint, see below) */
+label-position:   middle;        /* start | middle | end | <0.0..1.0> */
+label-offset:     0 0;            /* <dy>px or <dx>px <dy>px (screen-axis) */
+label-max-chars:  48;             /* <n> | none (characters of the label drawn on the canvas) */
+label-display:    auto;           /* auto | always | hover */
 
 /* karasu-specific properties (not standard CSS) */
-shape: box; /* box | user | cylinder | queue | hexagon | cloud | url("...") */
+shape:            box;           /* box | user | cylinder | queue | hexagon | cloud | url("...") */
 
 /* Annotation properties (badge display) */
-badge-color: #ef4444;
-badge-icon: "⚠";
-badge-label: "Deprecated";
+badge-color:      #EF4444;
+badge-icon:       "⚠";
+badge-label:      "Deprecated";
 ```
 
 **A declaration whose value does not fit its property is treated as if it
@@ -422,22 +402,15 @@ supported on edges as an alias for backward compatibility — existing
 stylesheets keep working unchanged.
 
 ```css
-edge[async] {
-  stroke-style: dashed;
-} /* preferred */
-edge[legacy] {
-  border-style: dashed;
-} /* alias, same effect */
+edge[async]  { stroke-style: dashed; }   /* preferred */
+edge[legacy] { border-style: dashed; }   /* alias, same effect */
 ```
 
 When **both** are declared for the same edge after the cascade,
 `stroke-style` wins regardless of declaration order:
 
 ```css
-edge {
-  border-style: dotted;
-  stroke-style: dashed;
-} /* → dashed */
+edge { border-style: dotted; stroke-style: dashed; }  /* → dashed */
 ```
 
 On nodes, `border-style` is the only line-style property —
@@ -454,16 +427,14 @@ On nodes, `border-style` is the only line-style property —
 ## shape property
 
 <!-- gen:reference:shapes — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| Keyword    | Shape                                  | Typical use               |
-| ---------- | -------------------------------------- | ------------------------- |
-| `box`      | Rounded rectangle                      | service, domain (default) |
-| `user`     | Card with a person on top              | user                      |
-| `cylinder` | Card with a cylinder on top            | databases                 |
-| `queue`    | Card with a horizontal cylinder on top | queues                    |
-| `hexagon`  | Hexagon                                | microservices             |
-| `cloud`    | Card with a cloud on top               | external cloud services   |
-
+| Keyword | Shape | Typical use |
+|---------|-------|-------------|
+| `box` | Rounded rectangle | service, domain (default) |
+| `user` | Card with a person on top | user |
+| `cylinder` | Card with a cylinder on top | databases |
+| `queue` | Card with a horizontal cylinder on top | queues |
+| `hexagon` | Hexagon | microservices |
+| `cloud` | Card with a cloud on top | external cloud services |
 <!-- /gen:reference:shapes -->
 
 `user`, `cylinder`, `queue` and `cloud` are drawn the same way: a rounded card
@@ -505,40 +476,38 @@ compiles or validates.
 Every icon name karasu ships:
 
 <!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
-
-| Icon name          | Written as                       |
-| ------------------ | -------------------------------- |
-| `service`          | `shape: url("service")`          |
-| `client`           | `shape: url("client")`           |
-| `client-mobile`    | `shape: url("client-mobile")`    |
-| `client-web`       | `shape: url("client-web")`       |
-| `client-desktop`   | `shape: url("client-desktop")`   |
-| `client-cli`       | `shape: url("client-cli")`       |
-| `client-device`    | `shape: url("client-device")`    |
+| Icon name | Written as |
+|-----------|------------|
+| `service` | `shape: url("service")` |
+| `client` | `shape: url("client")` |
+| `client-mobile` | `shape: url("client-mobile")` |
+| `client-web` | `shape: url("client-web")` |
+| `client-desktop` | `shape: url("client-desktop")` |
+| `client-cli` | `shape: url("client-cli")` |
+| `client-device` | `shape: url("client-device")` |
 | `client-extension` | `shape: url("client-extension")` |
-| `client-embed`     | `shape: url("client-embed")`     |
-| `user-card`        | `shape: url("user-card")`        |
-| `domain`           | `shape: url("domain")`           |
-| `resource`         | `shape: url("resource")`         |
-| `team`             | `shape: url("team")`             |
-| `member`           | `shape: url("member")`           |
-| `database`         | `shape: url("database")`         |
-| `queue-node`       | `shape: url("queue-node")`       |
-| `queue-card`       | `shape: url("queue-card")`       |
-| `cloud-node`       | `shape: url("cloud-node")`       |
-| `cloud-card`       | `shape: url("cloud-card")`       |
-| `usecase`          | `shape: url("usecase")`          |
-| `table`            | `shape: url("table")`            |
-| `api`              | `shape: url("api")`              |
-| `oci`              | `shape: url("oci")`              |
-| `lambda`           | `shape: url("lambda")`           |
-| `jar`              | `shape: url("jar")`              |
-| `war`              | `shape: url("war")`              |
-| `function`         | `shape: url("function")`         |
-| `assets`           | `shape: url("assets")`           |
-| `job`              | `shape: url("job")`              |
-| `artifact`         | `shape: url("artifact")`         |
-
+| `client-embed` | `shape: url("client-embed")` |
+| `user-card` | `shape: url("user-card")` |
+| `domain` | `shape: url("domain")` |
+| `resource` | `shape: url("resource")` |
+| `team` | `shape: url("team")` |
+| `member` | `shape: url("member")` |
+| `database` | `shape: url("database")` |
+| `queue-node` | `shape: url("queue-node")` |
+| `queue-card` | `shape: url("queue-card")` |
+| `cloud-node` | `shape: url("cloud-node")` |
+| `cloud-card` | `shape: url("cloud-card")` |
+| `usecase` | `shape: url("usecase")` |
+| `table` | `shape: url("table")` |
+| `api` | `shape: url("api")` |
+| `oci` | `shape: url("oci")` |
+| `lambda` | `shape: url("lambda")` |
+| `jar` | `shape: url("jar")` |
+| `war` | `shape: url("war")` |
+| `function` | `shape: url("function")` |
+| `assets` | `shape: url("assets")` |
+| `job` | `shape: url("job")` |
+| `artifact` | `shape: url("artifact")` |
 <!-- /gen:reference:builtin-icons -->
 
 > Related TPLs:
@@ -626,12 +595,12 @@ Two rules, plus a hue table.
 point of view, so they share a blue family rather than competing for attention
 with four unrelated hues. What separates them is how the card is filled:
 
-| Kind       | Treatment                                         | Reading                                            |
-| ---------- | ------------------------------------------------- | -------------------------------------------------- |
-| `domain`   | Navy fill                                         | Structure this layer owns                          |
-| `usecase`  | **Fill-less** — canvas shows through, border only | Behaviour, lighter than the structure holding it   |
-| `resource` | Neutral slate fill                                | A _reference_ to something the physical layer owns |
-| `member`   | Navy fill, `shape: user`                          | Already separated by shape                         |
+| Kind | Treatment | Reading |
+|------|-----------|---------|
+| `domain` | Navy fill | Structure this layer owns |
+| `usecase` | **Fill-less** — canvas shows through, border only | Behaviour, lighter than the structure holding it |
+| `resource` | Neutral slate fill | A *reference* to something the physical layer owns |
+| `member` | Navy fill, `shape: user` | Already separated by shape |
 
 A fill-less kind has two consequences worth knowing about:
 
@@ -650,9 +619,8 @@ A fill-less kind has two consequences worth knowing about:
   3:1 at all. White is the best a border can do, and over the dark canvas it
   reaches 2.50:1 at the dim's alpha and 2.70:1 at the ghost's. This is the
   carve-out WCAG 1.4.11 makes for inactive components.
-
-- **Boundary membership becomes visible through it.** Under _Group by:
-  boundary_, the frame's tint reaches the card interior instead of being hidden
+- **Boundary membership becomes visible through it.** Under *Group by:
+  boundary*, the frame's tint reaches the card interior instead of being hidden
   behind an opaque fill, so a fill-less card reads as part of its boundary in
   color, not only in position.
 
@@ -675,17 +643,17 @@ a near-black `oci` fill on the dark canvas and a pale one on the light canvas.
 Anchoring the rule to the canvas rather than to an absolute lightness is what
 lets one sentence describe both themes.
 
-| Kind       | Hue    |
-| ---------- | ------ |
-| `oci`      | blue   |
-| `lambda`   | purple |
-| `jar`      | green  |
-| `war`      | orange |
+| Kind | Hue |
+|------|-----|
+| `oci` | blue |
+| `lambda` | purple |
+| `jar` | green |
+| `war` | orange |
 | `function` | yellow |
-| `assets`   | cyan   |
-| `job`      | red    |
-| `artifact` | gray   |
-| `store`    | teal   |
+| `assets` | cyan |
+| `job` | red |
+| `artifact` | gray |
+| `store` | teal |
 
 The table fixes the **hue and the rule**, not the hex values. Concrete hexes are
 whatever satisfies both rules and the contrast guard in both themes: every
@@ -730,14 +698,8 @@ bucket merges `center` and unspecified nodes, so authors can pin only the
 extremes:
 
 ```css
-service[external] {
-  column: right;
-}
-queue,
-database,
-storage {
-  column: center;
-}
+service[external]      { column: right; }
+queue, database, storage { column: center; }
 /* internal services left unspecified — they fall into the middle bucket */
 ```
 
@@ -757,9 +719,7 @@ right` on an external service **overrides** that auto-assignment and pins it to
 the named side:
 
 ```css
-#LegacyBilling {
-  column: left;
-} /* pin this external SaaS to the left side */
+#LegacyBilling { column: left; }  /* pin this external SaaS to the left side */
 ```
 
 `column: center` / unspecified on an external service leaves the side to the
@@ -770,11 +730,11 @@ bottom row regardless of any `[external]` tag; see Tags.)
 
 ### Scope
 
-| View     | Behavior                                                                            |
-| -------- | ----------------------------------------------------------------------------------- |
-| `system` | Honored as described above.                                                         |
+| View | Behavior |
+| --- | --- |
+| `system` | Honored as described above. |
 | `deploy` | Ignored. A `style-column-ignored-non-system-view` warning is emitted on resolution. |
-| `org`    | Ignored. Same warning.                                                              |
+| `org`    | Ignored. Same warning. |
 
 Any other value is reported as `style-invalid-enum-value` and dropped, as
 every invalid value is (see [Property list](#property-list)).
@@ -795,12 +755,8 @@ node whose children you want to re-flow (the `system` for its services, a
 grid):
 
 ```css
-#PlatformSystem {
-  grid-columns: 3;
-} /* its services wrap into 3 columns */
-#BillingDomain {
-  grid-columns: 2;
-} /* its usecases wrap into 2 columns */
+#PlatformSystem { grid-columns: 3; }   /* its services wrap into 3 columns */
+#BillingDomain  { grid-columns: 2; }   /* its usecases wrap into 2 columns */
 ```
 
 A row still wraps early if it would exceed the row-width budget, so an
@@ -831,15 +787,9 @@ A layout hint on edges. Suggests the visual direction in which the edge
 should flow; default `auto` lets the layout engine decide.
 
 ```css
-edge[write] {
-  direction: down;
-}
-edge[read] {
-  direction: right;
-}
-edge#criticalWrite {
-  direction: down;
-}
+edge[write] { direction: down; }
+edge[read]  { direction: right; }
+edge#criticalWrite { direction: down; }
 ```
 
 The hint travels through the resolver into `ResolvedEdgeStyle.direction`
@@ -849,12 +799,12 @@ karasu layered layout.
 #### Honored values
 
 - **`auto`** (default): no bias; the engine is free to choose.
-- **`up`**: place the source _below_ the target so the visual arrow
+- **`up`**: place the source *below* the target so the visual arrow
   flows upward. Implemented by reversing the edge in the topological
   layer assignment, or — under the forced kind-based system view — by
   pushing the source one layer below the target. The visual
   `from -> to` orientation of the arrow itself is unchanged.
-- **`down`**: place the source _above_ the target so the visual arrow
+- **`down`**: place the source *above* the target so the visual arrow
   flows downward, even when other constraints (e.g. a back-edge in the
   forced kind-based layout) would otherwise route it the other way.
   Mirrors `up`: under the forced kind-based layout the source is
@@ -867,7 +817,7 @@ karasu layered layout.
 - **`left` / `right`**: orient the visual arrow leftward / rightward,
   mirroring the way `up` / `down` name the arrow flow. The source
   endpoint lands on the **opposite** side of the target from the
-  arrowhead — `direction: right` puts the source on the _left_ of the
+  arrowhead — `direction: right` puts the source on the *left* of the
   target so the arrow ends up flowing rightward; `direction: left`
   mirrors. When the natural layered layout puts source and target in
   different rows (the common case for service-to-service edges), the
@@ -889,7 +839,7 @@ cases:
   renders with the natural orientation.
 - **Forced kind-based layouts.** The top-level system view stratifies
   nodes by kind (`user → client → service → ...`). `direction: up` is
-  honored by _moving the source one layer below the target_; the
+  honored by *moving the source one layer below the target*; the
   target itself stays in its kind row, and other nodes of the same
   kind are unaffected. The kind stratification is therefore only
   perturbed for the explicitly-flagged edge.
@@ -904,15 +854,9 @@ An invalid value is reported and dropped, as every invalid value is (see [Proper
 Where along the edge the label anchor sits. Default `middle` (= `0.5`).
 
 ```css
-edge[delivers] {
-  label-position: start;
-} /* near the source end */
-edge[implicit] {
-  label-position: end;
-} /* near the target end */
-edge#criticalWrite {
-  label-position: 0.25;
-}
+edge[delivers] { label-position: start; }   /* near the source end */
+edge[implicit] { label-position: end; }     /* near the target end */
+edge#criticalWrite { label-position: 0.25; }
 ```
 
 The renderer keeps the historical "longest-segment midpoint" heuristic
@@ -958,12 +902,8 @@ The values are separated by a space. A third value, or a comma
 two values.
 
 ```css
-edge {
-  label-offset: 0 8px;
-} /* every label drops 8px below its anchor */
-edge#wide {
-  label-offset: 4px 8px;
-}
+edge { label-offset: 0 8px; }    /* every label drops 8px below its anchor */
+edge#wide { label-offset: 4px 8px; }
 ```
 
 Screen axis (not edge-perpendicular) so a global rule applies a uniform
@@ -988,12 +928,8 @@ longer label is cut at a word boundary and ends with `…`. The count
 includes the ellipsis, so the drawn text never exceeds the budget.
 
 ```css
-edge {
-  label-max-chars: 24;
-} /* tighter, for a dense canvas */
-edge#criticalWrite {
-  label-max-chars: none;
-} /* always draw this one whole */
+edge { label-max-chars: 24; }                   /* tighter, for a dense canvas */
+edge#criticalWrite { label-max-chars: none; }   /* always draw this one whole */
 ```
 
 The authored label is not lost. A truncated edge carries it in full as
@@ -1014,19 +950,15 @@ truncated.
 
 Whether the canvas draws the label at all. Default `auto`.
 
-| Value    | The canvas draws the label                                                                                                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto`   | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position (a ghost edge's label has exceptions, below) |
-| `always` | wherever it lands, even into a collision                                                                                                                                                                                                          |
-| `hover`  | never; the viewer shows it on hover                                                                                                                                                                                                               |
+| Value | The canvas draws the label |
+| --- | --- |
+| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position (a ghost edge's label has exceptions, below) |
+| `always` | wherever it lands, even into a collision |
+| `hover` | never; the viewer shows it on hover |
 
 ```css
-edge {
-  label-display: always;
-} /* every label, wherever it lands */
-edge[async] {
-  label-display: hover;
-} /* keep these quiet until hovered */
+edge { label-display: always; }            /* every label, wherever it lands */
+edge[async] { label-display: hover; }      /* keep these quiet until hovered */
 ```
 
 Under `auto`, the automatic placement (see `label-position` above) first
@@ -1064,10 +996,7 @@ Some labels are always drawn, whatever the value:
 To get the behaviour from before these two properties existed:
 
 ```css
-edge {
-  label-max-chars: none;
-  label-display: always;
-}
+edge { label-max-chars: none; label-display: always; }
 ```
 
 > Related TPLs: [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md) — authored content the canvas truncates or withholds stays reachable in full on the same surface. [TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md) — label collisions are measured numerically, and a canvas with nothing to withhold stays byte-stable.
@@ -1095,18 +1024,18 @@ edge {
 ```javascript
 function resolveStyle(node, rules) {
   return rules
-    .filter((rule) => matches(node, rule.selector))
+    .filter(rule => matches(node, rule.selector))
     .sort((a, b) => specificity(a.selector) - specificity(b.selector))
-    .reduce((acc, rule) => ({ ...acc, ...rule.style }), {});
+    .reduce((acc, rule) => ({ ...acc, ...rule.style }), {})
 }
 
 function specificity(selector) {
-  let score = 0;
-  if (selector.id) score += 100;
-  score += selector.tags.length * 10;
-  score += selector.annotations.length * 10;
-  if (selector.type) score += 1;
-  return score;
+  let score = 0
+  if (selector.id)              score += 100
+  score += selector.tags.length        * 10
+  score += selector.annotations.length * 10
+  if (selector.type)            score += 1
+  return score
 }
 ```
 
@@ -1243,21 +1172,17 @@ member {
 
 ## Boundary frame selectors (`boundary` / `boundary#<id>`)
 
-Under _Group by: boundary_ the system view draws a dashed frame around each
+Under *Group by: boundary* the system view draws a dashed frame around each
 `boundary`'s members, in an identifying colour cycled by declaration order. A
 style sheet can take that colour over.
 
 ```css
-boundary {
-  border-style: solid;
-} /* every frame */
-boundary#pci {
-  border-color: #c0392b;
-} /* one boundary */
+boundary            { border-style: solid; }   /* every frame */
+boundary#pci        { border-color: #C0392B; } /* one boundary */
 ```
 
 The keyword is what selects the id space. A boundary is not a node, so a bare
-`#pci` addresses a _node_ called `pci` and never reaches the frame, exactly as
+`#pci` addresses a *node* called `pci` and never reaches the frame, exactly as
 `#criticalWrite` addresses a node rather than the edge `edge#criticalWrite`
 names. Specificity follows from the same parts as everywhere else: `boundary`
 scores 1, `boundary#pci` scores 101 (100 for the id + 1 for the kind).
@@ -1274,13 +1199,13 @@ the unqualified one means.
 
 **Supported properties:**
 
-| Property           | Effect                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| `border-color`     | The frame's colour. Also drives the fill and the title, unless those are set explicitly |
-| `background-color` | The frame's low-alpha fill, when it should differ from `border-color`                   |
-| `color`            | The frame title, when it should differ from `border-color`                              |
-| `border-width`     | Frame line width (px)                                                                   |
-| `border-style`     | `solid` / `dashed` / `dotted`. Default `dashed`                                         |
+| Property | Effect |
+|----------|--------|
+| `border-color` | The frame's colour. Also drives the fill and the title, unless those are set explicitly |
+| `background-color` | The frame's low-alpha fill, when it should differ from `border-color` |
+| `color` | The frame title, when it should differ from `border-color` |
+| `border-width` | Frame line width (px) |
+| `border-style` | `solid` / `dashed` / `dotted`. Default `dashed` |
 
 > **Note**: one declaration of `border-color` repaints the stroke, the fill and
 > the title together. A boundary's colour is what lets two overlapping frames
@@ -1292,7 +1217,7 @@ the unqualified one means.
 > ignored on a frame. A frame that reaches out of its band is drawn as a
 > rectilinear outline, which has no corner radius to set.
 
-Team frames (_Group by: team_) are addressed differently, because a team **is** a
+Team frames (*Group by: team*) are addressed differently, because a team **is** a
 node and `#<id>` already reaches it — see
 [Team frames](#team-frames-group-by-team) below.
 
@@ -1308,47 +1233,41 @@ is core from `.krs language v2.0`
 
 The Org Tree View supports `team` / `member` kind selectors and ID selectors (`#NodeId`).
 
-| Selector      | Target                              |
-| ------------- | ----------------------------------- |
-| `team`        | All team cards                      |
-| `member`      | All member cards                    |
-| `#TeamId`     | A specific team card                |
+| Selector | Target |
+|----------|--------|
+| `team` | All team cards |
+| `member` | All member cards |
+| `#TeamId` | A specific team card |
 | `team#TeamId` | The same, narrowed to the team kind |
-| `#MemberId`   | A specific member card              |
-| `edge`        | Bézier connectors between teams     |
+| `#MemberId` | A specific member card |
+| `edge` | Bézier connectors between teams |
 
 **Supported properties:**
 
-| Property           | Effect                          |
-| ------------------ | ------------------------------- |
-| `background-color` | Card background color           |
-| `color`            | Text color                      |
-| `border-color`     | Border color                    |
-| `border-width`     | Border width (px)               |
-| `border-radius`    | Border radius (px)              |
-| `font-size`        | Font size (px)                  |
-| `font-weight`      | Font weight (`normal` / `bold`) |
-| `font-family`      | Font family                     |
+| Property | Effect |
+|----------|--------|
+| `background-color` | Card background color |
+| `color` | Text color |
+| `border-color` | Border color |
+| `border-width` | Border width (px) |
+| `border-radius` | Border radius (px) |
+| `font-size` | Font size (px) |
+| `font-weight` | Font weight (`normal` / `bold`) |
+| `font-family` | Font family |
 
 > **Note**: `opacity` / `shape` / `badge-*` are ignored in the Org Tree View.
 > Tag/annotation compound selectors (`team[external]`, etc.) are not supported at this time.
 
-### Team frames (_Group by: team_)
+### Team frames (*Group by: team*)
 
-Under _Group by: team_ the system view draws a frame around each team's members.
+Under *Group by: team* the system view draws a frame around each team's members.
 That frame and the card above are two renderings of **one** team, so the
 selectors above address both. There is no separate frame keyword.
 
 ```css
-team {
-  border-color: #64748b;
-} /* every team card, and every team frame */
-#Platform {
-  border-color: #c0392b;
-} /* the Platform card, and the Platform frame */
-team#Platform {
-  border-color: #c0392b;
-} /* the same, narrowed to the team kind */
+team          { border-color: #64748B; } /* every team card, and every team frame */
+#Platform     { border-color: #C0392B; } /* the Platform card, and the Platform frame */
+team#Platform { border-color: #C0392B; } /* the same, narrowed to the team kind */
 ```
 
 `team#<id>` is a **compound** selector, not a second id space: it means "the node
@@ -1360,14 +1279,14 @@ at all — a boundary is not a node, and a team is.
 **Which property reaches which rendering.** Each one lands on the part of the
 frame that answers to the part of the card it paints:
 
-| Property                                                      | Card (Org Tree View) | Frame (_Group by: team_)                        |
-| ------------------------------------------------------------- | -------------------- | ----------------------------------------------- |
-| `border-color`                                                | Border colour        | Outline colour                                  |
-| `background-color`                                            | Card fill            | Low-alpha tint inside the frame                 |
-| `color`                                                       | Label colour         | Frame title colour                              |
-| `border-width`                                                | Border width (px)    | Outline width (px)                              |
-| `border-style`                                                | not applied          | `solid` / `dashed` / `dotted`. Default `dashed` |
-| `border-radius` / `font-size` / `font-weight` / `font-family` | as documented above  | not applied                                     |
+| Property | Card (Org Tree View) | Frame (*Group by: team*) |
+|----------|----------------------|--------------------------|
+| `border-color` | Border colour | Outline colour |
+| `background-color` | Card fill | Low-alpha tint inside the frame |
+| `color` | Label colour | Frame title colour |
+| `border-width` | Border width (px) | Outline width (px) |
+| `border-style` | not applied | `solid` / `dashed` / `dotted`. Default `dashed` |
+| `border-radius` / `font-size` / `font-weight` / `font-family` | as documented above | not applied |
 
 > **Note**: unlike a boundary frame, a team frame's tint does **not** follow
 > `border-color`. Boundary frames overlap, and there one colour has to reach the
@@ -1376,7 +1295,7 @@ frame that answers to the part of the card it paints:
 > predicts.
 
 **Each rendering keeps its own default.** The built-in sheet's `team { … }` rule
-is the _card's_ default and does not reach the frame; the frame's default is the
+is the *card's* default and does not reach the frame; the frame's default is the
 muted dashed outline the view draws on its own. So a team no sheet names is
 unchanged, and naming one team does not disturb the rest.
 

@@ -3,12 +3,11 @@ import type {
   DeployNode,
   KrsEdge,
   KrsFile,
-  KrsNode,
   NodeIdPath,
   SystemNode,
 } from "../types/ast.js";
 import type { EdgeKind } from "../types/ast.js";
-import { INFRA_KIND_SET, REALIZES_TARGET_KIND_SET } from "../types/ast.js";
+import { INFRA_KIND_SET } from "../types/ast.js";
 import { childEnd, holdsPath } from "../resolver/edge-target.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
@@ -16,19 +15,17 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import {
-  modelPathIn,
-  synthesizeUnassignedSystem,
-  withUnassignedSystem,
-} from "./unassigned-system.js";
+import { synthesizeUnassignedSystem, withUnassignedSystem } from "./unassigned-system.js";
 import { anchoredEdgesOf, isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
+import { bareIdView, nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
 import {
-  bareIdView,
-  nodePathIdentityKey,
-  nodePathRefId,
-  resolveNodePathBySuffix,
-} from "../parser/node-path.js";
+  collectRealizesTargets,
+  countOf,
+  groupByRealizes,
+  type RealizesGroup,
+  type RealizesTarget,
+} from "./realizes-groups.js";
 
 export interface DeployContainer {
   /** The service id that these units realize */
@@ -179,121 +176,13 @@ export function extractDeployView(
     ? (deploys.find((d) => d.id === selectedId) ?? deploys[0])
     : deploys[0];
 
-  // The nodes a `realizes` ref can name. A system-level child comes first: only a
-  // ref that names none of them is looked up below, where a domain in a service
-  // can be. Keyed by full path, so two systems' same-named services are two nodes,
-  // which is what lets a qualified ref pick one of them.
-  interface Candidate {
-    path: NodeIdPath;
-    modelPath: NodeIdPath;
-    label: string;
-  }
-  const candidates: Candidate[] = [];
-  const nestedCandidates: Candidate[] = [];
-  // How many of them answer to each bare id — what decides whether a bare id
-  // can be handed to a consumer that matches nodes by it (see `nodeId`).
-  const candidatesByBareId = new Map<string, number>();
-  const countOf = (counts: Map<string, number>, id: string): number => counts.get(id) ?? 0;
-  for (const system of systems) {
-    const candidateOf = (node: KrsNode, path: NodeIdPath): Candidate => ({
-      path,
-      modelPath: modelPathIn(system, path),
-      label: node.label ?? node.id,
-    });
-    const walkBelow = (parent: KrsNode, parentPath: NodeIdPath): void => {
-      for (const node of parent.children) {
-        const path = [...parentPath, node.id];
-        if (REALIZES_TARGET_KIND_SET.has(node.kind)) {
-          nestedCandidates.push(candidateOf(node, path));
-        }
-        walkBelow(node, path);
-      }
-    };
-    for (const child of system.children) {
-      const path = [system.id, child.id];
-      candidates.push(candidateOf(child, path));
-      candidatesByBareId.set(child.id, countOf(candidatesByBareId, child.id) + 1);
-      walkBelow(child, path);
-    }
-  }
-  const rankedFirst = (nodes: readonly Candidate[]): Candidate | undefined => {
+  const targets = collectRealizesTargets(systems);
+  const { candidates, candidatesByBareId } = targets;
+  const { groups, unclassifiedUnits } = groupByRealizes(deployBlock.nodes, targets);
+  const rankedFirst = (nodes: readonly RealizesTarget[]): RealizesTarget | undefined => {
     const byPath = new Map(nodes.map((n) => [nodePathRefId(n.modelPath), n]));
     return [...bareIdView(byPath, nodePathRanking).values()][0];
   };
-
-  // Group units by realizes target
-  interface RealizesGroup {
-    /** Last segment of the ref — the container's display id when nothing collides. */
-    bareId: string;
-    /** Full path of the node the ref resolved to, when it named exactly one. */
-    path?: NodeIdPath;
-    /** The container-level nodes its refs name. */
-    matches: Candidate[];
-    /** The nodes below that level its refs name. */
-    nestedMatches: Candidate[];
-    /** The ref, when it names no node. */
-    unresolvedRef?: NodeIdPath;
-    units: DeployNode[];
-  }
-  const groupedByRealizes = new Map<string, RealizesGroup>();
-  const unclassifiedUnits: DeployNode[] = [];
-  // `${unit index}\u0000${container key}` for every membership already made,
-  // so the guard below costs one lookup instead of a scan of the container's
-  // units — the same shape `deriveDeliversEdges` uses for `service -> client`.
-  const seenMembership = new Set<string>();
-
-  for (const [unitIndex, unit] of deployBlock.nodes.entries()) {
-    const realizes = unit.properties.realizes;
-    if (realizes && realizes.length > 0) {
-      for (const target of realizes) {
-        // Containers group by the node a ref RESOLVES to, not by the ref's
-        // last segment (#2549): grouping by id merged `realizes TenantA.Api`
-        // and `realizes TenantB.Api` into one container carrying whichever
-        // label was walked last, so the narrowing the qualified form exists to
-        // express was inert in the view that consumes `realizes`. A ref that
-        // resolves to several nodes (uniform broadcast), or to a domain inside a
-        // service, still groups by id. One that resolves to nothing groups by the
-        // ref itself, so that it neither joins nor is taken for a node that shares
-        // its last segment (#4499).
-        const bareId = target.path[target.path.length - 1];
-        const matches = resolveNodePathBySuffix(target.path, candidates);
-        const nestedMatches =
-          matches.length === 0 ? resolveNodePathBySuffix(target.path, nestedCandidates) : [];
-        const isUnresolved = matches.length === 0 && nestedMatches.length === 0;
-        const resolved = matches.length === 1 ? matches[0] : undefined;
-        const key = resolved
-          ? nodePathIdentityKey(resolved.path)
-          : nodePathRefId(isUnresolved ? target.path : [bareId]);
-        let group = groupedByRealizes.get(key);
-        if (!group) {
-          group = {
-            bareId,
-            path: resolved?.path,
-            matches: [],
-            nestedMatches: [],
-            unresolvedRef: isUnresolved ? target.path : undefined,
-            units: [],
-          };
-          groupedByRealizes.set(key, group);
-        }
-        group.matches.push(...matches);
-        group.nestedMatches.push(...nestedMatches);
-        // One unit joins one container once (#2552). The parser already drops
-        // a target spelled identically twice, but the key here is the node a
-        // ref RESOLVES to, so two refs it cannot collapse — `realizes Api` and
-        // `realizes Shop.Api`, each carrying its own range for
-        // `unresolved-realizes` / `realizes-target-ambiguous` — still arrive
-        // at one container. Membership is idempotent, the way
-        // `deriveDeliversEdges` keeps one `service -> client` edge per pair.
-        const membership = `${unitIndex}\u0000${key}`;
-        if (seenMembership.has(membership)) continue;
-        seenMembership.add(membership);
-        group.units.push(unit);
-      }
-    } else {
-      unclassifiedUnits.push(unit);
-    }
-  }
 
   // A container's id is the bare node id, which is what the deploy view has
   // always drawn and what its anchors are built from. Only when two containers
@@ -313,7 +202,7 @@ export function extractDeployView(
   // A qualified ref that names no node is spelled in full, and leaves the bare id
   // to the containers of the nodes that have it.
   const hasBareId = (group: RealizesGroup): boolean => (group.unresolvedRef?.length ?? 1) === 1;
-  for (const group of groupedByRealizes.values()) {
+  for (const group of groups) {
     if (!hasBareId(group)) continue;
     groupsByBareId.set(group.bareId, countOf(groupsByBareId, group.bareId) + 1);
   }
@@ -344,7 +233,7 @@ export function extractDeployView(
   // nodes), by bare id. The only containers that realize a node the path
   // lookup cannot reach.
   const unpathedContainerIdByBareId = new Map<string, string>();
-  for (const group of groupedByRealizes.values()) {
+  for (const group of groups) {
     const serviceId = containerIdOf(group);
     if (group.path) containerIdByPath.set(nodePathIdentityKey(group.path), serviceId);
     else if (group.matches.length > 0) unpathedContainerIdByBareId.set(group.bareId, serviceId);

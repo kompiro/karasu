@@ -24,13 +24,13 @@ system ECPlatform {
 文字列とコメントの外では、lexer は各文字を次のどれかとして読む
 （[#2707](https://github.com/kompiro/karasu/issues/2707)、[#2848](https://github.com/kompiro/karasu/issues/2848)、[#3093](https://github.com/kompiro/karasu/issues/3093)）。
 
-| 分類              | 文字                                                                                                                                                                                                                                                    | 読み方                                                                                                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 空白              | スペース・タブ・CR・LF、Unicode の `White_Space` 属性を持つほかの文字（U+3000 全角スペース、U+00A0 ノーブレークスペース、U+2028 / U+2029 など）、U+FEFF（BOM）                                                                                          | トークンを区切る。改行として数えるのは LF だけなので、行番号は LSP とエディタが数えるものと一致する                                                                                                                           |
-| 語                | 文字（`\p{L}`）か `_` で始まり、文字・数字（`\p{N}`）・結合文字（`\p{M}`）・`_` が続く。ZWNJ / ZWJ（U+200C / U+200D）は、直前の文字が joiner で字形の変わる文字体系（アラビア系・インド系）の文字か結合文字で、直後も文字か結合文字のときだけ語を続ける | 裸の名前 1 つかキーワード。BMP 外の文字もふつうの文字として読み（`𠮷野家`）、結合文字は修飾する語の中に残る（分解形の `café`）。それ以外の位置の joiner（ラテン文字の後ろ、名前の末尾）は見えないので、次の行と同じく拒否する |
-| 数字で始まる語    | 数字で始まる（`2026`、`2Foo`）                                                                                                                                                                                                                          | どの名前ポジションも受け付けないトークン。ノード id やエッジの端点ならエラー、アノテーションパラメータの値なら読めない値として警告。タグや kebab-case の 2 つ目以降の断片（`[team-1]`）では書いたとおりに残る                 |
-| ほかの非 ASCII    | 絵文字、`→` や `©` などの記号、ゼロ幅スペース、語を続けない位置の結合文字、上の文脈の外にある joiner、対にならないサロゲート                                                                                                                            | 後に続く語の文字とまとめて（`😀A`）、どの名前ポジションも受け付けないトークン 1 つとして読む。扱いは数字で始まる語と同じ。タグ・アノテーション名・kebab-case の 2 つ目以降の断片（`[team-😀]`）では書いたとおりに残る         |
-| ほかの ASCII 記号 | `!`、`$`、`=`、`;` など                                                                                                                                                                                                                                 | 読み飛ばす。古いファイルが `=` と `;` でこれに頼っている（`label = "x"`）                                                                                                                                                     |
+| 分類 | 文字 | 読み方 |
+|------|------|--------|
+| 空白 | スペース・タブ・CR・LF、Unicode の `White_Space` 属性を持つほかの文字（U+3000 全角スペース、U+00A0 ノーブレークスペース、U+2028 / U+2029 など）、U+FEFF（BOM） | トークンを区切る。改行として数えるのは LF だけなので、行番号は LSP とエディタが数えるものと一致する |
+| 語 | 文字（`\p{L}`）か `_` で始まり、文字・数字（`\p{N}`）・結合文字（`\p{M}`）・`_` が続く。ZWNJ / ZWJ（U+200C / U+200D）は、直前の文字が joiner で字形の変わる文字体系（アラビア系・インド系）の文字か結合文字で、直後も文字か結合文字のときだけ語を続ける | 裸の名前 1 つかキーワード。BMP 外の文字もふつうの文字として読み（`𠮷野家`）、結合文字は修飾する語の中に残る（分解形の `café`）。それ以外の位置の joiner（ラテン文字の後ろ、名前の末尾）は見えないので、次の行と同じく拒否する |
+| 数字で始まる語 | 数字で始まる（`2026`、`2Foo`） | どの名前ポジションも受け付けないトークン。ノード id やエッジの端点ならエラー、アノテーションパラメータの値なら読めない値として警告。タグや kebab-case の 2 つ目以降の断片（`[team-1]`）では書いたとおりに残る |
+| ほかの非 ASCII | 絵文字、`→` や `©` などの記号、ゼロ幅スペース、語を続けない位置の結合文字、上の文脈の外にある joiner、対にならないサロゲート | 後に続く語の文字とまとめて（`😀A`）、どの名前ポジションも受け付けないトークン 1 つとして読む。扱いは数字で始まる語と同じ。タグ・アノテーション名・kebab-case の 2 つ目以降の断片（`[team-😀]`）では書いたとおりに残る |
+| ほかの ASCII 記号 | `!`、`$`、`=`、`;` など | 読み飛ばす。古いファイルが `=` と `;` でこれに頼っている（`label = "x"`） |
 
 名前は書いたとおりに記録する。Unicode の正規化はしないので、`café` の合成形と
 分解形は別の id になり、もう一方の綴りで書いたエッジは端点を解決できないと報告される。
@@ -133,18 +133,16 @@ karasu は**論理構造**と**物理構造**を明確に分離して表現す�
 ### 論理構造（何を・なぜ）
 
 <!-- gen:reference:node-kinds-logical — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| キーワード | 意味                                                                                                                      | 含むことができるもの                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `system`   | owned/external なサービスやクライアントの関係を示す器                                                                     | `service`, `user`, `client`, `domain`, `database`, `queue`, `storage` |
-| `user`     | システムの利用者（人間またはAIエージェント）                                                                              | —                                                                     |
-| `client`   | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） | —                                                                     |
-| `service`  | 独立したビジネス機能の単位                                                                                                | `domain`                                                              |
-| `domain`   | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内）                                                       | `usecase`, `entity`                                                   |
-| `usecase`  | ドメイン内の業務・操作                                                                                                    | `resource`                                                            |
-| `resource` | usecaseが操作する対象（テーブル、外部API、ファイル等）                                                                    | —                                                                     |
-| `entity`   | domain が所有する概念データエンティティ。名前と関連のみを持ち属性は持たない。`table` で infra サブリソースに対応づける    | —                                                                     |
-
+| キーワード | 意味 | 含むことができるもの |
+|------------|------|----------------------|
+| `system` | owned/external なサービスやクライアントの関係を示す器 | `service`, `user`, `client`, `domain`, `database`, `queue`, `storage` |
+| `user` | システムの利用者（人間またはAIエージェント） | — |
+| `client` | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） | — |
+| `service` | 独立したビジネス機能の単位 | `domain` |
+| `domain` | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内） | `usecase`, `entity` |
+| `usecase` | ドメイン内の業務・操作 | `resource` |
+| `resource` | usecaseが操作する対象（テーブル、外部API、ファイル等） | — |
+| `entity` | domain が所有する概念データエンティティ。名前と関連のみを持ち属性は持たない。`table` で infra サブリソースに対応づける | — |
 <!-- /gen:reference:node-kinds-logical -->
 
 > Related TPLs: [TPL-2158](../test-perspectives/TPL-2158-catalog-fenced-against-parser-not-generated-doc.md) — この表は `REFERENCE_DATA` から生成されているため、その catalog を検査する同期テストの独立した正典には使えない。kind とプロパティの列は parser の実測で縛る。
@@ -156,17 +154,15 @@ karasu は**論理構造**と**物理構造**を明確に分離して表現す�
 `.krs language v2.0` からタグはツール所有である。組み込み表の外のタグはパースされるが効果を持たず、それを狙うセレクタは何にも一致しない（[tags-annotations.ja.md](./tags-annotations.ja.md#非-builtin-のタグ名は効果を持たない)）。`client` に限っては、form factor 分類として **7 つの名前が認識される**。Icon Mode はそれぞれを kind 固有のアイコンで描画する。レイアウトヒントは今後の追加である。それ以外の組み込みタグ（`[external]` など）は client 上でも本来の意味を持つが、form-factor 扱いはトリガしない。独自の所属やラベルは `facet` に書く。
 
 <!-- gen:reference:client-form-factor-tags — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| タグ          | Form factor                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| `[mobile]`    | iOS / Android ネイティブアプリ                                                                       |
-| `[web]`       | 自社オリジンで動く SPA                                                                               |
-| `[desktop]`   | デスクトップアプリ（Electron、ネイティブ）                                                           |
-| `[cli]`       | エンドユーザーに配布するコマンドラインツール / SDK                                                   |
-| `[device]`    | IoT / 専用端末 / KIOSK                                                                               |
+| タグ | Form factor |
+|------|-------------|
+| `[mobile]` | iOS / Android ネイティブアプリ |
+| `[web]` | 自社オリジンで動く SPA |
+| `[desktop]` | デスクトップアプリ（Electron、ネイティブ） |
+| `[cli]` | エンドユーザーに配布するコマンドラインツール / SDK |
+| `[device]` | IoT / 専用端末 / KIOSK |
 | `[extension]` | 他アプリケーションがホストするプラグイン・拡張（ブラウザ拡張、IDE 拡張、デザインツールのプラグイン） |
-| `[embed]`     | サードパーティの Web コンテンツに埋め込む widget / SDK（Stripe Checkout、Intercom 等）               |
-
+| `[embed]` | サードパーティの Web コンテンツに埋め込む widget / SDK（Stripe Checkout、Intercom 等） |
 <!-- /gen:reference:client-form-factor-tags -->
 
 推奨: 1 つの client につき form-factor タグは最大 1 つに留める。複数タグは **1 つの** 角括弧にカンマ区切りで書く（`[mobile, desktop]`）。角括弧を繰り返す書き方（`[mobile] [desktop]`）は parse error になる。組み合わせ自体はパースされるが、アーキテクチャ上の追加意味は持たない。複数の form-factor タグを持つ client は最初に書いたタグで描かれ、Icon Mode と Outline で同じになる。自分のスタイルシートのルールはこの影響を受けず、ふつうのカスケードで決まる。
@@ -209,8 +205,7 @@ client C [web] {
 
 **expose ルール**（バリデータが使用）:
 
-> ノード `N` が参照 `D` の解決先ドメインを _expose する_ のは次のいずれかが成り立つとき:
->
+> ノード `N` が参照 `D` の解決先ドメインを *expose する* のは次のいずれかが成り立つとき:
 > 1. `N` の子 `domain` の full path を参照が接尾辞として一致させる（自身が所有）、または
 > 2. `N` が同じドメインを指す `handles` 参照を宣言し、かつ少なくとも 1 つの outgoing 通信エッジの宛先もそれを expose している。
 >
@@ -220,19 +215,17 @@ client C [web] {
 
 ### インフラ層（共有データストア）— system 図に描画される
 
-複数の service が共有するデータストアは、特定の `usecase` に所有させるのではなく、**`.krs` ファイルのトップレベル**（または `system` ブロックの直下）に下記 3 つのインフラブロックキーワードのいずれかで宣言する。各ブロックは leaf なサブリソースをネストできる。これらのノードは **system 図** に描画され、`[external]` service と同じ依存先 tier に並ぶ — service が共有インフラに _依存する_ のであって、その逆はない。ファーストクラスノードへの昇格は [ADR-316](../adr/316-database-as-first-class-node.md) を参照。
+複数の service が共有するデータストアは、特定の `usecase` に所有させるのではなく、**`.krs` ファイルのトップレベル**（または `system` ブロックの直下）に下記 3 つのインフラブロックキーワードのいずれかで宣言する。各ブロックは leaf なサブリソースをネストできる。これらのノードは **system 図** に描画され、`[external]` service と同じ依存先 tier に並ぶ — service が共有インフラに *依存する* のであって、その逆はない。ファーストクラスノードへの昇格は [ADR-316](../adr/316-database-as-first-class-node.md) を参照。
 
 <!-- gen:reference:node-kinds-infra — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| キーワード   | 階層                                           | 用途                                                                                                                               | 含むことができるもの |
-| ------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `database`   | インフラブロック（トップレベル / system 直下） | service が共有するデータベース（RDBMS、ドキュメントストア等）                                                                      | `table`              |
-| `queue`      | インフラブロック（トップレベル / system 直下） | service が共有するメッセージキュー / トピック                                                                                      | `queue-item`         |
-| `storage`    | インフラブロック（トップレベル / system 直下） | service が共有するオブジェクトストア / ブロブストレージ（S3、GCS 等）                                                              | `bucket`             |
-| `table`      | leaf、`database` ブロック内                    | データベース内のテーブル / コレクション                                                                                            | —                    |
-| `queue-item` | leaf、`queue` ブロック内                       | キューが運ぶメッセージ / イベント型。`queue` ブロック内では `queue` キーワードで書く（内部的には `queue-item` としてパースされる） | —                    |
-| `bucket`     | leaf、`storage` ブロック内                     | オブジェクトストア内のバケット / コンテナ                                                                                          | —                    |
-
+| キーワード | 階層 | 用途 | 含むことができるもの |
+|------------|------|------|----------------------|
+| `database` | インフラブロック（トップレベル / system 直下） | service が共有するデータベース（RDBMS、ドキュメントストア等） | `table` |
+| `queue` | インフラブロック（トップレベル / system 直下） | service が共有するメッセージキュー / トピック | `queue-item` |
+| `storage` | インフラブロック（トップレベル / system 直下） | service が共有するオブジェクトストア / ブロブストレージ（S3、GCS 等） | `bucket` |
+| `table` | leaf、`database` ブロック内 | データベース内のテーブル / コレクション | — |
+| `queue-item` | leaf、`queue` ブロック内 | キューが運ぶメッセージ / イベント型。`queue` ブロック内では `queue` キーワードで書く（内部的には `queue-item` としてパースされる） | — |
+| `bucket` | leaf、`storage` ブロック内 | オブジェクトストア内のバケット / コンテナ | — |
 <!-- /gen:reference:node-kinds-infra -->
 
 - インフラノードとサブリソースに適用できるのは `label` / `description` / `link` プロパティのみ。すべて省略可で、省略時はエラーではなく警告を出すにとどめる。`operations`（CRUD）プロパティはここでは無効 — `usecase` 内の `resource` 宣言でのみ意味を持つ（後述）。
@@ -242,7 +235,7 @@ client C [web] {
 - 同じ dot 記法で、`client` が id 付きで宣言した storage も指せる — `resource <ClientId>.<Id>`（experimental。[usecase から client の storage を参照する](#usecase-から-client-の-storage-を参照するexperimental)を参照）。infra への参照と同じく昇格し `[read]` / `[write]` が付くが、`service → client` のエッジは導出しない。
 - `[external]` はシステム境界の外にあるストア（マネージドなサードパーティ DB、外部イベントバス等）を表すために `database` / `queue` / `storage` に付けられる。
 - `database` ブロックがないまま `resource OrderTable` と書くことも許容される。`usecase` を書きながらボトムアップに resource を発見し、後で `database` ブロックにグループ化してドット記法の参照に切り替えればよい。その id が**どこにも解決しない**あいだ（ドット記法参照でもなく、同名の一意な `entity` にも解決しないあいだ）は `unassigned-resource` 警告が出て、この resource は**描画されるが、自身が属する usecase のドリルダウンビューの中だけ**である。domain ビューの兄弟ノードには昇格しない。兄弟への昇格は参照が解決されて初めて得られるものだからである。同名の `entity` を宣言すれば、`database` ブロックの有無にかかわらず usecase 側は無編集のまま昇格し、警告も消える（[`entity` 宣言](#entity-宣言--概念レベルのドメインエンティティ)を参照）。つまりボトムアップなスケッチにも視覚的フィードバックはあり、id が解決するまでのあいだ 1 階層深いところに出る。
-- infra ブロックの **キーワード** `table`（`database` の leaf、共有ノードの宣言）と、shape **タグ** `[table]`（usecase の `resource` の描画 shape）は別物ではなく対応関係にある。usecase は上記 dot 記法の `resource` で infra leaf を参照し、karasu は **参照先 infra sub-resource の kind から shape タグを推論**する — `table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]` — ので、参照は指し示すストアと同じ形で描画される。キーワードはノードの _kind_ を宣言し、`[...]` タグは `resource` の _shape_ だけを決める接尾辞（手書きも可）。同じ語が 2 つの位置に現れても衝突しない。詳しい使い分けは [tags-annotations.ja.md](./tags-annotations.ja.md) を参照。
+- infra ブロックの **キーワード** `table`（`database` の leaf、共有ノードの宣言）と、shape **タグ** `[table]`（usecase の `resource` の描画 shape）は別物ではなく対応関係にある。usecase は上記 dot 記法の `resource` で infra leaf を参照し、karasu は **参照先 infra sub-resource の kind から shape タグを推論**する — `table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]` — ので、参照は指し示すストアと同じ形で描画される。キーワードはノードの *kind* を宣言し、`[...]` タグは `resource` の *shape* だけを決める接尾辞（手書きも可）。同じ語が 2 つの位置に現れても衝突しない。詳しい使い分けは [tags-annotations.ja.md](./tags-annotations.ja.md) を参照。
 
 ```krs
 system ECPlatform {
@@ -286,11 +279,11 @@ ER ビューを得る。ダンプ内に無いテーブルへの外部キーは�
 したがってキャンバス上の印は 1 つの軸（**誰が確認したか**。どのツールが書いたかではない）の
 3 状態である:
 
-| 印            | 意味               | 出どころ                                                 |
-| ------------- | ------------------ | -------------------------------------------------------- |
-| 無タグ        | 確認済み           | 手書き、または宣言された外部キーからの出力               |
-| `[inferred]`  | 列名規約からの推測 | `translate --from db`（Soft FK）。確認できたらタグを消す |
-| `[projected]` | entity 層の断定    | 描画時に付与。`.krs` には現れない                        |
+| 印 | 意味 | 出どころ |
+| --- | --- | --- |
+| 無タグ | 確認済み | 手書き、または宣言された外部キーからの出力 |
+| `[inferred]` | 列名規約からの推測 | `translate --from db`（Soft FK）。確認できたらタグを消す |
+| `[projected]` | entity 層の断定 | 描画時に付与。`.krs` には現れない |
 
 **union 規則。** 記録と投影が同じ順序付きペアを出したら、キャンバスは記録側の **1 本**を描き、
 足りないものだけを受け取る。記録にラベルが無ければ関連のラベルが移る（書かれたラベルが勝つ）が、
@@ -355,11 +348,11 @@ system Shop {
 論理・物理とは独立した軸として、サービス・ドメインの **オーナーシップ** を記述する。
 `organization` をルートとし、`team` を入れ子で宣言する。各 team は `owns` で所有するノード（service / domain 等）を列挙し、`member` で所属メンバーを持てる。
 
-| キーワード     | 意味                       | 含むことができるもの     |
-| -------------- | -------------------------- | ------------------------ |
-| `organization` | 組織のルート。複数宣言可   | `team`                   |
-| `team`         | 責任を持つチーム。ネスト可 | `team`, `member`, `owns` |
-| `member`       | チームに所属する個人       | —                        |
+| キーワード | 意味 | 含むことができるもの |
+|-----------|------|-------------------|
+| `organization` | 組織のルート。複数宣言可 | `team` |
+| `team` | 責任を持つチーム。ネスト可 | `team`, `member`, `owns` |
+| `member` | チームに所属する個人 | — |
 
 関連するグルーピングのオーバーレイ **`boundary`** は、system view 内に意味的クラスタを
 宣言し、team 所有と並ぶ第二の「Group by」軸として描画する。後述の「システムビューのグルーピング（`boundary`）」節を参照。
@@ -370,19 +363,17 @@ system Shop {
 すべてのプロパティは省略可。未指定の場合は警告を出すにとどめ、エラーにはしない。
 
 <!-- gen:reference:deploy-unit-kinds — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-
-| キーワード | 説明                                                                                             | プロパティ                        |
-| ---------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `war`      | WAR / EAR（Servlet・EJBコンテナ）                                                                | `runtime`, `realizes`             |
-| `jar`      | 実行可能 JAR（Spring Boot など）                                                                 | `runtime`, `realizes`             |
-| `oci`      | コンテナイメージ                                                                                 | `image`, `runtime`, `realizes`    |
-| `lambda`   | AWS Lambda                                                                                       | `runtime`, `realizes`             |
-| `function` | Azure Functions / Google Cloud Functions                                                         | `runtime`, `realizes`             |
-| `assets`   | 静的ファイル・SPA（CDN配信）                                                                     | `runtime`, `realizes`             |
-| `job`      | バッチ処理。schedule 省略で単発実行、指定で定期実行                                              | `runtime`, `schedule`, `realizes` |
-| `artifact` | 上記に該当しない任意種別                                                                         | `type`, `runtime`, `realizes`     |
-| `store`    | 論理 infra ノードを realize するマネージド型データストア（Aurora PostgreSQL、Amazon SQS、S3 等） | `type`, `realizes`                |
-
+| キーワード | 説明 | プロパティ |
+|------------|------|------------|
+| `war` | WAR / EAR（Servlet・EJBコンテナ） | `runtime`, `realizes` |
+| `jar` | 実行可能 JAR（Spring Boot など） | `runtime`, `realizes` |
+| `oci` | コンテナイメージ | `image`, `runtime`, `realizes` |
+| `lambda` | AWS Lambda | `runtime`, `realizes` |
+| `function` | Azure Functions / Google Cloud Functions | `runtime`, `realizes` |
+| `assets` | 静的ファイル・SPA（CDN配信） | `runtime`, `realizes` |
+| `job` | バッチ処理。schedule 省略で単発実行、指定で定期実行 | `runtime`, `schedule`, `realizes` |
+| `artifact` | 上記に該当しない任意種別 | `type`, `runtime`, `realizes` |
+| `store` | 論理 infra ノードを realize するマネージド型データストア（Aurora PostgreSQL、Amazon SQS、S3 等） | `type`, `realizes` |
 <!-- /gen:reference:deploy-unit-kinds -->
 
 ---
@@ -401,15 +392,15 @@ system Shop {
 
 ボディブロック `{ }` 内にプロパティを記述できる。プロパティは子ノードやエッジの前に記述する。
 
-| プロパティ    | 構文                                                                             | 使用可能な種別 | 説明                                                                                                                                                                                                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`       | `label "<表示名>"`                                                               | 全種別         | 図上の表示名。省略時は id をそのまま表示する                                                                                                                                                                                                                                          |
-| `description` | `description "<説明>"`                                                           | 全種別         | ノードの説明文（複数行は `"""..."""` 形式）                                                                                                                                                                                                                                           |
-| `role`        | `role "<ロール名>"`                                                              | user           | actor archetype、または「この user が何をするか」の一行要約。**authz primitive ではない**（`requires role = ...` 述語も RBAC permission bundle も存在しない） — [ADR-832](../adr/832-no-runtime-authz-modeling.md) と [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
-| `delivers`    | `delivers <ClientId>[, <ClientId>...]`                                           | service        | この service が配布する client（BFF / SSR パターン）。レンダラーは各エントリを service から参照先 `client` への破線エッジとして描画する                                                                                                                                               |
-| `link`        | `link "<URL>" "<ラベル>"`                                                        | 全種別         | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く。URL のすぐ次に来る文字列が後の行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ `label-on-later-line` エラーになる（[§ 文と改行](#文と改行)）                                      |
-| `resource`    | `resource <storageKind> [<Id>] "<name>"`                                         | client         | client 上の操作と紐づくローカルストレージ。複数可。省略できる id は usecase の `resource <ClientId>.<Id>` の解決先になる（experimental）。client resource storage kinds は下記参照                                                                                                    |
-| `capability`  | `capability <name>` または `capability <name> { label "..." description "..." }` | client         | client が要求するデバイス / ブラウザの capability（camera、geolocation、notification など）。複数可。client capability は下記参照                                                                                                                                                     |
+| プロパティ | 構文 | 使用可能な種別 | 説明 |
+|-----------|------|--------------|------|
+| `label` | `label "<表示名>"` | 全種別 | 図上の表示名。省略時は id をそのまま表示する |
+| `description` | `description "<説明>"` | 全種別 | ノードの説明文（複数行は `"""..."""` 形式） |
+| `role` | `role "<ロール名>"` | user | actor archetype、または「この user が何をするか」の一行要約。**authz primitive ではない**（`requires role = ...` 述語も RBAC permission bundle も存在しない） — [ADR-832](../adr/832-no-runtime-authz-modeling.md) と [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
+| `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | この service が配布する client（BFF / SSR パターン）。レンダラーは各エントリを service から参照先 `client` への破線エッジとして描画する |
+| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く。URL のすぐ次に来る文字列が後の行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ `label-on-later-line` エラーになる（[§ 文と改行](#文と改行)） |
+| `resource` | `resource <storageKind> [<Id>] "<name>"` | client | client 上の操作と紐づくローカルストレージ。複数可。省略できる id は usecase の `resource <ClientId>.<Id>` の解決先になる（experimental）。client resource storage kinds は下記参照 |
+| `capability` | `capability <name>` または `capability <name> { label "..." description "..." }` | client | client が要求するデバイス / ブラウザの capability（camera、geolocation、notification など）。複数可。client capability は下記参照 |
 
 すべてのプロパティは省略可。`link` は同一ノード内に複数記述できる。
 使用可能な種別以外で記述した場合はエラーを出す。
@@ -428,11 +419,11 @@ system Shop {
 
 引用符付き文字列値（`"..."`）が解釈するエスケープシーケンスは次の 3 種だけである。
 
-| シーケンス | 意味             |
-| ---------- | ---------------- |
-| `\"`       | ダブルクォート   |
-| `\\`       | バックスラッシュ |
-| `\n`       | 改行             |
+| シーケンス | 意味 |
+|-----------|------|
+| `\"` | ダブルクォート |
+| `\\` | バックスラッシュ |
+| `\n` | 改行 |
 
 これ以外の `\<char>` は素の文字になる（`\t` はタブではなく文字 `t`）。
 エスケープの不要な文字は、復帰（CR）も含めてそのまま書いてよい。文字列
@@ -503,13 +494,13 @@ client <id> [<form-factor-tag>] {
 
 `<storageKind>` は以下の 6 つの予約値のいずれかでなければならない。それ以外の kind は `client-resource-invalid-kind` で拒否され、認証クレデンシャル・cookie・デバイス capability（より強いモデル化が必要）が黙ってストレージ一覧に紛れ込まないようにしている。
 
-| Storage kind     | 典型的な対象                                                              |
-| ---------------- | ------------------------------------------------------------------------- |
-| `localStorage`   | ブラウザの localStorage key                                               |
-| `sessionStorage` | ブラウザの sessionStorage key                                             |
-| `indexedDB`      | IndexedDB データベース                                                    |
-| `opfs`           | Origin Private File System のファイル / ディレクトリ                      |
-| `file`           | ローカルファイルシステム（desktop / CLI / device client 用）              |
+| Storage kind | 典型的な対象 |
+|--------------|--------------|
+| `localStorage`   | ブラウザの localStorage key |
+| `sessionStorage` | ブラウザの sessionStorage key |
+| `indexedDB`      | IndexedDB データベース |
+| `opfs`           | Origin Private File System のファイル / ディレクトリ |
+| `file`           | ローカルファイルシステム（desktop / CLI / device client 用） |
 | `keychain`       | OS のキーチェーン / Keystore エントリ（生のクレデンシャルは別途モデル化） |
 
 > Cookie / session / クレデンシャルのストレージは意図的に対象外で、security parent issue（#834）で追跡。デバイス capability（camera、geolocation 等）は #837 で追跡。
@@ -569,14 +560,12 @@ system Studio {
     }
   }
   ```
-
 - 同じ id の client ノード（KRS018 / KRS030）は merge しない。子の id を宣言するものが 2 つ以上あれば、参照は解決しない（`resource-target-ambiguous`）。1 つの client の中で storage の id が重なると `client-resource-duplicate-id`。最初のものが解決先になる。
 - 子が無いときは `unresolved-resource-ref` を `missing: "leaf"`・`parentKind: "client"` で出す。entity の `table WebApp.Projects` は client の storage に解決しない。
 - この参照から `service → client` のエッジは導出しない（配信する service は `delivers` が描く）。昇格した resource の label は `<name> (<storageKind>)`（`/meta/projects.json (opfs)`）。CRUD matrix は id のある storage ごとに column を持ち、`karasu coverage` は client ごとに `clientStores` で報告する。
 - usecase の service が client を配信・担当しているかは検査しない。純粋な SPA には配信する service が無い。
 
 > **Related TPLs**:
->
 > - [TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md) — `<Parent>.<Child>` の解決先は、すべての読む側が読む 1 つの列挙された集合である
 > - [TPL-2088](../test-perspectives/TPL-2088-id-reference-notation-uniform-across-sites.md) — 参照サイトは記法と解決規則を共有する
 > - [TPL-1625](../test-perspectives/TPL-1625-client-vocabulary-structure-not-implementation.md) — id はアクセスパス上の storage の枠を名指し、スキーマは名指さない
@@ -651,7 +640,7 @@ system ECPlatform {
 アクターも関係（エッジ）も、ある system の境界に属するものだからである。どちらも
 ファイルのトップレベルに書くと parse error（`top-level-declaration`）になり、
 パーサはそれを報告して該当構文をスキップする。（一方で `domain` とインフラ
-ブロック `database` / `queue` / `storage` は _トップレベルにも置ける_ — 各節を
+ブロック `database` / `queue` / `storage` は *トップレベルにも置ける* — 各節を
 参照。）この規則は[診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
 トップレベルのインフラとの非対称は意図的である: 共有インフラは多数の system から
@@ -680,13 +669,13 @@ post-v1.0 の拡張余地として意図的に残しており、ここではス�
 `.krs language v2.0` で error にした（[#2924](https://github.com/kompiro/karasu/issues/2924)）。
 移行は、そのノードを含められる kind の下へ移す（`usecase` は `domain` の中へ）。
 
-| 拒否される入れ子                                                                          | 診断                        | 意味を持たない理由                                              |
-| ----------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------- |
-| **含められるもの** に載っていない kind の下の論理ノード（例: `service` 直下の `usecase`） | `node-not-in-context`       | 階層上、その位置での役割が無い                                  |
-| `system` 外のインフラブロック                                                             | `infra-not-in-context`      | 所属すべき system が無い                                        |
-| `domain` 外の `entity`                                                                    | `entity-not-in-domain`      | entity はちょうど 1 つの domain に所有される                    |
-| canvas を描かない kind の中の `boundary`                                                  | `boundary-not-in-context`   | 囲む対象の peer が存在しない                                    |
-| `entity` の中のノード全般                                                                 | `unexpected-token-in-block` | entity が持つのは名前・関連・`table` 対応だけで、属性は持たない |
+| 拒否される入れ子 | 診断 | 意味を持たない理由 |
+|---|---|---|
+| **含められるもの** に載っていない kind の下の論理ノード（例: `service` 直下の `usecase`） | `node-not-in-context` | 階層上、その位置での役割が無い |
+| `system` 外のインフラブロック | `infra-not-in-context` | 所属すべき system が無い |
+| `domain` 外の `entity` | `entity-not-in-domain` | entity はちょうど 1 つの domain に所有される |
+| canvas を描かない kind の中の `boundary` | `boundary-not-in-context` | 囲む対象の peer が存在しない |
+| `entity` の中のノード全般 | `unexpected-token-in-block` | entity が持つのは名前・関連・`table` 対応だけで、属性は持たない |
 
 `domain` はトップレベル・`system` 直下・`service` 内のいずれにも書ける。前 2 者は
 どちらも service にまだ割り当てられていない domain を表し、どちらも
@@ -791,12 +780,12 @@ operations read, update           // 複数行は累積される
 
 `operations` は `usecase` 内の `resource` 宣言でのみ有効。インフラ側の `table` / `queue-item` / `bucket` には書けない（上の「インフラ層（共有データストア）」節を参照）。
 
-| Operation | 意味                                      |
-| --------- | ----------------------------------------- |
-| `create`  | resource 上に新しい項目を生成する書き込み |
-| `read`    | resource を非破壊で参照する               |
-| `update`  | 既存項目を変更する書き込み                |
-| `delete`  | 項目を消去する書き込み                    |
+| Operation | 意味 |
+|-----------|------|
+| `create` | resource 上に新しい項目を生成する書き込み |
+| `read` | resource を非破壊で参照する |
+| `update` | 既存項目を変更する書き込み |
+| `delete` | 項目を消去する書き込み |
 
 認識セット外の動詞も AST にはそのまま保持する（translate アダプタが `list` / `search` / `execute` などを往復できるようにするため）。パーサは `unknown-resource-operation` 警告を出す。重複は `duplicate-resource-operation` 警告を出して AST 上で重複排除される。
 
@@ -866,7 +855,6 @@ system ECPlatform {
 ```
 
 用途:
-
 - 設計初期段階でドメイン概念を先に列挙する
 - サービス再編中にドメインを一時的に「仮置き」する
 
@@ -1026,7 +1014,7 @@ team の依存も出ない。信号はエラーだけであり、起点となる
 書いたとおりに描画する。たとえば、`domain` の `a` と `b` を持つ `service` の中の `a -> b`。
 `entity` は `domain` のビューに出ないので、この例外に当たらない。
 
-**境界をまたぐ依存。** この規則が縛るのは _起点_（source）であって _依存先_
+**境界をまたぐ依存。** この規則が縛るのは *起点*（source）であって *依存先*
 （target）ではない。所有していない相手への依存はそのまま記述できる:
 
 - **別サービスのドメインへ** — 自分のブロックを起点に保つ:
@@ -1172,7 +1160,6 @@ broadcast であり沈黙する。同一ファイル内の同 id `system` ブロ
 [診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
 > Related TPLs:
->
 > - [TPL-2577](../test-perspectives/TPL-2577-endpoint-reach-is-one-rule-for-bare-and-qualified.md) — endpoint の到達範囲は bare / qualified に共通の 1 規則で決まる。綴りが検査を免れる例外を作らない
 
 #### 任意のエッジ id（`#<id>`）
@@ -1295,7 +1282,6 @@ system Shop {
 cross-service のドメインエッジから派生する暗黙エッジを抑止する（下記参照）。
 
 > 関連 TPL:
->
 > - [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md) — parser が受理したエッジはいずれかの view で描画されるか診断される。anchored 形を黙って落とさない
 
 #### domain ブロック内のエッジ
@@ -1330,7 +1316,6 @@ service BillingService {
 使用できるタグ・スタイルの詳細は [`docs/spec/tags-annotations.md`](tags-annotations.md) を参照。
 
 > 関連 TPL:
->
 > - [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md) — parser が受理した構造はいずれかの view で描画されるか診断される。エッジの endpoint が宣言スコープに無い場合に黙って落とさない（§端点のスコープ）
 > - [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md) — cross-domain entity 関連は限定子付き `DomainId.EntityId` で参照する
 > - [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md) — shorthand とプロパティブロックは 1 つのエッジの 2 通りの綴りなので、両形が同一 AST に落ち、`karasu fmt` が 1 つの canonical 形に畳むことを固定する（§プロパティブロック）
@@ -1389,16 +1374,14 @@ deploy "本番環境" {
 同じく client の物理形態を記録するからである（`database` / `queue` / `storage` を対象とする場合は後述の _共有 infra の realize_ を参照）。
 
 <!-- gen:reference:realizes-target-kinds — DO NOT EDIT. Generated from `REALIZES_TARGET_KIND_SET` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
-
-| キーワード | 意味                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `service`  | 独立したビジネス機能の単位                                                                                                |
-| `domain`   | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内）                                                       |
-| `client`   | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
-| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra                                                  |
-| `queue`    | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra                                              |
-| `storage`  | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra                          |
-
+| キーワード | 意味 |
+|------------|------|
+| `service` | 独立したビジネス機能の単位 |
+| `domain` | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内） |
+| `client` | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
+| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra |
+| `queue` | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra |
+| `storage` | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra |
 <!-- /gen:reference:realizes-target-kinds -->
 
 対象はノード参照 path（「ノード参照の path 記法」節）で書く: bare id でも `realizes Shop.Api` のような
@@ -1447,7 +1430,7 @@ range を持つため — が、deploy ビューはやはりその 1 つのコ�
 ### 共有 infra を realize する（`store` kind）
 
 `realizes` は `service` / `domain` だけでなく、**共有 infra ノード**（`database` / `queue` / `storage`）も
-指せる。これは論理データストアの _物理的な実体_ — 実際にどのマネージドサービス / エンジンが裏で動くか — を
+指せる。これは論理データストアの *物理的な実体* — 実際にどのマネージドサービス / エンジンが裏で動くか — を
 記録するもので、`oci` ユニットが service を realize するのと対称。マネージドデータストアには専用の
 **`store`** kind を使い、具体技術は自由記述の `type` で書く。
 
@@ -1622,26 +1605,24 @@ organization TechCorp {
 ### team ノード
 
 - `owns <ref>` は team が所有するノードを宣言する。`<ref>` はノード参照 path（「ノード参照の path 記法」節）: bare id は同名ノード全部を主張し（broadcast）、より長い接尾辞 path は指した 1 ノードに絞る。kind・深さの混在する多重一致は `owns-target-ambiguous` を引く。同じノードを複数の team が `owns` するのは tolerated fact（inverse-Conway 移行中の一時的共同所有）: 最初に宣言した team が primary owner に保たれ、重複は `duplicate-owner-assignment` **info** 診断として現れる — エラーではない（ADR-1566）。`@migration_target` の team は無印より優先し、`@deprecated` は最後になる。
-- _Group by: team_ のグルーピングは**ビューごとに、いま描画しているレベルに描かれるノード集合との交差で**解決される。`owns` にレベル制限は無いため、service 配下にネストされた `domain` を owns した team はその service の drill-down ビューに team フレームを得る — `boundary` 軸と共通のビューごとセマンティクス（「システムビューのグルーピング（`boundary`）」節を参照）。
+- *Group by: team* のグルーピングは**ビューごとに、いま描画しているレベルに描かれるノード集合との交差で**解決される。`owns` にレベル制限は無いため、service 配下にネストされた `domain` を owns した team はその service の drill-down ビューに team フレームを得る — `boundary` 軸と共通のビューごとセマンティクス（「システムビューのグルーピング（`boundary`）」節を参照）。
 - team は入れ子にでき、親 team の下に子 team を並べると組織階層を表現できる。
 - team ID は同一 organization 内で一意。重複するとエラーになる。
 - パース時に `ownerIndex`（`node full path → team id`、#2548）が構築され、論理図のノードから所有チームを逆引きできる。各 `owns` 参照は構築時に接尾辞規則で展開される。
 - `owns` の対象になれるのは下の表の kind（深さは問わない）。infra の **leaf**（`table` / `queue-item` / `bucket`）と `capability` は所有の単位ではなく、`invalid-owns` で報告される。
-- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（deploy ボタンも出ない）。その所有関係はシステムビューでは _Group by: team_ のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、_Group by: team_ のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
+- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（deploy ボタンも出ない）。その所有関係はシステムビューでは *Group by: team* のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、*Group by: team* のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
 
 `owns` の対象になれる kind:
 
 <!-- gen:reference:owns-target-kinds — DO NOT EDIT. Generated from `OWNS_TARGET_KINDS` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
-
-| キーワード | 意味                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `service`  | 独立したビジネス機能の単位                                                                                                |
-| `domain`   | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内）                                                       |
-| `client`   | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
-| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra                                                  |
-| `queue`    | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra                                              |
-| `storage`  | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra                          |
-
+| キーワード | 意味 |
+|------------|------|
+| `service` | 独立したビジネス機能の単位 |
+| `domain` | ビジネス上の関心事の境界（トップレベル / system 直下 / service 内） |
+| `client` | ユーザーの委譲で動く、自社が出荷するクライアントソフトウェア（mobile / web / desktop / cli / device / extension / embed） |
+| `database` | 共有データベース（トップレベル / system 直下）。service が依存する infra |
+| `queue` | 共有メッセージキュー（トップレベル / system 直下）。service が依存する infra |
+| `storage` | 共有ストレージ（オブジェクトストレージ等。トップレベル / system 直下）。service が依存する infra |
 <!-- /gen:reference:owns-target-kinds -->
 
 #### 所有の継承 — 直近の owned 祖先
@@ -1679,19 +1660,20 @@ organization Shop {
 
 継承が支配するのは所有の**派生的な**読み取りであって、宣言された index ではない。`ownerIndex` は依然として `owns` が名指したノードだけを記録し、team チップもそのカードにしか出ない。遡る読み手はチーム依存の導出（`karasu team-dependencies`）で、所有と論理エッジを join する。遡っても team に届かない端点は捨てずに unowned として報告されるので、導出はモデルのどこまでを覆ったかを自ら述べる。`user` 端点はその数え上げから除かれる — アクターは所有の対象ではない。
 
+
 > Related TPLs: [TPL-2157](../test-perspectives/TPL-2157-resolved-relation-rendered-for-every-kind.md) — 解決済みの `owns` を提示する側（カードのチップ・`NodeMetadata`・detail panel）の kind gate も、`owns` が許す全 kind を列挙する。[TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md) — `realizes` / `owns` の valid-target set は spec が許す全 kind（service / domain / client / infra）を列挙し、parser・resolver の重複した集合を同期させる。[TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md) — 重複 `owns` は tolerated fact として **info** 診断（`duplicate-owner-assignment`）で surface し error にしない（ADR-1566）。[TPL-2635](../test-perspectives/TPL-2635-ownership-resolution-declares-its-walk.md) — 所有を読む側は宣言だけを読むのか nearest owned ancestor まで遡るのかを宣言し、その選択を固定するテストを持つ。
 
 ### member ノード
 
 team の直下に `member` を宣言して個人を記述する。
 
-| プロパティ    | 構文                      | 説明                                                 |
-| ------------- | ------------------------- | ---------------------------------------------------- |
-| `label`       | `label "<表示名>"`        | 図上の表示名                                         |
-| `description` | `description "<説明>"`    | メンバーの説明文                                     |
-| `link`        | `link "<URL>" "<ラベル>"` | 関連ドキュメントへのリンク（複数可、ラベルは省略可） |
-| `slack`       | `slack "<ハンドル>"`      | Slack ハンドル                                       |
-| `github`      | `github "<ユーザー名>"`   | GitHub ユーザー名                                    |
+| プロパティ | 構文 | 説明 |
+|-----------|------|------|
+| `label` | `label "<表示名>"` | 図上の表示名 |
+| `description` | `description "<説明>"` | メンバーの説明文 |
+| `link` | `link "<URL>" "<ラベル>"` | 関連ドキュメントへのリンク（複数可、ラベルは省略可） |
+| `slack` | `slack "<ハンドル>"` | Slack ハンドル |
+| `github` | `github "<ユーザー名>"` | GitHub ユーザー名 |
 
 すべて省略可。`member` はネストできない。
 
@@ -1720,7 +1702,7 @@ label として読み取るが、プロパティ形式にするまでファイ�
 （第一は team 所有。上記）で、`groupBy: "boundary"` にすると各 boundary のメンバーが依存順のグループに
 束ねられ、team 軸とまったく同じように境界フレームで囲まれる。両軸とも**ビューごと・drill-down の
 各レベルで**解決される（下の `contains` の項を参照）。二つの軸は**排他**（同時に一つだけ選ぶ）で
-**独立**（あるノードが _Group by: team_ では team A、_Group by: boundary_ では boundary X に属しうる）。
+**独立**（あるノードが *Group by: team* では team A、*Group by: boundary* では boundary X に属しうる）。
 
 ```krs
 boundary payments {
@@ -1743,15 +1725,15 @@ boundary payments {
   ghost ノードはグルーピングに参加しない。`contains` が受理する全 kind はいずれかのレベルに描画されるため、
   解決済みメンバーには必ずフレームの現れるビューがある — inert になるのは実在しない id への参照
   （`contains-target-not-found`）だけ。このビューごとの解決は**両方の** Group-by 軸に共通:
-  `owns` にもレベル制限は無いので、ネストされた `domain` を owns した team は _Group by: team_ で
+  `owns` にもレベル制限は無いので、ネストされた `domain` を owns した team は *Group by: team* で
   同じ drill-down ビューにフレームを得る。
 - **所属は 1:N**。1 つのノードは何個の boundary に含まれてもよく、**宣言された所属はすべて保持される**。
   `boundary` は著者が引くグルーピングであり、複数のグルーピングが重なるのは正常な状態である
   （1 つの service が `payments` でもあり `pci-scope` でもある）。多重所属は info 診断
   `duplicate-boundary-assignment` で観測する — error ではなく、見えるべき事実
   （`duplicate-owner-assignment` と同じ register）。
-- **ビューによる多重所属の解決**: banded な _Group by: boundary_ レイアウトは 1 ノードを 1 band にしか
-  **配置**できないため、配置先は**最初に宣言された** boundary（_primary_）になる。ただしフレームの側は
+- **ビューによる多重所属の解決**: banded な *Group by: boundary* レイアウトは 1 ノードを 1 band にしか
+  **配置**できないため、配置先は**最初に宣言された** boundary（*primary*）になる。ただしフレームの側は
   自分の band に閉じない — 他の band に置かれたメンバーを囲むところまで矩形直交の輪郭に広げるので、
   共有ノードは**ちょうど 1 つ**描かれたまま、届く**すべての**フレームに囲まれ、2 つの輪郭がその
   カードの上で重なる。boundary ごとに宣言順で循環する識別色を持ち、薄く塗る。重なりが「入れ子」ではなく
@@ -1808,15 +1790,14 @@ system Shop {
 
 - **配置** — 自身のキャンバス（子が描画される drill-down ビュー）を持つ kind の中に置ける:
 
-  | ホスト kind                                                                             | スコープ `boundary` 可否                                                                  |
-  | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-  | `system` / `service` / `domain` / `usecase`                                             | **可**                                                                                    |
-  | `database` / `queue` / `storage`                                                        | **可**（ストアの drill-down ビューの `table` / queue-item / `bucket` leaf を囲む）        |
+  | ホスト kind | スコープ `boundary` 可否 |
+  |---|---|
+  | `system` / `service` / `domain` / `usecase` | **可** |
+  | `database` / `queue` / `storage` | **可**（ストアの drill-down ビューの `table` / queue-item / `bucket` leaf を囲む） |
   | `entity` / `resource` / `user` / `client` / infra leaf（`table`・queue item・`bucket`） | **不可** — キャンバスを持たず囲む peer が無い。宣言すると error `boundary-not-in-context` |
 
   `system` ブロック直下に書いた `boundary` は root system キャンバスをスコープとする —
   top-level 形の root レベルメンバがフレームされるのと同じキャンバスである。
-
 - **メンバは直下の子のみ。** `contains <id>` は宣言ノードの直下の子に対してのみ解決される —
   孫は不可。兄弟 id は既に error 一意（`duplicate-node-id-parent`）なので、bare id は常に
   ちょうど 1 ノードを指し、top-level 形が持つ曖昧さ（[#2036](https://github.com/kompiro/karasu/issues/2036)）は
@@ -1839,10 +1820,10 @@ system Shop {
   ファイル横断参照、レベルをまたぐ per-view 断片化（ADR-1983）、同 id 宣言のマージ。
   スコープ形は新しい・より厳格な配置であり、追加しても既存の top-level 宣言には何も起きない。
 
-| キーワード | 意味                                                                                                     | 含められるもの |
-| ---------- | -------------------------------------------------------------------------------------------------------- | -------------- |
-| `boundary` | system view ノードの名前付き意味的クラスタ。複数宣言可。top-level またはキャンバスを持つノードブロック内 | `contains`     |
-| `contains` | この boundary に属するメンバー node id（1 行 1 つ。スコープ宣言では宣言ノードの直下の子に対して解決）    | —              |
+| キーワード | 意味 | 含められるもの |
+|---|---|---|
+| `boundary` | system view ノードの名前付き意味的クラスタ。複数宣言可。top-level またはキャンバスを持つノードブロック内 | `contains` |
+| `contains` | この boundary に属するメンバー node id（1 行 1 つ。スコープ宣言では宣言ノードの直下の子に対して解決） | — |
 
 診断（[diagnostics.md](diagnostics.md) 参照）:
 
@@ -1852,10 +1833,10 @@ system Shop {
 - `duplicate-boundary-id`（error）— 同じ親ノード内の 2 つの `boundary` ブロックが同じ id を宣言。top-level ブロックは対象外（従来どおりマージ）。
 - `positional-label-removed`（error）— boundary id 直後の位置ラベル（`boundary payments "Payments"`）。label は `label` プロパティのみ（[ADR-19](../adr/19-required-id-label-as-property.md)、#2133）。
 
-どちらの _Group by_ 軸でも、グループフレームのタイトルにはグループの `label` が表示される。
+どちらの *Group by* 軸でも、グループフレームのタイトルにはグループの `label` が表示される。
 label が無い場合は id にフォールバックする（#2133）。
 
-> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — 受理された語彙は効果を持つ（宣言された `boundary` は _Group by: boundary_ で必ずフレームを生み、parse-and-vanish しない）。[TPL-2133](../test-perspectives/TPL-2133-parser-acceptance-documented-in-spec.md) — parser が受理する形は本 spec に文書化する（撤去した positional label は accepted-but-unspecified だった、#2133）。[TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md) — 上記のビューごとの適用範囲は全 render surface（interactive compile・静的 export bundle・entity view）で同一に成立させる。一部 surface だけの gate 追加・撤去は undocumented な挙動割れを出荷する（#1983）。[TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — スコープ membership index とスコープ group identity は（宣言スコープ, id）でキーする。スコープ次元を落とすと別スコープの同名 boundary が融合する（#2036）。[TPL-1101](../test-perspectives/TPL-1101-round-trip-guarantee.md) — スコープブロックも `karasu fmt` の round-trip 対象。`KrsFile` の top-level 配列由来のガードはノード内構文を守らない。[TPL-2032](../test-perspectives/TPL-2032-reference-existence-validated-on-merged-space.md) — スコープの `contains-target-not-found` も他の存在検証と同様マージ後モデルで再導出する（#2036 slice A がまさにこれを踏んだ）。[TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md) — boundary の所属はモデル層で 1:N。banded view の primary はビュー側の解決であり、群の並びは軸 index の値集合ではなく宣言から導く（#2178）。 [TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md) — band 機構全体で配置はちょうど一度。seam bias と band 無し boundary の member 引き取りはノードの band と行を書き換えるが、どちらも drop / duplicate を起こしてはならない（#2176）。 [TPL-2179](../test-perspectives/TPL-2179-derived-outline-measured-on-coverage-not-bbox.md) — メンバーまで広げたフレームは実被覆で測り、回廊に非メンバーが無いときだけ広げる。「フレームは非メンバーを囲まない」が包含を見せることより優先し、届かない場合の縮退が上記の `◇` タブである（#2179）。 [TPL-2316](../test-perspectives/TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は in-app Reference から到達できること。`boundary` / `facet` は出荷・spec 済みでありながら `REFERENCE_DATA` に無く、一方で `facet` の要素側 `facets` は 14 の全 node kind に載っていた（#2316）。
+> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — 受理された語彙は効果を持つ（宣言された `boundary` は *Group by: boundary* で必ずフレームを生み、parse-and-vanish しない）。[TPL-2133](../test-perspectives/TPL-2133-parser-acceptance-documented-in-spec.md) — parser が受理する形は本 spec に文書化する（撤去した positional label は accepted-but-unspecified だった、#2133）。[TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md) — 上記のビューごとの適用範囲は全 render surface（interactive compile・静的 export bundle・entity view）で同一に成立させる。一部 surface だけの gate 追加・撤去は undocumented な挙動割れを出荷する（#1983）。[TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — スコープ membership index とスコープ group identity は（宣言スコープ, id）でキーする。スコープ次元を落とすと別スコープの同名 boundary が融合する（#2036）。[TPL-1101](../test-perspectives/TPL-1101-round-trip-guarantee.md) — スコープブロックも `karasu fmt` の round-trip 対象。`KrsFile` の top-level 配列由来のガードはノード内構文を守らない。[TPL-2032](../test-perspectives/TPL-2032-reference-existence-validated-on-merged-space.md) — スコープの `contains-target-not-found` も他の存在検証と同様マージ後モデルで再導出する（#2036 slice A がまさにこれを踏んだ）。[TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md) — boundary の所属はモデル層で 1:N。banded view の primary はビュー側の解決であり、群の並びは軸 index の値集合ではなく宣言から導く（#2178）。 [TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md) — band 機構全体で配置はちょうど一度。seam bias と band 無し boundary の member 引き取りはノードの band と行を書き換えるが、どちらも drop / duplicate を起こしてはならない（#2176）。 [TPL-2179](../test-perspectives/TPL-2179-derived-outline-measured-on-coverage-not-bbox.md) — メンバーまで広げたフレームは実被覆で測り、回廊に非メンバーが無いときだけ広げる。「フレームは非メンバーを囲まない」が包含を見せることより優先し、届かない場合の縮退が上記の `◇` タブである（#2179）。 [TPL-2316](../test-perspectives/TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は in-app Reference から到達できること。`boundary` / `facet` は出荷・spec 済みでありながら `REFERENCE_DATA` に無く、一方で `facet` の要素側 `facets` は 14 の全 node kind に載っていた（#2316）。
 
 ---
 
@@ -1863,7 +1844,7 @@ label が無い場合は id にフォールバックする（#2133）。
 
 > `.krs language v2.0` から **core の記法**。後方互換を約束し、`facet` は語彙で唯一のユーザー拡張点である（[ADR-2065](../adr/2065-tags-and-facets.md)）。
 >
-> **所属は overlay で見る。表示するかは読み手が決める。** プレビューの _Facets_
+> **所属は overlay で見る。表示するかは読み手が決める。** プレビューの *Facets*
 > セレクタで facet を選ぶと、所属要素に色付きのリングが付き、それ以外は減光し、
 > legend に色の凡例が出る。複数の facet を同時に選べ、複数に属する要素には所属数
 > だけリングが重なる。overlay は **Group by と直交する** — team / boundary の
@@ -1969,10 +1950,10 @@ system Shop {
 - **既定の描画は変わらない。** 要素に `facets` を付けても図の描かれ方は一切変わらず、
   facet の効果はすべて opt-in である。
 
-| キーワード | 意味                                                                     | 持てるもの                     |
-| ---------- | ------------------------------------------------------------------------ | ------------------------------ |
-| `facet`    | 外部定義の集合とそのメタデータの top-level 宣言。top-level 限定          | `label`、`description`、`link` |
-| `facets`   | 要素が所属する facet id（カンマ区切り・繰り返し可・全 node kind で受理） | —                              |
+| キーワード | 意味 | 持てるもの |
+|---------|---------|-------------|
+| `facet` | 外部定義の集合とそのメタデータの top-level 宣言。top-level 限定 | `label`、`description`、`link` |
+| `facets` | 要素が所属する facet id（カンマ区切り・繰り返し可・全 node kind で受理） | — |
 
 診断（[diagnostics.ja.md](diagnostics.ja.md) を参照）:
 
@@ -2024,14 +2005,14 @@ ref-target ::= "@" identifier      ; annotation
 しない（`legend system` は service ドリルダウンに現れず、`legend service` は
 トップレベルに現れない）。
 
-| `<view-scope>` | 描画される場所                               |
-| -------------- | -------------------------------------------- |
+| `<view-scope>` | 描画される場所 |
+|----------------|------------------|
 | 省略           | system / deploy / org 各ビューのトップレベル |
-| `system`       | system 図のトップレベルのみ                  |
+| `system`       | system 図のトップレベルのみ |
 | `service`      | service を root にしたドリルダウンビューのみ |
-| `domain`       | domain を root にしたドリルダウンビューのみ  |
-| `deploy`       | deploy 図のみ                                |
-| `org`          | org 図のみ                                   |
+| `domain`       | domain を root にしたドリルダウンビューのみ |
+| `deploy`       | deploy 図のみ |
+| `org`          | org 図のみ |
 
 スコープ語彙を持たないノード（system フレームや usecase 等）を root にした
 ドリルダウンレベルには凡例は描画されない。all-layers ビューでは、各レベル帯の
@@ -2122,7 +2103,6 @@ legend domain "データアクセス" {
   カバーするため、ノード単位の出し分けは需要が観測されてから（Issue #1513）
 
 > **Related TPLs**:
->
 > - [TPL-1223](../test-perspectives/TPL-1223-scoped-glance-drill-down.md) — scoped glance: 各ドリルダウンレベルは自分の語彙だけを見せる（完全一致の凡例切り替えはこの原則の凡例への適用）
 > - [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md) — トップレベル / drill-down / all-layers の各レンダーパスに同じ legend オプションが渡ること
 > - [TPL-1296](../test-perspectives/TPL-1296-spec-doc-reference-data-sync.md) — view-scope 語彙は built-in リファレンスデータと同期すること
@@ -2278,7 +2258,6 @@ importer が吸収するもの:
     4. 別の kind の `A` を端点とするエッジを持つ `system`。そこで衝突になる
 
     だから移行のモデルでは、`New.A` だけを埋めて `Legacy.A` を残せる。ただし、どのファイルも `Legacy.A` を中身無しで宣言していないときに限る。`@deprecated` のようなアノテーションは、中身のある `Legacy.A` のほうに書く。1 つの定義が複数の `system` で衝突しても、報告は 1 件である。どれにも当てはまらなければ、トップレベルに置かれる。どのエッジの端点でもない別の kind の `A` があるときも同じである。ファイル全体の import（`import "a.krs"`）では、どの `system` にも入らない。トップレベルに残って `system` の `A` と並び、`node-id-multiple-locations` が 2 つを報告する。ただし、`system` が自分では `A` を宣言せず、同じ定義を持っているときと、`system` の `A` が `user` / `database` / `queue` / `storage` のときは報告しない
-
   - 両者の子も、どの深さでも同じ規則で合わせる。system の直下より深い所の衝突は、衝突した子に `duplicate-node-id-parent` エラーが出る。その兄弟は合わさる
 - **edges**: union。完全に同一な edge（`from` / `to` / kind / label すべて一致）のみ dedup、それ以外は両方残る。`to` は edge が指すノードで比べるので、あるファイルの `A -> B` と別のファイルの `A -> S.B` は同一である。
 
@@ -2342,7 +2321,7 @@ edge `A -> B` の片方の endpoint が解決できない（merged モデルに 
 
 **物理**の dot 記法参照も同様である。usecase の `resource <Infra>.<Leaf>` と entity の `table <Infra>.<Leaf>` は、`database` / `queue` / `storage` ブロックと、そのブロックが宣言する leaf を指していなければならない。usecase の `resource` は代わりに `client` とその storage の id を指してもよい（#3794、experimental）。指していないときは usecase / entity 自体は残り、参照が報告される（`unresolved-resource-ref` / `unresolved-table-ref`。どちらが欠けているかをメッセージに含む）。例外は 2 つ — `[external]` タグ付きの resource / entity は意図的にモデル外を指すので対象外、そして `owns` / `contains` と同じく、import が未解決のドキュメントではそもそも判定しない（共有 `database` ブロックの正準の置き場は §S4.5 の import 先 infra ファイルであるため）。親の id がどの解決先を指すか（infra ブロックと client が共有する、同じ id の client の 2 つ以上が子を宣言する）もマージ後のモデルで決め、`resource-target-ambiguous` で報告する。
 
-`table` 対応付けを **持たない** entity はこれとは別の話で、ここでは報告しない。物理層より先に（あるいは物理層なしで）論理側をモデル化するのは支持された状態である。物理層が宣言どおりに表現されているかは _計測_ の問題であり、診断ではなく `karasu coverage` が答える。
+`table` 対応付けを **持たない** entity はこれとは別の話で、ここでは報告しない。物理層より先に（あるいは物理層なしで）論理側をモデル化するのは支持された状態である。物理層が宣言どおりに表現されているかは *計測* の問題であり、診断ではなく `karasu coverage` が答える。
 
 ### S4.5. 同名 infra (`database` / `queue` / `storage`) の再オープン
 
@@ -2403,7 +2382,6 @@ system Blog {
 `import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は、1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないか、先のもの（entry からの距離が同じとき、中身の無い宣言どうし）と決めているときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）である（#3809、#4070）。
 
 > **関連 TPL**:
->
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）
 > - [TPL-1383](../test-perspectives/TPL-1383-whole-file-import-completeness.md) — whole-file import は全 top-level / nested ノードを保持する（S2）
 > - [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md) — 再オープン `system` は children を union、property は root entry が勝つ（S3）
@@ -2434,13 +2412,13 @@ system Blog {
 プロパティはすべて省略可。未指定の場合は警告を出すにとどめ、エラーにはしない。
 図を描きながら設計を詰めていく途中で「まだ決まっていない」状態を許容するためのポリシー。
 
-| プロパティ             | 省略時の挙動                                                               |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `runtime`              | `⚠ runtime が指定されていません` と警告                                    |
-| `realizes`             | `⚠ realizes が指定されていません` と警告（物理図の存在意義に直結するため） |
-| `schedule`             | 省略時は単発実行として扱う（警告なし）                                     |
-| `image`（ociのみ）     | 省略可。指定すると図に表示される                                           |
-| `type`（artifactのみ） | 省略可。指定すると図に表示される                                           |
+| プロパティ | 省略時の挙動 |
+|-----------|------------|
+| `runtime` | `⚠ runtime が指定されていません` と警告 |
+| `realizes` | `⚠ realizes が指定されていません` と警告（物理図の存在意義に直結するため） |
+| `schedule` | 省略時は単発実行として扱う（警告なし） |
+| `image`（ociのみ） | 省略可。指定すると図に表示される |
+| `type`（artifactのみ） | 省略可。指定すると図に表示される |
 
 ---
 
