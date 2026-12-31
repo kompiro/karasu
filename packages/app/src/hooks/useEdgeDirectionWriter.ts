@@ -52,6 +52,7 @@ export function useEdgeDirectionWriter({
   );
 
   const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
+  const handleEditorChangeRef = useLatestRef(handleEditorChange);
 
   const onPickEdgeDirection = useCallback(
     async (canonicalId: string, direction: EdgeDirection) => {
@@ -61,39 +62,55 @@ export function useEdgeDirectionWriter({
           onSaveFailed?.(path, e);
           throw e;
         });
+      const readOrMoved = async (path: string, save: { path: string }): Promise<string> => {
+        try {
+          return await fs.readFile(path);
+        } catch (e) {
+          // Read again under the new name.
+          if (save.path !== path) return "";
+          onSaveFailed?.(path, e);
+          throw e;
+        }
+      };
       // Not when an edit before it is given up: it was picked on the diagram of that
       // (#4075). As a save, or a rename could remove the file before the import is in it.
-      const outcome = await trackAfterSaves(currentFilePath, async () => {
-        // The buffer may have gone on meanwhile, or belong to another file by now.
-        const open = openRef.current;
-        const inEditor = open.path === currentFilePath;
-        const activeContent = inEditor
-          ? open.content
-          : await reported(currentFilePath, fs.readFile(currentFilePath));
-        let targetPath = resolveStyleAppendTarget(activeContent, currentFilePath);
-        if (!targetPath) {
+      const outcome = await trackAfterSaves(currentFilePath, async (save) => {
+        let inEditor: boolean;
+        let path: string;
+        let activeContent: string;
+        do {
+          // Another tab may rename the file at any time (#4478).
+          ({ path } = save);
+          // The buffer may have gone on meanwhile, or belong to another file by now.
+          const open = openRef.current;
+          inEditor = open.path === path;
+          activeContent = inEditor ? open.content : await readOrMoved(path, save);
+        } while (path !== save.path);
+        if (!resolveStyleAppendTarget(activeContent, path)) {
           // Bootstrap: no `@import` yet. Derive `<basename>.krs.style` next to
           // the source, inject the directive at line 1 of the `.krs`, and let
           // upsertEdgeDirectionRule create the style file on its first write.
-          targetPath = deriveStyleFilePath(currentFilePath);
-          const styleFileName = basename(targetPath);
+          const styleFileName = basename(deriveStyleFilePath(path));
           const inject = (content: string) => injectStyleImport(content, styleFileName);
           const updated = inject(activeContent);
           if (updated !== activeContent) {
             if (!inEditor) {
               // Into what the file has by then: it may be written, or opened, meanwhile.
-              const write =
-                fs.update?.(currentFilePath, inject) ?? fs.writeFile(currentFilePath, updated);
-              await reported(currentFilePath, write);
-            } else if ((await handleEditorChange(updated)) === "replaced") return "replaced";
+              await reported(path, fs.update?.(path, inject) ?? fs.writeFile(path, updated));
+            } else if ((await handleEditorChangeRef.current(updated)) === "replaced")
+              return "replaced";
           }
+          activeContent = updated;
         }
+        // The sheet is named in the source, and goes along when the folder is renamed.
+        const targetPath =
+          resolveStyleAppendTarget(activeContent, save.path) ?? deriveStyleFilePath(path);
         await reported(targetPath, upsertEdgeDirectionRule(fs, targetPath, canonicalId, direction));
         return "saved";
       });
       if (outcome === "saved") recompile();
     },
-    [currentFilePath, fs, handleEditorChange, trackAfterSaves, onSaveFailed, recompile, openRef],
+    [currentFilePath, fs, handleEditorChangeRef, trackAfterSaves, onSaveFailed, recompile, openRef],
   );
 
   return { onPickEdgeDirection, styleTargetPath };

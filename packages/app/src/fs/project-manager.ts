@@ -2,7 +2,7 @@ import { isSafeRelativePath } from "@karasu-tools/core";
 import type { FileSystemProvider, Project } from "@karasu-tools/core";
 import { SerialQueue } from "./serial-queue.js";
 
-const META_PATH = "/meta/projects.json";
+export const META_PATH = "/meta/projects.json";
 
 const DEFAULT_KRS = `system MyProject {
   label "My Project"
@@ -68,6 +68,14 @@ export class ProjectManager {
       throw new Error("Project metadata is corrupt: expected an array");
     }
     return parsed as Project[];
+  }
+
+  /**
+   * `listProjects` in turn with the changes this tab makes (#4478): the list has
+   * those asked for before, and a change asked for later comes after it.
+   */
+  readProjects(): Promise<Project[]> {
+    return this.queue.run(() => this.listProjects());
   }
 
   /** メタデータファイルにプロジェクト一覧を保存する */

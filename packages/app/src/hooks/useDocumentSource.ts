@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { normalizePath } from "@karasu-tools/core";
+import { normalizePath, type FsEvent } from "@karasu-tools/core";
+import { isTabStore } from "../fs/tab-store.js";
 import { useAppContext } from "../state/app-context.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
 
@@ -44,16 +45,19 @@ export function useDocumentSource(
     };
     void read();
     // A folder above it can go too.
-    const watcher = fs.watch?.("/", (event) => {
+    const onEvent = (event: FsEvent) => {
       if (isAtOrBelow(target, normalizePath(event.path))) void read();
-    });
-    // The watcher does not see a write from another tab.
+    };
+    const watcher = fs.watch?.("/", onEvent);
+    const outside = isTabStore(fs) ? fs.watchOutside("/", onEvent) : undefined;
+    // For a write from outside that nobody told of.
     const onFocus = () => void read();
     window.addEventListener("focus", onFocus);
     return () => {
       closed = true;
       window.removeEventListener("focus", onFocus);
       watcher?.dispose();
+      outside?.dispose();
     };
   }, [fs, path, projectRoot]);
   return loaded?.path === path ? loaded : null;

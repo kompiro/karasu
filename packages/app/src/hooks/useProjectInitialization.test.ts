@@ -38,11 +38,14 @@ function makeProject(id: string, name = `Project ${id}`): Project {
 
 function makePm(listResult: Project[] = []): ProjectManager {
   let counter = 0;
+  const stored = [...listResult];
   return {
-    listProjects: vi.fn<() => Promise<Project[]>>(async () => listResult),
+    listProjects: vi.fn<() => Promise<Project[]>>(async () => [...stored]),
     createProject: vi.fn<(name: string, files?: unknown) => Promise<Project>>(async (name) => {
       counter += 1;
-      return makeProject(`p${counter}`, name);
+      const project = makeProject(`p${counter}`, name);
+      stored.push(project);
+      return project;
     }),
     renameProject: vi.fn<() => Promise<Project>>(),
     deleteProject: vi.fn<() => Promise<void>>(),
