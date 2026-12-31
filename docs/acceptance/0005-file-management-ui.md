@@ -129,7 +129,7 @@ FileTree コンポーネントにファイル管理機能を追加する。ヘ�
 
 ### AC-7: 保存が終わっていない編集（[#3626](https://github.com/kompiro/karasu/issues/3626)、[#4057](https://github.com/kompiro/karasu/issues/4057)）
 
-- [x] 開いているファイルをツリーでもう一度クリックしても、保存が終わっていない編集がエディタに残り、続けて入力した内容と一緒に保存される。ビューは、ほかのファイルを選んだときと同じく初期化される
+- [x] 開いているファイルをツリーでもう一度クリックしても、保存が終わっていない編集がエディタに残り、続けて入力した内容と一緒に保存される。ビューは、ほかのファイルを選んだときと同じく初期化される。別のタブで変わった内容は、クリックではなく、ウィンドウにフォーカスが戻ったときに読み直す（[AT-4075](4075-file-changed-in-another-tab.md)）
 
 > ✅ Automated — `packages/e2e/tests/at-0005-file-management-ui.spec.ts` › `clicking the open file keeps an edit that is still being saved (AC-7)`（OPFS の書き込みの完了を止めたままクリックする）
 

@@ -71,6 +71,7 @@ export type Translations = {
   "project.error.export": (params: { detail: string }) => string;
   "project.error.import": (params: { detail: string }) => string;
   "project.error.openExample": (params: { detail: string }) => string;
+  "project.error.save": (params: { file: string; detail: string }) => string;
   "project.error.snapshot": (params: { detail: string }) => string;
   "project.error.dismiss": string;
 

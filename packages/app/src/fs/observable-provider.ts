@@ -1,5 +1,7 @@
 import type { DirEntry, Disposable, FileSystemProvider, FsEvent } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
+import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
+import type { EditorStore, SaveResult } from "./editor-store.js";
 import { SerialQueue } from "./serial-queue.js";
 
 interface Subscription {
@@ -11,7 +13,7 @@ interface Subscription {
  * ObservableFileSystemProvider — wraps another `FileSystemProvider` and
  * notifies subscribers after every successful mutation.
  *
- * `writeFile` checks `exists()` before writing so subscribers can tell
+ * Every write finds out first whether the file is there, so subscribers can tell
  * `create` from `change`. `delete` emits `delete`; `mkdir` emits `create`.
  * `readDir` and `exists` pass through unchanged. Failed mutations do not fire
  * events — the file system state didn't change.
@@ -36,10 +38,16 @@ interface Subscription {
  * during a read waits for it in turn. A queued task
  * must therefore not read its own path through this provider; it would wait
  * for itself.
+ *
+ * For the editor it also keeps, per file, the content the buffer was last in step
+ * with (`EditorStore`), so a save can tell that another tab has written the file
+ * since (#4075). Writes from this tab go through the queue and move that content
+ * along; a write from another tab is only seen by comparing.
  */
-export class ObservableFileSystemProvider implements FileSystemProvider {
+export class ObservableFileSystemProvider implements FileSystemProvider, EditorStore {
   private readonly subscriptions = new Set<Subscription>();
   private readonly pathQueues = new Map<string, SerialQueue>();
+  private readonly inStep = new Map<string, string>();
 
   constructor(private readonly delegate: FileSystemProvider) {}
 
@@ -59,35 +67,108 @@ export class ObservableFileSystemProvider implements FileSystemProvider {
   }
 
   writeFile(path: string, content: string): Promise<void> {
-    return this.queueFor(path).run(() => this.rawWriteFile(path, content));
+    return this.queueFor(path).run(async () => {
+      // Read only where the editor compares: the write itself replaces the file anyway.
+      // After a failed read the content kept stays, so the editor's next save asks.
+      const compared = this.inStep.has(normalizePath(path));
+      const disk = compared ? await this.readOrMissing(path).catch(() => undefined) : undefined;
+      const existed = disk !== undefined || (await this.delegate.exists(path).catch(() => false));
+      await this.replace(path, disk, content, existed);
+    });
   }
 
-  /** Unqueued write + event emit — the body shared by `writeFile` and `update`. */
-  private async rawWriteFile(path: string, content: string): Promise<void> {
-    let existed = false;
-    try {
-      existed = await this.delegate.exists(path);
-    } catch {
-      existed = false;
-    }
+  /** Unqueued write + event emit — the body shared by every mutation of a file's content. */
+  private async write(path: string, content: string, existed: boolean): Promise<void> {
     await this.delegate.writeFile(path, content);
     this.emit({ type: existed ? "change" : "create", path: normalizePath(path) });
   }
 
   /**
+   * A write from this tab that is not the editor's own save. The editor hears of
+   * it from the event, so it is no outside change, unless the disk already had
+   * one: that stays for the next save to find.
+   */
+  private async replace(
+    path: string,
+    disk: string | undefined,
+    content: string,
+    existed: boolean,
+  ): Promise<void> {
+    await this.write(path, content, existed);
+    if (disk !== undefined && disk === this.contentInStep(path)) this.setInStep(path, content);
+  }
+
+  /**
+   * Unqueued read: `undefined` for a file that is not there. One that is there, or
+   * may be, and cannot be read throws, so that nobody writes over it unseen.
+   */
+  private async readOrMissing(path: string): Promise<string | undefined> {
+    try {
+      return await this.delegate.readFile(path);
+    } catch (err) {
+      if (await this.delegate.exists(path).catch(() => true)) throw err;
+      return undefined;
+    }
+  }
+
+  /**
    * Serialized read-modify-write: the read and the write run as one task on the
    * path's queue, so no other write/update to the same path can interleave
-   * between them (the lost-update fix for #1563). A missing file reads as "".
+   * between them (the lost-update fix for #1563). A missing file reads as "";
+   * one that cannot be read is left alone, and the update fails.
    */
   update(path: string, transform: (current: string) => string | Promise<string>): Promise<void> {
     return this.queueFor(path).run(async () => {
-      let current = "";
-      try {
-        current = await this.delegate.readFile(path);
-      } catch {
-        current = "";
+      const disk = await this.readOrMissing(path);
+      await this.replace(path, disk, await transform(disk ?? ""), disk !== undefined);
+    });
+  }
+
+  contentInStep(path: string): string | undefined {
+    return this.inStep.get(normalizePath(path));
+  }
+
+  setInStep(path: string, content: string): void {
+    this.inStep.set(normalizePath(path), content);
+  }
+
+  moveInStep(from: string, to: string): void {
+    for (const [path, content] of [...this.inStep]) {
+      if (!isAtOrBelow(path, normalizePath(from))) continue;
+      this.inStep.delete(path);
+      this.inStep.set(pathAfterMove(path, normalizePath(from), normalizePath(to)), content);
+    }
+  }
+
+  save(path: string, content: string, expected?: string): Promise<SaveResult> {
+    return this.queueFor(path).run(async () => {
+      const disk = await this.readOrMissing(path);
+      const known = expected ?? this.contentInStep(path);
+      if (disk !== undefined && known !== undefined && disk !== known) {
+        if (disk !== content) return { conflict: disk };
+      } else {
+        await this.write(path, content, disk !== undefined);
       }
-      await this.rawWriteFile(path, await transform(current));
+      this.setInStep(path, content);
+      return "saved";
+    });
+  }
+
+  takeOutside(path: string, shown: string, mine: string): Promise<SaveResult | "unchanged"> {
+    return this.queueFor(path).run(async () => {
+      const disk = await this.readOrMissing(path);
+      if (disk === shown) return "unchanged";
+      if (disk !== undefined && disk !== mine) return { conflict: disk };
+      if (disk === undefined) await this.write(path, mine, false);
+      this.setInStep(path, mine);
+      return "saved";
+    });
+  }
+
+  saveUnchecked(path: string, content: string): Promise<void> {
+    return this.queueFor(path).run(async () => {
+      await this.write(path, content, await this.delegate.exists(path).catch(() => false));
+      this.setInStep(path, content);
     });
   }
 
@@ -104,6 +185,9 @@ export class ObservableFileSystemProvider implements FileSystemProvider {
     // queued write/update of the same file.
     return this.queueFor(path).run(async () => {
       await this.delegate.delete(path);
+      for (const kept of [...this.inStep.keys()]) {
+        if (isAtOrBelow(kept, normalizePath(path))) this.inStep.delete(kept);
+      }
       this.emit({ type: "delete", path: normalizePath(path) });
     });
   }

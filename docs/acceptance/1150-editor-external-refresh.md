@@ -56,5 +56,5 @@ type: product
 ## 補足
 
 - **echo loop 回避の根拠**: エディタの auto-save (`handleEditorChange`) が `dispatch(UPDATE_FILE_CONTENT)` → `fs.writeFile` の順で実行されるため、watch event が届く時点で `state.fileContent` は既に最新 = disk と一致 → 差分検出で skip される。打鍵が続いているときは、読み取りが先に頼んだ保存を待つこと（#4057）と、読み取りの途中に編集があれば捨てること（#4059）で、この一致が保たれる。詳細は Design Doc 「Conflict guard の取り扱い」節
-- **dirty buffer guard punt**: 現行モデルは auto-save のため buffer = disk が常に保たれ、独立した dirty buffer 概念が無い。GUI append と editor 入力のレースは ADR-1076 の cascade-tail-wins で意味付けられているため、最後に disk に書かれた内容を buffer に反映する素直な挙動で十分。将来 dirty buffer を導入する場合は再評価する
+- **同じタブの中の書き込みでは聞かない**: GUI append と editor 入力のレースは ADR-1076 の cascade-tail-wins で意味付けられているため、最後に disk に書かれた内容を buffer に反映する。タブの外での変更は通知が来ないので、保存の直前とフォーカスが戻ったときに内容を比べ、未保存の編集があれば聞く（[AT-4075](4075-file-changed-in-another-tab.md)、[#4075](https://github.com/kompiro/karasu/issues/4075)）
 - **delete event の扱い**: 開いているファイルが消された場合の UX（"file disappeared" メッセージなど）は現状未整備。本 hook は delete event を無視するに留め、改善が必要なら別 issue 化
