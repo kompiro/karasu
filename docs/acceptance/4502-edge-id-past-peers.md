@@ -40,6 +40,8 @@ edge#pays { color: #FF0000; }
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ends as the model writes them, where the line has no id of its own`
   >
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ids of the two domains on %s, for a line between them`
+  >
+  > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ids of the entities on the page of %s, written %s`
 
 - [x] AT-C: 全ビューの書き出しと比較の図でも同じになる
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { compileSystemDiff } from "./compile-diff.js";
-import { buildAllViewsSvg, compile, type CompileOptions } from "./compile.js";
+import { buildAllViewsSvg, compile, renderEntityView, type CompileOptions } from "./compile.js";
 
 /**
  * `edge#<id>` names one line, also one that ends in another system, inside another
@@ -106,6 +106,22 @@ system Shop {
       styleSource: red("edge[from=Cart][to=Item]"),
     });
     expect(lineOf(svg, "takes").color).toBe(RED);
+  });
+
+  it.each([
+    ["D1", "D2.B"],
+    ["D1", "S.W.D2.B"],
+    ["D2", "D2.B"],
+    ["D2", "S.W.D2.B"],
+  ])("by the ids of the entities on the page of %s, written %s", (domain, target) => {
+    const source = `
+system S {
+  service V { domain D1 { entity A { A -> ${target} "holds" } } }
+  service W { domain D2 { entity B {} } }
+}`;
+    const path = ["S", domain === "D1" ? "V" : "W", domain];
+    const { svg } = renderEntityView(source, path, red("edge#A->D2.B"));
+    expect(lineOf(svg, "holds").color).toBe(RED);
   });
 
   it("in the bundle of all views", () => {

@@ -54,8 +54,11 @@ export function assignEdgeCanonicalIds(
   return diagnostics;
 }
 
-/** The edge as the model spells it: a view may call an end by its card's key (#4383). */
-const spelled = (edge: RespelledEdge): KrsEdge => edge.written ?? edge;
+/** The edge as its id spells it: a view may call an end by its card's key (#4383). */
+const spelled = (edge: RespelledEdge): KrsEdge => {
+  const written = edge.written ?? edge;
+  return edge.idTo === undefined ? written : { ...written, to: edge.idTo };
+};
 
 /** Gives each edge the id it would have alone, and groups the edges by it. */
 function groupById(edges: readonly RespelledEdge[]): Map<string, RespelledEdge[]> {

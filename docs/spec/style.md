@@ -266,7 +266,9 @@ edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 
 An edge between domains of two services of one system has the ids of the two
 domains as its base (`edge#Cart->Item`), on the page of either service and also
-when the model writes the whole path of the target.
+when the model writes the whole path of the target. One between entities of two
+domains has the domain of the target too (`edge#Order->Billing.Invoice`), on both
+entity pages.
 
 When two edges share the same computed base id and neither has an
 author id, the parser raises an `ambiguous-edge-base` warning and the

@@ -256,6 +256,8 @@ edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 
 1 つの system の 2 つの service の domain を結ぶエッジの base は、2 つの domain の id になる
 （`edge#Cart->Item`）。どちらの service のページでも、モデルが target を全体のパスで書いていても同じである。
+2 つの domain の entity を結ぶエッジでは、target にその domain も付く（`edge#Order->Billing.Invoice`）。
+どちらの entity のページでも同じである。
 
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
 パーサが `ambiguous-edge-base` warning を出し、`edge#<base>` セレクタは
