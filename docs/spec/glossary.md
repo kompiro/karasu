@@ -225,8 +225,9 @@ the source wins — follow the link.
   [Concepts](../concepts.md#domain-dispersal-detection)
 - **Cyclic dependency** — a cycle of sync (`->`) edges between the children of
   one parent, or between the top-level nodes outside every system, except relations
-  between entities; detected statically and reported as a warning. Between the
-  direct children of a system, or those top-level nodes, it is also tagged `[cyclic]` and rendered in red in the system view and the
+  between entities; detected statically and reported as a warning. Services are
+  also joined by the edges between their domains. When it is written directly between the
+  children of a system, or those top-level nodes, it is also tagged `[cyclic]` and rendered in red in the system view and the
   deploy view, not in diff views. Async edges are excluded as
   intentional loose coupling.
   [Concepts](../concepts.md#automatic-checks--cyclic-dependencies)

@@ -1,63 +1,15 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
-import { type DomainEdgeDetail, type NodeMetadata } from "@karasu-tools/core";
-import type { SingleEdgeDetail } from "../components/EdgeDetailPanel.js";
+import type { NodeMetadata } from "@karasu-tools/core";
 import { readFocusSource, relationsCount } from "../components/focus-canvas/build.js";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
-import { cardAt, pathNow, type DrawnNodes } from "../components/focus-canvas/use-focus-trail.js";
+import type { FocusEdge } from "../components/focus-canvas/focus-types.js";
 import { detailsPathOf } from "../utils/node-card.js";
 import { panelAnchor } from "../utils/panel-anchor.js";
-import { useOpenOverCanvas, type OpenedFocus, type PlaceOnCanvas } from "./useOpenOverCanvas.js";
+import { followed, type DetailPanelState } from "./detail-panel-state.js";
+import { useEdgePanel } from "./useEdgePanel.js";
+import { useNodeDetails } from "./useNodeDetails.js";
+import { useOverCanvas, type OpenedFocus, type PlaceOnCanvas } from "./useOverCanvas.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
-
-/** What every detail panel has; `overCanvas` when it was opened from the focus canvas. */
-interface PanelPlace {
-  anchorX: number;
-  anchorY: number;
-  /**
-   * The canvas it stands over (`step` of `useFocusTrail`), which it closes with; null
-   * for a panel opened from the diagram.
-   */
-  overCanvas: number | null;
-}
-
-type DetailPanelState =
-  | ({
-      kind: "node";
-      nodeId: string;
-      nodePath: string | null;
-      /** What the edges call the card the panel was opened at (`cardKeyOf`). */
-      cardKey: string;
-      /** The diagram the three above were read from. */
-      svg: string;
-      /**
-       * The nodes with details there: not of a card drawn as removed, and also of a
-       * service that is expanded in place, which has a frame and no card.
-       */
-      drawn: DrawnNodes;
-      /** Set when the keyboard opened it (#3083), or the ⓘ of the focus canvas. */
-      focus?: OpenedFocus;
-    } & PanelPlace)
-  | ({ kind: "edge"; domainEdges: DomainEdgeDetail[] } & PanelPlace)
-  | ({ kind: "single-edge"; edge: SingleEdgeDetail } & PanelPlace);
-
-type NodePanelState = Extract<DetailPanelState, { kind: "node" }>;
-
-/**
- * `panel` on the diagram `svg`; null when its node is gone. The bare id does not keep it
- * open: it may be the id of another node (#4383).
- */
-function followed(panel: NodePanelState, svg: string, drawn: DrawnNodes): NodePanelState | null {
-  if (panel.nodePath === null) return { ...panel, svg, drawn };
-  const nodePath = pathNow(panel.nodePath, drawn, panel.drawn);
-  if (nodePath === null) return null;
-  const now = readFocusSource(svg);
-  const card = cardAt(now, nodePath, {
-    source: readFocusSource(panel.svg),
-    path: panel.nodePath,
-    key: panel.cardKey,
-  });
-  return { ...panel, svg, drawn, nodePath, cardKey: card ?? panel.cardKey };
-}
 
 interface UseDetailPanelArgs {
   containerRef: RefObject<HTMLElement | null>;
@@ -145,23 +97,7 @@ export function useDetailPanel({
     [calcAnchor, drawn, nodeMetadataByPath, svg],
   );
 
-  // Of a card with a path, only what is under that path: the bare id may be another node's.
-  const metadataAt = useCallback(
-    (nodeId: string, nodePath: string | null) =>
-      nodePath === null ? nodeMetadata.get(nodeId) : nodeMetadataByPath.get(nodePath),
-    [nodeMetadata, nodeMetadataByPath],
-  );
-
-  /** Whether `card` has details to open here. */
-  const hasDetails = useCallback(
-    (card: Element) => {
-      const nodeId = card.getAttribute("data-node-id");
-      const nodePath = detailsPathOf(card, nodeMetadataByPath);
-      return nodeId !== null && nodePath !== undefined && !!metadataAt(nodeId, nodePath);
-    },
-    [metadataAt, nodeMetadataByPath],
-  );
-
+  const { metadataAt, hasDetails } = useNodeDetails(nodeMetadata, nodeMetadataByPath);
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");
@@ -173,13 +109,34 @@ export function useDetailPanel({
     },
     [hasDetails, openDetailPanel, uncover],
   );
-  const openOverCanvas = useOpenOverCanvas({
+  const { openEdgePanel, edgeInfoKey, edgeRelations } = useEdgePanel({
+    svg,
+    systems,
+    calcAnchor,
+    detailPanel,
+    setDetailPanel,
+  });
+  const overCanvas = useOverCanvas({
     containerRef,
     canvas,
-    cardKey: nodePanel?.cardKey,
+    infoKey: nodePanel?.cardKey ?? edgeInfoKey,
     focusRequestsRef: focusRequests,
-    open: openDetailPanel,
   });
+  const openOverCanvas = useCallback(
+    (card: Element, info: Element, byKey: boolean) => {
+      const nodeId = card.getAttribute("data-node-id");
+      if (nodeId === null) return;
+      const { focus, place } = overCanvas(info, byKey);
+      openDetailPanel(nodeId, card, focus, place);
+    },
+    [openDetailPanel, overCanvas],
+  );
+  const openEdgeOverCanvas = useCallback(
+    (edge: FocusEdge, info: Element, byKey: boolean) => {
+      if (edge.details) openEdgePanel(edge.details, edge, info, overCanvas(info, byKey));
+    },
+    [openEdgePanel, overCanvas],
+  );
   useAnswerDetailsRequest({
     request,
     svgRef,
@@ -218,7 +175,9 @@ export function useDetailPanel({
     hasDetails,
     openOverCanvas,
     openDetailPanel,
-    calcAnchor,
+    openEdgePanel,
+    openEdgeOverCanvas,
+    edgeRelations,
     nodePanel,
     nodePanelMetadata,
     panelCard,

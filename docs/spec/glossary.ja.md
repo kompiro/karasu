@@ -208,7 +208,8 @@ karasu のコアな語彙のクイックリファレンスです。karasu は
   error ではなく `info` として提示される。
   [Concepts](../concepts.ja.md#ドメイン分散の検出)
 - **循環依存** — 同じ親の子どうしか、どの system にも入らないトップレベルの node どうしを結ぶ同期（`->`）エッジが作る
-  サイクル（entity の関連を除く）。静的に検出され、警告になる。system の直接の子の間か、そのトップレベルの node の間の循環には、
+  サイクル（entity の関連を除く）。静的に検出され、警告になる。service の間では、
+  domain から別の service の domain へのエッジも数える。system の直接の子の間か、そのトップレベルの node の間に直接書いた循環には、
   `[cyclic]` も付与し、system の図と deploy の図で赤く描画される（差分のビューを除く）。非同期エッジは意図的な疎結合として除外される。
   [Concepts](../concepts.ja.md#自動検査--循環依存)
 

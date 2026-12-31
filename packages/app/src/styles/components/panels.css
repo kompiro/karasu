@@ -139,12 +139,22 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-node-detail);
-  overflow: hidden;
+  overflow: hidden auto;
+  /* What Tab reaches stops below the header, which stays on top (three lines of title). */
+  scroll-padding-top: 90px;
   display: flex;
   flex-direction: column;
 }
 
+/* What is higher than the panel is scrolled to, with × in reach, and is not pressed
+   together or cut off. */
+.node-detail-panel > * {
+  flex-shrink: 0;
+}
+
 .node-detail-header {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
   gap: 8px;

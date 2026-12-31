@@ -1,3 +1,5 @@
+import type { EdgeDetails, EdgeLine } from "../../utils/edge-detail.js";
+
 export interface Box {
   x: number;
   y: number;
@@ -42,11 +44,10 @@ export interface FocusCard {
   box: CardBox;
 }
 
-export interface FocusEdge {
-  from: string;
-  to: string;
-  /** The authored label in full, or the drawn text of a synthetic one. Empty when unlabelled. */
-  label: string;
+/** An edge of the main canvas. Its label is the authored one in full, or the drawn text of a synthetic one. */
+export interface FocusEdge extends EdgeLine {
+  /** What there is to read about it besides the label; null for nothing. */
+  details: EdgeDetails | null;
   stroke: string;
   dash: string | null;
   textFill: string;
