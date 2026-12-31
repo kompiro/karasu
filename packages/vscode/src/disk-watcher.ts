@@ -1,0 +1,26 @@
+import * as vscode from "vscode";
+import { isDocumentPath, isKarasuSourcePath } from "./host-files.js";
+
+/** Whether a file is of a kind the preview reads: a model, a style or a document. */
+export function isPreviewedUri(uri: vscode.Uri): boolean {
+  return uri.scheme === "file" && (isKarasuSourcePath(uri.fsPath) || isDocumentPath(uri.fsPath));
+}
+
+/** Reports a change on disk that no editor made: a pull, a generator, another tool. */
+export function watchDisk(onChange: (path: string) => void): vscode.Disposable {
+  const report = (uri: vscode.Uri) => {
+    if (uri.scheme === "file") onChange(uri.fsPath);
+  };
+  const files = vscode.workspace.createFileSystemWatcher("**/*.{krs,krs.style,md}");
+  files.onDidChange(report);
+  files.onDidCreate(report);
+  files.onDidDelete(report);
+  // A folder that comes or goes is one event, without its files' names.
+  const folders = vscode.workspace.createFileSystemWatcher("**", false, true, false);
+  const reportFolder = (uri: vscode.Uri) => {
+    if (!isPreviewedUri(uri)) report(uri);
+  };
+  folders.onDidCreate(reportFolder);
+  folders.onDidDelete(reportFolder);
+  return vscode.Disposable.from(files, folders);
+}

@@ -19,17 +19,19 @@ import {
   documentRoot,
   documentStatusOf,
   isDocumentPath,
+  isKarasuSourcePath,
   isRealPathWithinRoots,
   isWithinRoots,
   readThroughBuffers,
   type FileReadDecision,
-  type HostFileDeps,
+  type DocumentFileDeps,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
 import type { PackagedAsset } from "./packaged-assets.js";
 import { minimalEdit } from "./text-edit.js";
 import { diagramThemeFromColorTheme } from "./theme-mapping.js";
+import { TrackedDocuments } from "./tracked-documents.js";
 import { buildWebviewHtml, generateNonce } from "./webview-html.js";
 
 type FsRequest = Extract<WebviewMessage, { type: "fs" }>;
@@ -61,8 +63,7 @@ export class PreviewPanel {
   private _theme: "light" | "dark";
   /** Messages posted before the webview's listener is up, sent once it says `ready`. */
   private _queue: HostMessage[] | null = [];
-  /** The documents the viewer asked about: a change of any other `.md` is not its business. */
-  private readonly _documents = new Set<string>();
+  private readonly _documents = new TrackedDocuments();
   private readonly _disposables: vscode.Disposable[] = [];
   private _disposed = false;
 
@@ -146,9 +147,11 @@ export class PreviewPanel {
     this._post({ type: "setEntry", path });
   }
 
-  /** These files changed: an edit, a closed buffer, or a change on disk. */
+  /** These files changed, or folders came or went: an edit, a closed buffer, or the disk. */
   filesChanged(paths: string[]): void {
-    const read = paths.filter((path) => !isDocumentPath(path) || this._documents.has(path));
+    const read = paths.flatMap((path) =>
+      isKarasuSourcePath(path) ? [path] : this._documents.affectedBy(path),
+    );
     if (read.length > 0) this._post({ type: "filesChanged", paths: read });
   }
 
@@ -174,7 +177,9 @@ export class PreviewPanel {
   private async _decideDocument(path: string): Promise<FileReadDecision> {
     const root = documentRoot(workspaceFolderPaths(), this._entryPath);
     const decision = await decideDocumentRead(path, root, HOST_FILE_DEPS);
-    if (decision.kind !== "refused") this._documents.add(path);
+    // One that leads outside may become a file of the project; one written outside is not ours.
+    if (decision.kind === "read") this._documents.track(path, decision.diskPath);
+    else if (isWithinRoots(path, [root])) this._documents.track(path);
     return decision;
   }
 
@@ -254,7 +259,12 @@ export class PreviewPanel {
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
           if (decision.kind === "refused") return fail(decision.reason);
           return reply(
-            await readThroughBuffers(decision.path, openBuffer, () => readDisk(decision.diskPath)),
+            await readThroughBuffers(
+              decision.path,
+              // An editor may hold it under the path a symlink leads to.
+              (asked) => openBuffer(asked) ?? openBuffer(decision.diskPath),
+              () => readDisk(decision.diskPath),
+            ),
           );
         }
         case "documentStatus":
@@ -310,11 +320,12 @@ function workspaceFolderPaths(): string[] {
     .map((folder) => folder.uri.fsPath);
 }
 
-const HOST_FILE_DEPS = {
+const HOST_FILE_DEPS: DocumentFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
   isFile: async (path) => (await nodeFs.stat(path)).isFile(),
-} satisfies HostFileDeps & { isFile: (path: string) => Promise<boolean> };
+  readlink: (path) => nodeFs.readlink(path),
+};
 
 async function readDisk(path: string): Promise<string> {
   const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));

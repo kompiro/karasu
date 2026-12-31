@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-12-31
 - **関連 Issue**: [#4481](https://github.com/kompiro/karasu/issues/4481)、[#4447](https://github.com/kompiro/karasu/issues/4447)
 - **Related TPLs**: [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)（webview からの要求は信頼境界の入力）、[TPL-2996](../test-perspectives/TPL-2996-preview-reads-editor-buffers.md)（保存前のバッファから読む）、[TPL-3258](../test-perspectives/TPL-3258-host-supplies-whole-import-graph.md)（ホストが、モデルの指すファイルを渡す）、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（文書の変更がペインとカードに届く）
-- **対象ファイル**: `packages/vscode/src/host-files.ts`、`packages/vscode/src/preview-panel.ts`、`packages/vscode/src/extension.ts`、`packages/app/src/viewer/vscode/host-fs.ts`、`packages/app/src/viewer/mount-viewer.tsx`、`packages/app/src/fs/observable-provider.ts`
+- **対象ファイル**: `packages/vscode/src/host-files.ts`、`packages/vscode/src/preview-panel.ts`、`packages/vscode/src/extension.ts`、`packages/vscode/src/disk-watcher.ts`、`packages/vscode/src/tracked-documents.ts`、`packages/app/src/viewer/vscode/host-fs.ts`、`packages/app/src/viewer/mount-viewer.tsx`、`packages/app/src/fs/observable-provider.ts`
 
 > 文書を開いた後の動きは [AT-4479](4479-documents-beside-diagram.md) と同じ。ここでは、VS Code が文書を読む範囲と、変更が届くことだけを見る。
 
@@ -22,6 +22,10 @@ type: product
 - [x] AT-B: ホストから変更の通知が届くと、ペインの中身が変わる。文書が消えると、見つからないことが出て 📖 も消える
 
   > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `opens a document the host hands over, and follows its changes (#4481)` ／ `packages/app/src/viewer/vscode/host-fs.test.ts` › `asks about a document again after any change, and names it on reset (#4481)`
+
+- [x] AT-G: 変更の通知は、プレビューが使っている文書のものだけを届ける。symlink の先のファイルを変えたときと、文書を含むフォルダが消えたり現れたりしたときも届く
+
+  > ✅ Automated — `packages/vscode/src/tracked-documents.test.ts` › `finds what a change of %s affects`
 
 ### AC-2: 読めるのは、プロジェクトの中の `.md` だけ
 
@@ -42,3 +46,9 @@ type: product
 - [x] AT-F: プレビューは `.md` に書き込めない
 
   > ✅ Automated — `packages/vscode/src/host-files.test.ts` › `refuses another extension: %s`
+
+## 手動確認
+
+VS Code がフォルダの変更を通知することは、ワークスペースを開かない ExTester では確かめられない。拡張を手元の checkout から起動して（F5）確かめる。
+
+- [ ] ワークスペースの中の文書を開いたまま、その文書を含むフォルダをエクスプローラーで消すと、見つからないことが出る。元に戻すと、また表示される

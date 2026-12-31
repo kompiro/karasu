@@ -65,7 +65,8 @@ export function isWithinRoots(path: string, roots: readonly string[]): boolean {
   const target = nodePath.resolve(path);
   return roots.some((root) => {
     const relative = nodePath.relative(nodePath.resolve(root), target);
-    return relative === "" || (!relative.startsWith("..") && !nodePath.isAbsolute(relative));
+    const climbs = relative === ".." || relative.startsWith(`..${nodePath.sep}`);
+    return !climbs && !nodePath.isAbsolute(relative);
   });
 }
 
@@ -137,6 +138,13 @@ export interface HostFileDeps {
   platform?: NodeJS.Platform;
 }
 
+/** What judging a document takes besides. Both reject for a path that is not there. */
+export interface DocumentFileDeps extends HostFileDeps {
+  isFile: (path: string) => Promise<boolean>;
+  /** Where the symlink at `path` leads, as written; rejects for anything else. */
+  readlink: (path: string) => Promise<string>;
+}
+
 export type FileReadDecision =
   /** Read the buffer at `path` if one is open, else the disk at `diskPath`. */
   | { kind: "read"; path: string; diskPath: string }
@@ -168,23 +176,44 @@ export async function decideFileRead(path: string, deps: HostFileDeps): Promise<
 export async function decideDocumentRead(
   path: string,
   root: string,
-  deps: HostFileDeps & { isFile: (path: string) => Promise<boolean> },
+  deps: DocumentFileDeps,
 ): Promise<FileReadDecision> {
-  const refused: FileReadDecision = {
-    kind: "refused",
-    reason: "Only .md files of the project are read.",
-  };
-  const realpath = (p: string) => deps.realpath(p).catch(() => null);
-  const real = await realpath(path);
-  // Not on disk: its directory says where it would be.
-  const parent = real === null ? await realpath(nodePath.dirname(path)) : null;
-  const place = real ?? (parent === null ? path : nodePath.join(parent, nodePath.basename(path)));
-  const roots = parent === null && real === null ? [root] : [(await realpath(root)) ?? root];
-  if (!isWithinRoots(place, roots) || !isDocumentPath(place, deps.platform)) return refused;
-  if (real === null) {
-    return deps.hasBuffer(path) ? { kind: "read", path, diskPath: path } : { kind: "notFound" };
+  const real = await deps.realpath(path).catch(() => null);
+  const place = real ?? (await realpathOfExisting(path, deps));
+  if (!isWithinRoots(place, [await realpathOfExisting(root, deps)])) {
+    return { kind: "refused", reason: "Only documents of the project are read." };
   }
-  return (await deps.isFile(real)) ? { kind: "read", path, diskPath: real } : { kind: "notFound" };
+  const isThere = real === null ? deps.hasBuffer(path) : await deps.isFile(real);
+  if (!isThere || !isDocumentPath(place, deps.platform)) return { kind: "notFound" };
+  return { kind: "read", path, diskPath: place };
+}
+
+/** How many symlinks to nothing one path may follow in all: they can lead in a circle. */
+const MAX_LINKS = 40;
+
+/** `path` after symlinks, of which the part that exists is followed when the file does not. */
+async function realpathOfExisting(
+  path: string,
+  deps: DocumentFileDeps,
+  budget = { links: MAX_LINKS },
+): Promise<string> {
+  try {
+    return await deps.realpath(path);
+  } catch {
+    const parent = nodePath.dirname(path);
+    if (parent === path) return path;
+    const real = nodePath.join(
+      await realpathOfExisting(parent, deps, budget),
+      nodePath.basename(path),
+    );
+    const target = budget.links-- > 0 ? await deps.readlink(real).catch(() => null) : null;
+    if (target === null) return real;
+    // Not normalized: a `..` is of where a symlink before it leads.
+    const next = nodePath.isAbsolute(target)
+      ? target
+      : nodePath.dirname(real) + nodePath.sep + target;
+    return realpathOfExisting(next, deps, budget);
+  }
 }
 
 /** What the viewer is told of a document: the decision its read would get. */

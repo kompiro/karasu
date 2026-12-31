@@ -233,11 +233,19 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     "/other/secret.md": "/other/secret.md",
     "/elsewhere/into.md": "/real/project/notes/A.md",
   };
+  /** Symlinks to nothing, by their real path. */
+  const dangling: Record<string, string> = {
+    "/real/project/lost.md": "/other/gone.md",
+    "/real/project/up.md": "../../other/gone.md",
+    "/real/project/moved.md": "notes/gone.md",
+    "/real/project/loop.md": "loop.md",
+  };
   const decide = (path: string, open: string[] = []) =>
     decideDocumentRead(path, ROOT, {
       realpath: async (p) => files[p] ?? Promise.reject(new Error("ENOENT")),
       hasBuffer: (p) => open.includes(p),
       isFile: async (p) => p !== "/real/project/folder.md",
+      readlink: async (p) => dangling[p] ?? Promise.reject(new Error("EINVAL")),
       platform: "linux",
     });
 
@@ -256,9 +264,15 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     ["missing", `${ROOT}/no-folder/gone.md`],
     ["missing", `${ROOT}/folder.md`],
     ["outside", `${ROOT}/leak.md`],
-    ["outside", `${ROOT}/env.md`],
+    ["missing", `${ROOT}/env.md`],
+    ["missing", `${ROOT}/moved.md`],
+    ["missing", `${ROOT}/loop.md`],
+    ["missing", `${ROOT}/..odd/gone.md`],
     ["outside", `${ROOT}/linked/secret.md`],
     ["outside", `${ROOT}/linked/gone.md`],
+    ["outside", `${ROOT}/linked/no-folder/gone.md`],
+    ["outside", `${ROOT}/lost.md`],
+    ["outside", `${ROOT}/up.md`],
     // Whether or not it is there.
     ["outside", "/other/secret.md"],
     ["outside", "/other/gone.md"],
