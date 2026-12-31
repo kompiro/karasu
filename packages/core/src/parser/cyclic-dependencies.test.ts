@@ -45,8 +45,16 @@ function cyclesOf(src: string) {
 function everyCycle(file: KrsFile) {
   const edgesIn = (node: KrsNode): KrsEdge[] => [...node.edges, ...node.children.flatMap(edgesIn)];
   const marked = edgesIn(file.systems[0]).filter((e) => e.cyclic);
-  const cycles = findCyclicDependencies(file).warnings.flatMap((w) =>
-    w.kind === "cyclic-dependency" ? [{ ...w.params, line: w.loc?.start.line }] : [],
+  const cycles = findCyclicDependencies(file).flatMap((w) =>
+    w.kind === "cyclic-dependency"
+      ? [
+          {
+            cyclePath: w.params.cyclePath,
+            alsoInCycle: w.params.alsoInCycle,
+            line: w.loc?.start.line,
+          },
+        ]
+      : [],
   );
   return { marked: marked.map((e) => `${e.from}->${e.to}`).sort(), cycles };
 }
@@ -324,7 +332,6 @@ describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", ()
 }`).value;
     const { marked, cycles } = everyCycle(file);
     expect(marked).toEqual([]);
-    expect(findCyclicDependencies(file).cyclicEdges.size).toBe(0);
     expect(cycles).toEqual([
       { cyclePath: ["A", "B", "A"], alsoInCycle: [], line: 5 },
       { cyclePath: ["B", "B"], alsoInCycle: [], line: 6 },
@@ -343,14 +350,6 @@ describe("a cycle is found wherever its edges are written (#4404, TPL-2184)", ()
     const { marked, cycles } = everyCycle(file);
     expect(marked).toEqual([]);
     expect(cycles.map((c) => c.cyclePath)).toEqual([["A", "B", "A"]]);
-  });
-
-  it("a cycle that runs through domains of two services is not looked for (#4417)", () => {
-    const file = Parser.parse(`system S {
-  service V { domain A { -> W.B } }
-  service W { domain B { -> V.A } }
-}`).value;
-    expect(everyCycle(file)).toEqual({ marked: [], cycles: [] });
   });
 
   it("nodes of two blocks that share an id are not taken for one another", () => {
@@ -504,9 +503,7 @@ describe("findCyclicDependencies (#2791)", () => {
   it("reports the cycle without writing to the model", () => {
     const file = Parser.parse(MUTUAL).value;
     for (const edge of file.systems[0].edges) delete edge.cyclic;
-    const { cyclicEdges, warnings } = findCyclicDependencies(file);
-    expect(cyclicEdges.size).toBe(2);
-    expect(warnings.filter((w) => w.kind === "cyclic-dependency")).toHaveLength(1);
+    expect(findCyclicDependencies(file)).toHaveLength(1);
     expect(file.systems[0].edges.map((e) => e.cyclic)).toEqual([undefined, undefined]);
   });
 
@@ -531,7 +528,7 @@ describe("findCyclicDependencies (#2791)", () => {
     for (let i = 1; i < n; i++) src += `  s${i - 1} -> s${i}\n  s${i} -> s0\n`;
     const file = Parser.parse(`${src}}\n`).value;
     expect(file.systems[0].edges.every((e) => e.cyclic === true)).toBe(true);
-    expect(findCyclicDependencies(file).warnings).toHaveLength(1);
+    expect(findCyclicDependencies(file)).toHaveLength(1);
   });
 
   it("a model where every service calls every other is one group", () => {

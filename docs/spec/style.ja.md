@@ -781,6 +781,12 @@ edge#criticalWrite { direction: down; }
   **last-wins** で、cascade 規約と一貫する。詳細は
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md)
 
+ヒントは edge が結ぶ 2 枚のカードの置き方を決めるので、同じカードから同じカードへの
+edge が複数あるとき、ヒントは 1 つを共有する。`direction` が `auto` でない edge のうち、
+最後のもののヒントが効く。順は、system の直下に書いた edge、service の中に書いた edge、
+相手のカードの中をパスで指す edge（`A -> Shop.B.Cart`）である。
+system が複数ある図では、system の枠ごとに、その枠の edge だけを読む。
+
 #### サイクル / forced-layer フォールバック
 
 `up` は absolute 指定ではなくヒント。以下のケースでエンジンは反転を

@@ -35,6 +35,7 @@ discovered_from:
   - issue: "#4347"
   - issue: "#4355"
   - issue: "#4370"
+  - issue: "#4493"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -223,6 +224,15 @@ path は segment の区切りを保つ injective な形に揃えること（call
 `edgeKey` が `#`（`edgeKindKey` が足す区切り）を含む端点も囲むこと。kind 無しのキーは `#sync` /
 `#async` で終わらなくなる。`ownsEdgeKey`（`#owns#` の区切り）が同じ規則をすでに使っていた。
 
+## 既知の consumer: 同じ 2 つの id を結ぶ 2 本の線（#4493）
+
+キーが injective でも、線を見分けるものが id と種類のほかにもあった。片方にだけ `#main` を書いた 2 本の線は、
+2 つの system に分かれていても、1 つの system の中でも、`edge#main` の色が 2 本に付くか、どちらにも付かなかった。
+
+- 結果を格納するキーには、照合が読むものをすべて入れる（`edgeOwnStyleKey`）。`edgeSelectorMatches` が新しい属性を
+  読むようになったら、キーにも足す
+- 1 つの属性（system）を足すだけでは、同じ system の中の 2 本が残る
+
 ## 既知の consumer: deep link のアンカー（#4138）
 
 アンカー `krs-<view>-<id>` の `<id>` は `sanitizeId` を通り、ASCII の英数字以外がすべて `_` に
@@ -280,6 +290,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/compile/service-on-both-sides.test.ts` — "a service that calls the viewed service and is called by it (#4347)"
 - `packages/core/src/view/view-extract.test.ts` — "two foreign entities whose short names are equal (#3490)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111)"
+- `packages/core/src/compile/edge-own-style.test.ts` — "two lines of one kind between the same two ids"
 - `packages/core/src/renderer/static-bundle-same-id.test.ts` — "one level per anchor id (#2933) › draws the later system's subtree from its own nodes"
 - `packages/core/src/renderer/facet-overview.test.ts` — "buildFacetOverview › keeps two same-named nodes in different scopes apart (TPL-1352)" / "keeps two same-arrow edges in different scopes apart (TPL-1352)"
 - `packages/core/src/resolver/style-resolver.test.ts` — "edgeStyleKey (#3481)" / "keeps kind-less keys apart from kind keys when an endpoint contains # (#3702)"

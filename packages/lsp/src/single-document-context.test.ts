@@ -103,6 +103,19 @@ describe("SINGLE_DOCUMENT_CONTEXT (TPL-1522)", () => {
     },
   );
 
+  it("cyclic-dependency counts no domain edge that an imported file may replace (#4417)", () => {
+    const services = `system S {
+  service A { domain a { -> b } }
+  service B { domain b { -> a } }
+}`;
+    expect(analyzedKinds(services)).toContain("cyclic-dependency");
+    expect(analyzedKinds(`import "async.krs"\n${services}`)).not.toContain("cyclic-dependency");
+    const written = services
+      .replace("domain a", "-> B\n domain a")
+      .replace("domain b", "-> A\n domain b");
+    expect(analyzedKinds(`import "async.krs"\n${written}`)).toContain("cyclic-dependency");
+  });
+
   it("legend-ref-unresolved is style-suppressed: a sheet that selects the target silences it", () => {
     expect(SINGLE_DOCUMENT_CONTEXT["legend-ref-unresolved"].sheets).toBe("suppressed");
     const file = Parser.parse(

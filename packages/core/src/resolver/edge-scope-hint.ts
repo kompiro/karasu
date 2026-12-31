@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
 import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import type { WarningParamsByKind } from "../types/warnings.js";
-import { quoteId } from "../formatter/quote-id.js";
+import { krsPath } from "../formatter/quote-id.js";
 import { nodePathIdentityKey, nodePathKey, resolveNodePathBySuffix } from "../parser/node-path.js";
 import {
   drawsEdgeTarget,
@@ -25,11 +25,6 @@ interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
 }
 
 type AuthoredEdge = Pick<KrsEdge, "from" | "to" | "toPath">;
-
-/** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
-function krsPath(path: NodeIdPath): string {
-  return path.map(quoteId).join(".");
-}
 
 /** The blocks an edge's source names. */
 export interface EdgeSource {
