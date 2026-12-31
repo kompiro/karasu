@@ -151,7 +151,8 @@ export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
 }
 
 /**
- * The nodes outside every system, for the same style pass: a frame that realizes one
+ * The nodes outside every system that a frame can stand for (a client there has no
+ * card), for the same style pass: a frame that realizes one
  * is drawn in its style, which it looks up by path (#4505).
  */
 export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {

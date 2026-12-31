@@ -187,4 +187,24 @@ deploy P { oci "a" { realizes A.Pay } oci "b" { realizes B.Pay } oci "x" { reali
     );
     expect(drawn.containers).toEqual(["Api unchanged"]);
   });
+
+  it("continues a container that splits as the part that still has a node", async () => {
+    const shop = (a: string) => `
+system S { service Web {} service A { ${a} } service B { domain Pay {} } }
+deploy P { oci "b" { realizes B.Pay } oci "c" { realizes B.Pay } oci "a" { realizes A.Pay } oci "x" { realizes Web } }`;
+    const drawn = await compare(shop("domain Pay {}"), shop(""));
+    expect(drawn.cards).toEqual([
+      "A.Pay::a added",
+      "Pay::a removed",
+      "Pay::b unchanged",
+      "Pay::c unchanged",
+    ]);
+  });
+
+  it("keeps a container whose ref is written another way when its node is added or removed", async () => {
+    const one = model("S.Api", "system S { service Web {} }");
+    const two = model("Api", S);
+    expect((await compare(one, two)).cards).toEqual(["Api::w unchanged"]);
+    expect((await compare(two, one)).cards).toEqual(["S.Api::w unchanged"]);
+  });
 });

@@ -1,4 +1,4 @@
-import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathMatchesSuffix, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 
@@ -28,18 +28,25 @@ function isSameBySpelling(before: DeployContainer, after: DeployContainer): bool
   return before.nodeId !== undefined && after.nodeId !== undefined;
 }
 
-/**
- * Whether `a` is spelled by its ref, as that names no node on its side (#4499), and `b`
- * is where the same ref leads on the other side.
- */
-function isLedToByRefOf(b: DeployContainer, { unresolvedRef }: DeployContainer): boolean {
-  return unresolvedRef !== undefined && b.refs?.has(nodePathRefId(unresolvedRef)) === true;
+/** Whether one ref as written leads to both, `a` and `b`, each on its side. */
+function isLedToByOneRef(a: DeployContainer, b: DeployContainer): boolean {
+  return [...(a.refs ?? [])].some((ref) => b.refs?.has(ref) === true);
+}
+
+/** Whether the ref of `a`, which names no node on its side (#4499), would name that of `b`. */
+function wouldName({ unresolvedRef }: DeployContainer, { nodePath }: DeployContainer): boolean {
+  return (
+    unresolvedRef !== undefined &&
+    nodePath !== undefined &&
+    nodePathMatchesSuffix(unresolvedRef, nodePath)
+  );
 }
 
 /**
  * The after container each before container continues as. Two of them can continue as
  * one, when a ref that named no node starts to name that of the other. The other way
- * round, a container that splits continues as one of its parts: the after side has both.
+ * round, a container that splits continues as one of its parts, first of all one that
+ * still has a node: the after side has them all.
  */
 function pairContainers(
   before: readonly DeployContainer[],
@@ -54,16 +61,23 @@ function pairContainers(
     if (match) pairs.set(container, match);
   }
   const taken = new Set(pairs.values());
-  // Before the spellings: beside an unresolved `S.Api`, the id `Api` can be another node.
+  // Containers spelled by a ref that names no node on one side, by that ref. Before the
+  // spellings: beside an unresolved `S.Api`, the id `Api` can be another node.
   const joined = new Set<DeployContainer>();
   for (const container of before) {
     if (pairs.has(container)) continue;
-    const start = after.find((c) => isLedToByRefOf(c, container));
-    const stop = after.find((c) => !taken.has(c) && isLedToByRefOf(container, c));
-    if (start) joined.add(start);
-    else if (stop) taken.add(stop);
-    const match = start ?? stop;
-    if (match) pairs.set(container, match);
+    const led = after.filter((c) => isLedToByOneRef(container, c));
+    if (container.unresolvedRef !== undefined) {
+      if (led.length === 0) continue;
+      pairs.set(container, led[0]);
+      joined.add(led[0]);
+      continue;
+    }
+    const free = led.filter((c) => !taken.has(c) && isSameBySpelling(container, c));
+    const match = free.find((c) => c.unresolvedRef === undefined) ?? free[0];
+    if (!match) continue;
+    pairs.set(container, match);
+    taken.add(match);
   }
   const byId = new Map(after.filter((c) => !taken.has(c)).map((c) => [c.serviceId, c]));
   for (const container of before) {
@@ -73,6 +87,17 @@ function pairContainers(
     // Beside a container that joined it, only one that is not another node's.
     if (joined.has(match) && container.nodePath !== undefined) continue;
     pairs.set(container, match);
+  }
+  // Last, a ref that was written another way in the change that adds or removes its node.
+  const paired = new Set(pairs.values());
+  for (const container of before) {
+    if (pairs.has(container)) continue;
+    const match = after.find(
+      (c) => !paired.has(c) && (wouldName(container, c) || wouldName(c, container)),
+    );
+    if (!match) continue;
+    pairs.set(container, match);
+    paired.add(match);
   }
   return pairs;
 }
