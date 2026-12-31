@@ -5,7 +5,7 @@ import type { Warning } from "../../types/warnings.js";
 import type { KrsFile, KrsNode, OrganizationBlock, SystemNode, TeamNode } from "../../types/ast.js";
 import { extractView } from "../../view/view-extract.js";
 import { extractModelDeployView } from "../../view/deploy-view-extract.js";
-import { bareIdView, nodePathRefId } from "../../parser/node-path.js";
+import { nodePathRefId } from "../../parser/node-path.js";
 import {
   chainPathOf,
   isUnassignedSystem,
@@ -64,18 +64,6 @@ function collectLogicalMetaByPath(systems: readonly SystemNode[]): Map<string, D
     walk(root, rootPath);
   }
   return byPath;
-}
-
-/**
- * The bare-id view of {@link collectLogicalMetaByPath}: one entry per id, the
- * `nodePathRanking` winner's where two nodes share it (#2934), for the lookups
- * that only have an id (broadcast deploy containers).
- */
-function logicalMetaById(
-  byPath: ReadonlyMap<string, DrawioNodeMeta>,
-  krsFile: KrsFile,
-): Map<string, DrawioNodeMeta> {
-  return bareIdView(byPath, krsFile.nodePathRanking);
 }
 
 /**
@@ -238,29 +226,17 @@ function buildDeployPage(krsFile: KrsFile): DrawioPage | null {
   if (krsFile.deploys.length === 0) return null;
   const slice = extractModelDeployView(krsFile);
   const layoutResult = layoutDeploy(slice);
-  // The metadata of a container is looked up by its id below, which is not always
-  // the realized node's id — it is quoted when a segment carries the path
-  // separator (#2714) and qualified when two containers share a bare id
-  // (#2549). Give each such container an entry under the id the lookup uses. The
-  // nodes outside every system are in the map too.
+  // The tags and annotations of a frame are those of the node its label is from. The
+  // nodes outside every system are in the map too. A container whose ref names no node
+  // has none, also where a node has the last segment of the ref as its id (#4499).
   const metaByPath = collectLogicalMetaByPath(withUnassignedSystem(krsFile));
-  // Deploy containers are keyed by the realized service id, so the logical
-  // tree provides their tags/annotations.
-  const metadata = logicalMetaById(metaByPath, krsFile);
-  for (const container of slice.containers) {
-    // The node's path finds its own metadata rather than a same-named node's. A
-    // broadcast ref has none, and takes the entry of the id it names.
-    const meta =
-      container.nodePath !== undefined
-        ? metaByPath.get(nodePathRefId(container.nodePath))
-        : container.nodeId !== undefined
-          ? metadata.get(container.nodeId)
-          : undefined;
-    if (meta) metadata.set(container.serviceId, meta);
-  }
+  const nodeOf = new Map(slice.containers.map((c) => [c.serviceId, c.describedBy]));
   // By frame only: a unit can have the id of the service it realizes.
   const frameMetadata = new Map(
-    layoutResult.containers.map((c) => [c, metadata.get(c.id) ?? {}] as const),
+    layoutResult.containers.map((c) => {
+      const path = nodeOf.get(c.id);
+      return [c, (path && metaByPath.get(nodePathRefId(path))) ?? {}] as const;
+    }),
   );
   return { id: "deploy", name: "Deploy", layout: layoutResult, frameMetadata };
 }

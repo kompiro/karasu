@@ -3,11 +3,12 @@ import type {
   DeployNode,
   KrsEdge,
   KrsFile,
+  KrsNode,
   NodeIdPath,
   SystemNode,
 } from "../types/ast.js";
 import type { EdgeKind } from "../types/ast.js";
-import { INFRA_KIND_SET } from "../types/ast.js";
+import { INFRA_KIND_SET, REALIZES_TARGET_KIND_SET } from "../types/ast.js";
 import { childEnd, holdsPath } from "../resolver/edge-target.js";
 import { buildEntityResolver } from "../resolver/resource-entity.js";
 import {
@@ -23,6 +24,7 @@ import {
 import { anchoredEdgesOf, isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
+  bareIdView,
   nodePathIdentityKey,
   nodePathRefId,
   resolveNodePathBySuffix,
@@ -42,12 +44,14 @@ export interface DeployContainer {
    * qualified path when two containers share the bare id (#2549), quotes when
    * a segment carries the separator (#2714).
    *
-   * Unset in the two cases where a bare id would over-answer:
+   * Unset where the ref names no node ({@link unresolvedRef}), and in the
+   * cases where a bare id would over-answer:
    *
    * - another container answers to the same bare id (the case #2549 qualified),
    * - the ref **narrowed** to one of several same-named nodes
    *   (`realizes Shop.Api` while an `Admin.Api` also exists), whether or not
-   *   that other node is deployed. Matching on the bare id would light both.
+   *   that other node is deployed. Matching on the bare id would light both,
+   * - the ref names a domain in a service while a container-level node has its id.
    *
    * A bare ref that resolves to several same-named nodes keeps its id: that is
    * broadcast (ADR-927 / ADR-1566), and the container does realize them all.
@@ -61,6 +65,20 @@ export interface DeployContainer {
    * container-level node.
    */
   nodePath?: NodeIdPath;
+  /**
+   * The full path of the one node that stands for the container: the label is
+   * its label, and what an export says about the frame (tags, annotations) is
+   * read from it (#4499). {@link nodePath} where that is set. Of several nodes (a
+   * broadcast ref, or domains of one id in different services) it is the one
+   * `KrsFile.nodePathRanking` puts first. Unset where the ref names no node.
+   */
+  describedBy?: NodeIdPath;
+  /**
+   * The ref as written, set when it names no node (KRS043). The container then
+   * takes nothing from a node that only shares the last segment: its id and its
+   * label are the ref (#4499).
+   */
+  unresolvedRef?: NodeIdPath;
   /** Human-readable label resolved from the system hierarchy */
   serviceLabel: string;
   units: DeployNode[];
@@ -110,6 +128,7 @@ export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): D
     withUnassignedSystem(krsFile),
     selectedId,
     physicalTargetsOf(krsFile),
+    krsFile.nodePathRanking,
   );
 }
 
@@ -144,6 +163,8 @@ export function extractDeployView(
   selectedId?: string,
   /** Model-wide `<Parent>.<Child>` targets; defaults to an index of `systems`. */
   physicalTargets: PhysicalTargetIndex = indexPhysicalTargets(systems),
+  /** Which of several same-named nodes stands for a broadcast ref. */
+  nodePathRanking: KrsFile["nodePathRanking"] = new Map(),
 ): DeployViewSlice {
   const empty: DeployViewSlice = {
     deployLabel: "",
@@ -158,26 +179,47 @@ export function extractDeployView(
     ? (deploys.find((d) => d.id === selectedId) ?? deploys[0])
     : deploys[0];
 
-  // The nodes a `realizes` ref can name at container granularity: system-level
-  // children, keyed by full path. Two systems' same-named services are two
-  // nodes here, which is what lets a qualified ref pick one of them.
-  const candidates: { path: NodeIdPath; modelPath: NodeIdPath; label: string }[] = [];
-  const labelByBareId = new Map<string, string>();
+  // The nodes a `realizes` ref can name. A system-level child comes first: only a
+  // ref that names none of them is looked up below, where a domain in a service
+  // can be. Keyed by full path, so two systems' same-named services are two nodes,
+  // which is what lets a qualified ref pick one of them.
+  interface Candidate {
+    path: NodeIdPath;
+    modelPath: NodeIdPath;
+    label: string;
+  }
+  const candidates: Candidate[] = [];
+  const nestedCandidates: Candidate[] = [];
   // How many of them answer to each bare id — what decides whether a bare id
   // can be handed to a consumer that matches nodes by it (see `nodeId`).
   const candidatesByBareId = new Map<string, number>();
+  const countOf = (counts: Map<string, number>, id: string): number => counts.get(id) ?? 0;
   for (const system of systems) {
+    const candidateOf = (node: KrsNode, path: NodeIdPath): Candidate => ({
+      path,
+      modelPath: modelPathIn(system, path),
+      label: node.label ?? node.id,
+    });
+    const walkBelow = (parent: KrsNode, parentPath: NodeIdPath): void => {
+      for (const node of parent.children) {
+        const path = [...parentPath, node.id];
+        if (REALIZES_TARGET_KIND_SET.has(node.kind)) {
+          nestedCandidates.push(candidateOf(node, path));
+        }
+        walkBelow(node, path);
+      }
+    };
     for (const child of system.children) {
       const path = [system.id, child.id];
-      candidates.push({
-        path,
-        modelPath: modelPathIn(system, path),
-        label: child.label ?? child.id,
-      });
-      labelByBareId.set(child.id, child.label ?? child.id);
-      candidatesByBareId.set(child.id, (candidatesByBareId.get(child.id) ?? 0) + 1);
+      candidates.push(candidateOf(child, path));
+      candidatesByBareId.set(child.id, countOf(candidatesByBareId, child.id) + 1);
+      walkBelow(child, path);
     }
   }
+  const rankedFirst = (nodes: readonly Candidate[]): Candidate | undefined => {
+    const byPath = new Map(nodes.map((n) => [nodePathRefId(n.modelPath), n]));
+    return [...bareIdView(byPath, nodePathRanking).values()][0];
+  };
 
   // Group units by realizes target
   interface RealizesGroup {
@@ -185,9 +227,12 @@ export function extractDeployView(
     bareId: string;
     /** Full path of the node the ref resolved to, when it named exactly one. */
     path?: NodeIdPath;
-    /** The same as the indexes spell it. */
-    modelPath?: NodeIdPath;
-    label?: string;
+    /** The container-level nodes its refs name. */
+    matches: Candidate[];
+    /** The nodes below that level its refs name. */
+    nestedMatches: Candidate[];
+    /** The ref, when it names no node. */
+    unresolvedRef?: NodeIdPath;
     units: DeployNode[];
   }
   const groupedByRealizes = new Map<string, RealizesGroup>();
@@ -206,23 +251,33 @@ export function extractDeployView(
         // and `realizes TenantB.Api` into one container carrying whichever
         // label was walked last, so the narrowing the qualified form exists to
         // express was inert in the view that consumes `realizes`. A ref that
-        // resolves to nothing (a top-level service, shared infra) or to
-        // several nodes (uniform broadcast) still groups by id, as before.
+        // resolves to several nodes (uniform broadcast), or to a domain inside a
+        // service, still groups by id. One that resolves to nothing groups by the
+        // ref itself, so that it neither joins nor is taken for a node that shares
+        // its last segment (#4499).
         const bareId = target.path[target.path.length - 1];
         const matches = resolveNodePathBySuffix(target.path, candidates);
+        const nestedMatches =
+          matches.length === 0 ? resolveNodePathBySuffix(target.path, nestedCandidates) : [];
+        const isUnresolved = matches.length === 0 && nestedMatches.length === 0;
         const resolved = matches.length === 1 ? matches[0] : undefined;
-        const key = resolved ? nodePathIdentityKey(resolved.path) : bareId;
+        const key = resolved
+          ? nodePathIdentityKey(resolved.path)
+          : nodePathRefId(isUnresolved ? target.path : [bareId]);
         let group = groupedByRealizes.get(key);
         if (!group) {
           group = {
             bareId,
-            ...(resolved
-              ? { path: resolved.path, modelPath: resolved.modelPath, label: resolved.label }
-              : {}),
+            path: resolved?.path,
+            matches: [],
+            nestedMatches: [],
+            unresolvedRef: isUnresolved ? target.path : undefined,
             units: [],
           };
           groupedByRealizes.set(key, group);
         }
+        group.matches.push(...matches);
+        group.nestedMatches.push(...nestedMatches);
         // One unit joins one container once (#2552). The parser already drops
         // a target spelled identically twice, but the key here is the node a
         // ref RESOLVES to, so two refs it cannot collapse — `realizes Api` and
@@ -255,24 +310,29 @@ export function extractDeployView(
   // ambiguous costs nothing anywhere else: a non-empty id with no `.`, `"` or
   // `\` in it is emitted exactly as before.
   const groupsByBareId = new Map<string, number>();
+  // A qualified ref that names no node is spelled in full, and leaves the bare id
+  // to the containers of the nodes that have it.
+  const hasBareId = (group: RealizesGroup): boolean => (group.unresolvedRef?.length ?? 1) === 1;
   for (const group of groupedByRealizes.values()) {
-    groupsByBareId.set(group.bareId, (groupsByBareId.get(group.bareId) ?? 0) + 1);
+    if (!hasBareId(group)) continue;
+    groupsByBareId.set(group.bareId, countOf(groupsByBareId, group.bareId) + 1);
   }
   const qualifyingPathOf = (group: RealizesGroup): NodeIdPath | undefined =>
     group.path !== undefined && (groupsByBareId.get(group.bareId) ?? 0) > 1
       ? group.path
       : undefined;
   const containerIdOf = (group: RealizesGroup): string =>
-    nodePathRefId(qualifyingPathOf(group) ?? [group.bareId]);
+    nodePathRefId(qualifyingPathOf(group) ?? group.unresolvedRef ?? [group.bareId]);
   // The bare id a consumer may match a *node* by, or undefined when it would
   // answer for more nodes than this container realizes. A narrowing ref is the
   // case counting containers misses: `realizes Shop.Api` with no `Admin.Api`
   // container still must not light `Admin.Api`'s deploy button, because the id
   // `Api` reaches both nodes and only one of them is deployed.
   const matchableNodeIdOf = (group: RealizesGroup): string | undefined => {
-    if (qualifyingPathOf(group) !== undefined) return undefined;
-    const narrowsToOneOfSeveral =
-      group.path !== undefined && (candidatesByBareId.get(group.bareId) ?? 0) > 1;
+    if (group.unresolvedRef || qualifyingPathOf(group) !== undefined) return undefined;
+    const sameNamed = countOf(candidatesByBareId, group.bareId);
+    if (group.matches.length === 0) return sameNamed > 0 ? undefined : group.bareId;
+    const narrowsToOneOfSeveral = group.path !== undefined && sameNamed > 1;
     return narrowsToOneOfSeveral ? undefined : group.bareId;
   };
 
@@ -287,8 +347,11 @@ export function extractDeployView(
   for (const group of groupedByRealizes.values()) {
     const serviceId = containerIdOf(group);
     if (group.path) containerIdByPath.set(nodePathIdentityKey(group.path), serviceId);
-    else unpathedContainerIdByBareId.set(group.bareId, serviceId);
-    if (!containerIdByBareId.has(group.bareId)) containerIdByBareId.set(group.bareId, serviceId);
+    else if (group.matches.length > 0) unpathedContainerIdByBareId.set(group.bareId, serviceId);
+    if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
+      containerIdByBareId.set(group.bareId, serviceId);
+    }
+    const node = rankedFirst(group.matches.length > 0 ? group.matches : group.nestedMatches);
     // A container is a job band member only when *every* unit is a `job`. A
     // mixed container (job + other kinds) stays on the dependency DAG so its
     // `realizes`-labelled cluster is not split (#1738).
@@ -296,8 +359,10 @@ export function extractDeployView(
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
-      ...(group.modelPath ? { nodePath: group.modelPath } : {}),
-      serviceLabel: group.label ?? labelByBareId.get(group.bareId) ?? group.bareId,
+      ...(group.path && node ? { nodePath: node.modelPath } : {}),
+      ...(node ? { describedBy: node.modelPath } : {}),
+      ...(group.unresolvedRef ? { unresolvedRef: group.unresolvedRef } : {}),
+      serviceLabel: node?.label ?? (hasBareId(group) ? group.bareId : serviceId),
       units: group.units,
       ...(isJobOnly ? { kindBand: "job" as const } : {}),
     });

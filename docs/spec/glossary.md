@@ -22,14 +22,14 @@ the source wins — follow the link.
   independent dimensions — logical (what / why), physical (how), and
   organizational (who) — written in separate files but navigated together.
   [Concepts](../concepts.md#three-dimensional-structure-logical-physical-organizational)
-- **Logical structure** — the *what / why* view: the access path (who reaches
+- **Logical structure** — the _what / why_ view: the access path (who reaches
   which services through what) and the service hierarchy (the business
   functionality each service contains).
   [Concepts](../concepts.md#logical-structure-what--why)
-- **Physical structure** — the *how* view: the deployment units that actually
+- **Physical structure** — the _how_ view: the deployment units that actually
   run the logical services, written in `.krs` files separate from the logical
   model. [Concepts](../concepts.md#physical-structure-how)
-- **Organizational structure** — the *who* view: which team owns which service
+- **Organizational structure** — the _who_ view: which team owns which service
   or domain, making ownership explicit alongside the architecture.
   [Concepts](../concepts.md#organizational-structure-who)
 - **Drill-down** — the way to understand a model: start from a bounded overview
@@ -129,13 +129,13 @@ the source wins — follow the link.
 - **Ownership inheritance** — the rule that a node with no `owns` of its own
   belongs to the team owning its nearest owned ancestor.
   [Syntax](syntax.md#ownership-inheritance--the-nearest-owned-ancestor)
-- **Team dependency** — a *derived* relation between two teams: one team owns a
+- **Team dependency** — a _derived_ relation between two teams: one team owns a
   node that depends on a node the other owns. Nothing declares it in `.krs`; it
   is the join of `owns` against the logical edges, kept separate per `sync` /
   `async` and marked `nested` when one team is the other's ancestor. Read it
-  with `karasu team-dependencies`. **Not** a synonym for *communication*, which
+  with `karasu team-dependencies`. **Not** a synonym for _communication_, which
   is bound to node-to-node edges above.
-- **Structural overlap** — a *derived* fact about containment rather than about
+- **Structural overlap** — a _derived_ fact about containment rather than about
   calls: a node one team owns living inside a node another team owns. **Both
   ends must declare `owns` themselves** — an inherited owner is by definition
   the enclosing node's team, so inheritance never reads as an overlap. No edge
@@ -143,7 +143,7 @@ the source wins — follow the link.
   teams still have to agree on the enclosing structure. Reported alongside team
   dependencies, in its own channel. Only the teams that actually cross are
   named — a team owning on both sides is part of no breach — and the overlap is
-  marked `nested` only when *every* crossing/enclosing team pairing sits in one
+  marked `nested` only when _every_ crossing/enclosing team pairing sits in one
   team's subtree in the org tree; a single foreign owner makes the whole
   overlap `cross-team`.
 
@@ -157,8 +157,8 @@ the source wins — follow the link.
 - **Annotation** — an `@name` declaration expressing lifecycle / development
   state, inherited by child nodes unless overridden.
   [Tags & annotations](tags-annotations.md#annotations-)
-- **Tags vs. annotations** — tags describe *what a node is* (position / role);
-  annotations describe *where it is in its lifecycle*.
+- **Tags vs. annotations** — tags describe _what a node is_ (position / role);
+  annotations describe _where it is in its lifecycle_.
   [Tags & annotations](tags-annotations.md#difference-between-tags-and-annotations)
 - **`[external]`** — a tag for nodes outside the system boundary; rendered with
   a dashed border and gray tone. [Tags & annotations](tags-annotations.md#tags-)
@@ -251,14 +251,14 @@ repository (not on this site).
   alternatives, approach) kept in `docs/design/` while a decision is open. Once
   decided it is promoted to an ADR and the Design Doc is deleted.
   [process.md](../process.md)
-- **ADR (Architecture Decision Record)** — a concise record of a *settled*
+- **ADR (Architecture Decision Record)** — a concise record of a _settled_
   design decision (adopted or rejected) — the "why we decided this", kept in
   `docs/adr/`. [docs/adr/](../adr/)
 - **TPL (Test Perspective Library)** — a structured, reusable record of a
   recurring failure pattern to verify against, kept in `docs/test-perspectives/`.
   Each entry is **proactive** (predicted from a principle / non-goal) or
-  **retrospective** (generalized from a past bug). Where an ADR records a *past
-  decision*, a TPL prompts *future verification*.
+  **retrospective** (generalized from a past bug). Where an ADR records a _past
+  decision_, a TPL prompts _future verification_.
   [docs/test-perspectives/](../test-perspectives/README.md)
 - **Acceptance Test (AT)** — an acceptance-criteria record for a change, kept in
   `docs/acceptance/`, marking which criteria are automated vs. verified by hand.

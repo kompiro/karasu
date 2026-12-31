@@ -1,4 +1,4 @@
-import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { nodePathIdentityKey, nodePathMatchesSuffix, nodePathRefId } from "../parser/node-path.js";
 import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { DeployContainer, DeployViewSlice } from "../view/deploy-view-extract.js";
 
@@ -28,6 +28,18 @@ function isSameBySpelling(before: DeployContainer, after: DeployContainer): bool
   return before.nodeId !== undefined && after.nodeId !== undefined;
 }
 
+/**
+ * Whether one of two containers of different ids has the ref that names the other's
+ * node: the ref named no node on its side, so the container is spelled by the ref (#4499).
+ */
+function isSameByRef(before: DeployContainer, after: DeployContainer): boolean {
+  const names = (a: DeployContainer, b: DeployContainer): boolean =>
+    a.unresolvedRef !== undefined &&
+    b.describedBy !== undefined &&
+    nodePathMatchesSuffix(a.unresolvedRef, b.describedBy);
+  return names(before, after) || names(after, before);
+}
+
 /** The after container each before container continues as. */
 function pairContainers(
   before: readonly DeployContainer[],
@@ -47,6 +59,14 @@ function pairContainers(
     if (pairs.has(container)) continue;
     const match = byId.get(container.serviceId);
     if (match && isSameBySpelling(container, match)) pairs.set(container, match);
+  }
+  const paired = new Set(pairs.values());
+  for (const container of before) {
+    if (pairs.has(container)) continue;
+    const match = after.find((c) => !paired.has(c) && isSameByRef(container, c));
+    if (!match) continue;
+    pairs.set(container, match);
+    paired.add(match);
   }
   return pairs;
 }

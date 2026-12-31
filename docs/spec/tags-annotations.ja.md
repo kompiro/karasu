@@ -12,32 +12,34 @@
 > Related TPLs: [TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md) — kebab-case 名ポジションは 1 つの字句ヘルパーを共有する。新しい名前ポジションは `.krs` / `.krs.style` 両面でハイフン入り名を検証する。
 
 <!-- gen:reference:tags — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| タグ | 意味 | デフォルト描画への影響 |
-|------|------|------------------------|
-| `[external]` | システム境界の外側 | 枠線を破線、色をグレー系に |
-| `[index]` | 正本を高速に検索するために導出された二次インデックス（役割。正本そのものには付けない — vector DB / ElasticSearch でも正本なら不要） | database ノードに `index` バッジを付与 |
-| `[cache]` | 正本ではなく、失っても再構築（再計算・再取得・再ログイン）で回復できるストア。TTL を持つのが典型 | database / storage ノードに `cache` バッジを付与 |
-| `[analytics]` | 分析・集計のために正本から取り込んだ派生ストア（DWH / データレイク） | database / storage ノードに `analytics` バッジを付与 |
-| `[async]` | 非同期通信（エッジ用） | 破線矢印 |
-| `[sync]` | 同期通信（エッジ用、デフォルト） | 実線矢印（デフォルト） |
-| `[human]` | 人間の利用者 | user ノードにのみ使用。デフォルトスタイルへの影響なし |
-| `[ai]` | AIエージェント | user ノードにのみ使用。デフォルトスタイルへの影響なし |
-| `[mobile]` | モバイルネイティブアプリ（client） | `client` ノード用の認識済み form-factor タグ |
-| `[web]` | ブラウザ SPA（client） | `client` ノード用の認識済み form-factor タグ |
-| `[desktop]` | デスクトップアプリ（client） | `client` ノード用の認識済み form-factor タグ |
-| `[cli]` | コマンドラインツール / SDK（client） | `client` ノード用の認識済み form-factor タグ |
-| `[device]` | IoT / 専用端末 / KIOSK（client） | `client` ノード用の認識済み form-factor タグ |
-| `[extension]` | ホストアプリのプラグイン — Chrome / VS Code / Figma 等（client） | `client` ノード用の認識済み form-factor タグ |
-| `[embed]` | 第三者サイトに埋め込まれるウィジェット / SDK（client） | `client` ノード用の認識済み form-factor タグ |
-| `[table]` | テーブル系リソース（シェイプ: cylinder） | 円柱が載ったカード |
-| `[queue]` | キュー系リソース（シェイプ: queue） | 横向き円柱が載ったカード |
-| `[api]` | API系リソース（シェイプ: hexagon） | hexagon シェイプで描画 |
-| `[storage]` | ストレージ系リソース（シェイプ: cloud） | 雲が載ったカード |
+
+| タグ          | 意味                                                                                                                                | デフォルト描画への影響                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `[external]`  | システム境界の外側                                                                                                                  | 枠線を破線、色をグレー系に                            |
+| `[index]`     | 正本を高速に検索するために導出された二次インデックス（役割。正本そのものには付けない — vector DB / ElasticSearch でも正本なら不要） | database ノードに `index` バッジを付与                |
+| `[cache]`     | 正本ではなく、失っても再構築（再計算・再取得・再ログイン）で回復できるストア。TTL を持つのが典型                                    | database / storage ノードに `cache` バッジを付与      |
+| `[analytics]` | 分析・集計のために正本から取り込んだ派生ストア（DWH / データレイク）                                                                | database / storage ノードに `analytics` バッジを付与  |
+| `[async]`     | 非同期通信（エッジ用）                                                                                                              | 破線矢印                                              |
+| `[sync]`      | 同期通信（エッジ用、デフォルト）                                                                                                    | 実線矢印（デフォルト）                                |
+| `[human]`     | 人間の利用者                                                                                                                        | user ノードにのみ使用。デフォルトスタイルへの影響なし |
+| `[ai]`        | AIエージェント                                                                                                                      | user ノードにのみ使用。デフォルトスタイルへの影響なし |
+| `[mobile]`    | モバイルネイティブアプリ（client）                                                                                                  | `client` ノード用の認識済み form-factor タグ          |
+| `[web]`       | ブラウザ SPA（client）                                                                                                              | `client` ノード用の認識済み form-factor タグ          |
+| `[desktop]`   | デスクトップアプリ（client）                                                                                                        | `client` ノード用の認識済み form-factor タグ          |
+| `[cli]`       | コマンドラインツール / SDK（client）                                                                                                | `client` ノード用の認識済み form-factor タグ          |
+| `[device]`    | IoT / 専用端末 / KIOSK（client）                                                                                                    | `client` ノード用の認識済み form-factor タグ          |
+| `[extension]` | ホストアプリのプラグイン — Chrome / VS Code / Figma 等（client）                                                                    | `client` ノード用の認識済み form-factor タグ          |
+| `[embed]`     | 第三者サイトに埋め込まれるウィジェット / SDK（client）                                                                              | `client` ノード用の認識済み form-factor タグ          |
+| `[table]`     | テーブル系リソース（シェイプ: cylinder）                                                                                            | 円柱が載ったカード                                    |
+| `[queue]`     | キュー系リソース（シェイプ: queue）                                                                                                 | 横向き円柱が載ったカード                              |
+| `[api]`       | API系リソース（シェイプ: hexagon）                                                                                                  | hexagon シェイプで描画                                |
+| `[storage]`   | ストレージ系リソース（シェイプ: cloud）                                                                                             | 雲が載ったカード                                      |
+
 <!-- /gen:reference:tags -->
 
 > `client` 用の 7 つの form-factor タグは karasu が **認識** している。Icon Mode はそれぞれを kind 固有のアイコンで描画する（#823 Phase 2）。レイアウトヒント（Phase 6）は今後の追加である。ツール語彙の外のタグはパースされるが**効果を持たない**。下記「非 builtin のタグ名は効果を持たない」を参照。
 
-> **shape タグは infra ブロックキーワードをミラーする — 別物ではなく対応関係にある。** infra ブロックの **キーワード**（`database` 配下の `table`、`queue` 配下の `queue-item`、`storage` 配下の `bucket`）は、system 図上の **共有ストアノード（実体）を宣言**する。usecase の `resource` は、その usecase が読み書きする対象への **操作参照**であり、`resource` が dot 記法で infra leaf を参照する（`resource OrderDB.OrderTable`）と、karasu は **参照先 infra sub-resource の kind から対応する shape タグを推論**する（`table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]`）。つまり参照は、指し示すストアと同じ形で描画される。だから shape タグ `[table]` / `[queue]` / `[storage]` は infra sub-resource kind を**意図的にミラー**している。参照する infra leaf が無い `resource` には、純粋な shape ヒントとして手書きで付けることもできる。`[api]`（hexagon）だけは infra 側に対応 kind が無く、API 系 resource 用の手書き専用 shape。同じ語が 2 つの位置に現れても **衝突しない**: キーワードは **宣言の先頭**でノードの *kind* を決め、`[...]` タグは `resource` への **接尾辞**で *shape* だけを決める — 両者は resource 参照で結ばれた相補的なレイヤーである。[syntax.md](./syntax.md) の *Infra layer* 節も参照。shape タグを複数持つ `resource` の組み込みの形は、最初に書いたタグで決まる（`resource Orders [table, api]` は円柱）。shape mode・Icon Mode・Outline で同じになる。自分のスタイルシートのルールはこの影響を受けず、タグが 1 つのノードと同じくふつうのカスケードで決まる。shape mode では、詳細度が組み込みの `resource[table]`（11）以上の自分のルール（`#Orders` や `resource[api]`）は組み込みの選択に勝つが、`resource { … }`（1）や `[api]`（10）は負ける。ノードの別々のタグに書いた自分のルール同士（`resource[table]` と `resource[api]`）は宣言の順で決まる。Icon Mode では同点なら icon theme が勝つので、別のアイコンを選べるのは詳細度が 11 より高いルール（`#Orders` のような id のルールや、注釈を加えたルール）だけである。
+> **shape タグは infra ブロックキーワードをミラーする — 別物ではなく対応関係にある。** infra ブロックの **キーワード**（`database` 配下の `table`、`queue` 配下の `queue-item`、`storage` 配下の `bucket`）は、system 図上の **共有ストアノード（実体）を宣言**する。usecase の `resource` は、その usecase が読み書きする対象への **操作参照**であり、`resource` が dot 記法で infra leaf を参照する（`resource OrderDB.OrderTable`）と、karasu は **参照先 infra sub-resource の kind から対応する shape タグを推論**する（`table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]`）。つまり参照は、指し示すストアと同じ形で描画される。だから shape タグ `[table]` / `[queue]` / `[storage]` は infra sub-resource kind を**意図的にミラー**している。参照する infra leaf が無い `resource` には、純粋な shape ヒントとして手書きで付けることもできる。`[api]`（hexagon）だけは infra 側に対応 kind が無く、API 系 resource 用の手書き専用 shape。同じ語が 2 つの位置に現れても **衝突しない**: キーワードは **宣言の先頭**でノードの _kind_ を決め、`[...]` タグは `resource` への **接尾辞**で _shape_ だけを決める — 両者は resource 参照で結ばれた相補的なレイヤーである。[syntax.md](./syntax.md) の _Infra layer_ 節も参照。shape タグを複数持つ `resource` の組み込みの形は、最初に書いたタグで決まる（`resource Orders [table, api]` は円柱）。shape mode・Icon Mode・Outline で同じになる。自分のスタイルシートのルールはこの影響を受けず、タグが 1 つのノードと同じくふつうのカスケードで決まる。shape mode では、詳細度が組み込みの `resource[table]`（11）以上の自分のルール（`#Orders` や `resource[api]`）は組み込みの選択に勝つが、`resource { … }`（1）や `[api]`（10）は負ける。ノードの別々のタグに書いた自分のルール同士（`resource[table]` と `resource[api]`）は宣言の順で決まる。Icon Mode では同点なら icon theme が勝つので、別のアイコンを選べるのは詳細度が 11 より高いルール（`#Orders` のような id のルールや、注釈を加えたルール）だけである。
 >
 > Related TPLs: [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md) — infra sub-kind → shape タグの推論（`INFRA_SUB_KIND_TO_TAG`）と shape タグ表は、同じ語彙の 2 つの表現であり整合し続けなければならない。
 
@@ -49,12 +51,12 @@
 
 `[index]` / `[cache]` / `[analytics]` は 1 つの軸を成す。**そのストアがどういう意味で正本（system of record）ではないか**である。タグ無しは正本そのものを指すので、4 状態でストアの役割は言い切れる。
 
-| タグ | どういう非正本か | 適用先 |
-|-----|----------------|-------|
-| *(タグ無し)* | 正本（system of record） | すべてのストア |
-| `[index]` | 検索のための導出 | `database` |
-| `[cache]` | 失っても再構築（再計算・再取得・再ログイン）で回復できる | `database` / `storage` |
-| `[analytics]` | 分析のために正本から取り込んだ | `database` / `storage` |
+| タグ          | どういう非正本か                                         | 適用先                 |
+| ------------- | -------------------------------------------------------- | ---------------------- |
+| _(タグ無し)_  | 正本（system of record）                                 | すべてのストア         |
+| `[index]`     | 検索のための導出                                         | `database`             |
+| `[cache]`     | 失っても再構築（再計算・再取得・再ログイン）で回復できる | `database` / `storage` |
+| `[analytics]` | 分析のために正本から取り込んだ                           | `database` / `storage` |
 
 **`[cache]` の判定は 1 問に畳まれる — このストアが消えたら業務データが失われるか。** 失われるならそれは正本なのでタグを付けない。セッションストア、Redis キャッシュ、Cloudflare KV はいずれも該当する。CDN のオリジンキャッシュ、生成済みサムネイルやレンダリング済み成果物、エクスポートの一時置き場も同じく該当する（`[cache]` が `storage` にも適用できるのはこのためである）。判定軸が**導出ではなく揮発性**である点に注意する: セッションストアは何かの写しではなく**そのセッションの正本**であり、導出コピーに限定するとこの最も典型的な用途が漏れる。`[index]`（導出 ∧ 検索用）はこの定義の内側に矛盾なく収まる。
 
@@ -106,14 +108,16 @@ system Shop {
 アノテーションは**ライフサイクル・状態**を表すメタ情報。タグとは別の概念。
 
 <!-- gen:reference:annotations — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| アノテーション | 意味 | デフォルト描画 |
-|----------------|------|----------------|
-| `@deprecated` | 廃止予定 | ⚠バッジ、ノードを半透明に |
-| `@new` | 新規追加 | ✦バッジ |
-| `@experimental` | 実験的 | ⚗バッジ |
-| `@migration_target` | 移行先 | →バッジ |
-| `@planned` | 設計上そこに置くが、まだ実在しない | ◇バッジ |
-| `@draft` | 主張されているが人手で確認されていない | ✎バッジ |
+
+| アノテーション      | 意味                                   | デフォルト描画            |
+| ------------------- | -------------------------------------- | ------------------------- |
+| `@deprecated`       | 廃止予定                               | ⚠バッジ、ノードを半透明に |
+| `@new`              | 新規追加                               | ✦バッジ                   |
+| `@experimental`     | 実験的                                 | ⚗バッジ                   |
+| `@migration_target` | 移行先                                 | →バッジ                   |
+| `@planned`          | 設計上そこに置くが、まだ実在しない     | ◇バッジ                   |
+| `@draft`            | 主張されているが人手で確認されていない | ✎バッジ                   |
+
 <!-- /gen:reference:annotations -->
 
 ### 記述例
@@ -183,11 +187,11 @@ service NewSvc @migration_target(from: LegacyMonolith)
 
 認識されるキー（組み込み限定）:
 
-| アノテーション | キー | 意味 |
-|----------------|------|------|
-| `@deprecated` / `@experimental` | `until` | 廃止 / 安定化の目標時期 |
-| `@migration_target` | `from` | 移行元のノード |
-| `@draft` | `confidence` | その記述にどれだけ自信があるか — `low` / `medium` / `high` |
+| アノテーション                  | キー         | 意味                                                       |
+| ------------------------------- | ------------ | ---------------------------------------------------------- |
+| `@deprecated` / `@experimental` | `until`      | 廃止 / 安定化の目標時期                                    |
+| `@migration_target`             | `from`       | 移行元のノード                                             |
+| `@draft`                        | `confidence` | その記述にどれだけ自信があるか — `low` / `medium` / `high` |
 
 - **精度による graceful degradation**: `until` の値が日付（`YYYY-MM-DD`）/ 年月（`YYYY-MM`）/ 四半期（`YYYY-Qn`）としてパースできれば machine-usable（ソート / filter 可能）。それ以外の文字列（例: `"来年あたり"`）はそのまま opaque な表示専用値として保持する。opaque 値にバリデーションエラーは出さない。
 - **実行時評価はしない**: `until` は記録された **intent** であって期限ではない — karasu は現在日付と比較しない（「期限超過」診断は出さない）。`job.schedule`（保持するが simulate しない）や warn-don't-error の立場と整合。
@@ -273,12 +277,12 @@ identifier セットは **オープン** — 任意の kebab-case 識別子を�
 
 ### 推奨 capability 識別子
 
-| グループ | 識別子 |
-|----------|--------|
-| Web / browser | `camera`, `microphone`, `geolocation`, `notification`, `push`, `clipboard`, `webauthn`, `bluetooth`, `usb`, `midi`, `screen-wake-lock`, `accelerometer`, `gyroscope`, `storage-access` |
-| Mobile（追加分） | `contacts`, `calendar`, `photo-library`, `face-id`, `touch-id`, `background-processing`, `local-network`, `bluetooth-le-peripheral` |
-| Desktop（追加分） | `file-system-access`, `global-shortcuts`, `auto-launch`, `screen-recording` |
-| IoT / device（追加分） | `gpio`, `serial`, `zigbee`, `lora`, `nfc`, `rfid` |
+| グループ               | 識別子                                                                                                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web / browser          | `camera`, `microphone`, `geolocation`, `notification`, `push`, `clipboard`, `webauthn`, `bluetooth`, `usb`, `midi`, `screen-wake-lock`, `accelerometer`, `gyroscope`, `storage-access` |
+| Mobile（追加分）       | `contacts`, `calendar`, `photo-library`, `face-id`, `touch-id`, `background-processing`, `local-network`, `bluetooth-le-peripheral`                                                    |
+| Desktop（追加分）      | `file-system-access`, `global-shortcuts`, `auto-launch`, `screen-recording`                                                                                                            |
+| IoT / device（追加分） | `gpio`, `serial`, `zigbee`, `lora`, `nfc`, `rfid`                                                                                                                                      |
 
 ### 命名規約
 
@@ -289,10 +293,10 @@ identifier セットは **オープン** — 任意の kebab-case 識別子を�
 
 ### `capability` ではないもの
 
-| 概念 | 記述する場所 |
-|------|--------------|
-| 操作に紐づくストレージ（`localStorage`, `indexedDB`, `keychain`） | `resource <storageKind> [<Id>] "<name>"` |
-| HTTP セッション / 認証クレデンシャル | 別語彙。#834 で追跡 |
+| 概念                                                                    | 記述する場所                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 操作に紐づくストレージ（`localStorage`, `indexedDB`, `keychain`）       | `resource <storageKind> [<Id>] "<name>"`                                                                                                                                                                                            |
+| HTTP セッション / 認証クレデンシャル                                    | 別語彙。#834 で追跡                                                                                                                                                                                                                 |
 | 実行時の認可（RBAC permission bundle、ライセンス / フィーチャーフラグ） | karasu はモデル化しない — [ADR-832](../adr/832-no-runtime-authz-modeling.md) 参照。`user.role` プロパティは actor-archetype ラベルであり authz primitive ではない — [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
 
 ---
@@ -301,21 +305,21 @@ identifier セットは **オープン** — 任意の kebab-case 識別子を�
 
 karasu は「このラベルはどの種類か」を 4 つの register に分離する。tag と annotation の語彙は**ツール所有**であり、ユーザー拡張点は [`facet` 構文](./syntax.ja.md#横断的な所属facet)に一本化される。
 
-| Register | 構文 | 語彙 | 答える問い |
-| --- | --- | --- | --- |
-| アーキタイプ | tag `[...]` | ツール所有（上記の組み込み表） | この要素はアーキテクチャ上**何であるか**？（`[external]`、`[index]`） |
-| lifecycle | annotation `@...` | ツール所有（上記の組み込み表） | どの開発状態にあるか？（`@deprecated`、`@new`） |
-| view 内グルーピング | `boundary` | ユーザー宣言 id | この view で peer をどうまとめるか？（[syntax.ja.md](./syntax.ja.md) 参照） |
-| 集合所属 | [`facet` 構文](./syntax.ja.md#横断的な所属facet) | ユーザー宣言 id | 外部で定義された**どの集合に属するか**？（PCI スコープ、PII、認証必須） |
+| Register            | 構文                                             | 語彙                           | 答える問い                                                                  |
+| ------------------- | ------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------- |
+| アーキタイプ        | tag `[...]`                                      | ツール所有（上記の組み込み表） | この要素はアーキテクチャ上**何であるか**？（`[external]`、`[index]`）       |
+| lifecycle           | annotation `@...`                                | ツール所有（上記の組み込み表） | どの開発状態にあるか？（`@deprecated`、`@new`）                             |
+| view 内グルーピング | `boundary`                                       | ユーザー宣言 id                | この view で peer をどうまとめるか？（[syntax.ja.md](./syntax.ja.md) 参照） |
+| 集合所属            | [`facet` 構文](./syntax.ja.md#横断的な所属facet) | ユーザー宣言 id                | 外部で定義された**どの集合に属するか**？（PCI スコープ、PII、認証必須）     |
 
 分解の実例 — PCI 対応と認証を、タグを誤用せずにモデリングする:
 
-| 関心事の成分 | Register | 置き場 |
-| --- | --- | --- |
-| 要素のアーキテクチャ上の役割（検索インデックス、外部ストア） | tag | 組み込みタグ — `[index]`、`[external]` |
-| 「この table はカード会員データを持つ」「この entity は PII」（規制上の所属） | facet | top-level の `facet` 宣言に対して `facets pci` / `facets pii` |
-| 「この usecase は認証必須」（ポリシーの適用範囲） | facet | `facets requires_auth`。ポリシー本文は宣言の `description` / `link` に置く |
-| 誰が・どのプラン / 条件で呼べるか（ルールの内容） | prose | `description` + ポリシー文書への `link` — モデル化しない（[ADR-832](../adr/832-no-runtime-authz-modeling.md)） |
+| 関心事の成分                                                                  | Register | 置き場                                                                                                         |
+| ----------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| 要素のアーキテクチャ上の役割（検索インデックス、外部ストア）                  | tag      | 組み込みタグ — `[index]`、`[external]`                                                                         |
+| 「この table はカード会員データを持つ」「この entity は PII」（規制上の所属） | facet    | top-level の `facet` 宣言に対して `facets pci` / `facets pii`                                                  |
+| 「この usecase は認証必須」（ポリシーの適用範囲）                             | facet    | `facets requires_auth`。ポリシー本文は宣言の `description` / `link` に置く                                     |
+| 誰が・どのプラン / 条件で呼べるか（ルールの内容）                             | prose    | `description` + ポリシー文書への `link` — モデル化しない（[ADR-832](../adr/832-no-runtime-authz-modeling.md)） |
 
 register を分ける理由は、所属のセマンティクスがアーキタイプと異なるからである: database は PCI スコープに入っていようがいまいが database であり、対象 10 要素中 9 要素にしか所属タグが付いていない図は、監査文脈で偽の保証として読まれてしまう。したがって所属はタグの名前空間を借りず、宣言メタデータ（`label` / `description` / `link`）を持つ専用構文を得る。
 
@@ -325,10 +329,10 @@ register を分ける理由は、所属のセマンティクスがアーキタ�
 
 ## タグとアノテーションの違い
 
-| | タグ | アノテーション |
-|---|------|--------------|
-| 表す内容 | アーキテクチャ上の位置・役割 | ライフサイクル・開発状態 |
-| 例 | `[external]`（境界の外） | `@deprecated`（廃止予定） |
+|                  | タグ                              | アノテーション                              |
+| ---------------- | --------------------------------- | ------------------------------------------- |
+| 表す内容         | アーキテクチャ上の位置・役割      | ライフサイクル・開発状態                    |
+| 例               | `[external]`（境界の外）          | `@deprecated`（廃止予定）                   |
 | スタイルへの影響 | `.krs.style` のタグセレクタで制御 | `.krs.style` のアノテーションセレクタで制御 |
 
 ---
@@ -340,17 +344,17 @@ register を分ける理由は、所属のセマンティクスがアーキタ�
 
 ### エッジへの自動タグ
 
-| タグ | 付与条件 | デフォルトスタイル |
-|-----|---------|-----------------|
-| `[implicit]` | domain エッジから派生した暗黙のサービス間エッジ | アンバー（`#F59E0B`）。線種は元のドメインエッジの `kind` に従う（`[async]` で破線、`[sync]` で実線） |
-| `[async]` | `-->` で宣言されたエッジ | 破線 |
-| `[sync]` | `->` で宣言されたエッジ | 実線 |
-| `[cyclic]` | `system` の直接の子の間か、どの `system` にも入らないトップレベルの node の間の循環に入る sync エッジのすべて（行の順にも、エッジを起点の中に書いたか外に並べたかにもよらない）。service の中の domain の間など、それより下の循環は [`cyclic-dependency`](diagnostics.ja.md) の警告だけで、タグは付かない | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる |
-| `[write]` | usecase→resource の合成エッジで、対象 resource の `operations` に `create` / `update` / `delete` が含まれる場合。`resource <ClientId>.<Id>` で参照した client の storage も対象になる（experimental、#3794） | `stroke-width: 2`、ラベル `"W"` |
-| `[read]` | usecase→resource の合成エッジで read-only と分類される場合（write 動詞なし、または `operations` 省略） | `stroke-width: 1.5`、ラベル `"R"` |
-| `[inferred]` | `translate --from db` が **Soft FK**（`REFERENCES` / `FOREIGN KEY` 宣言の無い `<stem>_id` / `<stem>_code` 列）から導いた entity 関連、または `table` → `table` エッジ（#2722）。明示 FK 由来の関連は無タグ（確認済み） | 暖色寄りのグレー（dark `#A8A29E` / light `#78716C`）。エッジの既定色と同じ明るさで色味だけを変え、無タグ（確認済み）のエッジと見分けられるが、より重要には見えない（#3115）。**色のみ** — 線種は `[sync]` / `[async]` が所有する |
-| `[delivers]` | service の `delivers <ClientId>` プロパティから導いた service → client のエッジ（[syntax.ja.md](./syntax.ja.md)） | 紫（dark `#A78BFA` / light `#7C3AED`）の破線 |
-| `[projected]` | `database` キャンバスが、両端がそのストアへ対応する `entity` 関連から導いた `table` → `table` エッジ（[syntax.ja.md](./syntax.ja.md#ストアスコープの-er-ビューdatabase-キャンバスへの-entity-関連の投影) 参照） | スカイブルー（dark `#38BDF8` / light `#0369A1`）。**色のみ** — 線種は `[sync]` / `[async]` が所有する |
+| タグ          | 付与条件                                                                                                                                                                                                                                                                                                  | デフォルトスタイル                                                                                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[implicit]`  | domain エッジから派生した暗黙のサービス間エッジ                                                                                                                                                                                                                                                           | アンバー（`#F59E0B`）。線種は元のドメインエッジの `kind` に従う（`[async]` で破線、`[sync]` で実線）                                                                                                                             |
+| `[async]`     | `-->` で宣言されたエッジ                                                                                                                                                                                                                                                                                  | 破線                                                                                                                                                                                                                             |
+| `[sync]`      | `->` で宣言されたエッジ                                                                                                                                                                                                                                                                                   | 実線                                                                                                                                                                                                                             |
+| `[cyclic]`    | `system` の直接の子の間か、どの `system` にも入らないトップレベルの node の間の循環に入る sync エッジのすべて（行の順にも、エッジを起点の中に書いたか外に並べたかにもよらない）。service の中の domain の間など、それより下の循環は [`cyclic-dependency`](diagnostics.ja.md) の警告だけで、タグは付かない | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる                               |
+| `[write]`     | usecase→resource の合成エッジで、対象 resource の `operations` に `create` / `update` / `delete` が含まれる場合。`resource <ClientId>.<Id>` で参照した client の storage も対象になる（experimental、#3794）                                                                                              | `stroke-width: 2`、ラベル `"W"`                                                                                                                                                                                                  |
+| `[read]`      | usecase→resource の合成エッジで read-only と分類される場合（write 動詞なし、または `operations` 省略）                                                                                                                                                                                                    | `stroke-width: 1.5`、ラベル `"R"`                                                                                                                                                                                                |
+| `[inferred]`  | `translate --from db` が **Soft FK**（`REFERENCES` / `FOREIGN KEY` 宣言の無い `<stem>_id` / `<stem>_code` 列）から導いた entity 関連、または `table` → `table` エッジ（#2722）。明示 FK 由来の関連は無タグ（確認済み）                                                                                    | 暖色寄りのグレー（dark `#A8A29E` / light `#78716C`）。エッジの既定色と同じ明るさで色味だけを変え、無タグ（確認済み）のエッジと見分けられるが、より重要には見えない（#3115）。**色のみ** — 線種は `[sync]` / `[async]` が所有する |
+| `[delivers]`  | service の `delivers <ClientId>` プロパティから導いた service → client のエッジ（[syntax.ja.md](./syntax.ja.md)）                                                                                                                                                                                         | 紫（dark `#A78BFA` / light `#7C3AED`）の破線                                                                                                                                                                                     |
+| `[projected]` | `database` キャンバスが、両端がそのストアへ対応する `entity` 関連から導いた `table` → `table` エッジ（[syntax.ja.md](./syntax.ja.md#ストアスコープの-er-ビューdatabase-キャンバスへの-entity-関連の投影) 参照）                                                                                           | スカイブルー（dark `#38BDF8` / light `#0369A1`）。**色のみ** — 線種は `[sync]` / `[async]` が所有する                                                                                                                            |
 
 > `[implicit]` は色（アンバー）で「派生」を表し、線種は同期/非同期の区別に使う。
 > 同一サービスペア間に sync と async の両方のドメインエッジがある場合は、kind ごとに別の暗黙エッジとして派生される。
@@ -419,7 +423,7 @@ organization Corp {
 
 `@migration_target` / `@deprecated` は組織ビューでチームのバッジとして描画される（システム図のノードバッジと同じ仕組み）。
 
-逆コンウェイの引き継ぎ中は、1 つのノードを複数の team が `owns` することが正当に起こりうる。`ownerIndex` は 1:1 なので、**主オーナー**を 1 つだけ移行優先度で選ぶ — `@migration_target`（移行先）が勝ち、無印が次、`@deprecated`（移行元）が負ける。同優先度の場合は最初の宣言を保持する。これは domain の移行共存ルール（上記 *Migration annotations* で `@migration_target` ドメインがナビゲーション先になる）と対称である。共同所有そのものは許容される事実で、`duplicate-owner-assignment` の **info** 診断で surface される — error にはならない。
+逆コンウェイの引き継ぎ中は、1 つのノードを複数の team が `owns` することが正当に起こりうる。`ownerIndex` は 1:1 なので、**主オーナー**を 1 つだけ移行優先度で選ぶ — `@migration_target`（移行先）が勝ち、無印が次、`@deprecated`（移行元）が負ける。同優先度の場合は最初の宣言を保持する。これは domain の移行共存ルール（上記 _Migration annotations_ で `@migration_target` ドメインがナビゲーション先になる）と対称である。共同所有そのものは許容される事実で、`duplicate-owner-assignment` の **info** 診断で surface される — error にはならない。
 
 > Related TPLs: [TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md)（`@migration_target` 優先 / first-wins の規則は全 1:1 index で一貫させる）、[TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md)（共同所有は事実、info register に置く）。
 
@@ -428,9 +432,9 @@ organization Corp {
 `team` ブロックに `link "<url>" "<label>"` を添える。
 慣習として、ラベルに連絡先の種類を書く。人もエージェントも、モデルを読むときにラベルでリンクを読み分けられる：
 
-| ラベルの例 | 用途 |
-|---|---|
-| `Slack` | Slack チャンネル |
-| `Teams` | Microsoft Teams チャンネル |
+| ラベルの例     | 用途                                    |
+| -------------- | --------------------------------------- |
+| `Slack`        | Slack チャンネル                        |
+| `Teams`        | Microsoft Teams チャンネル              |
 | `チームページ` | Notion や Confluence などのチームページ |
-| `Runbook` | オンコール・運用手順書 |
+| `Runbook`      | オンコール・運用手順書                  |

@@ -12,55 +12,57 @@ A tag is a semantic declaration, not a direct appearance override. Visual contro
 > Related TPLs: [TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md) — every kebab-case name position shares one lexical helper; a new name position must be verified against hyphenated names on both the `.krs` and `.krs.style` sides.
 
 <!-- gen:reference:tags — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Tag | Meaning | Effect on default rendering |
-|-----|---------|-----------------------------|
-| `[external]` | Outside the system boundary | Dashed border, gray-toned color |
-| `[index]` | A derived index for fast search over the system of record — a role, not the SoR itself (omit on a vector DB / ElasticSearch that is itself the SoR) | Adds an `index` badge to the database node |
-| `[cache]` | Not the system of record — a store whose loss is recoverable by rebuilding it (recompute, refetch, re-login); a TTL is typical | Adds a `cache` badge to the database / storage node |
-| `[analytics]` | A derived store ingested from the system of record for analysis and aggregation (DWH / data lake) | Adds an `analytics` badge to the database / storage node |
-| `[async]` | Asynchronous communication (for edges) | Dashed arrow |
-| `[sync]` | Synchronous communication (for edges, default) | Solid arrow (default) |
-| `[human]` | A human user | Used only on user nodes. No effect on default style |
-| `[ai]` | An AI agent | Used only on user nodes. No effect on default style |
-| `[mobile]` | Mobile native app (client) | Recognized form-factor tag for `client` nodes |
-| `[web]` | Browser SPA (client) | Recognized form-factor tag for `client` nodes |
-| `[desktop]` | Desktop app (client) | Recognized form-factor tag for `client` nodes |
-| `[cli]` | Command-line tool / SDK (client) | Recognized form-factor tag for `client` nodes |
-| `[device]` | IoT / dedicated terminal / KIOSK (client) | Recognized form-factor tag for `client` nodes |
-| `[extension]` | Host-app plugin — Chrome / VS Code / Figma, etc. (client) | Recognized form-factor tag for `client` nodes |
-| `[embed]` | Widget / SDK embedded in third-party sites (client) | Recognized form-factor tag for `client` nodes |
-| `[table]` | Table-like resource (shape: cylinder) | Card with a cylinder on top |
-| `[queue]` | Queue-like resource (shape: queue) | Card with a cylinder on its side |
-| `[api]` | API-like resource (shape: hexagon) | Rendered as a hexagon shape |
-| `[storage]` | Storage-like resource (shape: cloud) | Card with a cloud on top |
+
+| Tag           | Meaning                                                                                                                                             | Effect on default rendering                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `[external]`  | Outside the system boundary                                                                                                                         | Dashed border, gray-toned color                          |
+| `[index]`     | A derived index for fast search over the system of record — a role, not the SoR itself (omit on a vector DB / ElasticSearch that is itself the SoR) | Adds an `index` badge to the database node               |
+| `[cache]`     | Not the system of record — a store whose loss is recoverable by rebuilding it (recompute, refetch, re-login); a TTL is typical                      | Adds a `cache` badge to the database / storage node      |
+| `[analytics]` | A derived store ingested from the system of record for analysis and aggregation (DWH / data lake)                                                   | Adds an `analytics` badge to the database / storage node |
+| `[async]`     | Asynchronous communication (for edges)                                                                                                              | Dashed arrow                                             |
+| `[sync]`      | Synchronous communication (for edges, default)                                                                                                      | Solid arrow (default)                                    |
+| `[human]`     | A human user                                                                                                                                        | Used only on user nodes. No effect on default style      |
+| `[ai]`        | An AI agent                                                                                                                                         | Used only on user nodes. No effect on default style      |
+| `[mobile]`    | Mobile native app (client)                                                                                                                          | Recognized form-factor tag for `client` nodes            |
+| `[web]`       | Browser SPA (client)                                                                                                                                | Recognized form-factor tag for `client` nodes            |
+| `[desktop]`   | Desktop app (client)                                                                                                                                | Recognized form-factor tag for `client` nodes            |
+| `[cli]`       | Command-line tool / SDK (client)                                                                                                                    | Recognized form-factor tag for `client` nodes            |
+| `[device]`    | IoT / dedicated terminal / KIOSK (client)                                                                                                           | Recognized form-factor tag for `client` nodes            |
+| `[extension]` | Host-app plugin — Chrome / VS Code / Figma, etc. (client)                                                                                           | Recognized form-factor tag for `client` nodes            |
+| `[embed]`     | Widget / SDK embedded in third-party sites (client)                                                                                                 | Recognized form-factor tag for `client` nodes            |
+| `[table]`     | Table-like resource (shape: cylinder)                                                                                                               | Card with a cylinder on top                              |
+| `[queue]`     | Queue-like resource (shape: queue)                                                                                                                  | Card with a cylinder on its side                         |
+| `[api]`       | API-like resource (shape: hexagon)                                                                                                                  | Rendered as a hexagon shape                              |
+| `[storage]`   | Storage-like resource (shape: cloud)                                                                                                                | Card with a cloud on top                                 |
+
 <!-- /gen:reference:tags -->
 
-> The seven `client` form-factor tags are **recognized** by karasu — Icon Mode renders each with a kind-specific icon (Phase 2 of #823); layout hints (Phase 6) are a future addition. Tags outside the tool vocabulary parse but **have no effect**; see *Non-builtin tag names have no effect* below.
+> The seven `client` form-factor tags are **recognized** by karasu — Icon Mode renders each with a kind-specific icon (Phase 2 of #823); layout hints (Phase 6) are a future addition. Tags outside the tool vocabulary parse but **have no effect**; see _Non-builtin tag names have no effect_ below.
 
-> **Shape tags mirror the infra-block keywords — they are related, not interchangeable.** An infra-block **keyword** (`table` inside a `database`, `queue-item` inside a `queue`, `bucket` inside a `storage`) declares the actual **shared-store node** on the system view. A usecase's `resource` is the **operational reference** to what that usecase reads or writes; when a `resource` points at an infra leaf via dot-notation — `resource OrderDB.OrderTable` — karasu **infers the matching shape tag from the referenced infra sub-resource kind** (`table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]`), so the reference is drawn in the same shape as the store it points to. The shape tags `[table]` / `[queue]` / `[storage]` therefore deliberately **mirror** the infra sub-resource kinds; you can also write them by hand on any `resource` as a pure shape hint when there is no infra leaf to reference. `[api]` (hexagon) has no infra counterpart — it is a manual-only shape for API-like resources. The same word in two positions never *collides*: the keyword **starts a declaration** and sets a node's *kind*; the `[...]` tag is a **suffix** on a `resource` and sets only its *shape* — they are complementary layers linked by the resource reference. See the *Infra layer* section of [syntax.md](./syntax.md). A `resource` carrying several shape tags takes the builtin shape of the first one written (`resource Orders [table, api]` is a cylinder), the same in shape mode, Icon Mode and the Outline. Rules in your own stylesheet are not affected and resolve by the usual cascade, as on a single-tag node: in shape mode a rule of yours that scores at least the builtin `resource[table]` (11, such as `#Orders` or `resource[api]`) wins over that builtin choice while a bare `resource { … }` (1) or `[api]` (10) does not, and two of your rules on different tags of the node (`resource[table]`, `resource[api]`) resolve by declaration order; in Icon Mode the icon theme still wins ties, so only a rule scoring above 11 (an id rule such as `#Orders`, or one that adds an annotation) picks another icon.
+> **Shape tags mirror the infra-block keywords — they are related, not interchangeable.** An infra-block **keyword** (`table` inside a `database`, `queue-item` inside a `queue`, `bucket` inside a `storage`) declares the actual **shared-store node** on the system view. A usecase's `resource` is the **operational reference** to what that usecase reads or writes; when a `resource` points at an infra leaf via dot-notation — `resource OrderDB.OrderTable` — karasu **infers the matching shape tag from the referenced infra sub-resource kind** (`table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]`), so the reference is drawn in the same shape as the store it points to. The shape tags `[table]` / `[queue]` / `[storage]` therefore deliberately **mirror** the infra sub-resource kinds; you can also write them by hand on any `resource` as a pure shape hint when there is no infra leaf to reference. `[api]` (hexagon) has no infra counterpart — it is a manual-only shape for API-like resources. The same word in two positions never _collides_: the keyword **starts a declaration** and sets a node's _kind_; the `[...]` tag is a **suffix** on a `resource` and sets only its _shape_ — they are complementary layers linked by the resource reference. See the _Infra layer_ section of [syntax.md](./syntax.md). A `resource` carrying several shape tags takes the builtin shape of the first one written (`resource Orders [table, api]` is a cylinder), the same in shape mode, Icon Mode and the Outline. Rules in your own stylesheet are not affected and resolve by the usual cascade, as on a single-tag node: in shape mode a rule of yours that scores at least the builtin `resource[table]` (11, such as `#Orders` or `resource[api]`) wins over that builtin choice while a bare `resource { … }` (1) or `[api]` (10) does not, and two of your rules on different tags of the node (`resource[table]`, `resource[api]`) resolve by declaration order; in Icon Mode the icon theme still wins ties, so only a rule scoring above 11 (an id rule such as `#Orders`, or one that adds an annotation) picks another icon.
 >
 > Related TPLs: [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md) — the infra-sub-kind → shape-tag inference (`INFRA_SUB_KIND_TO_TAG`) and the shape-tag table are two representations of one vocabulary that must stay in sync.
 
-> **`database [index]`** marks a `database` node as a **derived search / secondary index** — an ElasticSearch / OpenSearch cluster, or a vector store such as pgvector / Pinecone / Weaviate — rather than the system of record. It keeps the database pictogram and adds an `index` badge. The **concrete technology stays in the physical layer** via `store { type "ElasticSearch 8"; realizes SearchIndex }`, so the logical model does not churn when the engine is swapped. The same store can be *both* the system of record and its own index (e.g. Postgres + pgvector) — there the `[index]` tag is simply omitted. **`[index]` denotes a role, not a technology**: tag a secondary store that is derived as an index to search the system of record quickly. Even when it is a vector DB / ElasticSearch, do **not** add `[index]` if that store is itself the system of record. Background: [ADR-316](../adr/316-database-as-first-class-node.md), Issue #1718.
+> **`database [index]`** marks a `database` node as a **derived search / secondary index** — an ElasticSearch / OpenSearch cluster, or a vector store such as pgvector / Pinecone / Weaviate — rather than the system of record. It keeps the database pictogram and adds an `index` badge. The **concrete technology stays in the physical layer** via `store { type "ElasticSearch 8"; realizes SearchIndex }`, so the logical model does not churn when the engine is swapped. The same store can be _both_ the system of record and its own index (e.g. Postgres + pgvector) — there the `[index]` tag is simply omitted. **`[index]` denotes a role, not a technology**: tag a secondary store that is derived as an index to search the system of record quickly. Even when it is a vector DB / ElasticSearch, do **not** add `[index]` if that store is itself the system of record. Background: [ADR-316](../adr/316-database-as-first-class-node.md), Issue #1718.
 >
 > Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — `[index]` is an accepted tag that must carry an effect (the `index` badge), not merely a label.
 
 ### Store role tags — one axis, four states
 
-`[index]`, `[cache]` and `[analytics]` form a single axis: **which way this store is not the system of record.** No tag means it *is* the system of record, so four states say everything about a store's role.
+`[index]`, `[cache]` and `[analytics]` form a single axis: **which way this store is not the system of record.** No tag means it _is_ the system of record, so four states say everything about a store's role.
 
-| Tag | What kind of non-SoR store | Applies to |
-|-----|----------------------------|------------|
-| *(no tag)* | The system of record | any store |
-| `[index]` | Derived for search | `database` |
-| `[cache]` | Recoverable by rebuilding — recompute, refetch, re-login | `database` / `storage` |
-| `[analytics]` | Ingested from the SoR for analysis | `database` / `storage` |
+| Tag           | What kind of non-SoR store                               | Applies to             |
+| ------------- | -------------------------------------------------------- | ---------------------- |
+| _(no tag)_    | The system of record                                     | any store              |
+| `[index]`     | Derived for search                                       | `database`             |
+| `[cache]`     | Recoverable by rebuilding — recompute, refetch, re-login | `database` / `storage` |
+| `[analytics]` | Ingested from the SoR for analysis                       | `database` / `storage` |
 
-**The test for `[cache]` is one question: if this store vanished, is business data lost?** If it is, the store is a system of record — do not tag it. A session store, a Redis cache and a Cloudflare KV namespace all pass; so does a CDN origin cache, a bucket of generated thumbnails or rendered artifacts, or a scratch area for exports (which is why `[cache]` applies to `storage` too). Note that the test is **volatility, not derivation**: a session store is the record of that session rather than a copy of something else, and a rule limited to derived copies would miss the most common case. `[index]` — derived *and* for search — sits inside that definition without contradiction.
+**The test for `[cache]` is one question: if this store vanished, is business data lost?** If it is, the store is a system of record — do not tag it. A session store, a Redis cache and a Cloudflare KV namespace all pass; so does a CDN origin cache, a bucket of generated thumbnails or rendered artifacts, or a scratch area for exports (which is why `[cache]` applies to `storage` too). Note that the test is **volatility, not derivation**: a session store is the record of that session rather than a copy of something else, and a rule limited to derived copies would miss the most common case. `[index]` — derived _and_ for search — sits inside that definition without contradiction.
 
-`[analytics]` marks the warehouse / data-lake side: a store ingested from the system of record for analysis and aggregation. It applies to `storage` because a data lake is typically object storage (Parquet on S3 / GCS). Where a warehouse also holds data ingested from *other* systems, it is still not this system's SoR, so the tag still applies. The tag is named for the role, not for the product category — `[warehouse]` would name the thing (Snowflake, BigQuery), where `[analytics]` names what the derivation is *for*, matching `[index]`.
+`[analytics]` marks the warehouse / data-lake side: a store ingested from the system of record for analysis and aggregation. It applies to `storage` because a data lake is typically object storage (Parquet on S3 / GCS). Where a warehouse also holds data ingested from _other_ systems, it is still not this system's SoR, so the tag still applies. The tag is named for the role, not for the product category — `[warehouse]` would name the thing (Snowflake, BigQuery), where `[analytics]` names what the derivation is _for_, matching `[index]`.
 
-**All three stay out of the shared-store diagnostics.** `shared-infra-fan-in` and `cross-domain-store-access` describe a shared *system of record*; several services reading one search index, one cache or one warehouse is a normal shape, not the Database-per-Service smell.
+**All three stay out of the shared-store diagnostics.** `shared-infra-fan-in` and `cross-domain-store-access` describe a shared _system of record_; several services reading one search index, one cache or one warehouse is a normal shape, not the Database-per-Service smell.
 
 **Where this axis stops.** Role tags express **the SoR difference within one kind, and nothing else.** A difference of technology (graph, time-series, column-oriented) belongs to the physical layer's `store { type "…" }`; a difference of operational placement (read replica, shard) belongs to the physical layer or is not modeled at all. That is why `[kv]`, `[graph]`, `[timeseries]` and `[replica]` are **not** builtin tags and warn as `tag-not-builtin`: judging a new role tag reduces to the same single question as `[cache]` does — is this about being the system of record?
 
@@ -75,9 +77,9 @@ A tag is a semantic declaration, not a direct appearance override. Visual contro
 
 A `.krs.style` rule that **targets** such a name (`[pci] { … }`) **matches nothing** in v2.0 and is warned as `style-tag-selector-not-builtin`; it rewrites to a [facet selector](./style.md#facet-selectors-facetsid). Both halves warn: the tag on the node and the selector in the sheet are two edits, and reporting only one leaves the other unfound.
 
-See [*Vocabulary registers*](#vocabulary-registers--boundary--annotation--tag--facet) below for how to pick the right construct.
+See [_Vocabulary registers_](#vocabulary-registers--boundary--annotation--tag--facet) below for how to pick the right construct.
 
-> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — non-builtin tag names previously sat in the forbidden fourth state (accepted, inert, undocumented); `tag-not-builtin` resolves them into state (2), *warned as unknown*. [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md) — a builtin-addition request arriving through this route is judged by three questions (register / already expressible / stopping rule), and rejections are recorded.
+> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — non-builtin tag names previously sat in the forbidden fourth state (accepted, inert, undocumented); `tag-not-builtin` resolves them into state (2), _warned as unknown_. [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md) — a builtin-addition request arriving through this route is judged by three questions (register / already expressible / stopping rule), and rejections are recorded.
 
 ### Example
 
@@ -106,14 +108,16 @@ system Shop {
 Annotations are metadata expressing **lifecycle and state**. They are a separate concept from tags.
 
 <!-- gen:reference:annotations — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Annotation | Meaning | Default rendering |
-|------------|---------|-------------------|
-| `@deprecated` | Slated for removal | ⚠ badge, node rendered semi-transparent |
-| `@new` | Newly added | ✦ badge |
-| `@experimental` | Experimental | ⚗ badge |
-| `@migration_target` | Migration target | → badge |
-| `@planned` | Placed by design, but does not exist yet | ◇ badge |
-| `@draft` | Asserted but not confirmed by a human | ✎ badge |
+
+| Annotation          | Meaning                                  | Default rendering                       |
+| ------------------- | ---------------------------------------- | --------------------------------------- |
+| `@deprecated`       | Slated for removal                       | ⚠ badge, node rendered semi-transparent |
+| `@new`              | Newly added                              | ✦ badge                                 |
+| `@experimental`     | Experimental                             | ⚗ badge                                 |
+| `@migration_target` | Migration target                         | → badge                                 |
+| `@planned`          | Placed by design, but does not exist yet | ◇ badge                                 |
+| `@draft`            | Asserted but not confirmed by a human    | ✎ badge                                 |
+
 <!-- /gen:reference:annotations -->
 
 ### Example
@@ -169,7 +173,7 @@ service Billing @team_alpha   // annotation-not-builtin warning: no effect
 service Legacy  @depracated   // annotation-possible-typo error: did you mean @deprecated?
 ```
 
-> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — the deprecation keeps non-builtin names in state (2), *warned as unknown*, instead of the former undocumented open-set acceptance. [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md) — the same three-question gate applies to a requested builtin *annotation*, where the lifecycle register is the first filter.
+> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — the deprecation keeps non-builtin names in state (2), _warned as unknown_, instead of the former undocumented open-set acceptance. [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md) — the same three-question gate applies to a requested builtin _annotation_, where the lifecycle register is the first filter.
 
 ### Annotation parameters
 
@@ -182,11 +186,11 @@ service NewSvc @migration_target(from: LegacyMonolith)
 
 Recognized keys (built-ins only):
 
-| Annotation | Key | Meaning |
-|------------|-----|---------|
-| `@deprecated` / `@experimental` | `until` | When the node is expected to be removed / stabilized |
-| `@migration_target` | `from` | The node this one is migrating away from |
-| `@draft` | `confidence` | How sure the author is of this statement — `low` / `medium` / `high` |
+| Annotation                      | Key          | Meaning                                                              |
+| ------------------------------- | ------------ | -------------------------------------------------------------------- |
+| `@deprecated` / `@experimental` | `until`      | When the node is expected to be removed / stabilized                 |
+| `@migration_target`             | `from`       | The node this one is migrating away from                             |
+| `@draft`                        | `confidence` | How sure the author is of this statement — `low` / `medium` / `high` |
 
 - **Graceful degradation by precision**: a `until` value that parses as a date (`YYYY-MM-DD`), year-month (`YYYY-MM`), or quarter (`YYYY-Qn`) is machine-usable (sortable / filterable); any other string (e.g. `"sometime next year"`) is kept verbatim as an opaque, display-only value. No validation error is raised for opaque values.
 - **No runtime evaluation**: `until` is recorded **intent**, not a deadline — karasu never compares it to the current date (no "overdue" diagnostic). Consistent with `job.schedule` (stored, not simulated) and the warn-don't-error stance.
@@ -227,7 +231,7 @@ system Payments {
 ```
 
 - **The mark is the unit, the level is a refinement.** A bare `@draft` is complete. `confidence` is optional and takes `low` / `medium` / `high`; any other string is kept verbatim as an opaque, display-only value, exactly like `until`. A reviewer writing `confidence: "we argued about this one"` is recording something real, and rejecting it would push that note into a comment where nothing can read it.
-- **Per node, not per document.** The spike behind decision 4 found that a generated decomposition errs by splitting at genuine judgement-call seams rather than by scrambling, so the useful signal is *which seam* was uncertain. A document-level score would average that away.
+- **Per node, not per document.** The spike behind decision 4 found that a generated decomposition errs by splitting at genuine judgement-call seams rather than by scrambling, so the useful signal is _which seam_ was uncertain. A document-level score would average that away.
 - **No gate.** karasu never refuses to render, warns about, or downranks a low-confidence node. The level is recorded judgement, consistent with `until` being intent rather than a deadline.
 - **Removing the mark is the point.** `@draft` is what a human review deletes. That deletion is the human ratchet ADR-1990 decision 4 rests on ([#2228](https://github.com/kompiro/karasu/issues/2228)), so the annotation is designed to be cheap to remove: one token, no restructuring.
 
@@ -272,12 +276,12 @@ The identifier set is **open** — any kebab-case identifier is accepted, no war
 
 ### Recommended capability identifiers
 
-| Group | Identifiers |
-|-------|-------------|
-| Web / browser | `camera`, `microphone`, `geolocation`, `notification`, `push`, `clipboard`, `webauthn`, `bluetooth`, `usb`, `midi`, `screen-wake-lock`, `accelerometer`, `gyroscope`, `storage-access` |
-| Mobile (additional) | `contacts`, `calendar`, `photo-library`, `face-id`, `touch-id`, `background-processing`, `local-network`, `bluetooth-le-peripheral` |
-| Desktop (additional) | `file-system-access`, `global-shortcuts`, `auto-launch`, `screen-recording` |
-| IoT / device (additional) | `gpio`, `serial`, `zigbee`, `lora`, `nfc`, `rfid` |
+| Group                     | Identifiers                                                                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web / browser             | `camera`, `microphone`, `geolocation`, `notification`, `push`, `clipboard`, `webauthn`, `bluetooth`, `usb`, `midi`, `screen-wake-lock`, `accelerometer`, `gyroscope`, `storage-access` |
+| Mobile (additional)       | `contacts`, `calendar`, `photo-library`, `face-id`, `touch-id`, `background-processing`, `local-network`, `bluetooth-le-peripheral`                                                    |
+| Desktop (additional)      | `file-system-access`, `global-shortcuts`, `auto-launch`, `screen-recording`                                                                                                            |
+| IoT / device (additional) | `gpio`, `serial`, `zigbee`, `lora`, `nfc`, `rfid`                                                                                                                                      |
 
 ### Naming conventions
 
@@ -288,10 +292,10 @@ The identifier set is **open** — any kebab-case identifier is accepted, no war
 
 ### What `capability` is NOT
 
-| Concept | Where it lives |
-|---------|----------------|
-| Operation-tied storage (`localStorage`, `indexedDB`, `keychain`) | `resource <storageKind> [<Id>] "<name>"` |
-| HTTP session / authentication credentials | Separate vocabulary, tracked under #834 |
+| Concept                                                                       | Where it lives                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Operation-tied storage (`localStorage`, `indexedDB`, `keychain`)              | `resource <storageKind> [<Id>] "<name>"`                                                                                                                                                                                       |
+| HTTP session / authentication credentials                                     | Separate vocabulary, tracked under #834                                                                                                                                                                                        |
 | Runtime authorization (RBAC permission bundles, license / feature flag gates) | Not modelled in karasu — see [ADR-832](../adr/832-no-runtime-authz-modeling.md). The `user.role` property is an actor-archetype label, not an authz primitive — see [ADR-1281](../adr/1281-user-role-keyword-clarification.md) |
 
 ---
@@ -300,21 +304,21 @@ The identifier set is **open** — any kebab-case identifier is accepted, no war
 
 karasu separates "what kind of label is this?" into four registers. The tag and annotation vocabularies are **tool-owned**; the sole user extension point is the [`facet` construct](./syntax.md#cross-cutting-membership-facet).
 
-| Register | Construct | Vocabulary | Question it answers |
-| --- | --- | --- | --- |
-| Archetype | tag `[...]` | tool-owned (builtin table above) | What *is* this element, architecturally? (`[external]`, `[index]`) |
-| Lifecycle | annotation `@...` | tool-owned (builtin table above) | What development state is it in? (`@deprecated`, `@new`) |
-| View grouping | `boundary` | user-declared ids | How should peers be grouped in this view? (see [syntax.md](./syntax.md)) |
-| Set membership | [`facet`](./syntax.md#cross-cutting-membership-facet) | user-declared ids | Which externally defined set does it belong to? (PCI scope, PII, "requires auth") |
+| Register       | Construct                                             | Vocabulary                       | Question it answers                                                               |
+| -------------- | ----------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------- |
+| Archetype      | tag `[...]`                                           | tool-owned (builtin table above) | What _is_ this element, architecturally? (`[external]`, `[index]`)                |
+| Lifecycle      | annotation `@...`                                     | tool-owned (builtin table above) | What development state is it in? (`@deprecated`, `@new`)                          |
+| View grouping  | `boundary`                                            | user-declared ids                | How should peers be grouped in this view? (see [syntax.md](./syntax.md))          |
+| Set membership | [`facet`](./syntax.md#cross-cutting-membership-facet) | user-declared ids                | Which externally defined set does it belong to? (PCI scope, PII, "requires auth") |
 
 Worked decomposition — modeling PCI compliance and authentication without misusing tags:
 
-| Concern component | Register | Where it goes |
-| --- | --- | --- |
-| The element's architectural role (a search index, an external store) | tag | builtin tags — `[index]`, `[external]` |
-| "This table holds cardholder data" / "this entity is PII" (regulatory membership) | facet | `facets pci` / `facets pii`, against a top-level `facet` declaration |
-| "This usecase requires authentication" (policy scope) | facet | `facets requires_auth`, with the policy itself in the declaration's `description` / `link` |
-| Who may call it, under which plan / condition (rule content) | prose | `description` + `link` to the policy document — never modelled ([ADR-832](../adr/832-no-runtime-authz-modeling.md)) |
+| Concern component                                                                 | Register | Where it goes                                                                                                       |
+| --------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| The element's architectural role (a search index, an external store)              | tag      | builtin tags — `[index]`, `[external]`                                                                              |
+| "This table holds cardholder data" / "this entity is PII" (regulatory membership) | facet    | `facets pci` / `facets pii`, against a top-level `facet` declaration                                                |
+| "This usecase requires authentication" (policy scope)                             | facet    | `facets requires_auth`, with the policy itself in the declaration's `description` / `link`                          |
+| Who may call it, under which plan / condition (rule content)                      | prose    | `description` + `link` to the policy document — never modelled ([ADR-832](../adr/832-no-runtime-authz-modeling.md)) |
 
 The registers matter because membership semantics differ from archetype semantics: an element is a `database` whether or not it is in PCI scope, and a diagram where 9 of 10 in-scope elements carry a membership tag silently reads as a false audit guarantee. Membership therefore gets its own construct with declared metadata (`label` / `description` / `link`) instead of borrowing the tag namespace.
 
@@ -324,11 +328,11 @@ The registers matter because membership semantics differ from archetype semantic
 
 ## Difference between tags and annotations
 
-| | Tag | Annotation |
-|---|-----|-----------|
-| What it expresses | Architectural position / role | Lifecycle / development state |
-| Example | `[external]` (outside the boundary) | `@deprecated` (scheduled for removal) |
-| Style impact | Controlled by tag selectors in `.krs.style` | Controlled by annotation selectors in `.krs.style` |
+|                   | Tag                                         | Annotation                                         |
+| ----------------- | ------------------------------------------- | -------------------------------------------------- |
+| What it expresses | Architectural position / role               | Lifecycle / development state                      |
+| Example           | `[external]` (outside the boundary)         | `@deprecated` (scheduled for removal)              |
+| Style impact      | Controlled by tag selectors in `.krs.style` | Controlled by annotation selectors in `.krs.style` |
 
 ---
 
@@ -339,17 +343,17 @@ They can be referenced and overridden via tag selectors in `.krs.style`.
 
 ### Automatic tags on edges
 
-| Tag | Assignment condition | Default style |
-|-----|---------------------|---------------|
-| `[implicit]` | An implicit service-level edge derived from domain edges | Amber (`#F59E0B`). Line style follows the `kind` of the source domain edge (`[async]` = dashed, `[sync]` = solid) |
-| `[async]` | An edge declared with `-->` | Dashed |
-| `[sync]` | An edge declared with `->` | Solid |
-| `[cyclic]` | Every sync edge on a cycle between the direct children of a `system`, or between the top-level nodes outside every `system`, whatever the order of the lines, and whether an edge is written inside its source or beside it. A cycle further down, such as one between the domains of a service, is reported by [`cyclic-dependency`](diagnostics.md) and gets no tag | Red (`#EF4444`) solid. Not assigned in diff views (`karasu diff`, the app's diff mode), which draw what changed: there an `edge[cyclic]` rule matches nothing, and the cycle is reported as a warning only |
-| `[write]` | A synthesized usecase→resource edge whose target resource declares any of `create` / `update` / `delete` in its `operations`. The target may also be a client storage referenced as `resource <ClientId>.<Id>` (experimental, #3794) | `stroke-width: 2`, label `"W"` |
-| `[read]` | A synthesized usecase→resource edge classified as read-only (no write verbs, or `operations` omitted) | `stroke-width: 1.5`, label `"R"` |
-| `[inferred]` | An entity relation, or a `table` → `table` edge (#2722), that `translate --from db` derived from a **Soft FK** (a `<stem>_id` / `<stem>_code` column with no declared `REFERENCES` / `FOREIGN KEY`). Relations from an explicit FK are left untagged (confirmed) | Warm grey (`#A8A29E` dark / `#78716C` light): the default edge colour's lightness in another hue, so it reads apart from an untagged (confirmed) edge without looking more important (#3115). **Colour only** — line style stays owned by `[sync]` / `[async]`, so an inferred async relation still reads as dashed |
-| `[delivers]` | A service → client edge derived from the service's `delivers <ClientId>` property ([syntax.md](./syntax.md)) | Violet (`#A78BFA` dark / `#7C3AED` light) dashed |
-| `[projected]` | A `table` → `table` edge the `database` canvas derived from an `entity` relation whose both endpoints map into that store (see [syntax.md](./syntax.md#store-scoped-er-view-entity-relations-projected-onto-a-database-canvas)) | Sky blue (`#38BDF8` dark / `#0369A1` light). **Colour only** — line style stays owned by `[sync]` / `[async]` |
+| Tag           | Assignment condition                                                                                                                                                                                                                                                                                                                                                  | Default style                                                                                                                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[implicit]`  | An implicit service-level edge derived from domain edges                                                                                                                                                                                                                                                                                                              | Amber (`#F59E0B`). Line style follows the `kind` of the source domain edge (`[async]` = dashed, `[sync]` = solid)                                                                                                                                                                                                   |
+| `[async]`     | An edge declared with `-->`                                                                                                                                                                                                                                                                                                                                           | Dashed                                                                                                                                                                                                                                                                                                              |
+| `[sync]`      | An edge declared with `->`                                                                                                                                                                                                                                                                                                                                            | Solid                                                                                                                                                                                                                                                                                                               |
+| `[cyclic]`    | Every sync edge on a cycle between the direct children of a `system`, or between the top-level nodes outside every `system`, whatever the order of the lines, and whether an edge is written inside its source or beside it. A cycle further down, such as one between the domains of a service, is reported by [`cyclic-dependency`](diagnostics.md) and gets no tag | Red (`#EF4444`) solid. Not assigned in diff views (`karasu diff`, the app's diff mode), which draw what changed: there an `edge[cyclic]` rule matches nothing, and the cycle is reported as a warning only                                                                                                          |
+| `[write]`     | A synthesized usecase→resource edge whose target resource declares any of `create` / `update` / `delete` in its `operations`. The target may also be a client storage referenced as `resource <ClientId>.<Id>` (experimental, #3794)                                                                                                                                  | `stroke-width: 2`, label `"W"`                                                                                                                                                                                                                                                                                      |
+| `[read]`      | A synthesized usecase→resource edge classified as read-only (no write verbs, or `operations` omitted)                                                                                                                                                                                                                                                                 | `stroke-width: 1.5`, label `"R"`                                                                                                                                                                                                                                                                                    |
+| `[inferred]`  | An entity relation, or a `table` → `table` edge (#2722), that `translate --from db` derived from a **Soft FK** (a `<stem>_id` / `<stem>_code` column with no declared `REFERENCES` / `FOREIGN KEY`). Relations from an explicit FK are left untagged (confirmed)                                                                                                      | Warm grey (`#A8A29E` dark / `#78716C` light): the default edge colour's lightness in another hue, so it reads apart from an untagged (confirmed) edge without looking more important (#3115). **Colour only** — line style stays owned by `[sync]` / `[async]`, so an inferred async relation still reads as dashed |
+| `[delivers]`  | A service → client edge derived from the service's `delivers <ClientId>` property ([syntax.md](./syntax.md))                                                                                                                                                                                                                                                          | Violet (`#A78BFA` dark / `#7C3AED` light) dashed                                                                                                                                                                                                                                                                    |
+| `[projected]` | A `table` → `table` edge the `database` canvas derived from an `entity` relation whose both endpoints map into that store (see [syntax.md](./syntax.md#store-scoped-er-view-entity-relations-projected-onto-a-database-canvas))                                                                                                                                       | Sky blue (`#38BDF8` dark / `#0369A1` light). **Colour only** — line style stays owned by `[sync]` / `[async]`                                                                                                                                                                                                       |
 
 > `[implicit]` uses color (amber) to signal "derived," while the line style distinguishes sync from async.
 > When both sync and async domain edges exist between the same service pair, they are derived as separate implicit edges, one per kind.
@@ -417,7 +421,7 @@ organization Corp {
 
 `@migration_target` and `@deprecated` render as a badge on the team in the organization view, mirroring the node badges in the system diagram.
 
-A node can legitimately be `owns`-ed by more than one team during an inverse-Conway handoff. `ownerIndex` is 1:1, so a single **primary owner** is chosen by migration priority — `@migration_target` (the destination) wins, an unmarked team is next, and `@deprecated` (the source) loses. Ties keep the first declaration. This mirrors the domain migration-coexistence rule (see *Migration annotations* above, where the `@migration_target` domain wins the navigation target). Co-ownership itself stays a tolerated fact, surfaced through the `duplicate-owner-assignment` **info** diagnostic — it is never an error.
+A node can legitimately be `owns`-ed by more than one team during an inverse-Conway handoff. `ownerIndex` is 1:1, so a single **primary owner** is chosen by migration priority — `@migration_target` (the destination) wins, an unmarked team is next, and `@deprecated` (the source) loses. Ties keep the first declaration. This mirrors the domain migration-coexistence rule (see _Migration annotations_ above, where the `@migration_target` domain wins the navigation target). Co-ownership itself stays a tolerated fact, surfaced through the `duplicate-owner-assignment` **info** diagnostic — it is never an error.
 
 > Related TPLs: [TPL-1583](../test-perspectives/TPL-1583-migration-priority-index-winner.md) (the `@migration_target`-wins / first-wins rule must be consistent across every 1:1 index), [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md) (co-ownership is a fact, kept in the info register).
 
@@ -426,9 +430,9 @@ A node can legitimately be `owns`-ed by more than one team during an inverse-Con
 Add contact URLs to the `team` block in the form `link "<url>" "<label>"`.
 By convention, the label names the kind of contact, so that both people and agents reading the model can tell the links apart:
 
-| Label examples | Purpose |
-|-----------------|---------|
-| `Slack` | Slack channel |
-| `Teams` | Microsoft Teams channel |
-| `Team page` | Team page on Notion, Confluence, etc. |
-| `Runbook` | On-call / operations runbook |
+| Label examples | Purpose                               |
+| -------------- | ------------------------------------- |
+| `Slack`        | Slack channel                         |
+| `Teams`        | Microsoft Teams channel               |
+| `Team page`    | Team page on Notion, Confluence, etc. |
+| `Runbook`      | On-call / operations runbook          |

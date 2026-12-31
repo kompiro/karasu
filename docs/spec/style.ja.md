@@ -29,52 +29,54 @@ system Example {
 
 ## セレクタの種類
 
-| セレクタ | 例 | 対象 |
-|---------|-----|------|
-| 種別 | `service` | 指定した種別の全ノード |
-| 複数種別 | `service, domain` | いずれかの種別の全ノード |
-| タグ | `[external]` | 指定タグを持つ全ノード |
-| アノテーション | `@deprecated` | 指定アノテーションを持つ全ノード |
-| 複合（種別+タグ） | `service[external]` | 種別とタグの両方に一致 |
-| 複合（タグ+アノテーション） | `[external]@deprecated` | タグとアノテーションの両方に一致 |
-| 複合（種別+タグ+アノテーション） | `service[external]@deprecated` | すべてに一致 |
-| ファセット | `[facets=pii]` | 指定 `facet` に所属する全要素 |
-| 複合（種別+ファセット） | `service[facets=pii]` | 種別と facet 所属の両方に一致 |
-| ID | `#ECommerce` | 特定ノードのみ |
-| 複合（種別+ID） | `team#Platform` | 特定 team のみ（カードとフレーム） |
-| エッジ | `edge` | 全エッジ |
-| エッジ+タグ | `edge[async]` | 指定タグのエッジ |
-| エッジ 始点 | `edge[from=ApiGateway]` | 指定ノードを始点とする全エッジ |
-| エッジ 終点 | `edge[to=ApiGateway]` | 指定ノードを終点とする全エッジ |
-| エッジ+ファセット | `edge[facets=pii]` | 指定 `facet` に所属する全エッジ |
-| エッジ ID | `edge#criticalWrite`、`edge#A->B`、`edge#A-->B` | 特定のエッジのみ |
-| バウンダリ | `boundary` | 全 boundary フレーム（*Group by: boundary*） |
-| バウンダリ ID | `boundary#pci` | 特定 boundary のフレームのみ |
+| セレクタ                         | 例                                              | 対象                                         |
+| -------------------------------- | ----------------------------------------------- | -------------------------------------------- |
+| 種別                             | `service`                                       | 指定した種別の全ノード                       |
+| 複数種別                         | `service, domain`                               | いずれかの種別の全ノード                     |
+| タグ                             | `[external]`                                    | 指定タグを持つ全ノード                       |
+| アノテーション                   | `@deprecated`                                   | 指定アノテーションを持つ全ノード             |
+| 複合（種別+タグ）                | `service[external]`                             | 種別とタグの両方に一致                       |
+| 複合（タグ+アノテーション）      | `[external]@deprecated`                         | タグとアノテーションの両方に一致             |
+| 複合（種別+タグ+アノテーション） | `service[external]@deprecated`                  | すべてに一致                                 |
+| ファセット                       | `[facets=pii]`                                  | 指定 `facet` に所属する全要素                |
+| 複合（種別+ファセット）          | `service[facets=pii]`                           | 種別と facet 所属の両方に一致                |
+| ID                               | `#ECommerce`                                    | 特定ノードのみ                               |
+| 複合（種別+ID）                  | `team#Platform`                                 | 特定 team のみ（カードとフレーム）           |
+| エッジ                           | `edge`                                          | 全エッジ                                     |
+| エッジ+タグ                      | `edge[async]`                                   | 指定タグのエッジ                             |
+| エッジ 始点                      | `edge[from=ApiGateway]`                         | 指定ノードを始点とする全エッジ               |
+| エッジ 終点                      | `edge[to=ApiGateway]`                           | 指定ノードを終点とする全エッジ               |
+| エッジ+ファセット                | `edge[facets=pii]`                              | 指定 `facet` に所属する全エッジ              |
+| エッジ ID                        | `edge#criticalWrite`、`edge#A->B`、`edge#A-->B` | 特定のエッジのみ                             |
+| バウンダリ                       | `boundary`                                      | 全 boundary フレーム（_Group by: boundary_） |
+| バウンダリ ID                    | `boundary#pci`                                  | 特定 boundary のフレームのみ                 |
 
 ---
 
 ## 詳細度ルール（カスケード）
 
 <!-- gen:reference:selector-specificity — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| セレクタ | 例 | スコア |
-|----------|----|--------|
-| 種別 | `service` | 1 |
-| タグ | `[external]` | 10 |
-| アノテーション | `@deprecated` | 10 |
-| 種別 + タグ | `service[external]` | 11 |
-| タグ + アノテーション | `[external]@deprecated` | 20 |
-| 種別 + タグ + アノテーション | `service[external]@deprecated` | 21 |
-| ファセット | `[facets=pii]` | 10 |
-| 種別 + ファセット | `service[facets=pii]` | 11 |
-| ID | `#ECommerce` | 100 |
-| 種別 + ID | `team#Platform` | 101 |
-| エッジ | `edge` | 1 |
-| エッジ + タグ | `edge[async]` | 11 |
-| エッジ 始点 / 終点 | `edge[from=ApiGateway]` | 11 |
-| エッジ + ファセット | `edge[facets=pii]` | 11 |
-| エッジ ID | `edge#criticalWrite` | 101 |
-| バウンダリ | `boundary` | 1 |
-| バウンダリ ID | `boundary#pci` | 101 |
+
+| セレクタ                     | 例                             | スコア |
+| ---------------------------- | ------------------------------ | ------ |
+| 種別                         | `service`                      | 1      |
+| タグ                         | `[external]`                   | 10     |
+| アノテーション               | `@deprecated`                  | 10     |
+| 種別 + タグ                  | `service[external]`            | 11     |
+| タグ + アノテーション        | `[external]@deprecated`        | 20     |
+| 種別 + タグ + アノテーション | `service[external]@deprecated` | 21     |
+| ファセット                   | `[facets=pii]`                 | 10     |
+| 種別 + ファセット            | `service[facets=pii]`          | 11     |
+| ID                           | `#ECommerce`                   | 100    |
+| 種別 + ID                    | `team#Platform`                | 101    |
+| エッジ                       | `edge`                         | 1      |
+| エッジ + タグ                | `edge[async]`                  | 11     |
+| エッジ 始点 / 終点           | `edge[from=ApiGateway]`        | 11     |
+| エッジ + ファセット          | `edge[facets=pii]`             | 11     |
+| エッジ ID                    | `edge#criticalWrite`           | 101    |
+| バウンダリ                   | `boundary`                     | 1      |
+| バウンダリ ID                | `boundary#pci`                 | 101    |
+
 <!-- /gen:reference:selector-specificity -->
 
 `edge#criticalWrite` は 101（ID 100 + `edge` 種別 1）。
@@ -90,18 +92,18 @@ system Example {
 （[syntax.ja.md § 横断的な所属](syntax.ja.md#横断的な所属facet)）。
 
 ```css
-[facets=pii] {
-  border-color: #14B8A6;
+[facets="pii"] {
+  border-color: #14b8a6;
   border-width: 2px;
 }
 
 /* 種別との複合 — PCI スコープの database だけ。 */
-database[facets=pci_scope] {
-  background-color: #FEF3C7;
+database[facets="pci_scope"] {
+  background-color: #fef3c7;
 }
 
 /* 繰り返すと複数所属を同時に要求する（タグと同じく AND）。 */
-[facets=pii][facets=gdpr] {
+[facets="pii"][facets="gdpr"] {
   border-style: dashed;
 }
 ```
@@ -148,7 +150,7 @@ system Shop {
 
 ```css
 [pci] {
-  border-color: #F59E0B;
+  border-color: #f59e0b;
 }
 ```
 
@@ -168,8 +170,8 @@ system Shop {
 ```
 
 ```css
-[facets=pci] {
-  border-color: #F59E0B;
+[facets="pci"] {
+  border-color: #f59e0b;
 }
 ```
 
@@ -196,9 +198,15 @@ system Shop {
 - `edge[to=<id>]` — **終点**がノード `<id>` の全エッジ
 
 ```css
-edge[from=ApiGateway] { color: #3B82F6; }   /* ApiGateway の fan-out をまとめて 1 色に */
-edge[from=Scheduler] { color: #10B981; }
-edge[to=AuthService] { color: #F59E0B; } /* AuthService を呼ぶ全エッジ */
+edge[from="ApiGateway"] {
+  color: #3b82f6;
+} /* ApiGateway の fan-out をまとめて 1 色に */
+edge[from="Scheduler"] {
+  color: #10b981;
+}
+edge[to="AuthService"] {
+  color: #f59e0b;
+} /* AuthService を呼ぶ全エッジ */
 ```
 
 `<id>` はノード id。usecase→resource 合成エッジ向けに **dot-notation の端点**
@@ -212,14 +220,18 @@ edge[to=AuthService] { color: #F59E0B; } /* AuthService を呼ぶ全エッジ */
 タグと併用でき、1 本のエッジが `from=` と `to=` の両ルールに同時に一致しうる:
 
 ```css
-edge[from=ApiGateway][async] { stroke-style: dashed; }  /* ApiGateway 発の async エッジ */
+edge[from="ApiGateway"][async] {
+  stroke-style: dashed;
+} /* ApiGateway 発の async エッジ */
 ```
 
 識別子 1 つで書けない端点は、`edge#<id>` と同じく文字列リテラルで書き
 （[識別子 1 つで書けない端点](#識別子-1-つで書けない端点)）、引用符を外した値で比較される:
 
 ```css
-edge[from="Card Vault"] { color: #EF4444; }
+edge[from="Card Vault"] {
+  color: #ef4444;
+}
 ```
 
 `from` / `to` 以外の属性（例: `edge[source=X]`）は `unknown-edge-selector-attribute`
@@ -239,16 +251,24 @@ edge[from="Card Vault"] { color: #EF4444; }
 
 ```css
 /* `.krs` 側で  A -> B "primary" #criticalWrite  と書かれた場合 */
-edge#criticalWrite { color: #EF4444; }
+edge#criticalWrite {
+  color: #ef4444;
+}
 
 /* author id が無い場合の base 形式 */
-edge#A->B { color: #00FF00; }
+edge#A- > B {
+  color: #00ff00;
+}
 
 /* async の base 形式 */
-edge#A-->B { stroke-width: 2px; }
+edge#A-- > B {
+  stroke-width: 2px;
+}
 
 /* dot-notation を含む base id（usecase→resource 合成エッジなど） */
-edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
+edge#PlaceOrder- > OrderDB.OrderTable {
+  direction: down;
+}
 ```
 
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
@@ -318,36 +338,36 @@ app の右クリックのエッジ方向メニューは `edge#<canonical id>` �
 
 ```css
 /* ノード用プロパティ */
-background-color: #1D4ED8;
-color:            #DBEAFE;       /* テキスト色 */
-border-color:     #1E40AF;
-border-width:     2px;
-border-style:     solid;         /* solid | dashed | dotted */
-border-radius:    8px;
-font-size:        13px;
-font-weight:      bold;          /* normal | bold */
-font-family:      "Noto Sans JP", sans-serif;
-opacity:          0.6;
+background-color: #1d4ed8;
+color: #dbeafe; /* テキスト色 */
+border-color: #1e40af;
+border-width: 2px;
+border-style: solid; /* solid | dashed | dotted */
+border-radius: 8px;
+font-size: 13px;
+font-weight: bold; /* normal | bold */
+font-family: "Noto Sans JP", sans-serif;
+opacity: 0.6;
 
 /* エッジ用プロパティ */
-color:            #94A3B8;
-stroke-width:     1.5px;
-font-size:        11px;
-stroke-style:     solid;         /* solid | dashed | dotted（正準名、後述） */
-border-style:     solid;         /* solid | dashed | dotted（stroke-style のエイリアス） */
-direction:        auto;          /* up | down | left | right | auto（ヒント、後述） */
-label-position:   middle;        /* start | middle | end | <0.0..1.0> */
-label-offset:     0 0;            /* <dy>px or <dx>px <dy>px（screen-axis） */
-label-max-chars:  48;             /* <n> | none（canvas に描く label の文字数） */
-label-display:    auto;           /* auto | always | hover */
+color: #94a3b8;
+stroke-width: 1.5px;
+font-size: 11px;
+stroke-style: solid; /* solid | dashed | dotted（正準名、後述） */
+border-style: solid; /* solid | dashed | dotted（stroke-style のエイリアス） */
+direction: auto; /* up | down | left | right | auto（ヒント、後述） */
+label-position: middle; /* start | middle | end | <0.0..1.0> */
+label-offset: 0 0; /* <dy>px or <dx>px <dy>px（screen-axis） */
+label-max-chars: 48; /* <n> | none（canvas に描く label の文字数） */
+label-display: auto; /* auto | always | hover */
 
 /* karasu固有プロパティ（CSS非対応のため例外） */
-shape:            box;           /* box | user | cylinder | queue | hexagon | cloud | url("...") */
+shape: box; /* box | user | cylinder | queue | hexagon | cloud | url("...") */
 
 /* アノテーション用プロパティ（バッジ表示） */
-badge-color:      #EF4444;
-badge-icon:       "⚠";
-badge-label:      "非推奨";
+badge-color: #ef4444;
+badge-icon: "⚠";
+badge-label: "非推奨";
 ```
 
 **プロパティに合わない値を持つ宣言は、書かれなかったものとして扱う。** 値は書かれた
@@ -378,15 +398,22 @@ sans-serif`）だけである。引用符の無いフォント名は `-` で始�
 そのまま動作する。
 
 ```css
-edge[async]  { stroke-style: dashed; }   /* 推奨 */
-edge[legacy] { border-style: dashed; }   /* エイリアス、同じ効果 */
+edge[async] {
+  stroke-style: dashed;
+} /* 推奨 */
+edge[legacy] {
+  border-style: dashed;
+} /* エイリアス、同じ効果 */
 ```
 
 カスケード後に同一エッジへ**両方**が宣言されている場合は、宣言順に
 かかわらず `stroke-style` が勝つ:
 
 ```css
-edge { border-style: dotted; stroke-style: dashed; }  /* → dashed */
+edge {
+  border-style: dotted;
+  stroke-style: dashed;
+} /* → dashed */
 ```
 
 ノードの線スタイルは `border-style` のみ — `stroke-style` はノード
@@ -403,14 +430,16 @@ edge { border-style: dotted; stroke-style: dashed; }  /* → dashed */
 ## shape プロパティ
 
 <!-- gen:reference:shapes — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| キーワード | 形状 | 主な用途 |
-|------------|------|----------|
-| `box` | 角丸長方形 | service, domain（デフォルト） |
-| `user` | 人型が載ったカード | user |
-| `cylinder` | 円柱が載ったカード | db系 |
-| `queue` | 横向き円柱が載ったカード | queue系 |
-| `hexagon` | 六角形 | マイクロサービス |
-| `cloud` | 雲が載ったカード | 外部クラウド |
+
+| キーワード | 形状                     | 主な用途                      |
+| ---------- | ------------------------ | ----------------------------- |
+| `box`      | 角丸長方形               | service, domain（デフォルト） |
+| `user`     | 人型が載ったカード       | user                          |
+| `cylinder` | 円柱が載ったカード       | db系                          |
+| `queue`    | 横向き円柱が載ったカード | queue系                       |
+| `hexagon`  | 六角形                   | マイクロサービス              |
+| `cloud`    | 雲が載ったカード         | 外部クラウド                  |
+
 <!-- /gen:reference:shapes -->
 
 `user`・`cylinder`・`queue`・`cloud` は同じ描き方をします。角丸カードの上辺の中央に、小さな絵の入った円
@@ -447,38 +476,40 @@ warning を出し、ノードは `box` にフォールバックします。
 karasu が同梱するアイコンの名前の一覧です：
 
 <!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
-| アイコン名 | 書き方 |
-|------------|--------|
-| `service` | `shape: url("service")` |
-| `client` | `shape: url("client")` |
-| `client-mobile` | `shape: url("client-mobile")` |
-| `client-web` | `shape: url("client-web")` |
-| `client-desktop` | `shape: url("client-desktop")` |
-| `client-cli` | `shape: url("client-cli")` |
-| `client-device` | `shape: url("client-device")` |
+
+| アイコン名         | 書き方                           |
+| ------------------ | -------------------------------- |
+| `service`          | `shape: url("service")`          |
+| `client`           | `shape: url("client")`           |
+| `client-mobile`    | `shape: url("client-mobile")`    |
+| `client-web`       | `shape: url("client-web")`       |
+| `client-desktop`   | `shape: url("client-desktop")`   |
+| `client-cli`       | `shape: url("client-cli")`       |
+| `client-device`    | `shape: url("client-device")`    |
 | `client-extension` | `shape: url("client-extension")` |
-| `client-embed` | `shape: url("client-embed")` |
-| `user-card` | `shape: url("user-card")` |
-| `domain` | `shape: url("domain")` |
-| `resource` | `shape: url("resource")` |
-| `team` | `shape: url("team")` |
-| `member` | `shape: url("member")` |
-| `database` | `shape: url("database")` |
-| `queue-node` | `shape: url("queue-node")` |
-| `queue-card` | `shape: url("queue-card")` |
-| `cloud-node` | `shape: url("cloud-node")` |
-| `cloud-card` | `shape: url("cloud-card")` |
-| `usecase` | `shape: url("usecase")` |
-| `table` | `shape: url("table")` |
-| `api` | `shape: url("api")` |
-| `oci` | `shape: url("oci")` |
-| `lambda` | `shape: url("lambda")` |
-| `jar` | `shape: url("jar")` |
-| `war` | `shape: url("war")` |
-| `function` | `shape: url("function")` |
-| `assets` | `shape: url("assets")` |
-| `job` | `shape: url("job")` |
-| `artifact` | `shape: url("artifact")` |
+| `client-embed`     | `shape: url("client-embed")`     |
+| `user-card`        | `shape: url("user-card")`        |
+| `domain`           | `shape: url("domain")`           |
+| `resource`         | `shape: url("resource")`         |
+| `team`             | `shape: url("team")`             |
+| `member`           | `shape: url("member")`           |
+| `database`         | `shape: url("database")`         |
+| `queue-node`       | `shape: url("queue-node")`       |
+| `queue-card`       | `shape: url("queue-card")`       |
+| `cloud-node`       | `shape: url("cloud-node")`       |
+| `cloud-card`       | `shape: url("cloud-card")`       |
+| `usecase`          | `shape: url("usecase")`          |
+| `table`            | `shape: url("table")`            |
+| `api`              | `shape: url("api")`              |
+| `oci`              | `shape: url("oci")`              |
+| `lambda`           | `shape: url("lambda")`           |
+| `jar`              | `shape: url("jar")`              |
+| `war`              | `shape: url("war")`              |
+| `function`         | `shape: url("function")`         |
+| `assets`           | `shape: url("assets")`           |
+| `job`              | `shape: url("job")`              |
+| `artifact`         | `shape: url("artifact")`         |
+
 <!-- /gen:reference:builtin-icons -->
 
 > Related TPLs:
@@ -564,12 +595,12 @@ service[external] {
 語彙なので、4 つの無関係な色相で注意を奪い合うのではなく青系を共有します。区別
 するのはカードの塗り方です:
 
-| kind | 表現 | 読み方 |
-|------|------|--------|
-| `domain` | navy 塗り | この層が所有する構造 |
-| `usecase` | **塗りなし** — canvas が透け、枠線だけ | 振る舞い。それを収める構造より軽く描く |
-| `resource` | 中立な slate 塗り | 物理層が所有するものへの*参照* |
-| `member` | navy 塗り + `shape: user` | すでに形状で分離済み |
+| kind       | 表現                                   | 読み方                                 |
+| ---------- | -------------------------------------- | -------------------------------------- |
+| `domain`   | navy 塗り                              | この層が所有する構造                   |
+| `usecase`  | **塗りなし** — canvas が透け、枠線だけ | 振る舞い。それを収める構造より軽く描く |
+| `resource` | 中立な slate 塗り                      | 物理層が所有するものへの*参照*         |
+| `member`   | navy 塗り + `shape: user`              | すでに形状で分離済み                   |
 
 塗りなしの kind には、知っておくべき帰結が 2 つあります。
 
@@ -586,7 +617,8 @@ service[external] {
   枠線に置ける最良の色は純白ですが、dark canvas に対して dim の α で 2.50:1、
   ghost の α で 2.70:1 にしかなりません。WCAG 1.4.11 が inactive component に
   設けている除外と同じ扱いになります。
-- **境界のメンバーシップが色で読めるようになる。** *Group by: boundary* のとき、
+
+- **境界のメンバーシップが色で読めるようになる。** _Group by: boundary_ のとき、
   不透明な塗りに隠されていた frame の tint がカード内部まで届くので、塗りなしの
   カードは位置だけでなく色でも境界の一員として読めます。
 
@@ -607,17 +639,17 @@ deploy kind はそれぞれ色相を 1 つ持ちます。カードの 3 色は�
 `oci` の塗りがほぼ黒に、light では淡色になるのはこのためです。絶対的な明度ではなく
 canvas を基準に規則を書いているので、1 つの文で両テーマを記述できます。
 
-| kind | 色相 |
-|------|------|
-| `oci` | blue |
-| `lambda` | purple |
-| `jar` | green |
-| `war` | orange |
+| kind       | 色相   |
+| ---------- | ------ |
+| `oci`      | blue   |
+| `lambda`   | purple |
+| `jar`      | green  |
+| `war`      | orange |
 | `function` | yellow |
-| `assets` | cyan |
-| `job` | red |
-| `artifact` | gray |
-| `store` | teal |
+| `assets`   | cyan   |
+| `job`      | red    |
+| `artifact` | gray   |
+| `store`    | teal   |
 
 この表が固定するのは**色相と規則**であって hex 値ではありません。具体的な hex は、
 2 つの規則と両テーマのコントラストガードを満たす値なら何でも構いません — すなわち
@@ -661,8 +693,14 @@ infra のリーフ（`table` / `queue-item` / `bucket`）は自分の色を持�
 明示的に指定して残りは未指定で済ませられます:
 
 ```css
-service[external]        { column: right; }
-queue, database, storage { column: center; }
+service[external] {
+  column: right;
+}
+queue,
+database,
+storage {
+  column: center;
+}
 /* internal service は未指定 → 中央バケットに入る */
 ```
 
@@ -681,7 +719,9 @@ system view では `[external]` サービスを既定で**左右のサイド列*
 指定すると、その自動割り当てを**上書き**して指定した側に固定します:
 
 ```css
-#LegacyBilling { column: left; }  /* この外部 SaaS を左側に固定する */
+#LegacyBilling {
+  column: left;
+} /* この外部 SaaS を左側に固定する */
 ```
 
 external サービスの `column: center` / 未指定は、サイドを自動割り当てに委ねます。
@@ -692,11 +732,11 @@ external サービスの `column: center` / 未指定は、サイドを自動割
 
 ### 適用スコープ
 
-| View | 挙動 |
-| --- | --- |
-| `system` | 上記の通り適用。 |
+| View     | 挙動                                                               |
+| -------- | ------------------------------------------------------------------ |
+| `system` | 上記の通り適用。                                                   |
 | `deploy` | 無視。解決時に `style-column-ignored-non-system-view` 警告が出る。 |
-| `org`    | 同上。 |
+| `org`    | 同上。                                                             |
 
 それ以外の値は `style-invalid-enum-value` として報告され、ほかの不正な値と同じく
 破棄されます（[プロパティ一覧](#プロパティ一覧)）。
@@ -714,8 +754,12 @@ external サービスの `column: center` / 未指定は、サイドを自動割
 なら `team`）に指定します:
 
 ```css
-#PlatformSystem { grid-columns: 3; }   /* services を 3 列で折り返す */
-#BillingDomain  { grid-columns: 2; }   /* usecases を 2 列で折り返す */
+#PlatformSystem {
+  grid-columns: 3;
+} /* services を 3 列で折り返す */
+#BillingDomain {
+  grid-columns: 2;
+} /* usecases を 2 列で折り返す */
 ```
 
 1 行が行幅予算を超える場合は早めに折り返すため、過大な `grid-columns` でも
@@ -743,9 +787,15 @@ v1 では `grid-columns` による上書きはできません。
 示唆する。デフォルトは `auto`（エンジンに任せる）。
 
 ```css
-edge[write] { direction: down; }
-edge[read]  { direction: right; }
-edge#criticalWrite { direction: down; }
+edge[write] {
+  direction: down;
+}
+edge[read] {
+  direction: right;
+}
+edge#criticalWrite {
+  direction: down;
+}
 ```
 
 値はリゾルバを経由して `ResolvedEdgeStyle.direction` に届き、GUI 編集
@@ -805,9 +855,15 @@ edge#criticalWrite { direction: down; }
 `middle`（= `0.5`）。
 
 ```css
-edge[delivers] { label-position: start; }   /* source 端寄り */
-edge[implicit] { label-position: end; }     /* target 端寄り */
-edge#criticalWrite { label-position: 0.25; }
+edge[delivers] {
+  label-position: start;
+} /* source 端寄り */
+edge[implicit] {
+  label-position: end;
+} /* target 端寄り */
+edge#criticalWrite {
+  label-position: 0.25;
+}
 ```
 
 値がデフォルト（`0.5`）かつ `label-offset` が `0` のときは「最長セグメント
@@ -836,8 +892,12 @@ label アンカーを画面の x/y 軸方向にずらす値（pixel）。CSS sho
 2 値として読むことはしない。
 
 ```css
-edge { label-offset: 0 8px; }    /* 全 label を anchor から 8px 下に */
-edge#wide { label-offset: 4px 8px; }
+edge {
+  label-offset: 0 8px;
+} /* 全 label を anchor から 8px 下に */
+edge#wide {
+  label-offset: 4px 8px;
+}
 ```
 
 screen axis（edge perpendicular ではなく）なので、グローバルルールでも
@@ -860,8 +920,12 @@ canvas に描く label の文字数。デフォルトは `48`。超えた label 
 文字列が上限を超えることはない。
 
 ```css
-edge { label-max-chars: 24; }                   /* 密な canvas 向けに短くする */
-edge#criticalWrite { label-max-chars: none; }   /* この 1 本は常に全文を描く */
+edge {
+  label-max-chars: 24;
+} /* 密な canvas 向けに短くする */
+edge#criticalWrite {
+  label-max-chars: none;
+} /* この 1 本は常に全文を描く */
 ```
 
 書いた label は失われない。省略した edge は全文を `data-edge-label` と
@@ -880,15 +944,19 @@ edge#criticalWrite { label-max-chars: none; }   /* この 1 本は常に全文�
 
 canvas に label を描くかどうか。デフォルトは `auto`。
 
-| 値 | canvas が label を描く条件 |
-| --- | --- |
-| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
-| `always` | 常に。重なる位置でも描く |
-| `hover` | 描かない。viewer が hover で出す |
+| 値       | canvas が label を描く条件                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`   | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
+| `always` | 常に。重なる位置でも描く                                                                                                                                                                       |
+| `hover`  | 描かない。viewer が hover で出す                                                                                                                                                               |
 
 ```css
-edge { label-display: always; }            /* 全 label を、重なっても描く */
-edge[async] { label-display: hover; }      /* hover するまで出さない */
+edge {
+  label-display: always;
+} /* 全 label を、重なっても描く */
+edge[async] {
+  label-display: hover;
+} /* hover するまで出さない */
 ```
 
 `auto` では、まず自動配置（上の `label-position` を参照）が label を
@@ -922,7 +990,10 @@ canvas から外した label には、同じ surface 上で必ず届く。edge �
 この 2 つの property が無かったときの挙動に戻すには次のように書く。
 
 ```css
-edge { label-max-chars: none; label-display: always; }
+edge {
+  label-max-chars: none;
+  label-display: always;
+}
 ```
 
 > Related TPLs: [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md) — canvas が省略・保留した authored 情報は、その surface 上で全文に到達できる。[TPL-2048](../test-perspectives/TPL-2048-label-placement-measured-and-byte-stable.md) — label の衝突は数値で計測し、保留するものが無い canvas は byte-stable に保つ。
@@ -950,18 +1021,18 @@ edge { label-max-chars: none; label-display: always; }
 ```javascript
 function resolveStyle(node, rules) {
   return rules
-    .filter(rule => matches(node, rule.selector))
+    .filter((rule) => matches(node, rule.selector))
     .sort((a, b) => specificity(a.selector) - specificity(b.selector))
-    .reduce((acc, rule) => ({ ...acc, ...rule.style }), {})
+    .reduce((acc, rule) => ({ ...acc, ...rule.style }), {});
 }
 
 function specificity(selector) {
-  let score = 0
-  if (selector.id)              score += 100
-  score += selector.tags.length        * 10
-  score += selector.annotations.length * 10
-  if (selector.type)            score += 1
-  return score
+  let score = 0;
+  if (selector.id) score += 100;
+  score += selector.tags.length * 10;
+  score += selector.annotations.length * 10;
+  if (selector.type) score += 1;
+  return score;
 }
 ```
 
@@ -1098,12 +1169,16 @@ member {
 
 ## boundary フレームセレクタ（`boundary` / `boundary#<id>`）
 
-*Group by: boundary* では、system view が各 `boundary` のメンバーを破線のフレームで囲み、
+_Group by: boundary_ では、system view が各 `boundary` のメンバーを破線のフレームで囲み、
 宣言順に循環する識別色を付ける。style シートはこの色を引き取れる。
 
 ```css
-boundary            { border-style: solid; }   /* 全フレーム */
-boundary#pci        { border-color: #C0392B; } /* 特定の boundary */
+boundary {
+  border-style: solid;
+} /* 全フレーム */
+boundary#pci {
+  border-color: #c0392b;
+} /* 特定の boundary */
 ```
 
 id 空間を選ぶのはキーワードの側である。boundary はノードではないので、裸の `#pci` は
@@ -1121,13 +1196,13 @@ id を名指すがスコープは名指さないので、**すべてのスコー
 
 **サポートするプロパティ:**
 
-| プロパティ | 効果 |
-|----------|------|
-| `border-color` | フレームの色。明示指定が無ければ塗りとタイトルもこの色になる |
-| `background-color` | フレームの薄い塗り。`border-color` と分けたいときだけ |
-| `color` | フレームのタイトル。`border-color` と分けたいときだけ |
-| `border-width` | 枠線の太さ（px） |
-| `border-style` | `solid` / `dashed` / `dotted`。既定は `dashed` |
+| プロパティ         | 効果                                                         |
+| ------------------ | ------------------------------------------------------------ |
+| `border-color`     | フレームの色。明示指定が無ければ塗りとタイトルもこの色になる |
+| `background-color` | フレームの薄い塗り。`border-color` と分けたいときだけ        |
+| `color`            | フレームのタイトル。`border-color` と分けたいときだけ        |
+| `border-width`     | 枠線の太さ（px）                                             |
+| `border-style`     | `solid` / `dashed` / `dotted`。既定は `dashed`               |
 
 > **Note**: `border-color` の 1 宣言が枠線・塗り・タイトルをまとめて塗り替える。
 > boundary の色は、重なった 2 つのフレームが「入れ子」ではなく「重なり」に読めるための
@@ -1138,7 +1213,7 @@ id を名指すがスコープは名指さないので、**すべてのスコー
 > 無視される。帯の外へ伸びたフレームは矩形直交の輪郭として描かれるため、設定できる
 > 角丸が存在しない。
 
-team フレーム（*Group by: team*）の指定方法は本節と異なる。team は**ノードであり**
+team フレーム（_Group by: team_）の指定方法は本節と異なる。team は**ノードであり**
 `#<id>` が既に届いているためで、下の [team フレーム](#team-フレームgroup-by-team) を参照。
 
 本セレクタは、スタイルを当てる構文と同じ互換性 tier に属する。`boundary` は言語 v2.0 から core
@@ -1152,41 +1227,47 @@ team フレーム（*Group by: team*）の指定方法は本節と異なる。te
 
 Org Tree View は `team` / `member` の種別セレクタと ID セレクタ（`#NodeId`）をサポートします。
 
-| セレクタ | 対象 |
-|---------|------|
-| `team` | すべてのチームカード |
-| `member` | すべてのメンバーカード |
-| `#TeamId` | 特定のチームカード |
+| セレクタ      | 対象                         |
+| ------------- | ---------------------------- |
+| `team`        | すべてのチームカード         |
+| `member`      | すべてのメンバーカード       |
+| `#TeamId`     | 特定のチームカード           |
 | `team#TeamId` | 同上を team 種別に絞ったもの |
-| `#MemberId` | 特定のメンバーカード |
-| `edge` | チーム間のベジェコネクタ |
+| `#MemberId`   | 特定のメンバーカード         |
+| `edge`        | チーム間のベジェコネクタ     |
 
 **対応プロパティ:**
 
-| プロパティ | 効果 |
-|---|---|
-| `background-color` | カード背景色 |
-| `color` | テキスト色 |
-| `border-color` | 枠線色 |
-| `border-width` | 枠線幅（px） |
-| `border-radius` | 角丸（px） |
-| `font-size` | フォントサイズ（px） |
-| `font-weight` | フォントウェイト（`normal` / `bold`） |
-| `font-family` | フォントファミリー |
+| プロパティ         | 効果                                  |
+| ------------------ | ------------------------------------- |
+| `background-color` | カード背景色                          |
+| `color`            | テキスト色                            |
+| `border-color`     | 枠線色                                |
+| `border-width`     | 枠線幅（px）                          |
+| `border-radius`    | 角丸（px）                            |
+| `font-size`        | フォントサイズ（px）                  |
+| `font-weight`      | フォントウェイト（`normal` / `bold`） |
+| `font-family`      | フォントファミリー                    |
 
 > **注意**: `opacity` / `shape` / `badge-*` は Org Tree View では無視されます。
 > タグ・アノテーション複合セレクタ（`team[external]` 等）は現時点では未サポートです。
 
-### team フレーム（*Group by: team*）
+### team フレーム（_Group by: team_）
 
-*Group by: team* のとき、system view は各チームのメンバーを囲むフレームを描く。
+_Group by: team_ のとき、system view は各チームのメンバーを囲むフレームを描く。
 このフレームと上のカードは**同じ 1 つの team** の 2 つの描画なので、上のセレクタが
 両方に届く。フレーム専用のキーワードは無い。
 
 ```css
-team          { border-color: #64748B; } /* すべての team カードと、すべての team フレーム */
-#Platform     { border-color: #C0392B; } /* Platform のカードと、Platform のフレーム */
-team#Platform { border-color: #C0392B; } /* 同上を team 種別に絞ったもの */
+team {
+  border-color: #64748b;
+} /* すべての team カードと、すべての team フレーム */
+#Platform {
+  border-color: #c0392b;
+} /* Platform のカードと、Platform のフレーム */
+team#Platform {
+  border-color: #c0392b;
+} /* 同上を team 種別に絞ったもの */
 ```
 
 `team#<id>` は**複合セレクタ**であって新しい id 空間ではない。意味は「この id を持つ
@@ -1198,14 +1279,14 @@ team はノードだからである。
 **どのプロパティがどちらの描画に届くか。** 各プロパティは、カード側で塗る部分に対応する
 フレーム側の部分に届く:
 
-| プロパティ | カード（Org Tree View） | フレーム（*Group by: team*） |
-|---|---|---|
-| `border-color` | 枠線色 | 輪郭の色 |
-| `background-color` | カード背景色 | フレーム内側の薄い塗り |
-| `color` | ラベル色 | フレームのタイトル色 |
-| `border-width` | 枠線幅（px） | 輪郭の太さ（px） |
-| `border-style` | 適用されない | `solid` / `dashed` / `dotted`。既定は `dashed` |
-| `border-radius` / `font-size` / `font-weight` / `font-family` | 上表のとおり | 適用されない |
+| プロパティ                                                    | カード（Org Tree View） | フレーム（_Group by: team_）                   |
+| ------------------------------------------------------------- | ----------------------- | ---------------------------------------------- |
+| `border-color`                                                | 枠線色                  | 輪郭の色                                       |
+| `background-color`                                            | カード背景色            | フレーム内側の薄い塗り                         |
+| `color`                                                       | ラベル色                | フレームのタイトル色                           |
+| `border-width`                                                | 枠線幅（px）            | 輪郭の太さ（px）                               |
+| `border-style`                                                | 適用されない            | `solid` / `dashed` / `dotted`。既定は `dashed` |
+| `border-radius` / `font-size` / `font-weight` / `font-family` | 上表のとおり            | 適用されない                                   |
 
 > **注意**: boundary フレームと違い、team フレームの塗りは `border-color` に**追従しない**。
 > boundary フレームは重なるので、1 つの色が塗りまで届かないと重なりが入れ子に読める。

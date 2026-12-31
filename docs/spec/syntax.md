@@ -24,13 +24,13 @@ system ECPlatform {
 Outside strings and comments, the lexer reads each character as one of these
 ([#2707](https://github.com/kompiro/karasu/issues/2707), [#2848](https://github.com/kompiro/karasu/issues/2848), [#3093](https://github.com/kompiro/karasu/issues/3093)):
 
-| Class | Characters | How it is read |
-|-------|------------|----------------|
-| Whitespace | Space, tab, CR, LF, every other character with the Unicode `White_Space` property (U+3000 ideographic space, U+00A0 no-break space, U+2028 / U+2029, ...), and U+FEFF (byte order mark) | Separates tokens. Only LF starts a new line, so line numbers match the ones LSP and the editor count |
-| Word | Starts with a letter (`\p{L}`) or `_`; continues with letters, digits (`\p{N}`), combining marks (`\p{M}`) and `_`. ZWNJ / ZWJ (U+200C / U+200D) continue it only between two letters or marks where the one before belongs to a script the joiner changes the drawing of (Arabic-family and Indic scripts) | One bare name or keyword. Characters outside the BMP are ordinary letters (`𠮷野家`), and a combining mark stays in the word it modifies (a decomposed `café`). A joiner anywhere else (after a Latin letter, at the end of a name) would be invisible, so it is refused like the row below |
-| Digit-led word | Starts with a digit (`2026`, `2Foo`) | A token no name position accepts: a node id or edge endpoint is an error, an annotation parameter value is warned as unreadable. In a tag or a later kebab-case fragment (`[team-1]`) it is kept as written |
-| Other non-ASCII | Emoji, symbols such as `→` or `©`, a zero-width space, a combining mark that does not continue a word, a joiner outside the context above, an unpaired surrogate | Read together with the word characters after it (`😀A`) as one token that no name position accepts, handled like a digit-led word. In a tag, an annotation name or a later kebab-case fragment (`[team-😀]`) it is kept as written |
-| Other ASCII punctuation | `!`, `$`, `=`, `;`, ... | Skipped. Older files rely on this for `=` and `;` (`label = "x"`) |
+| Class                   | Characters                                                                                                                                                                                                                                                                                                  | How it is read                                                                                                                                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whitespace              | Space, tab, CR, LF, every other character with the Unicode `White_Space` property (U+3000 ideographic space, U+00A0 no-break space, U+2028 / U+2029, ...), and U+FEFF (byte order mark)                                                                                                                     | Separates tokens. Only LF starts a new line, so line numbers match the ones LSP and the editor count                                                                                                                                                                                        |
+| Word                    | Starts with a letter (`\p{L}`) or `_`; continues with letters, digits (`\p{N}`), combining marks (`\p{M}`) and `_`. ZWNJ / ZWJ (U+200C / U+200D) continue it only between two letters or marks where the one before belongs to a script the joiner changes the drawing of (Arabic-family and Indic scripts) | One bare name or keyword. Characters outside the BMP are ordinary letters (`𠮷野家`), and a combining mark stays in the word it modifies (a decomposed `café`). A joiner anywhere else (after a Latin letter, at the end of a name) would be invisible, so it is refused like the row below |
+| Digit-led word          | Starts with a digit (`2026`, `2Foo`)                                                                                                                                                                                                                                                                        | A token no name position accepts: a node id or edge endpoint is an error, an annotation parameter value is warned as unreadable. In a tag or a later kebab-case fragment (`[team-1]`) it is kept as written                                                                                 |
+| Other non-ASCII         | Emoji, symbols such as `→` or `©`, a zero-width space, a combining mark that does not continue a word, a joiner outside the context above, an unpaired surrogate                                                                                                                                            | Read together with the word characters after it (`😀A`) as one token that no name position accepts, handled like a digit-led word. In a tag, an annotation name or a later kebab-case fragment (`[team-😀]`) it is kept as written                                                          |
+| Other ASCII punctuation | `!`, `$`, `=`, `;`, ...                                                                                                                                                                                                                                                                                     | Skipped. Older files rely on this for `=` and `;` (`label = "x"`)                                                                                                                                                                                                                           |
 
 Names are recorded as written. There is no Unicode normalization, so the
 composed and decomposed spellings of `café` are two different ids, and an edge
@@ -138,16 +138,18 @@ karasu explicitly separates **logical structure** and **physical structure**.
 ### Logical structure (what / why)
 
 <!-- gen:reference:node-kinds-logical — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Keyword | Meaning | May contain |
-|---------|---------|-------------|
-| `system` | Container showing the relationships between owned/external services and clients | `service`, `user`, `client`, `domain`, `database`, `queue`, `storage` |
-| `user` | A user of the system (human or AI agent) | — |
-| `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) | — |
-| `service` | An independent unit of business capability | `domain` |
-| `domain` | A business-concern boundary (top-level, inside a system, or inside a service) | `usecase`, `entity` |
-| `usecase` | A business task or operation within a domain | `resource` |
-| `resource` | A target that a usecase reads or writes (table, external API, file, etc.) | — |
-| `entity` | A conceptual data entity owned by a domain — a name and its relations, no attributes. Maps to an infra sub-resource with `table` | — |
+
+| Keyword    | Meaning                                                                                                                          | May contain                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `system`   | Container showing the relationships between owned/external services and clients                                                  | `service`, `user`, `client`, `domain`, `database`, `queue`, `storage` |
+| `user`     | A user of the system (human or AI agent)                                                                                         | —                                                                     |
+| `client`   | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed)                     | —                                                                     |
+| `service`  | An independent unit of business capability                                                                                       | `domain`                                                              |
+| `domain`   | A business-concern boundary (top-level, inside a system, or inside a service)                                                    | `usecase`, `entity`                                                   |
+| `usecase`  | A business task or operation within a domain                                                                                     | `resource`                                                            |
+| `resource` | A target that a usecase reads or writes (table, external API, file, etc.)                                                        | —                                                                     |
+| `entity`   | A conceptual data entity owned by a domain — a name and its relations, no attributes. Maps to an infra sub-resource with `table` | —                                                                     |
+
 <!-- /gen:reference:node-kinds-logical -->
 
 > Related TPLs: [TPL-2158](../test-perspectives/TPL-2158-catalog-fenced-against-parser-not-generated-doc.md) — this table is generated from `REFERENCE_DATA`, so it cannot be used as the independent source a sync test compares that catalog against; the kind and property columns are fenced against the parser instead.
@@ -159,15 +161,17 @@ The recognized `client` form-factor tags are listed below.
 Tags are tool-owned from `.krs language v2.0`: a tag outside the builtin table parses but has no effect, and a selector on it matches nothing ([tags-annotations.md](./tags-annotations.md#non-builtin-tag-names-have-no-effect)). For `client` specifically, **seven names are recognized** as form-factor classifications. Icon Mode renders each with a kind-specific icon; layout hints are a future addition. Another builtin tag (such as `[external]`) keeps its own meaning on a client; it just does not trigger the form-factor treatment. Membership or labels of your own belong in a `facet`.
 
 <!-- gen:reference:client-form-factor-tags — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Tag | Form factor |
-|-----|-------------|
-| `[mobile]` | iOS / Android native app |
-| `[web]` | SPA running on the vendor's own origin |
-| `[desktop]` | Desktop app (Electron, native) |
-| `[cli]` | Command-line tool / SDK shipped to users |
-| `[device]` | IoT / dedicated terminal / KIOSK |
+
+| Tag           | Form factor                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `[mobile]`    | iOS / Android native app                                                                                |
+| `[web]`       | SPA running on the vendor's own origin                                                                  |
+| `[desktop]`   | Desktop app (Electron, native)                                                                          |
+| `[cli]`       | Command-line tool / SDK shipped to users                                                                |
+| `[device]`    | IoT / dedicated terminal / KIOSK                                                                        |
 | `[extension]` | Plugin / extension hosted by another application (browser extension, IDE extension, design-tool plugin) |
-| `[embed]` | Widget / SDK embedded into third-party web content (Stripe Checkout, Intercom, etc.) |
+| `[embed]`     | Widget / SDK embedded into third-party web content (Stripe Checkout, Intercom, etc.)                    |
+
 <!-- /gen:reference:client-form-factor-tags -->
 
 Recommended: pick at most one form-factor tag per client. Multiple tags go in **one** bracket group, comma-separated (`[mobile, desktop]`); repeating the group (`[mobile] [desktop]`) is a parse error. Combining unrelated form factors is parseable but conveys no additional architectural meaning. A client carrying several form-factor tags is drawn by the first one written, the same in Icon Mode and the Outline. Rules in your own stylesheet are not affected and resolve by the usual cascade.
@@ -176,7 +180,7 @@ Recommended: pick at most one form-factor tag per client. Multiple tags go in **
 
 #### `handles` property — what a client/service exposes to its callers
 
-Both `client` and `service` may declare a `handles` property listing **domains exposed to callers**, each named by a node reference path (see [§ Node reference path notation](#node-reference-path-notation)) — a bare id or a qualifying suffix like `handles Backend.Order`. It is a *validated cross-reference*: the reference must be reachable through a one-hop expose rule, otherwise an `unresolved-handles` warning is emitted, anchored on the reference that failed. A multi-match is broadcast rather than ambiguity here, so `handles` has no `*-target-ambiguous` code (see the notation section).
+Both `client` and `service` may declare a `handles` property listing **domains exposed to callers**, each named by a node reference path (see [§ Node reference path notation](#node-reference-path-notation)) — a bare id or a qualifying suffix like `handles Backend.Order`. It is a _validated cross-reference_: the reference must be reachable through a one-hop expose rule, otherwise an `unresolved-handles` warning is emitted, anchored on the reference that failed. A multi-match is broadcast rather than ambiguity here, so `handles` has no `*-target-ambiguous` code (see the notation section).
 
 ```krs
 system Shop {
@@ -210,7 +214,8 @@ See [§ Comma-separated value lists](#comma-separated-value-lists) for the list 
 
 **Expose rule** (used by the validator):
 
-> A node `N` *exposes* the domain a reference `D` resolves to iff:
+> A node `N` _exposes_ the domain a reference `D` resolves to iff:
+>
 > 1. `N` has a child `domain` whose full path the reference suffixes (self-owned), **or**
 > 2. `N` declares a `handles` reference naming the same domain, and at least one outgoing communication edge target also exposes it.
 >
@@ -220,17 +225,19 @@ See [§ Comma-separated value lists](#comma-separated-value-lists) for the list 
 
 ### Infra layer (shared data stores) — rendered on the system view
 
-Some data stores are shared by several services rather than owned by a single `usecase`. Declare them at the **top level of a `.krs` file** (or directly inside a `system` block) using one of the three infra-block keywords below; each may nest leaf sub-resources. These nodes render on the **system view**, in the dependency tier next to `[external]` services — services *depend on* shared infra, never the other way round. They were promoted to first-class nodes in [ADR-316](../adr/316-database-as-first-class-node.md).
+Some data stores are shared by several services rather than owned by a single `usecase`. Declare them at the **top level of a `.krs` file** (or directly inside a `system` block) using one of the three infra-block keywords below; each may nest leaf sub-resources. These nodes render on the **system view**, in the dependency tier next to `[external]` services — services _depend on_ shared infra, never the other way round. They were promoted to first-class nodes in [ADR-316](../adr/316-database-as-first-class-node.md).
 
 <!-- gen:reference:node-kinds-infra — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Keyword | Layer | Intended use | May contain |
-|---------|-------|--------------|-------------|
-| `database` | infra block, top-level or directly inside a system | A database shared by services (RDBMS, document store, …) | `table` |
-| `queue` | infra block, top-level or directly inside a system | A message queue / topic shared by services | `queue-item` |
-| `storage` | infra block, top-level or directly inside a system | An object store / blob storage shared by services (S3, GCS, …) | `bucket` |
-| `table` | leaf, inside a `database` block | A table / collection in the database | — |
-| `queue-item` | leaf, inside a `queue` block | A message / event type carried by the queue. Written with the `queue` keyword inside a `queue` block (parsed internally as `queue-item`) | — |
-| `bucket` | leaf, inside a `storage` block | A bucket / container in the object store | — |
+
+| Keyword      | Layer                                              | Intended use                                                                                                                             | May contain  |
+| ------------ | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `database`   | infra block, top-level or directly inside a system | A database shared by services (RDBMS, document store, …)                                                                                 | `table`      |
+| `queue`      | infra block, top-level or directly inside a system | A message queue / topic shared by services                                                                                               | `queue-item` |
+| `storage`    | infra block, top-level or directly inside a system | An object store / blob storage shared by services (S3, GCS, …)                                                                           | `bucket`     |
+| `table`      | leaf, inside a `database` block                    | A table / collection in the database                                                                                                     | —            |
+| `queue-item` | leaf, inside a `queue` block                       | A message / event type carried by the queue. Written with the `queue` keyword inside a `queue` block (parsed internally as `queue-item`) | —            |
+| `bucket`     | leaf, inside a `storage` block                     | A bucket / container in the object store                                                                                                 | —            |
+
 <!-- /gen:reference:node-kinds-infra -->
 
 - Only `label`, `description`, and `link` properties apply to infra nodes and their sub-resources; all are optional, and omission emits a warning, not an error. The `operations` CRUD property is **not** valid here — it is only meaningful on `resource` declarations inside a `usecase` (see below).
@@ -240,8 +247,8 @@ Some data stores are shared by several services rather than owned by a single `u
 - The same dot-notation reaches a storage a `client` declares with an id, `resource <ClientId>.<Id>` (experimental, see [Referencing a client storage from a usecase](#referencing-a-client-storage-from-a-usecase-experimental)). It is promoted and gets `[read]` / `[write]` like an infra reference, but derives no `service → client` edge.
 - `[external]` may be applied to `database` / `queue` / `storage` for a store that lives outside the system boundary (a managed third-party DB, an external event bus, …).
 - `[index]` may be applied to a `database` to mark it as a **derived search / secondary index** — a store derived as an index to search the system of record quickly — and adds an `index` badge. It denotes a **role, not a technology**: a vector DB / ElasticSearch that is itself the system of record stays a plain `database` (no `[index]`). The concrete engine stays in the physical layer (`store { type "ElasticSearch 8"; realizes SearchIndex }`). See [tags-annotations.md](./tags-annotations.md).
-- Writing `resource OrderTable` *without* a matching `database` block is allowed, so you can discover resources bottom-up while sketching a `usecase`, then group them into a `database` block and switch to the dot-notation reference. For as long as the id resolves to **nothing at all** (no dot-notation ref, and no unique `entity` of the same name), it warns `unassigned-resource` and **is drawn, but only inside its own usecase's drill-down view**: it is *not* promoted to a sibling node in the domain view, because promotion is what resolving the reference buys. Declaring a matching `entity` promotes it and clears the warning with no edit to the usecase, `database` block or not (see [`entity` declaration](#entity-declaration--conceptual-domain-entities)). Sketching bottom-up does give visual feedback, then, just one level deeper until the id resolves.
-- The infra-block **keyword** `table` (a `database` leaf, declaring the shared node) and the shape **tag** `[table]` (a usecase `resource`'s draw-shape) are related, not the same. A usecase references an infra leaf with a `resource` via the dot-notation above, and karasu **infers the shape tag from the referenced infra sub-resource kind** — `table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]` — so the reference is drawn in the same shape as the store it points to. The keyword declares the node's *kind*; the `[...]` tag is a suffix that sets only a `resource`'s *shape* (and may also be written by hand). The same word in two positions never collides. See [tags-annotations.md](./tags-annotations.md) for the full guidance.
+- Writing `resource OrderTable` _without_ a matching `database` block is allowed, so you can discover resources bottom-up while sketching a `usecase`, then group them into a `database` block and switch to the dot-notation reference. For as long as the id resolves to **nothing at all** (no dot-notation ref, and no unique `entity` of the same name), it warns `unassigned-resource` and **is drawn, but only inside its own usecase's drill-down view**: it is _not_ promoted to a sibling node in the domain view, because promotion is what resolving the reference buys. Declaring a matching `entity` promotes it and clears the warning with no edit to the usecase, `database` block or not (see [`entity` declaration](#entity-declaration--conceptual-domain-entities)). Sketching bottom-up does give visual feedback, then, just one level deeper until the id resolves.
+- The infra-block **keyword** `table` (a `database` leaf, declaring the shared node) and the shape **tag** `[table]` (a usecase `resource`'s draw-shape) are related, not the same. A usecase references an infra leaf with a `resource` via the dot-notation above, and karasu **infers the shape tag from the referenced infra sub-resource kind** — `table` → `[table]`/cylinder, `queue-item` → `[queue]`, `bucket` → `[storage]` — so the reference is drawn in the same shape as the store it points to. The keyword declares the node's _kind_; the `[...]` tag is a suffix that sets only a `resource`'s _shape_ (and may also be written by hand). The same word in two positions never collides. See [tags-annotations.md](./tags-annotations.md) for the full guidance.
 
 ```krs
 system ECPlatform {
@@ -294,14 +301,14 @@ key is declared. This is what makes the view useful with **no `entity` layer at
 all**: a schema dump gets an ER view straight out of `translate`. A foreign key
 whose target is not in the dump is not recorded.
 
-The marks on the canvas are therefore three states on one axis, *who confirmed
-the relation*, never *which tool wrote the line*:
+The marks on the canvas are therefore three states on one axis, _who confirmed
+the relation_, never _which tool wrote the line_:
 
-| Mark | Meaning | Where it comes from |
-| --- | --- | --- |
-| untagged | confirmed | written by hand, or emitted from a declared foreign key |
-| `[inferred]` | guessed from a column-name convention | `translate --from db` (Soft FK); delete the tag once confirmed |
-| `[projected]` | asserted by the entity layer | assigned at render time, never in `.krs` |
+| Mark          | Meaning                               | Where it comes from                                            |
+| ------------- | ------------------------------------- | -------------------------------------------------------------- |
+| untagged      | confirmed                             | written by hand, or emitted from a declared foreign key        |
+| `[inferred]`  | guessed from a column-name convention | `translate --from db` (Soft FK); delete the tag once confirmed |
+| `[projected]` | asserted by the entity layer          | assigned at render time, never in `.krs`                       |
 
 **Union rule.** When the record and the projection produce the same ordered
 pair, the canvas draws **one** edge, the recorded one, and it takes only what it
@@ -376,14 +383,14 @@ system Shop {
 An independent axis from logical/physical, describing the **ownership** of services and domains.
 `organization` is the root, with nested `team` declarations. Each team lists the nodes it owns via `owns` and may contain `member` entries.
 
-| Keyword | Meaning | May contain |
-|---------|---------|-------------|
-| `organization` | Root of an organization. Multiple declarations allowed | `team` |
-| `team` | A team with responsibility. May be nested | `team`, `member`, `owns` |
-| `member` | An individual belonging to a team | — |
+| Keyword        | Meaning                                                | May contain              |
+| -------------- | ------------------------------------------------------ | ------------------------ |
+| `organization` | Root of an organization. Multiple declarations allowed | `team`                   |
+| `team`         | A team with responsibility. May be nested              | `team`, `member`, `owns` |
+| `member`       | An individual belonging to a team                      | —                        |
 
 A related grouping overlay — **`boundary`** — lets an author
-declare semantic clusters *within* the system view, drawn as a second "Group by"
+declare semantic clusters _within_ the system view, drawn as a second "Group by"
 axis alongside team ownership. See [§ Grouping the system view (`boundary`)](#grouping-the-system-view-boundary).
 
 ### Physical structure (how) — rendered as a separate diagram
@@ -392,17 +399,19 @@ Deployment units are declared inside a `deploy` block using a kind keyword.
 All properties are optional. When omitted, a warning is emitted rather than an error.
 
 <!-- gen:reference:deploy-unit-kinds — DO NOT EDIT. Generated from packages/core/src/builtins/reference-data.ts; run `pnpm gen:reference`. -->
-| Keyword | Description | Properties |
-|---------|-------------|------------|
-| `war` | WAR / EAR (Servlet / EJB container) | `runtime`, `realizes` |
-| `jar` | Executable JAR (e.g. Spring Boot) | `runtime`, `realizes` |
-| `oci` | Container image | `image`, `runtime`, `realizes` |
-| `lambda` | AWS Lambda | `runtime`, `realizes` |
-| `function` | Azure Functions / Google Cloud Functions | `runtime`, `realizes` |
-| `assets` | Static files / SPA (served via CDN) | `runtime`, `realizes` |
-| `job` | Batch job. Without schedule: one-shot; with schedule: recurring | `runtime`, `schedule`, `realizes` |
-| `artifact` | Any kind not covered above | `type`, `runtime`, `realizes` |
-| `store` | Managed data store realizing a logical infra node (Aurora PostgreSQL, Amazon SQS, S3, …) | `type`, `realizes` |
+
+| Keyword    | Description                                                                              | Properties                        |
+| ---------- | ---------------------------------------------------------------------------------------- | --------------------------------- |
+| `war`      | WAR / EAR (Servlet / EJB container)                                                      | `runtime`, `realizes`             |
+| `jar`      | Executable JAR (e.g. Spring Boot)                                                        | `runtime`, `realizes`             |
+| `oci`      | Container image                                                                          | `image`, `runtime`, `realizes`    |
+| `lambda`   | AWS Lambda                                                                               | `runtime`, `realizes`             |
+| `function` | Azure Functions / Google Cloud Functions                                                 | `runtime`, `realizes`             |
+| `assets`   | Static files / SPA (served via CDN)                                                      | `runtime`, `realizes`             |
+| `job`      | Batch job. Without schedule: one-shot; with schedule: recurring                          | `runtime`, `schedule`, `realizes` |
+| `artifact` | Any kind not covered above                                                               | `type`, `runtime`, `realizes`     |
+| `store`    | Managed data store realizing a logical infra node (Aurora PostgreSQL, Amazon SQS, S3, …) | `type`, `realizes`                |
+
 <!-- /gen:reference:deploy-unit-kinds -->
 
 ---
@@ -421,15 +430,15 @@ All properties are optional. When omitted, a warning is emitted rather than an e
 
 Properties are written inside the body block `{ }`. Properties come before child nodes and edges.
 
-| Property | Syntax | Applicable kinds | Description |
-|----------|--------|-----------------|-------------|
-| `label` | `label "<display-name>"` | All | Display name on the diagram. Defaults to the id when omitted |
-| `description` | `description "<text>"` | All | Description text (use `"""..."""` for multi-line) |
-| `role` | `role "<role-name>"` | user | Actor archetype, or a short one-line description of what this user does. **Not** an authz primitive (no `requires role = ...` predicate, no RBAC permission bundle) — see [ADR-832](../adr/832-no-runtime-authz-modeling.md) and [ADR-1281](../adr/1281-user-role-keyword-clarification.md) |
-| `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | Client(s) this service ships (BFF / SSR pattern). The renderer draws each entry as a distinct dashed edge from the service to the referenced `client` |
-| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional, and sits on the line where the URL ends. A string right after the URL on a later line is the source of the next edge when an arrow follows it on that line, and otherwise a `label-on-later-line` error ([§ Statements and line breaks](#statements-and-line-breaks)) |
-| `resource` | `resource <storageKind> [<Id>] "<name>"` | client | Operation-tied local storage on the client. Multiple allowed. The optional id is what a usecase's `resource <ClientId>.<Id>` resolves to (experimental). See client resource kinds below |
-| `capability` | `capability <name>` or `capability <name> { label "..." description "..." }` | client | Device / browser capability the client requests (camera, geolocation, notification, etc.). Multiple allowed. See client capabilities below |
+| Property      | Syntax                                                                       | Applicable kinds | Description                                                                                                                                                                                                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `label`       | `label "<display-name>"`                                                     | All              | Display name on the diagram. Defaults to the id when omitted                                                                                                                                                                                                                                                                               |
+| `description` | `description "<text>"`                                                       | All              | Description text (use `"""..."""` for multi-line)                                                                                                                                                                                                                                                                                          |
+| `role`        | `role "<role-name>"`                                                         | user             | Actor archetype, or a short one-line description of what this user does. **Not** an authz primitive (no `requires role = ...` predicate, no RBAC permission bundle) — see [ADR-832](../adr/832-no-runtime-authz-modeling.md) and [ADR-1281](../adr/1281-user-role-keyword-clarification.md)                                                |
+| `delivers`    | `delivers <ClientId>[, <ClientId>...]`                                       | service          | Client(s) this service ships (BFF / SSR pattern). The renderer draws each entry as a distinct dashed edge from the service to the referenced `client`                                                                                                                                                                                      |
+| `link`        | `link "<URL>" "<label>"`                                                     | All              | Link to related documentation (multiple allowed). Label is optional, and sits on the line where the URL ends. A string right after the URL on a later line is the source of the next edge when an arrow follows it on that line, and otherwise a `label-on-later-line` error ([§ Statements and line breaks](#statements-and-line-breaks)) |
+| `resource`    | `resource <storageKind> [<Id>] "<name>"`                                     | client           | Operation-tied local storage on the client. Multiple allowed. The optional id is what a usecase's `resource <ClientId>.<Id>` resolves to (experimental). See client resource kinds below                                                                                                                                                   |
+| `capability`  | `capability <name>` or `capability <name> { label "..." description "..." }` | client           | Device / browser capability the client requests (camera, geolocation, notification, etc.). Multiple allowed. See client capabilities below                                                                                                                                                                                                 |
 
 All properties are optional. `link` may appear multiple times within the same node.
 Using a property on a kind that does not support it produces an error.
@@ -447,11 +456,11 @@ render link URLs as clickable `<a href>` — only show `http:` / `https:` /
 
 A quoted string value (`"..."`) recognises exactly three escape sequences:
 
-| Sequence | Produces |
-|----------|----------|
-| `\"` | a literal double quote |
-| `\\` | a literal backslash |
-| `\n` | a newline |
+| Sequence | Produces               |
+| -------- | ---------------------- |
+| `\"`     | a literal double quote |
+| `\\`     | a literal backslash    |
+| `\n`     | a newline              |
 
 Any other `\<char>` yields the bare character — `\t` is a literal `t`, not a
 tab. Characters needing no escape (including a carriage return) may appear
@@ -523,13 +532,13 @@ client <id> [<form-factor-tag>] {
 
 The `<storageKind>` must be one of the six reserved values below. Any other kind is rejected with `client-resource-invalid-kind` so that authentication credentials, cookies, and device capabilities (which need stronger modeling) do not silently slip into the storage list.
 
-| Storage kind | Typical surface |
-|--------------|-----------------|
-| `localStorage`   | Browser localStorage key |
-| `sessionStorage` | Browser sessionStorage key |
-| `indexedDB`      | IndexedDB database |
-| `opfs`           | Origin Private File System file/directory |
-| `file`           | Local filesystem file (desktop / CLI / device clients) |
+| Storage kind     | Typical surface                                                               |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `localStorage`   | Browser localStorage key                                                      |
+| `sessionStorage` | Browser sessionStorage key                                                    |
+| `indexedDB`      | IndexedDB database                                                            |
+| `opfs`           | Origin Private File System file/directory                                     |
+| `file`           | Local filesystem file (desktop / CLI / device clients)                        |
 | `keychain`       | OS keychain / Keystore entry (excluding raw credentials — modeled separately) |
 
 > Cookie / session / credential storage is intentionally out of scope here and is tracked under the security parent issue (#834). Device capabilities (camera, geolocation, etc.) are tracked under #837.
@@ -589,12 +598,14 @@ system Studio {
     }
   }
   ```
+
 - Same-id client nodes (KRS018 / KRS030) are not merged. If more than one declares the child id, the reference does not resolve (`resource-target-ambiguous`). Two storages of one client with the same id give `client-resource-duplicate-id`; the first wins.
 - A missing child is `unresolved-resource-ref` with `missing: "leaf"` and `parentKind: "client"`. An entity's `table WebApp.Projects` never resolves to a client storage.
 - No `service → client` edge is derived from such a reference (a delivering service is drawn by `delivers`). The promoted resource is labelled `<name> (<storageKind>)` (`/meta/projects.json (opfs)`), the CRUD matrix gets a column per identified storage, and `karasu coverage` reports them per client under `clientStores`.
 - Whether the usecase's service delivers or handles the client is not checked: a pure SPA has no delivering service.
 
 > **Related TPLs**:
+>
 > - [TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md) — the targets of `<Parent>.<Child>` are one enumerated set read by every consumer
 > - [TPL-2088](../test-perspectives/TPL-2088-id-reference-notation-uniform-across-sites.md) — the reference sites share the notation and resolution rule
 > - [TPL-1625](../test-perspectives/TPL-1625-client-vocabulary-structure-not-implementation.md) — the id names a storage slot on the access path, not its schema
@@ -669,14 +680,14 @@ system ECPlatform {
 `user` actor and a relationship both belong to a system's boundary. Writing
 either at the top level of a file is a parse error (`top-level-declaration`);
 the parser reports it and skips the offending construct. (By contrast,
-`domain` and the infra blocks `database` / `queue` / `storage` *may* sit at the
+`domain` and the infra blocks `database` / `queue` / `storage` _may_ sit at the
 top level — see their sections.) This rule is catalogued in the
 [diagnostics & rules reference](diagnostics.md).
 
 The asymmetry with top-level infra is deliberate: shared infra is a single
 **thing** referenced by many systems (one top-level identity), whereas a `user`
 models an **actor's relationship** with a particular system — its `role` is
-defined *within that system*. So the same person interacting with two systems
+defined _within that system_. So the same person interacting with two systems
 is two `user` nodes, linked only by a shared id (by convention). A cross-system
 shared actor / persona is intentionally left as a possible post-v1.0 extension,
 out of scope here (see [#1639](https://github.com/kompiro/karasu/issues/1639)).
@@ -700,13 +711,13 @@ rather than as a second error. Language v1.x reported the general case as a
 an error ([#2924](https://github.com/kompiro/karasu/issues/2924)). To migrate,
 move the node under a kind that may contain it (a `usecase` goes in a `domain`).
 
-| Rejected nesting | Diagnostic | Why it carries no meaning |
-|---|---|---|
-| a logical node under a kind whose **May contain** does not list it (e.g. a `usecase` directly in a `service`) | `node-not-in-context` | the hierarchy gives it no role there |
-| an infra block outside `system` | `infra-not-in-context` | the block has no system to belong to |
-| an `entity` outside a `domain` | `entity-not-in-domain` | an entity is owned by exactly one domain |
-| a `boundary` inside a kind that draws no canvas | `boundary-not-in-context` | there are no peers to frame |
-| any node inside an `entity` | `unexpected-token-in-block` | an entity carries a name, its relations and a `table` mapping — never attributes |
+| Rejected nesting                                                                                              | Diagnostic                  | Why it carries no meaning                                                        |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| a logical node under a kind whose **May contain** does not list it (e.g. a `usecase` directly in a `service`) | `node-not-in-context`       | the hierarchy gives it no role there                                             |
+| an infra block outside `system`                                                                               | `infra-not-in-context`      | the block has no system to belong to                                             |
+| an `entity` outside a `domain`                                                                                | `entity-not-in-domain`      | an entity is owned by exactly one domain                                         |
+| a `boundary` inside a kind that draws no canvas                                                               | `boundary-not-in-context`   | there are no peers to frame                                                      |
+| any node inside an `entity`                                                                                   | `unexpected-token-in-block` | an entity carries a name, its relations and a `table` mapping — never attributes |
 
 A `domain` may be written at the top level, directly inside a `system`, or
 inside a `service`. The first two both express a domain that is not (yet)
@@ -819,12 +830,12 @@ See [§ Comma-separated value lists](#comma-separated-value-lists) for the list 
 
 The `operations` property is only valid for `resource` declarations inside a `usecase`. It is not meaningful on infra-side declarations (`table` / `queue-item` / `bucket` — see the "Infra layer (shared data stores)" section above).
 
-| Operation | Meaning |
-|-----------|---------|
-| `create` | The usecase produces new items in the resource (write) |
-| `read` | The usecase consumes the resource non-destructively |
-| `update` | The usecase mutates existing items in the resource (write) |
-| `delete` | The usecase removes items from the resource (write) |
+| Operation | Meaning                                                    |
+| --------- | ---------------------------------------------------------- |
+| `create`  | The usecase produces new items in the resource (write)     |
+| `read`    | The usecase consumes the resource non-destructively        |
+| `update`  | The usecase mutates existing items in the resource (write) |
+| `delete`  | The usecase removes items from the resource (write)        |
 
 Verbs outside this set still parse and are preserved on the AST so translate adapters (`translate openapi` / `translate db`) can round-trip non-CRUD operations such as `list`, `search`, or `execute`. The parser emits an `unknown-resource-operation` warning pointing at the offending verb. Duplicate verbs raise a `duplicate-resource-operation` warning and are deduplicated on the AST.
 
@@ -855,7 +866,7 @@ Disambiguation rule for 1:N + multiple verbs on one line: once the parser sees `
 
 #### Authorization notes — write them as `description` + `link`
 
-[ADR-832](../adr/832-no-runtime-authz-modeling.md) decided that karasu does **not** model usecase-level authorization (role / license / plan / scope predicates) in its vocabulary. The structural language describes *what exists* and *how it relates*; *who may call a usecase at runtime* is left to the canonical policy doc or IAM tool (OPA, Cedar, Casbin, internal RBAC docs, etc.).
+[ADR-832](../adr/832-no-runtime-authz-modeling.md) decided that karasu does **not** model usecase-level authorization (role / license / plan / scope predicates) in its vocabulary. The structural language describes _what exists_ and _how it relates_; _who may call a usecase at runtime_ is left to the canonical policy doc or IAM tool (OPA, Cedar, Casbin, internal RBAC docs, etc.).
 
 To keep that prose from drifting into ad-hoc vocabulary across teams, write authz notes on a `usecase` using this pattern:
 
@@ -869,11 +880,11 @@ usecase RefundOrder {
 
 **Convention**:
 
-- Start the relevant sentence in `description` with `Access:` (English) or `アクセス:` (Japanese) so a reader scanning the diagram can recognise the constraint at a glance. Keep it to one short sentence — the description is a *hint*, not the rule.
+- Start the relevant sentence in `description` with `Access:` (English) or `アクセス:` (Japanese) so a reader scanning the diagram can recognise the constraint at a glance. Keep it to one short sentence — the description is a _hint_, not the rule.
 - Add a `link` whose label contains `Authorization policy` (or `Policy`) and whose URL points at the canonical policy doc / IAM rule. **The link is authoritative.** When the prose and the link disagree, the link wins; readers should treat the description as out-of-date.
 - Do not invent attributes (`role: admin`, `requires: billing.write`, etc.) inside `description`. If a constraint cannot be summarised in one sentence, that is a signal the constraint belongs in the policy doc, not in the model.
 
-Tools do not enforce or render this convention — there is no `Access:` badge, no policy-link decoration, no validator. It is a *prose contract* between authors so the same constraint is recognisable across files and teams. If you need a machine-checkable gate, that need is explicitly out of scope (see ADR-832).
+Tools do not enforce or render this convention — there is no `Access:` badge, no policy-link decoration, no validator. It is a _prose contract_ between authors so the same constraint is recognisable across files and teams. If you need a machine-checkable gate, that need is explicitly out of scope (see ADR-832).
 
 ### Top-level domain declaration
 
@@ -894,6 +905,7 @@ system ECPlatform {
 ```
 
 Use cases:
+
 - Listing domain concepts early in the design phase.
 - Temporarily "parking" domains during a service reorganization.
 
@@ -957,7 +969,7 @@ target is resolved by scope:
   `DomainId.EntityId`** (`Order -> Customers.Customer`), the same dot-notation
   used elsewhere for crossing a boundary (`table OrderDB.orders`, cross-system
   `SystemId.ServiceId`). Qualification is required because entity ids are only
-  *warning*-level unique (see **Anchor namespace** below), so a bare id cannot
+  _warning_-level unique (see **Anchor namespace** below), so a bare id cannot
   disambiguate a foreign entity. `DomainId.EntityId` resolves **within the owning
   system**. Where two services of that system hold a domain with that id, and
   both own such an entity, the one in the declaring entity's own domain is
@@ -1028,7 +1040,7 @@ valid as a bottom-up intermediate state.
 #### Domain ownership of an infra leaf — cross-domain store access
 
 An `entity` mapping (`entity Order { table OrderDB.orders }`) does more than
-derive a store edge: it makes the mapped infra **leaf** *owned by* the entity's
+derive a store edge: it makes the mapped infra **leaf** _owned by_ the entity's
 domain. Ownership is thus **derived from the logical layer, never declared on
 the physical `table`** — the physical side stays domain-free, preserving the
 logical/physical separation. Ownership is keyed at **leaf granularity**
@@ -1088,7 +1100,7 @@ block's children as written, also while the error stands: `a -> b` in a
 `service` that holds the domains `a` and `b`. An `entity` is no such child: it
 is not on its domain's view.
 
-**Cross-boundary dependencies.** The rule binds the *source*, not the *target*,
+**Cross-boundary dependencies.** The rule binds the _source_, not the _target_,
 so a block can still depend on things it does not own:
 
 - **On another service's domain** — keep your block as the source:
@@ -1100,7 +1112,7 @@ so a block can still depend on things it does not own:
   reported (`unresolved-edge-endpoint`, see §S6), rather than rejected.
 
 To express an **inbound** dependency whose source you do not own (an external or
-other-team service pointing *into* your block), model that source as an
+other-team service pointing _into_ your block), model that source as an
 `[external]` node and declare the edge at `system` scope, where any source is
 allowed — the edge stays co-located with its source.
 
@@ -1186,7 +1198,7 @@ in another file unions the children into one block (§S3), so an edge may name a
 peer that another file declared. Two `system` blocks with the same id in **one**
 file are not merged — they stay separate blocks with separate peers.
 
-Naming an endpoint that sits *below* that scope leaves the edge on no view at
+Naming an endpoint that sits _below_ that scope leaves the edge on no view at
 all. The most common shape is a domain dependency hoisted up to `system` scope:
 
 ```krs
@@ -1242,6 +1254,7 @@ All of these diagnostics are catalogued in the
 [diagnostics & rules reference](diagnostics.md).
 
 > Related TPLs:
+>
 > - [TPL-2577](../test-perspectives/TPL-2577-endpoint-reach-is-one-rule-for-bare-and-qualified.md) — endpoint の到達範囲は bare / qualified に共通の 1 規則で決まる。綴りが検査を免れる例外を作らない
 
 #### Optional edge id (`#<id>`)
@@ -1384,6 +1397,7 @@ edge that cross-service domain edges would otherwise derive for the same pair
 (see below).
 
 > Related TPLs:
+>
 > - [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md) — an edge the parser accepts renders on some view or is reported; the anchored spelling must not drop silently
 
 #### Edges inside a domain block
@@ -1418,6 +1432,7 @@ If an explicit service-level edge already exists in the same direction, the impl
 See [`docs/spec/tags-annotations.md`](tags-annotations.md) for the full list of available tags and styles.
 
 > Related TPLs:
+>
 > - [TPL-2075](../test-perspectives/TPL-2075-parsed-construct-renders-or-warns.md) — a construct the parser accepts is either rendered on some view or reported; an edge endpoint that is not at the edge's declaring scope must not drop silently (§ Endpoint scope)
 > - [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md) — a cross-domain entity relation must use a qualified `DomainId.EntityId` target
 > - [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md) — the shorthand and the property block are two spellings of one edge, so both must land on one AST and `karasu fmt` must fold them to a single canonical form (§ Property block)
@@ -1477,14 +1492,16 @@ client's physical form, symmetrically to how an `oci` unit realizes a service (s
 below for `database` / `queue` / `storage` targets).
 
 <!-- gen:reference:realizes-target-kinds — DO NOT EDIT. Generated from `REALIZES_TARGET_KIND_SET` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
-| Keyword | Meaning |
-|---------|---------|
-| `service` | An independent unit of business capability |
-| `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
-| `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
-| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
-| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
-| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+
+| Keyword    | Meaning                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `service`  | An independent unit of business capability                                                                     |
+| `domain`   | A business-concern boundary (top-level, inside a system, or inside a service)                                  |
+| `client`   | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed)   |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on                         |
+| `queue`    | Shared message queue (top-level or directly inside a system). Infra that services depend on                    |
+| `storage`  | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+
 <!-- /gen:reference:realizes-target-kinds -->
 
 The target is written as a node reference path
@@ -1525,7 +1542,7 @@ Naming the same target twice is idempotent, not an error. One relation is declar
 dropped wherever it sits — later in the same comma list or on a line of its own — the first spelling
 is the one kept, and `karasu fmt` emits the single line. The unit is placed in that target's
 container once; a second membership would reserve a second cell in the container's grid for a unit
-that is drawn only once. Two refs that *resolve* to one node (`realizes Api` alongside
+that is drawn only once. Two refs that _resolve_ to one node (`realizes Api` alongside
 `realizes Shop.Api`) stay two entries in the model, because each carries its own range for
 `unresolved-realizes` / `realizes-target-ambiguous`, and the deploy view still places the unit in
 that one container once.
@@ -1535,7 +1552,7 @@ that one container once.
 ### Realizing shared infra (the `store` kind)
 
 `realizes` can also point at a **shared infra node** (`database` / `queue` / `storage`), not just a
-`service` / `domain`. This records the *physical form* of a logical data store — which managed service
+`service` / `domain`. This records the _physical form_ of a logical data store — which managed service
 or engine actually backs it — symmetrically to how an `oci` unit realizes a service. Use the dedicated
 **`store`** kind for managed data stores; its free-text `type` names the concrete technology.
 
@@ -1555,7 +1572,7 @@ deploy "production" {
 The unit is drawn inside the realized infra node's container on the deploy diagram, the same way a
 service-realizing unit is. `store` carries `type` and `realizes` but no `runtime` / `schedule` — a
 managed store has no runtime form of its own. Recommended style: model managed stores with `store`;
-other kinds (`oci`, …) *may* realize an infra node too, but `store` keeps the intent explicit.
+other kinds (`oci`, …) _may_ realize an infra node too, but `store` keeps the intent explicit.
 
 When a service depends on a realized infra node (a usecase references it via `resource <Infra>.<Sub>`)
 and both the service and the store are realized, the deploy diagram draws a dependency edge from the
@@ -1724,24 +1741,26 @@ organization TechCorp {
 ### team node
 
 - `owns <ref>` declares a node the team owns, where `<ref>` is a node reference path (see [§ Node reference path notation](#node-reference-path-notation)): a bare id claims every node with that id (broadcast), a longer suffix path narrows to the node it names, and a mixed-kind/depth multi-match draws `owns-target-ambiguous`. When the same node is `owns`-ed by more than one team, it is a tolerated fact (transient co-ownership during an inverse-Conway migration): the first-declared team is kept as the node's primary owner and the overlap surfaces as the `duplicate-owner-assignment` **info** diagnostic — not an error (ADR-1566). A `@migration_target` team takes primary over unmarked, and `@deprecated` last.
-- Under *Group by: team*, grouping resolves **per view, against the nodes rendered at the level being drawn**. `owns` has no level restriction, so a team owning a `domain` nested under a `service` gets a team frame in that service's drill-down view — the same per-view semantics as the `boundary` axis (see [§ Grouping the system view](#grouping-the-system-view-boundary)).
+- Under _Group by: team_, grouping resolves **per view, against the nodes rendered at the level being drawn**. `owns` has no level restriction, so a team owning a `domain` nested under a `service` gets a team frame in that service's drill-down view — the same per-view semantics as the `boundary` axis (see [§ Grouping the system view](#grouping-the-system-view-boundary)).
 - Teams can be nested — placing child teams under a parent team expresses organizational hierarchy.
 - Team IDs must be unique within the same organization. Duplicates produce an error.
 - During parsing, an `ownerIndex` (`node full path → team id`, #2548) is built so that a logical-diagram node can look up its owner team; each `owns` reference is expanded through the suffix rule at build time.
 - `owns` accepts the kinds in the table below, at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
-- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, as it draws no deploy button. Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
+- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, as it draws no deploy button. Its ownership still reads on the system view under _Group by: team_, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a _Group by: team_ frame name the same team the same way; clicking it navigates to the org view by team **id**.
 
 The kinds `owns` accepts:
 
 <!-- gen:reference:owns-target-kinds — DO NOT EDIT. Generated from `OWNS_TARGET_KINDS` in packages/core/src/types/ast.ts (descriptions from reference-data.ts); run `pnpm gen:reference`. -->
-| Keyword | Meaning |
-|---------|---------|
-| `service` | An independent unit of business capability |
-| `domain` | A business-concern boundary (top-level, inside a system, or inside a service) |
-| `client` | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed) |
-| `database` | Shared database (top-level or directly inside a system). Infra that services depend on |
-| `queue` | Shared message queue (top-level or directly inside a system). Infra that services depend on |
-| `storage` | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+
+| Keyword    | Meaning                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `service`  | An independent unit of business capability                                                                     |
+| `domain`   | A business-concern boundary (top-level, inside a system, or inside a service)                                  |
+| `client`   | User-delegated software the project itself ships (mobile / web / desktop / cli / device / extension / embed)   |
+| `database` | Shared database (top-level or directly inside a system). Infra that services depend on                         |
+| `queue`    | Shared message queue (top-level or directly inside a system). Infra that services depend on                    |
+| `storage`  | Shared storage, such as an object store (top-level or directly inside a system). Infra that services depend on |
+
 <!-- /gen:reference:owns-target-kinds -->
 
 #### Ownership inheritance — the nearest owned ancestor
@@ -1779,20 +1798,19 @@ The nearest declaration wins outright rather than being unioned with what enclos
 
 Inheritance governs **derived** readings of ownership, not the declared index. `ownerIndex` still records only the nodes `owns` names, and the team chip still marks only those cards. The reader that walks is the team-dependency derivation (`karasu team-dependencies`), which joins ownership against the logical edges; an endpoint that reaches no team through the walk is reported as unowned rather than dropped, so the derivation states how much of the model it covered. `user` endpoints are excluded from that count — an actor is not an ownership target.
 
-
 > Related TPLs: [TPL-2157](../test-perspectives/TPL-2157-resolved-relation-rendered-for-every-kind.md) — 解決済みの `owns` を提示する側（カードのチップ・`NodeMetadata`・detail panel）の kind gate も、`owns` が許す全 kind を列挙する。[TPL-1720](../test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md) — `realizes` / `owns` の valid-target set は spec が許す全 kind（service / domain / client / infra）を列挙し、parser・resolver の重複した集合を同期させる。[TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md) — 重複 `owns` は tolerated fact として **info** 診断（`duplicate-owner-assignment`）で surface し error にしない（ADR-1566）。[TPL-2635](../test-perspectives/TPL-2635-ownership-resolution-declares-its-walk.md) — 所有を読む側は宣言だけを読むのか nearest owned ancestor まで遡るのかを宣言し、その選択を固定するテストを持つ。
 
 ### member node
 
 `member` is declared directly under a `team` to describe an individual.
 
-| Property | Syntax | Description |
-|----------|--------|-------------|
-| `label` | `label "<display-name>"` | Display name on the diagram |
-| `description` | `description "<text>"` | Description of the member |
-| `link` | `link "<URL>" "<label>"` | Link to related documentation (multiple allowed, label optional) |
-| `slack` | `slack "<handle>"` | Slack handle |
-| `github` | `github "<username>"` | GitHub username |
+| Property      | Syntax                   | Description                                                      |
+| ------------- | ------------------------ | ---------------------------------------------------------------- |
+| `label`       | `label "<display-name>"` | Display name on the diagram                                      |
+| `description` | `description "<text>"`   | Description of the member                                        |
+| `link`        | `link "<URL>" "<label>"` | Link to related documentation (multiple allowed, label optional) |
+| `slack`       | `slack "<handle>"`       | Slack handle                                                     |
+| `github`      | `github "<username>"`    | GitHub username                                                  |
 
 All properties are optional. `member` cannot be nested.
 
@@ -1821,8 +1839,8 @@ renderer bands each boundary's members as a dependency-ordered group and draws a
 boundary frame around it, exactly as the team axis does — both axes resolve
 **per view, at every drill-down level** (see the `contains` bullet below), and
 the two axes are **mutually exclusive** (you pick one at a time) and
-**independent** (a node can sit in team A under *Group by: team* and boundary X
-under *Group by: boundary*).
+**independent** (a node can sit in team A under _Group by: team_ and boundary X
+under _Group by: boundary_).
 
 ```krs
 boundary payments {
@@ -1834,7 +1852,7 @@ boundary payments {
 
 - **Two placements**: the **top-level declaration** shown above (like
   `organization`), and a **scoped declaration inside a node block** (the next
-  subsection). The top-level form groups nodes *by reference* (`contains <id>`),
+  subsection). The top-level form groups nodes _by reference_ (`contains <id>`),
   not by containment, so it can gather nodes declared anywhere — including
   across imported files (the same file-crossing property as `owns`).
 - **`contains <ref>`** lists one member per line (mirroring `owns`), where
@@ -1857,16 +1875,16 @@ boundary payments {
   appears — only a reference to a nonexistent id (`contains-target-not-found`)
   stays inert. This per-view resolution is shared by **both** grouping axes:
   `owns` has no level restriction either, so a team owning a nested `domain`
-  frames it in the same drill-down views under *Group by: team*.
+  frames it in the same drill-down views under _Group by: team_.
 - **Membership is 1:N.** A node may be listed in any number of boundaries, and
   **every one of those memberships is kept**: `boundary` is a grouping the
   author draws, and two authors' groupings legitimately overlap (a service can
   be both `payments` and `pci-scope`). Multi-membership is reported as the info
   diagnostic `duplicate-boundary-assignment` — a fact worth seeing, not an error
   (the same "smell is representable" register as `duplicate-owner-assignment`).
-- **How a view resolves multi-membership**: the banded *Group by: boundary*
-  layout can *place* a node in only one band — its **first-declared** boundary
-  (its *primary*) — but the frames are not limited to their band. A frame is
+- **How a view resolves multi-membership**: the banded _Group by: boundary_
+  layout can _place_ a node in only one band — its **first-declared** boundary
+  (its _primary_) — but the frames are not limited to their band. A frame is
   widened into a rectilinear outline to enclose a member placed elsewhere, so a
   shared node is drawn **once** and sits inside **every** frame that can reach
   it, the two outlines overlapping over its card. Each boundary carries its own
@@ -1883,10 +1901,10 @@ boundary payments {
   <boundary>` tab in that boundary's colour, and the view reports the info
   diagnostic `boundary-membership-not-drawn`. Expect the tab to be the common
   case: whether the corridor is clear depends on where the dependency flow put
-  the cards, which the author did not choose. Both readings are of the *view* —
+  the cards, which the author did not choose. Both readings are of the _view_ —
   the model holds every membership either way.
 - **A boundary always gets a band if it can.** A boundary whose members are
-  *all* claimed by earlier ones would have nothing to band, and so no frame and
+  _all_ claimed by earlier ones would have nothing to band, and so no frame and
   no label at all. Rather than vanish, it **claims one of its shared members**
   on that canvas — the first declared member that is drawn there and whose
   current boundary keeps another member, so filling one band never empties
@@ -1909,7 +1927,7 @@ boundary payments {
   same-named child in another scope can never be confused with this one
   (TPL-1352). Where both name the same node on one canvas, the scoped entry
   wins — it is the more specific statement, written next to the node it names,
-  and it restates that node's membership *for that canvas only*. Whole-file
+  and it restates that node's membership _for that canvas only_. Whole-file
   `import` merges the two files' memberships (union); a boundary declared in an
   imported file frames the importing model too.
 
@@ -1938,20 +1956,21 @@ system Shop {
 - **Placement** — a `boundary` may be declared inside any kind that draws a
   canvas of its own (a drill-down view its children render on):
 
-  | Host kind | Scoped `boundary` allowed? |
-  |---|---|
-  | `system`, `service`, `domain`, `usecase` | **yes** |
-  | `database`, `queue`, `storage` | **yes** (frames the store's drill-down view of `table` / queue-item / `bucket` leaves) |
+  | Host kind                                                                            | Scoped `boundary` allowed?                                                                                               |
+  | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+  | `system`, `service`, `domain`, `usecase`                                             | **yes**                                                                                                                  |
+  | `database`, `queue`, `storage`                                                       | **yes** (frames the store's drill-down view of `table` / queue-item / `bucket` leaves)                                   |
   | `entity`, `resource`, `user`, `client`, infra leaves (`table`, queue item, `bucket`) | **no** — these draw no canvas, so there would be no peers to frame; declaring one is the error `boundary-not-in-context` |
 
   A `boundary` written directly in a `system` block scopes to the root system
   canvas — the same canvas the top-level form's root-level members frame on.
+
 - **Members are direct children only.** `contains <id>` resolves against the
   declaring node's direct children — nothing else, not even grandchildren.
   Sibling ids are already error-unique (`duplicate-node-id-parent`), so a bare
   id names exactly one node and the ambiguity the flat form has at top level
   ([#2036](https://github.com/kompiro/karasu/issues/2036)) cannot arise. To
-  group grandchildren, declare a `boundary` in *their* parent's block — a
+  group grandchildren, declare a `boundary` in _their_ parent's block — a
   per-layer concern is written in its layer. A `contains` target that is not a
   direct child is reported (`contains-target-not-found`) and stays inert.
   Members are direct children — but a `system` (or an infra block) may be
@@ -1967,7 +1986,7 @@ system Shop {
   a top-level boundary whose members span levels shares one collapse state
   across its frames, like a team spanning systems, ADR-1884.) Within **one**
   scope the same id may not be declared twice (`duplicate-boundary-id`, error);
-  whether two scopes' same-named boundaries mean the same *concern* is
+  whether two scopes' same-named boundaries mean the same _concern_ is
   deliberately unspecified.
 - **Top-level compatibility.** The top-level form keeps today's behavior
   untouched: unrestricted member kinds and levels, cross-file references,
@@ -1975,10 +1994,10 @@ system Shop {
   The scoped form is a new, stricter placement — adding one changes nothing
   about any existing top-level declaration.
 
-| Keyword | Meaning | May contain |
-|---------|---------|-------------|
-| `boundary` | A named semantic cluster of system-view nodes. Multiple declarations allowed; top-level or inside a canvas-bearing node block | `contains` |
-| `contains` | A member node id belonging to this boundary (one per line; a scoped block resolves it against the declaring node's direct children) | — |
+| Keyword    | Meaning                                                                                                                             | May contain |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `boundary` | A named semantic cluster of system-view nodes. Multiple declarations allowed; top-level or inside a canvas-bearing node block       | `contains`  |
+| `contains` | A member node id belonging to this boundary (one per line; a scoped block resolves it against the declaring node's direct children) | —           |
 
 Diagnostics (see [diagnostics.md](diagnostics.md)):
 
@@ -1988,10 +2007,10 @@ Diagnostics (see [diagnostics.md](diagnostics.md)):
 - `duplicate-boundary-id` (error) — two `boundary` blocks in the same enclosing node declare the same id. Top-level blocks are unaffected (they keep merging).
 - `positional-label-removed` (error) — a positional label after the boundary id (`boundary payments "Payments"`). The `label` property is the only form ([ADR-19](../adr/19-required-id-label-as-property.md), #2133).
 
-Under either *Group by* axis the group frame is titled with the group's declared
+Under either _Group by_ axis the group frame is titled with the group's declared
 `label`, falling back to the group id when no label is given (#2133).
 
-> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — a newly-accepted keyword must have a visible effect (a declared `boundary` must produce a frame under *Group by: boundary*, not parse-and-vanish). [TPL-2133](../test-perspectives/TPL-2133-parser-acceptance-documented-in-spec.md) — forms the parser accepts must be documented here (the retired positional label was accepted-but-unspecified, #2133). [TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md) — the per-view scope promised above must hold identically on every render surface (interactive compile, the static export bundles, the entity view); a gate added or removed on one surface only ships an undocumented split (#1983). [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — the scoped membership index and the scoped group identity key by (declaring scope, id); dropping the scope dimension fuses same-named boundaries across scopes (#2036). [TPL-1101](../test-perspectives/TPL-1101-round-trip-guarantee.md) — the scoped block must round-trip through `karasu fmt`; guards derived from `KrsFile`'s top-level arrays do not cover per-node constructs. [TPL-2032](../test-perspectives/TPL-2032-reference-existence-validated-on-merged-space.md) — the scoped `contains-target-not-found` is re-derived on the merged model, like every existence check (#2036 slice A regressed exactly this). [TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md) — boundary membership is 1:N in the model; the banded view's primary is a view-side resolution, and the group order comes from the declarations rather than from the axis map's values (#2178). [TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md) — placement is exactly-once across the whole band machinery: the seam bias and the band-less boundary's claim rewrite which band and which row a node takes, and neither may drop or duplicate one (#2176). [TPL-2179](../test-perspectives/TPL-2179-derived-outline-measured-on-coverage-not-bbox.md) — a frame widened to reach a member is measured on what it actually covers, and is widened only when the corridor holds no non-member; "no frame encloses a non-member" outranks showing the containment, and the fallback is the `◇` tab above (#2179). [TPL-2316](../test-perspectives/TPL-2316-declarable-construct-reachable-from-reference.md) — a declarable construct must be reachable from the in-app Reference; `boundary` and `facet` were shipped and spec'd yet absent from `REFERENCE_DATA`, while `facet`'s element-side `facets` property was listed on all 14 node kinds (#2316).
+> Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — a newly-accepted keyword must have a visible effect (a declared `boundary` must produce a frame under _Group by: boundary_, not parse-and-vanish). [TPL-2133](../test-perspectives/TPL-2133-parser-acceptance-documented-in-spec.md) — forms the parser accepts must be documented here (the retired positional label was accepted-but-unspecified, #2133). [TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md) — the per-view scope promised above must hold identically on every render surface (interactive compile, the static export bundles, the entity view); a gate added or removed on one surface only ships an undocumented split (#1983). [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — the scoped membership index and the scoped group identity key by (declaring scope, id); dropping the scope dimension fuses same-named boundaries across scopes (#2036). [TPL-1101](../test-perspectives/TPL-1101-round-trip-guarantee.md) — the scoped block must round-trip through `karasu fmt`; guards derived from `KrsFile`'s top-level arrays do not cover per-node constructs. [TPL-2032](../test-perspectives/TPL-2032-reference-existence-validated-on-merged-space.md) — the scoped `contains-target-not-found` is re-derived on the merged model, like every existence check (#2036 slice A regressed exactly this). [TPL-2161](../test-perspectives/TPL-2161-declared-membership-not-discarded-in-derived-index.md) — boundary membership is 1:N in the model; the banded view's primary is a view-side resolution, and the group order comes from the declarations rather than from the axis map's values (#2178). [TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md) — placement is exactly-once across the whole band machinery: the seam bias and the band-less boundary's claim rewrite which band and which row a node takes, and neither may drop or duplicate one (#2176). [TPL-2179](../test-perspectives/TPL-2179-derived-outline-measured-on-coverage-not-bbox.md) — a frame widened to reach a member is measured on what it actually covers, and is widened only when the corridor holds no non-member; "no frame encloses a non-member" outranks showing the containment, and the fallback is the `◇` tab above (#2179). [TPL-2316](../test-perspectives/TPL-2316-declarable-construct-reachable-from-reference.md) — a declarable construct must be reachable from the in-app Reference; `boundary` and `facet` were shipped and spec'd yet absent from `REFERENCE_DATA`, while `facet`'s element-side `facets` property was listed on all 14 node kinds (#2316).
 
 ---
 
@@ -2000,7 +2019,7 @@ Under either *Group by* axis the group frame is titled with the group's declared
 > **Core notation** from `.krs language v2.0`: backward compatibility is promised, and `facet` is the only user extension point of the vocabulary ([ADR-2065](../adr/2065-tags-and-facets.md)).
 >
 > **Membership is shown by the overlay, which the reader turns on.** Pick facets
-> in the preview's *Facets* selector: members get a coloured ring, everything
+> in the preview's _Facets_ selector: members get a coloured ring, everything
 > else dims, and the legend gains a colour key. Several facets can be on at once,
 > and an element in more than one gets one ring per facet. The overlay is
 > **orthogonal to Group by** — team or boundary banding stays readable at the
@@ -2023,8 +2042,8 @@ A `facet` declares a set that is defined **outside** the architecture — by a
 regulation, a policy, or an audit scope — and that elements belong to. A
 `database` is a database whether or not it is in PCI scope; being in PCI scope
 is imposed on it from outside. That is the register split: a **tag** says what
-an element *is* (its archetype), a `facet` says what externally-defined set it
-*belongs to*. See [tags-annotations.md](tags-annotations.md#vocabulary-registers--boundary--annotation--tag--facet)
+an element _is_ (its archetype), a `facet` says what externally-defined set it
+_belongs to_. See [tags-annotations.md](tags-annotations.md#vocabulary-registers--boundary--annotation--tag--facet)
 for the four-way split between `boundary` / `annotation` / `tag` / `facet`.
 
 ```krs
@@ -2066,8 +2085,8 @@ system Shop {
   is written on the elements. This keeps the membership next to the thing that
   has it, so renaming or moving an element does not mean editing a distant list.
 - **The grammar is closed and value-free — permanently.** No predicates, no
-  attribute declarations, no `policy` block. A facet says *which* behaviours a
-  policy covers; *what the policy says* stays prose in `description` plus a
+  attribute declarations, no `policy` block. A facet says _which_ behaviours a
+  policy covers; _what the policy says_ stays prose in `description` plus a
   `link` to the real policy document. This is the structural half of
   [ADR-832](../adr/832-no-runtime-authz-modeling.md)'s decision not to model
   runtime authorization: with no value language there is no gradient from
@@ -2081,13 +2100,13 @@ system Shop {
   governs where repeated `facets` lines may sit.
 - **Edges take `facets` too**, written in the [edge property
   block](#property-block--label--description--link--facets-). A data flow that
-  carries PII, or a call that sits inside PCI scope, is a fact about *the edge*:
+  carries PII, or a call that sits inside PCI scope, is a fact about _the edge_:
   putting it on an endpoint would say the wrong thing about the endpoint and
   still not say the right thing about the flow. The spelling and the merge rules
   are the node's, and a selected facet highlights the edge the way it rings a
   card. The one place the property is **not** accepted is the `resource` row
   inside a `usecase`: that row already takes `facets`, and there it means the
-  *resource node's* membership, so one line cannot also mean the synthesized
+  _resource node's_ membership, so one line cannot also mean the synthesized
   edge's.
 - **A derived edge's membership is the union of what it folds.** The aggregated
   `"N domain edges"` on a service view, and the stub edge a collapsed group
@@ -2116,10 +2135,10 @@ system Shop {
 - **Default rendering is unchanged.** Adding `facets` to an element never alters
   how the diagram is drawn; every effect of a facet is opt-in.
 
-| Keyword | Meaning | May contain |
-|---------|---------|-------------|
-| `facet` | A top-level declaration of an externally-defined set, with its metadata. Top level only | `label`, `description`, `link` |
-| `facets` | The facet ids an element belongs to (comma-separated; repeatable; accepted on every node kind) | — |
+| Keyword  | Meaning                                                                                        | May contain                    |
+| -------- | ---------------------------------------------------------------------------------------------- | ------------------------------ |
+| `facet`  | A top-level declaration of an externally-defined set, with its metadata. Top level only        | `label`, `description`, `link` |
+| `facets` | The facet ids an element belongs to (comma-separated; repeatable; accepted on every node kind) | —                              |
 
 Diagnostics (see [diagnostics.md](diagnostics.md)):
 
@@ -2160,14 +2179,14 @@ ref-target ::= "@" identifier      ; annotation
 
 The scope vocabulary mixes view types (`system` / `deploy` / `org`) and logical drill-down depths (`service` / `domain`). Matching is **exact** — each rendered level shows only the legends declared for precisely that scope, with no cross-depth stacking (a `legend system` block does not follow you into a service drill-down, and a `legend service` block never appears at the top level).
 
-| `<view-scope>` | Where the legend appears |
-|-----------|--------------------------|
-| omitted   | the top level of the system, deploy, and org views |
-| `system`  | the top level of the system view only |
-| `service` | drill-down views whose root is a `service` only |
-| `domain`  | drill-down views whose root is a `domain` only |
-| `deploy`  | deploy view only |
-| `org`     | org view only |
+| `<view-scope>` | Where the legend appears                           |
+| -------------- | -------------------------------------------------- |
+| omitted        | the top level of the system, deploy, and org views |
+| `system`       | the top level of the system view only              |
+| `service`      | drill-down views whose root is a `service` only    |
+| `domain`       | drill-down views whose root is a `domain` only     |
+| `deploy`       | deploy view only                                   |
+| `org`          | org view only                                      |
 
 Drill-down levels rooted at a node with no scope keyword of its own (for example a system frame or a usecase) render no legend. In the all-layers view, each stacked level band carries the legends for its own depth scope directly below the band. Legends on drill-down levels are opt-in: a file that only uses the pre-existing scopes (omitted / `system` / `deploy` / `org`) renders no legend below the top level.
 
@@ -2239,6 +2258,7 @@ The following are deferred (see [`docs/adr/833-diagram-legend-syntax.md`](../adr
 - Rendering on diff views (`compileSystemDiff` / `compileDeployDiff`) and on org focused-team / icon-mode return paths.
 
 > **Related TPLs**:
+>
 > - [TPL-1223](../test-perspectives/TPL-1223-scoped-glance-drill-down.md) — scoped glance: each drill-down level shows only its own vocabulary (exact-match legend switching applies this to legends)
 > - [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md) — top-level / drill-down / all-layers render paths must carry the same legend options
 > - [TPL-1296](../test-perspectives/TPL-1296-spec-doc-reference-data-sync.md) — the view-scope vocabulary here must stay in sync with the built-in reference data
@@ -2394,6 +2414,7 @@ When the same `system` id appears in more than one file (the importer's own file
     4. a `system` that has an edge from or to an `A` of another kind: the two collide
 
     So a migration can fill `New.A` and leave `Legacy.A` alone, as long as no file declares `Legacy.A` without content: an annotation such as `@deprecated` goes on the `Legacy.A` that has the content. A definition that collides in several `system`s is reported once. Where there is none of these, it stays at the top level, also beside an `A` of another kind that no edge points at. An import of the whole file (`import "a.krs"`) puts it into no `system`: it stays at the top level, beside the `A` of a `system`, and `node-id-multiple-locations` reports the two, unless the `system` does not declare `A` itself and has the same definition, or its `A` is a `user` / `database` / `queue` / `storage`.
+
   - The children of the two meet by the same rule, at every depth. Below the system's direct children a collision is a `duplicate-node-id-parent` error on the child that collides; its siblings are still merged.
 - **Edges**: union. Exact duplicates (same `from`, `to`, kind, label) are deduplicated; otherwise both are kept. `to` is the node the edge names, so `A -> B` in one file and `A -> S.B` in another are duplicates.
 
@@ -2432,7 +2453,7 @@ Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organiza
 
 The import graph is allowed to be a **DAG**. The same file may be reached through two different import chains (entry → A → C and entry → B → C) without warning. The resolver memoizes the resolved snapshot per file path so the second arrival reuses the first arrival's result.
 
-A `circular-import` warning is emitted only on a **true cycle** — a file is already on the *currently-being-loaded* stack when it is requested again. Detection uses a `loading` set (path stack, push on enter / pop on exit) distinct from a `loaded` memo. The latter does not warn.
+A `circular-import` warning is emitted only on a **true cycle** — a file is already on the _currently-being-loaded_ stack when it is requested again. Detection uses a `loading` set (path stack, push on enter / pop on exit) distinct from a `loaded` memo. The latter does not warn.
 
 ```
 // DAG — no warning
@@ -2457,7 +2478,7 @@ The same rule applies to `realizes` / `owns` / `handles` cross-references: the s
 
 The **physical** dot-notation references follow it too: a usecase's `resource <Infra>.<Leaf>` and an entity's `table <Infra>.<Leaf>` must name a `database` / `queue` / `storage` block, and a leaf that block declares; a usecase's `resource` may instead name a `client` and the id of one of its storages (#3794, experimental). When they do not, the usecase or entity survives and the reference is reported (`unresolved-resource-ref` / `unresolved-table-ref`, both naming which half is missing). Which target a parent id names (an infra block and a client sharing it, or two same-id clients both declaring the child) is decided on the merged model too, and reported as `resource-target-ambiguous`. Two exemptions: a resource or entity tagged `[external]` deliberately points outside the model, and — like `owns` / `contains` — a document that still has imports to resolve does not decide the question at all, since the canonical place for a shared `database` block is the imported infra file of §S4.5.
 
-An entity that carries **no** `table` mapping is a different thing entirely and is not reported here: modelling the logical side before (or without) the physical one is a supported state. Whether the physical layer is as complete as its declarations imply is a *measurement*, answered by `karasu coverage`, not a diagnostic.
+An entity that carries **no** `table` mapping is a different thing entirely and is not reported here: modelling the logical side before (or without) the physical one is a supported state. Whether the physical layer is as complete as its declarations imply is a _measurement_, answered by `karasu coverage`, not a diagnostic.
 
 ### S4.5. Same-id infra reopen (`database` / `queue` / `storage`)
 
@@ -2518,6 +2539,7 @@ So where a bare-id import puts its node does not depend on where its line is: a 
 Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exception is which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, or say the first (at the same distance from the entry, or among declarations without content), and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3809, #4070).
 
 > **Related TPLs**:
+>
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)
 > - [TPL-1383](../test-perspectives/TPL-1383-whole-file-import-completeness.md) — whole-file import preserves all top-level and nested nodes (S2)
 > - [TPL-2168](../test-perspectives/TPL-2168-system-reopen-merge.md) — reopened `system` merges children, root entry wins for properties (S3)
@@ -2548,13 +2570,13 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 All properties are optional. When omitted, a warning is emitted rather than an error.
 This policy exists to tolerate a "not yet decided" state while iterating on the design.
 
-| Property | Behavior when omitted |
-|----------|----------------------|
-| `runtime` | `⚠ runtime is not specified` warning |
-| `realizes` | `⚠ realizes is not specified` warning (directly tied to the raison d'être of the physical diagram) |
-| `schedule` | Treated as one-shot execution (no warning) |
-| `image` (oci only) | Optional. Displayed on the diagram when specified |
-| `type` (artifact only) | Optional. Displayed on the diagram when specified |
+| Property               | Behavior when omitted                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `runtime`              | `⚠ runtime is not specified` warning                                                               |
+| `realizes`             | `⚠ realizes is not specified` warning (directly tied to the raison d'être of the physical diagram) |
+| `schedule`             | Treated as one-shot execution (no warning)                                                         |
+| `image` (oci only)     | Optional. Displayed on the diagram when specified                                                  |
+| `type` (artifact only) | Optional. Displayed on the diagram when specified                                                  |
 
 ---
 

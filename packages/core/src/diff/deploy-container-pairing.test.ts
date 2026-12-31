@@ -111,4 +111,16 @@ deploy P {
     expect(drawn.containers).toEqual([`Orders ${state}`, "__unassigned__.Orders unchanged"]);
     expect(drawn.cards).toEqual([`Orders::b ${state}`, "__unassigned__.Orders::a unchanged"]);
   });
+
+  // #4499: on the side where the ref names no node, the container is spelled by the ref.
+  it.each([
+    ["a node", "S.Api", S, "system S { service Web {} }", "Api"],
+    ["a domain", "Web.Pay", "system S { service Web { domain Pay {} } }", S, "Pay"],
+  ])("keeps one container when its ref starts or stops naming %s", async (_n, ref, has, no, id) => {
+    const drawn = [
+      await compare(model(ref, no), model(ref, has)),
+      await compare(model(ref, has), model(ref, no)),
+    ];
+    expect(drawn.map((d) => d.containers)).toEqual([[`${id} unchanged`], [`${ref} unchanged`]]);
+  });
 });
