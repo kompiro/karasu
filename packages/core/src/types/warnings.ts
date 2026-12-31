@@ -222,7 +222,8 @@ export interface WarningParamsByKind {
      */
     candidates?: string[];
     /**
-     * The change that gets the edge drawn, which picks the hint:
+     * The change that gets the edge drawn (but for the exception in the spec's
+     * "Endpoint scope"), which picks the hint:
      *
      * - `spell`: write the target as one of {@link candidates};
      * - `qualify`: name the other domain's entity as `Domain.Entity`, or by its whole path;

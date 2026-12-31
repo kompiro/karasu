@@ -18,6 +18,8 @@ type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
  * `edge-endpoint-not-at-scope`. Every suggestion is put back through
  * {@link drawsEdgeTarget}, so a hint never sends the author to a spelling or a
  * block that loses the edge again, and it is spelled as the `.krs` takes it.
+ * The exception in docs/spec/syntax.md "Endpoint scope" is accepted there and
+ * not drawn, so a hint can still lead to it.
  */
 interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
   /** Without the arrow, which is the edge's own. */

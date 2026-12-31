@@ -10,8 +10,8 @@ import type { Warning } from "../types/warnings.js";
 
 /**
  * TPL-2075 as a product: every block that can declare an edge × every way to
- * spell a target. Each pair is drawn on some view or reported, never neither
- * and never both. `anchored-edge-render-or-warn.test.ts` picks placements by
+ * spell a target. Each pair but those in `UNREPORTED` is drawn on some view or
+ * reported, never neither and never both. `anchored-edge-render-or-warn.test.ts` picks placements by
  * hand, and the ones nobody picked were the silent ones (#3655, #4038): a
  * whole path from a domain, a dangling path outside `system` scope.
  *
