@@ -18,8 +18,16 @@ interface UseControlKeysArgs {
   press: (control: Element) => void;
 }
 
-/** What a ⊕/⊖ acts on: the same on the one that stands for it after a redraw. */
-const TOGGLES = ["data-expand-path", "data-collapse-group", "data-collapse-category"];
+/**
+ * What a ⊕/⊖ acts on: the same on the one that stands for it after a redraw. The id of a
+ * service counts only where it has no path (a ghost).
+ */
+const TOGGLES = [
+  "data-expand-path",
+  "data-expand-node",
+  "data-collapse-group",
+  "data-collapse-category",
+];
 /** What a control of a card is. The card says which one of its kind. */
 const ON_CARD = [...CARD_BUTTONS, "data-deploy-button", "data-team-button"];
 
