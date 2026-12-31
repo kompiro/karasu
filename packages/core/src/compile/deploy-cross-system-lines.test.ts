@@ -181,3 +181,28 @@ it("compares a line between two systems as a line of its own (#4512)", async () 
     ["n", "added"],
   ]);
 });
+
+it("gives a line to another system the id it has in the system view (#4502)", () => {
+  const model = `
+system Shop {
+  service Order {}
+  service Stock {}
+  Order -> Stock "in"
+  Order -> Bank.Stock "out"
+}
+system Bank { service Stock {} }
+deploy P {
+  oci o { realizes Order }
+  oci s { realizes Shop.Stock }
+  oci b { realizes Bank.Stock }
+}`;
+  const red = (rule: string, diagramType: "deploy" | "system") =>
+    compile(model, { diagramType, styleSource: `${rule} { color: #FF0000; }` })
+      .svg.split("<g ")
+      .filter((g) => g.includes("data-edge-from=") && g.includes("#FF0000"))
+      .map((g) => /data-edge-label="([^"]*)"/.exec(g)?.[1]);
+  for (const diagramType of ["system", "deploy"] as const) {
+    expect(red("edge#Order->Stock", diagramType)).toEqual(["in"]);
+    expect(red("edge#Order->Bank.Stock", diagramType)).toEqual(["out"]);
+  }
+});
