@@ -35,6 +35,10 @@
     max-width: 100%;
     z-index: var(--z-panel);
   }
+  /* All that opens over the diagram stays under the pane. */
+  .document-split-diagram {
+    isolation: isolate;
+  }
 }
 .document-pane-handle {
   position: absolute;

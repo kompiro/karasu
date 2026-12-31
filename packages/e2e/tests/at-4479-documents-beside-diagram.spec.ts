@@ -250,6 +250,33 @@ test("the pane is resized by dragging and by keys, and covers a narrow preview (
   await expect(heading(page, "Orders")).toBeInViewport();
 });
 
+test("a document from the details over the focus canvas is in front, and Esc closes it alone (AT-F)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await card(page, "Shop.Orders").hover();
+  await page.locator(".node-focus-pill").click();
+  await page.locator('.focus-canvas [data-focus-info="Orders"]').click();
+  const details = page.locator(".node-detail-panel");
+  await details.getByRole("button", { name: "📖 Orders note" }).click();
+  await expect(heading(page, "Orders")).toBeVisible();
+  const covered = await page.locator(".document-split").evaluate((split) => {
+    const r = split.getBoundingClientRect();
+    const shown = split.querySelector(".document-pane")!;
+    const p = shown.getBoundingClientRect();
+    const points = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) =>
+      [0.1, 0.3, 0.5, 0.7, 0.9].map((y) => [p.left + p.width * x, r.top + r.height * y]),
+    );
+    return points.every(([x, y]) => shown.contains(document.elementFromPoint(x, y)));
+  });
+  expect(covered).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(pane(page)).toHaveCount(0);
+  await expect(details).toBeVisible();
+  await expect(page.locator(".focus-canvas")).toBeVisible();
+});
+
 test("the Relations pill leaves the card's document button free (AT-G)", async ({ page }) => {
   await card(page, "Shop.Orders").hover();
   const pill = page.locator(".node-focus-pill");
