@@ -5,7 +5,7 @@ import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, join, resolve, extname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isSafeRelativePath } from "@karasu-tools/core";
-import { DocumentLinks, linkedFiles } from "./serve-documents.js";
+import { linkedDocuments, linkedFiles } from "./serve-documents.js";
 import { FileWatcher } from "./watcher.js";
 import { handleRender } from "./render-endpoint.js";
 import { RENDER_MARKER_HEADER } from "./render-fetch.js";
@@ -209,15 +209,12 @@ async function readProjectFiles(
  * compiles the entry from there. Paths come from the walk, never from the request
  * or from a `link`: a link only picks among the files the walk found.
  */
-export async function collectProjectFiles(
-  dir: string,
-  documentLinks = new DocumentLinks(),
-): Promise<ProjectFile[]> {
+export async function collectProjectFiles(dir: string): Promise<ProjectFile[]> {
   const paths = await walkFiles(dir, (name) => isModelFile(name) || name.endsWith(".md"));
   const root = await realpath(dir);
   const models = await readProjectFiles(root, paths.filter(isModelFile));
   const documents = linkedFiles(
-    documentLinks.of(models),
+    linkedDocuments(models),
     paths.filter((path) => path.endsWith(".md")),
   );
   const read = await readProjectFiles(
@@ -230,12 +227,9 @@ export async function collectProjectFiles(
 }
 
 /** The documents that the models under `dir` link to now, there or not. */
-async function linkedDocumentsUnder(
-  dir: string,
-  documentLinks: DocumentLinks,
-): Promise<Set<string>> {
+async function linkedDocumentsUnder(dir: string): Promise<Set<string>> {
   const paths = await walkFiles(dir, (name) => name.endsWith(".krs"));
-  return documentLinks.of(await readProjectFiles(await realpath(dir), paths));
+  return linkedDocuments(await readProjectFiles(await realpath(dir), paths));
 }
 
 /** Names what the listener hands to anyone who reaches it, when that is not this machine alone. */
@@ -323,8 +317,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
     else appDistDir = lookup.dir;
   }
   const appDir = appDistDir ?? null;
-  const documentLinks = new DocumentLinks();
-  const watcher = new FileWatcher(absDir, () => linkedDocumentsUnder(absDir, documentLinks));
+  const watcher = new FileWatcher(absDir, () => linkedDocumentsUnder(absDir));
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     // karasu の /render が送った request。経路（hairpin NAT・転送）によらず自分を読ませないため、
@@ -385,7 +378,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
     // 配信ディレクトリの .krs / .krs.style すべて（import の解決用、#3258）と、link された .md（#4480）
     if (pathname === "/api/project") {
       try {
-        const files = await collectProjectFiles(absDir, documentLinks);
+        const files = await collectProjectFiles(absDir);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ files }));
       } catch {

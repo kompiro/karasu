@@ -41,7 +41,6 @@ import {
   serveStaticFile,
   serve,
 } from "./serve.js";
-import { DocumentLinks } from "./serve-documents.js";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -226,23 +225,6 @@ describe("collectProjectFiles", () => {
     await writeFile(join(tmpDir, "index.krs"), 'system A { link "../serve/a.md" }');
     await writeFile(join(tmpDir, "a.md"), "a");
     expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs"]);
-  });
-
-  it("keeps the documents of a model's last valid text while it has an error", async () => {
-    const links = new DocumentLinks();
-    const documents = async () =>
-      (await collectProjectFiles(tmpDir, links))
-        .map((f) => f.path)
-        .filter((p) => p.endsWith(".md"));
-    for (const name of ["a", "b"]) await writeFile(join(tmpDir, `${name}.md`), name);
-    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" }');
-    expect(await documents()).toEqual(["a.md"]);
-
-    await writeFile(join(tmpDir, "index.krs"), 'system A { label "abc\n link "./a.md" }');
-    expect(await documents()).toEqual(["a.md"]);
-
-    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./b.md" }');
-    expect(await documents()).toEqual(["b.md"]);
   });
 
   it("finds a document whose name is composed otherwise on disk (macOS)", async () => {

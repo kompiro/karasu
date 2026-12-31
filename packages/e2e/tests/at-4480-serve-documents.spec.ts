@@ -35,11 +35,10 @@ test("a linked document opens, and follows the file on disk without a reload (AT
   await serveProject.writeFile(NOTE, "# Orders, second edition\n");
   await expect(pane(page).getByRole("heading", { name: "Orders, second edition" })).toBeVisible();
 
-  // A half-edited model keeps the documents of its last valid text.
+  // An error in a half-edited model hides its links, and the open document stays.
   await serveProject.writeFile("documents/index.krs", 'system Documents { label "Doc');
   await expect(page.locator(".diagnostics-panel__header")).toHaveAccessibleName(/errors [1-9]/);
-  await serveProject.writeFile(NOTE, "# Orders, third edition\n");
-  await expect(pane(page).getByRole("heading", { name: "Orders, third edition" })).toBeVisible();
+  await expect(pane(page).getByRole("heading", { name: "Orders, second edition" })).toBeVisible();
   await serveProject.writeFile("documents/index.krs", MODEL);
 
   await serveProject.remove(NOTE);

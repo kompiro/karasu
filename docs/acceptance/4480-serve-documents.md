@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-12-31
 - **関連 Issue**: [#4480](https://github.com/kompiro/karasu/issues/4480)、[#4447](https://github.com/kompiro/karasu/issues/4447)
 - **Related TPLs**: [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)（配信ディレクトリの外を読まない）、[TPL-3258](../test-perspectives/TPL-3258-host-supplies-whole-import-graph.md)（ホストが、モデルの指すファイルを渡す）、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（文書の変更がペインとカードに届く）
-- **対象ファイル**: `packages/cli/src/serve.ts`、`packages/cli/src/serve-documents.ts`、`packages/cli/src/watcher.ts`、`packages/app/src/fs/observable-provider.ts`、`packages/app/src/ServeModeApp.tsx`
+- **対象ファイル**: `packages/cli/src/serve.ts`、`packages/cli/src/serve-documents.ts`、`packages/cli/src/watcher.ts`、`packages/app/src/fs/observable-provider.ts`、`packages/app/src/ServeModeApp.tsx`、`packages/app/src/utils/kept-documents.ts`
 
 > 配信ディレクトリの `.krs` のどれかが `link` する `.md` だけを、プレビューに渡す。文書を開いた後の動きは [AT-4479](4479-documents-beside-diagram.md) と同じ。
 

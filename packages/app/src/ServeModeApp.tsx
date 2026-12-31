@@ -7,6 +7,7 @@ import {
 import { useAppContext } from "./state/app-context.js";
 import { useTranslation } from "./i18n/index.js";
 import { HOSTED_APP_ORIGIN } from "./utils/hosted-app.js";
+import { keptDocuments } from "./utils/kept-documents.js";
 
 /**
  * Where the served directory is mirrored in the in-memory fs. No link to a document may
@@ -101,6 +102,7 @@ export function ServeModeApp() {
     everLoaded.current = true;
 
     const next = new Map(files.map((f) => [`${SERVE_ROOT}/${f.path}`, f.content]));
+    for (const [path, content] of keptDocuments(next, mirrored.current)) next.set(path, content);
     for (const [path, content] of next) {
       if (mirrored.current.get(path) !== content) await fs.writeFile(path, content);
     }
