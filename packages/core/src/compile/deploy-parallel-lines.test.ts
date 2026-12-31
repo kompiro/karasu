@@ -188,6 +188,15 @@ system Admin { service Order {} service Stock {} Order -> Stock ${second} }${DEP
       `reserves ${RED}`,
     ]);
   });
+
+  it("draws as many lines whichever system comes first", () => {
+    const nodes = "service Order {} service Stock {}";
+    const shopTwice = `system Shop { ${nodes} Order -> Stock "a"\n Order -> Stock "a" }`;
+    const admin = `system Admin { ${nodes} Order -> Stock "a" }`;
+    const each = [`a ${GRAY}`, `a ${GRAY}`];
+    expect(linesOf(compiled(`${shopTwice}\n${admin}${DEPLOY}`))).toEqual(each);
+    expect(linesOf(compiled(`${admin}\n${shopTwice}${DEPLOY}`))).toEqual(each);
+  });
 });
 
 describe("the red of a cycle (#4417)", () => {
@@ -290,6 +299,41 @@ describe("the deploy compare", () => {
     ]);
   });
 
+  it.each([
+    ["first", `Order -> Stock "x" [external]\n  Order -> Stock "x"`, `Order -> Stock "x"`, true],
+    ["second", `Order -> Stock "x"\n  Order -> Stock "x" [external]`, `Order -> Stock "x"`, true],
+    [
+      "plain",
+      `Order -> Stock "x"\n  Order -> Stock "x" [external]`,
+      `Order -> Stock "x" [external]`,
+      false,
+    ],
+    [
+      "one that got an id beside a plain one",
+      `Order -> Stock "x"\n  Order -> Stock "x" [external]`,
+      `Order -> Stock "x" [external] #main`,
+      false,
+    ],
+    [
+      "one whose tags were reordered",
+      `Order -> Stock "x"\n  Order -> Stock "x" [external, legacy]`,
+      `Order -> Stock "x" [legacy, external]`,
+      false,
+    ],
+  ])("draws the edge that went as removed, where only a tag differs: %s", async (...row) => {
+    const [, before, after, goneIsWide] = row;
+    const svg = await compare(before, after, `edge[external] { stroke-width: 5px; }`);
+    expect(widthsOf(svg)).toEqual([
+      ["unchanged", !goneIsWide],
+      ["removed", goneIsWide],
+    ]);
+  });
+
+  it("leaves an edge whose tag alone changed as it is", async () => {
+    const svg = await compare(`Order -> Stock "x"`, `Order -> Stock "x" [external]`, "");
+    expect(widthsOf(svg)).toEqual([["unchanged", false]]);
+  });
+
   it("adds no line where a cycle opens elsewhere", async () => {
     // The container stands for a node of both systems, whose two edges only the mark of
     // the cycle tells apart.
@@ -303,5 +347,36 @@ system Admin { service Order {} service Stock {} Order -> Stock }${DEPLOY}`;
     const { svg } = await compileDeployDiff(paths);
     expect(widthsOf(svg)).toEqual([["unchanged", false]]);
     expect(linesOf(svg, "Stock", "Order")).toHaveLength(1);
+  });
+});
+
+describe("an id that names two lines (#4497)", () => {
+  const twice = shop(`Order -> Stock "a"\n  Order -> Stock "b"`) + DEPLOY;
+  const ambiguous = (diagnostics: readonly { code: string }[]) =>
+    diagnostics.filter((d) => d.code === "ambiguous-edge-base").length;
+
+  it("is reported by a compile of the deploy view, as by one of the system view", () => {
+    for (const diagramType of ["deploy", "system"] as const) {
+      expect(ambiguous(compile(twice, { diagramType }).diagnostics)).toBe(2);
+    }
+    const one = shop(`Order -> Stock "a"\n  Order --> Stock "b"`) + DEPLOY;
+    expect(ambiguous(compile(one, { diagramType: "deploy" }).diagnostics)).toBe(0);
+  });
+
+  it("is reported once per edge by the bundle of all views", () => {
+    expect(ambiguous(buildAllViewsSvg(twice).diagnostics)).toBe(2);
+  });
+
+  it("is reported by a compare, for each side that has it", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/b/index.krs", twice);
+    await fs.writeFile("/a/index.krs", shop(`Order -> Stock "a"`) + DEPLOY);
+    const count = async (before: string, after: string) => {
+      const paths = { beforeEntryPath: before, afterEntryPath: after, fs };
+      return ambiguous((await compileDeployDiff(paths)).diagnostics);
+    };
+    expect(await count("/b/index.krs", "/a/index.krs")).toBe(2);
+    expect(await count("/a/index.krs", "/b/index.krs")).toBe(2);
+    expect(await count("/b/index.krs", "/b/index.krs")).toBe(4);
   });
 });

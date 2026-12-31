@@ -52,6 +52,7 @@ import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import {
   frameCardsOf,
+  foreignEdges,
   viewSpelledEdges,
   type ViewPath,
   type ViewSlice,
@@ -220,7 +221,7 @@ function _compileFromPreparedInput(
       diagramType: "deploy",
       svg,
       warnings,
-      diagnostics,
+      diagnostics: [...diagnostics, ...(deploySliceForStyle.edgeDiagnostics ?? [])],
       nodeMetadata,
       deployBlocks,
       deployTree: krsFile.deploys,
@@ -228,9 +229,8 @@ function _compileFromPreparedInput(
   }
 
   // system (default)
-  // extractView must be called before resolveStyles so that derived edges (e.g. implicit
-  // service edges synthesized from cross-service domain edges) can be included in the
-  // edgeStyles cache. Without this, derived edges fall back to defaultEdgeStyle.
+  // extractView must be called before resolveStyles: a derived edge (e.g. an implicit
+  // service edge) that is not handed to it falls back to defaultEdgeStyle.
   //
   // `effectiveSystems` (computed above) wraps top-level (unassigned)
   // services/domains in a synthesized "Unassigned" pseudo-system so they
@@ -246,7 +246,7 @@ function _compileFromPreparedInput(
     groupBy ? undefined : expandedContainers,
     physicalTargets,
   );
-  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges));
+  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges, foreignEdges(viewSlice)));
   const styles = resolveStyles(
     effectiveSystems,
     resolveSheets,

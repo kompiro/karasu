@@ -37,6 +37,8 @@ organization Org {
 const card = (page: Page, path: string) =>
   page.locator(`.preview-column svg [data-node-path="${path}"]`);
 const rows = (page: Page) => page.locator(".outline-item", { hasText: /Api$/ });
+/** The card's lower left: the Relations pill is on its upper edge, left of its buttons. */
+const EMPTY_CORNER = { x: 4, y: 56 };
 const activeLine = (page: Page) => page.locator(".monaco-editor .active-line-number");
 
 test.beforeEach(async ({ page, opfs }) => {
@@ -67,7 +69,7 @@ test("a double click on an Outline row drills into its own node", async ({ page 
 
 test("Ctrl/Cmd+click opens the file and the line of the card's own node", async ({ page }) => {
   await card(page, "Admin.Api").click({
-    position: { x: 4, y: 4 },
+    position: EMPTY_CORNER,
     modifiers: ["ControlOrMeta"],
   });
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("Audit");
@@ -79,7 +81,7 @@ const buyer = (page: Page) =>
   page.locator('.preview-column svg [data-source-node-path="Admin.Buyer"]');
 
 test("Ctrl/Cmd+click on the user outside an opened service opens its file", async ({ page }) => {
-  await card(page, "Admin.Api").click({ position: { x: 4, y: 4 } });
+  await card(page, "Admin.Api").click({ position: EMPTY_CORNER });
   await expect(card(page, "Admin.Api.Buyer")).toBeVisible();
   await buyer(page).click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("Buyer");
@@ -87,7 +89,7 @@ test("Ctrl/Cmd+click on the user outside an opened service opens its file", asyn
 });
 
 test("the ⓘ of that user opens its details, whose jump opens its file", async ({ page }) => {
-  await card(page, "Admin.Api").click({ position: { x: 4, y: 4 } });
+  await card(page, "Admin.Api").click({ position: EMPTY_CORNER });
   await buyer(page).locator("[data-info-button]").click();
   const panel = page.locator(".node-detail-panel");
   await expect(panel).toContainText("Buying desk");

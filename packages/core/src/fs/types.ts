@@ -1,3 +1,5 @@
+import type { DocumentStatus } from "../types/common.js";
+
 /**
  * FileSystemProvider — 環境非依存のファイルシステム抽象化
  *
@@ -26,6 +28,13 @@ export interface FileSystemProvider {
   exists(path: string): Promise<boolean>;
   delete(path: string): Promise<void>;
   mkdir(path: string): Promise<void>;
+  /**
+   * Whether the document at `path`, linked from the model that `entryPath` opens, can
+   * be read. It must be the decision the host makes when it reads the file: inside
+   * the project after symlinks, a file, `.md`. A host that hands over no documents
+   * leaves this out or answers `undefined`, and no link is reported.
+   */
+  documentStatus?(path: string, entryPath: string): Promise<DocumentStatus | undefined>;
   watch?(path: string, callback: (event: FsEvent) => void): Disposable;
   /**
    * Atomic read-modify-write of a single file: read the current content

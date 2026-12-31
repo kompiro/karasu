@@ -1,4 +1,4 @@
-import type { FileSystemProvider, DirEntry } from "@karasu-tools/core";
+import type { DirEntry, DocumentStatus, FileSystemProvider } from "@karasu-tools/core";
 import type { SnapshotManager } from "./snapshot-manager";
 
 export type CompareSource =
@@ -123,6 +123,11 @@ class SnapshotOverlayFs implements FileSystemProvider {
     const mapped = this.remap(path);
     if (mapped === null) throw new Error("snapshot overlay is read-only");
     return this.base.delete(mapped);
+  }
+  /** The snapshot holds only the file itself, so its documents are not known. */
+  async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
+    if (entryPath === this.entryPath) return undefined;
+    return this.base.documentStatus?.(path, entryPath);
   }
   async mkdir(path: string): Promise<void> {
     const mapped = this.remap(path);

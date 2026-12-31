@@ -1,8 +1,9 @@
 import { useId, useMemo } from "react";
-import { ghostKeyName, isSafeLinkUrl } from "@karasu-tools/core";
+import { ghostKeyName } from "@karasu-tools/core";
 import type { DomainEdgeDetail } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
 import type { EdgeDetails, SingleEdgeDetail } from "../utils/edge-detail.js";
+import { isShownLink } from "../utils/linked-documents.js";
 import { renderMarkdown } from "../utils/render-markdown.js";
 import {
   DetailPanelFrame,
@@ -11,6 +12,7 @@ import {
   type Relations,
 } from "./DetailPanelFrame.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { LinkList } from "./LinkList.js";
 
 type EdgeDetailPanelProps = DetailPanelPlace &
   EdgeDetails & {
@@ -68,9 +70,7 @@ function AuthoredDetails({ edge }: { edge: SingleEdgeDetail }) {
     if (!edge.description) return "";
     return renderMarkdown(edge.description);
   }, [edge.description]);
-  // Same trust boundary as NodeDetailPanel: the parser keeps a disallowed-scheme link in
-  // the AST and warns, so the href surface is where it must be excluded (#1525).
-  const links = edge.links.filter((link) => isSafeLinkUrl(link.url));
+  const links = edge.links.filter(isShownLink);
   return (
     <>
       {edge.label && (
@@ -87,15 +87,7 @@ function AuthoredDetails({ edge }: { edge: SingleEdgeDetail }) {
       {links.length > 0 && (
         <div className="node-detail-section">
           <div className="node-detail-section-title">{t("edgeDetail.links.title")}</div>
-          <ul className="node-detail-links">
-            {links.map((link) => (
-              <li key={link.url}>
-                <a href={link.url} target="_blank" rel="noopener noreferrer">
-                  {link.label || link.url} ↗
-                </a>
-              </li>
-            ))}
-          </ul>
+          <LinkList className="node-detail-links" links={links} />
         </div>
       )}
     </>

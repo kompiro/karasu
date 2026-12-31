@@ -12,7 +12,7 @@ import { el } from "./svg-builder.js";
  * Each glyph is authored on a 24×24 box (feather-icons style geometry) and
  * scaled to `size`. `(x, y)` is the top-left corner of the drawn glyph box.
  */
-export type MetaGlyphName = "link" | "team" | "package" | "capability";
+export type MetaGlyphName = "link" | "team" | "package" | "capability" | "document";
 
 const GLYPH_BODIES: Record<MetaGlyphName, string> = {
   link:
@@ -30,6 +30,9 @@ const GLYPH_BODIES: Record<MetaGlyphName, string> = {
   capability:
     '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>' +
     '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  document:
+    '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>' +
+    '<path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
 };
 
 /** Render one glyph with its top-left corner at (x, y), scaled to `size` px. */

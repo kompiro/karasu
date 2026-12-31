@@ -271,6 +271,7 @@ export function renderGroupControls(
         {
           class: "krs-group-collapse",
           "data-collapse-group": container.groupId,
+          "data-collapsed": collapsed ? "" : undefined,
           role: "button",
           "aria-label": controlName(collapsed, container.label, labels),
           tabindex: "0",

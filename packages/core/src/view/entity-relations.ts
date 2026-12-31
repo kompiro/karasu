@@ -317,7 +317,9 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
       }
       const key = ghostKeyOf(foreign, foreign.entity);
       // `written`: a rule may name the target as the author spells it.
-      ghostEntityEdges.push({ ...edge, from: entity.id, to: key, written: edge });
+      // Its id names the target as the page of the other domain does, below.
+      const idTo = nodePathRefId([foreign.domain.id, foreign.entity.id]);
+      ghostEntityEdges.push({ ...edge, from: entity.id, to: key, written: edge, idTo });
     }
   }
 

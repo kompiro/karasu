@@ -1304,11 +1304,11 @@ system Test {
       expect(result.diagnostics[0]?.code).toBe("link-url-scheme-not-allowed");
     });
 
-    it("warns on relative paths (not an absolute URL) but keeps them", () => {
-      const result = parseServiceLink("docs/readme.md");
+    it("warns on a relative path that is no document, but keeps it", () => {
+      const result = parseServiceLink("docs/readme.txt");
       expect(result.diagnostics).toHaveLength(1);
       expect(result.diagnostics[0].code).toBe("link-url-scheme-not-allowed");
-      expect(result.diagnostics[0].params).toEqual({ url: "docs/readme.md", scheme: "" });
+      expect(result.diagnostics[0].params).toEqual({ url: "docs/readme.txt", scheme: "" });
       const service = result.value.systems[0].children[0] as ServiceNode;
       expect(service.properties.links).toHaveLength(1);
     });

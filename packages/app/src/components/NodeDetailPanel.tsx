@@ -1,7 +1,6 @@
 import { useId, useMemo } from "react";
 import {
   renderPictogram,
-  isSafeLinkUrl,
   NODE_DETAIL_PROPERTY_FIELDS,
   NODE_DETAIL_ROLE_EMOJI,
   NODE_DETAIL_TAGS_EMOJI,
@@ -18,6 +17,7 @@ import {
 } from "./DetailPanelFrame.js";
 import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { LinkList } from "./LinkList.js";
 
 interface NodeDetailPanelProps extends DetailPanelPlace {
   nodeId: string;
@@ -63,16 +63,13 @@ const KIND_FALLBACK_ICONS: Record<string, string> = {
 export function NodeDetailPanel({
   nodeId,
   metadata,
-  anchorX,
-  anchorY,
   onClose,
-  isOverCanvas,
-  focus,
   onNavigateToDeploy,
   onNavigateToOrg,
   onJumpToEditor,
   annotationDiff,
   relations,
+  ...place
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -88,13 +85,7 @@ export function NodeDetailPanel({
   const fallbackIcon = KIND_FALLBACK_ICONS[metadata.kind] ?? "■";
 
   return (
-    <DetailPanelFrame
-      titleId={titleId}
-      anchorX={anchorX}
-      anchorY={anchorY}
-      isOverCanvas={isOverCanvas}
-      focus={focus}
-    >
+    <DetailPanelFrame titleId={titleId} {...place}>
       <div className="node-detail-header">
         {pictogramSvg ? (
           <InjectedHtml as="span" className="node-detail-icon" html={pictogramSvg} />
@@ -116,22 +107,7 @@ export function NodeDetailPanel({
       {metadata.links.length > 0 && (
         <div className="node-detail-section">
           <div className="node-detail-section-title">{t("nodeDetail.links.title")}</div>
-          <ul className="node-detail-links">
-            {/* The parser keeps disallowed-scheme links in the AST (so Format
-                doesn't delete the user's source) but warns; the href-render
-                surface is where they must be excluded. React does not block
-                javascript: hrefs, so this scheme filter is the actual XSS
-                gate, not just defense in depth (#1525). */}
-            {metadata.links
-              .filter((link) => isSafeLinkUrl(link.url))
-              .map((link) => (
-                <li key={link.url}>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">
-                    {link.label || link.url} ↗
-                  </a>
-                </li>
-              ))}
-          </ul>
+          <LinkList className="node-detail-links" links={metadata.links} />
         </div>
       )}
 

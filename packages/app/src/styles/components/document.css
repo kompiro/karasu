@@ -1,0 +1,178 @@
+/* document — a Markdown document of the project, read beside the diagram
+   Part of karasu app styles — see index.css for load order. */
+
+/* ── A document of the project beside the diagram (#4479) ───────────── */
+.document-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  container-type: inline-size;
+}
+.document-split-diagram {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.document-pane {
+  position: relative;
+  flex: none;
+  /* The diagram keeps MIN_DIAGRAM_WIDTH, however wide the pane was left. */
+  max-width: calc(100% - 280px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  border-left: 1px solid var(--border-strong);
+}
+/* No room for the two side by side: the pane covers the diagram. */
+@container (max-width: 559px) {
+  .document-pane {
+    position: absolute;
+    inset: 0 0 0 auto;
+    max-width: 100%;
+    /* Over all that opens on the diagram: it comes later, so it wins the tie. */
+    z-index: var(--z-canvas-panel);
+  }
+}
+.document-pane-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: var(--z-handle);
+  transition: background 0.15s;
+}
+.document-pane-handle:hover,
+.document-pane-handle:focus-visible,
+.document-pane-handle[data-dragging] {
+  background: var(--accent-glow);
+  outline: none;
+}
+.document-split:has(.document-pane-handle[data-dragging]) {
+  user-select: none;
+  cursor: col-resize;
+}
+/* The all-layers view is a frame, which would take the drag that enters it. */
+.document-split:has(.document-pane-handle[data-dragging]) iframe {
+  pointer-events: none;
+}
+.document-pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-raised);
+}
+.document-pane-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11.5px var(--font-mono);
+  color: var(--text-muted);
+}
+.document-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 48px;
+  outline: none;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.document-body {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.document-body :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text-primary);
+  font-size: 14px;
+  margin: 20px 0 6px;
+}
+.document-body h1 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+.document-body h2 {
+  font-size: 15.5px;
+  margin: 28px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-default);
+}
+.document-body :is(p, ul, ol, table, blockquote, pre) {
+  margin: 0 0 12px;
+}
+.document-body :is(ul, ol) {
+  padding-left: 20px;
+  list-style: disc;
+}
+.document-body ol {
+  list-style: decimal;
+}
+.document-body li {
+  margin-bottom: 6px;
+}
+.document-body strong {
+  color: var(--text-primary);
+}
+.document-body blockquote {
+  font-size: 12px;
+  color: var(--text-muted);
+  border-left: 3px solid var(--border-strong);
+  padding-left: 10px;
+}
+.document-body code {
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+  background: var(--bg-raised);
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+}
+.document-body pre {
+  background: var(--bg-raised);
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  overflow-x: auto;
+}
+.document-body pre code {
+  padding: 0;
+  background: none;
+}
+.document-body a {
+  color: var(--text-link);
+  cursor: pointer;
+}
+.document-body .document-node code {
+  color: var(--text-link);
+}
+.document-body table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.document-body :is(th, td) {
+  border: 1px solid var(--border-default);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The ways to a document from a panel and from the drill-path row. */
+.linked-document--closed {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.level-documents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 0;
+}

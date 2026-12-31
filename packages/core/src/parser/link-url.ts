@@ -12,6 +12,26 @@
  * before the check; anything unparseable (incl. relative paths) is rejected.
  */
 
+import type { LinkEntry } from "../types/common.js";
+
+/**
+ * Whether a `link` URL names a Markdown file of the project (`../notes/Gallery.md`),
+ * by how it is written alone. Where it leads is for the host to check, on the path
+ * it reads (TPL-168).
+ */
+export function isDocumentUrl(url: string): boolean {
+  if (parseUrlScheme(url) !== null || /^[a-z][a-z0-9+.-]*:/i.test(url)) return false;
+  return !url.startsWith("/") && !/[\\\0?#%]/.test(url) && url.endsWith(".md");
+}
+
+/**
+ * Two `link` lines with one key are the same link. A document is known by its path:
+ * the same `./notes/README.md` in two folders names two files.
+ */
+export function linkKey(link: LinkEntry): string {
+  return JSON.stringify([link.document?.path ?? link.url, link.label ?? null]);
+}
+
 /** Schemes a `link` URL may use; everything else is rejected. */
 export const ALLOWED_LINK_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "mailto:"]);
 

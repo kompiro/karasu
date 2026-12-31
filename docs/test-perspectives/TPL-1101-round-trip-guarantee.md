@@ -187,6 +187,7 @@ round-trip テストは、コメントがどこに出ても、あるいは消え
   - **見ないもの**: `format()` の出力だけを見るので、formatter の外で `.krs` の綴りを書く箇所（translate、診断のヒントに path を書く `edge-scope-hint.ts` など）は通らない。fixture に引用符つきの文字列で書いた id は書き換えない（deploy の unit は裸の id で書いてある）。裸で書ける非 ASCII の id の種類は持たない
 - `packages/core/src/formatter/tag-import-round-trip.test.ts`（`import { store }` のように裸でしか書けない名前と、`["my tag"]` のように引用符の要るタグの往復。裸で書けるタグに引用符を付けないことも見る。#4014）
 - `packages/core/src/formatter/quote-id.test.ts`
+- `packages/core/src/fs/linked-documents.test.ts`（`is formatted as it was written`。文書を指す `link` のパスを、解決した形でなく書かれたまま出す。#4479）
 - `packages/core/src/formatter/quote-string.test.ts`（値のエスケープ規則 + 生補間の構造ガード）
 - `packages/core/src/formatter/escape-round-trip.test.ts`（各構文の hostile value round-trip）
 - `packages/core/src/formatter/escape-alphabet.test.ts`（すべての UTF-16 code unit を単独とバックスラッシュの前後で `quoteString` / `quotedIdLiteral` に通して lexer で読み戻す。lexer が文字を変えてデコードする escape の集合と、emitter が書く escape の集合を両方実測して一致を確かめる。今ある 2 つの escape 関数だけを見るので、自前で escape を書く新しい emitter は捕まえない。「escape する文字集合」の項目の印は、emitter がこの 2 関数を通すことを「値も escape しているか」の項目の構造ガード（`quote-string.test.ts` の生補間 0 件の検査）に任せている。その検査が読むのは `formatter.ts` だけなので、translate など formatter の外で自前の escape を書く emitter はどちらのガードにもかからない。#3813 で kompiro が印を付ける判断をした）
