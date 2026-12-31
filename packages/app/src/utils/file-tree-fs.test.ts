@@ -244,4 +244,20 @@ describe("copyForRename, right before the old name is removed", () => {
     expect(await fs.exists(`${NEW}/made-there`)).toBe(true);
     expect(await fs.readFile(`${NEW}/made/new.krs`)).toBe("new");
   });
+
+  it("leaves no empty folder for one deleted under either name", async () => {
+    const fs = await setupFs();
+    await fs.writeFile(`${OLD}/inner/c.krs`, "");
+    await copyForRename(fs, OLD, NEW, "directory", async () => {
+      await fs.delete(`${NEW}/inner`);
+      return null;
+    });
+    expect(await fs.exists(`${NEW}/inner`)).toBe(false);
+
+    await copyForRename(fs, OLD, "/project/all", "directory", async () => {
+      await fs.delete(OLD);
+      return null;
+    });
+    expect(await fs.exists("/project/all")).toBe(false);
+  });
 });

@@ -163,10 +163,14 @@ async function catchUp(
   const oldDirs = new Set(
     oldEntries.filter((entry) => entry.kind === "directory").map((entry) => newPathOf(entry.name)),
   );
-  for (const dir of oldDirs) if (!(await fs.exists(dir))) await fs.mkdir(dir);
+  // One that was copied, and is not there any more, was deleted there.
+  for (const dir of oldDirs) {
+    if (!copiedDirs.has(dir) && !(await fs.exists(dir))) await fs.mkdir(dir);
+  }
   // Folders deleted below `from`, the innermost first. One in use at `to` stays.
+  if (await fs.exists(from)) oldDirs.add(to);
   for (const dir of [...copiedDirs].reverse()) {
-    if (dir === to || oldDirs.has(dir) || !(await fs.exists(dir))) continue;
+    if (oldDirs.has(dir) || !(await fs.exists(dir))) continue;
     if ((await fs.readDir(dir)).length === 0) await fs.delete(dir);
   }
 }
