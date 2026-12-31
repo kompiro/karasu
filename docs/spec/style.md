@@ -833,9 +833,8 @@ A hint places the two cards an edge joins, so the edges from one card to
 another share one hint: the last one whose `direction` is not `auto` applies
 to all of them. The edges written directly in the system come first, then the
 ones written inside its services, and last the ones whose target is a path to
-something inside the other card (`A -> Shop.B.Cart`). On the page of a service,
-its own edges come before the ones written inside its domains. In a diagram with several systems, each system frame
-reads only its own edges.
+something inside the other card (`A -> Shop.B.Cart`). In a diagram with several
+systems, each system frame reads only its own edges.
 
 #### Cycle / forced-layer fallback
 

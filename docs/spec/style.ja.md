@@ -784,9 +784,8 @@ edge#criticalWrite { direction: down; }
 ヒントは edge が結ぶ 2 枚のカードの置き方を決めるので、同じカードから同じカードへの
 edge が複数あるとき、ヒントは 1 つを共有する。`direction` が `auto` でない edge のうち、
 最後のもののヒントが効く。順は、system の直下に書いた edge、service の中に書いた edge、
-相手のカードの中をパスで指す edge（`A -> Shop.B.Cart`）である。service の中の図では、
-service の直下に書いた edge が、domain の中に書いた edge より先になる。system が複数ある図では、system の枠ごとに、その枠の
-edge だけを読む。
+相手のカードの中をパスで指す edge（`A -> Shop.B.Cart`）である。
+system が複数ある図では、system の枠ごとに、その枠の edge だけを読む。
 
 #### サイクル / forced-layer フォールバック
 
