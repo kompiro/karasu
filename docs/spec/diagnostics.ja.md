@@ -341,7 +341,7 @@ annotation 語彙（`.krs language v2.0` はツール語彙のみを受理する
 | `file-not-found` | KRS080 | error | import されたファイルが存在しない。 |
 | `directory-not-found` | KRS081 | error | import されたディレクトリが存在しない。 |
 | `style-file-not-found` | KRS082 | warning | import されたスタイルファイルが存在しない。 |
-| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクトと CLI）で報告する。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
+| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクト、`karasu serve` のプレビュー、CLI）で報告する。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
 
 ### スタイル検証
 

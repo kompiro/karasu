@@ -274,6 +274,11 @@ export function PreviewProvider({
   return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
 }
 
+/** The directory that files are shown relative to; `null` shows full paths. */
+export function useDisplayRoot(): string | null {
+  return useContext(PreviewContext)?.displayRoot ?? null;
+}
+
 export function usePreview(): PreviewContextValue {
   const ctx = useContext(PreviewContext);
   if (!ctx) {

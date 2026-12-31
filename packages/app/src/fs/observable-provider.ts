@@ -235,13 +235,15 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   }
 
   /**
-   * Whether a project's document can be opened beside the diagram. Unanswered for
-   * an entry outside a stored project (a shared link, the VS Code webview), whose
-   * files are not here, and for text pasted to compare, whose project is unknown.
+   * Whether a project's document can be opened beside the diagram. The project is a
+   * stored one or the directory `karasu serve` was given, of which the documents that a
+   * model links to are here (#4480). Unanswered for an entry elsewhere (a shared link,
+   * the VS Code webview), whose files are not here, and for text pasted to compare,
+   * whose project is unknown.
    */
   async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
     if (!this.storesProjects) return undefined;
-    const root = /^\/projects\/[^/]+(?=\/)/.exec(normalizePath(entryPath))?.[0];
+    const root = /^\/(?:projects\/[^/]+|serve\?)(?=\/)/.exec(normalizePath(entryPath))?.[0];
     if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
     const target = normalizePath(path);
     if (!target.startsWith(`${root}/`)) return "outside";

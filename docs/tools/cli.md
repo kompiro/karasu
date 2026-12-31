@@ -37,7 +37,11 @@ follows your editor, see [Using the App](app.md).
 
 `serve` watches the `.krs` and `.krs.style` files in a directory and re-renders
 them in your browser every time you save. Imports resolve as they do in
-`karasu render`, so saving a file the open one imports redraws it too. You keep editing in your own editor; the preview
+`karasu render`, so saving a file the open one imports redraws it too. The `.md` files
+that a `link` in one of the models names
+([syntax](../spec/syntax.md#documents-of-the-project)) open beside the diagram and are
+watched as well; other `.md` files are not served, and
+neither is a symbolic link, wherever it leads. You keep editing in your own editor; the preview
 follows along. Reach for it during **local authoring**.
 
 ```bash
@@ -53,7 +57,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md files they link to...
 ```
 
 | Argument / option | Default | Meaning |
@@ -85,7 +89,8 @@ karasu serve /work --host 0.0.0.0
 ```
 
 `serve` then warns on startup: anyone who can reach that address can read the
-`.krs` and `.krs.style` files in the served directory.
+`.krs` and `.krs.style` files in the served directory, and the `.md` files in it that a
+`link` in one of the models names.
 
 The file API (`/api/*`) answers only when the request's `Host` is `localhost`,
 a `*.localhost` name, or an IP address. This keeps a web page whose domain was

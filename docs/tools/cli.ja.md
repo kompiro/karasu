@@ -37,7 +37,9 @@ CI では予期せぬ変化を避けるためバージョンを固定（`karasu@
 
 `serve` はディレクトリ内の `.krs` と `.krs.style` を監視し、保存のたびにブラウザで
 再描画します。import は `karasu render` と同じく解決され、開いているファイルが
-import するファイルを保存しても再描画します。編集は普段使いのエディタで続けたまま、プレビューだけが追従します。
+import するファイルを保存しても再描画します。どれかのモデルが `link` する `.md`
+（[構文](../spec/syntax.ja.md#プロジェクト内の文書)）は図の横に開き、その変更も監視します。
+それ以外の `.md` は配信しません。シンボリックリンクも、指す先がどこでも配信しません。編集は普段使いのエディタで続けたまま、プレビューだけが追従します。
 **ローカルでの編集**時に使います。
 
 ```bash
@@ -53,7 +55,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md files they link to...
 ```
 
 | 引数 / オプション | 既定値 | 意味 |
@@ -84,7 +86,7 @@ karasu serve /work --host 0.0.0.0
 ```
 
 このとき `serve` は起動時に警告を出します。そのアドレスに届く人は誰でも、配信ディレクトリの
-`.krs` と `.krs.style` を読めます。
+`.krs` と `.krs.style`、それにモデルが `link` する `.md` を読めます。
 
 ファイル API（`/api/*`）は、request の `Host` が `localhost`、`*.localhost` の名前、IP アドレスの
 どれかのときだけ答えます。これで、ドメインをあなたのマシンに向け直した Web ページ（DNS rebinding）が

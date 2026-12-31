@@ -1,0 +1,9 @@
+system Documents {
+  label "Documents"
+  service Orders { link "./notes/Orders.md" "Orders note" }
+  service Mail {
+    link "./notes/Orders.md"
+    link "./notes/Mail.md"
+    link "../../serve/documents/notes/Orders.md" "Not in this directory"
+  }
+}

@@ -182,7 +182,7 @@ describe("EdgeDetailPanel", () => {
       );
       const rows = [...container.querySelectorAll(".node-detail-links li")];
       expect(rows.map((row) => [row.textContent, row.querySelector("button") !== null])).toEqual([
-        ["📖 there.md", true],
+        ["📖 /projects/p/there.md", true],
         ["📖 ./gone.md", false],
         ["📖 ./unknown.md", false],
       ]);

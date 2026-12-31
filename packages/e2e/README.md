@@ -62,7 +62,7 @@ do not cancel each other.
 
 ### Serve mode (`serve` project)
 
-AT-0032 runs in a second project, `serve`, against `karasu serve` on port
+The specs of serve mode (`SERVE_SPECS` in `playwright.config.ts`) run in a second project, `serve`, against `karasu serve` on port
 5174 instead of the app's own server (#3049). Playwright starts every
 `webServer` entry whatever `--project` says, so the project and its server
 exist only when `E2E_SERVE=1`. `e2e.yml` and the nightly set it, so a
