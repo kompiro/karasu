@@ -18,7 +18,7 @@ export function edgeWarnings(file: KrsFile): Warning[] {
     ...detectImplicitExternalRefs(file),
     ...detectUnresolvedEdgeEndpoints(file, scopeIndex),
     ...detectEdgeEndpointsNotAtScope(file, scopeIndex),
-    ...findCyclicDependencies(file).warnings,
+    ...findCyclicDependencies(file),
   ];
 }
 

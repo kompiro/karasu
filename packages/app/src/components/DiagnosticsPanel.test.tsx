@@ -131,7 +131,7 @@ function makeWarning(kind: Warning["kind"]): Warning {
         },
       };
     case "cyclic-dependency":
-      return { kind, params: { cyclePath: ["A", "B", "A"], alsoInCycle: [] } };
+      return { kind, params: { cyclePath: ["A", "B", "A"], alsoInCycle: [], via: [] } };
     case "delivers-target-not-client":
       return { kind, params: { serviceId: "test-service", targetId: "test-target" } };
     case "legend-ref-unresolved":

@@ -635,6 +635,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
     "comes back through withTarget, the rest as the same objects",
+  edgesPastPeers: "selects the authored edges of a system that end past its children, unchanged",
   withChildAnchoredEdges: "concatenates a block's authored edges with its children's, unchanged",
   containerCanvasEdges:
     "selects a container's authored edges; one that spells its target as a path comes back " +
@@ -663,6 +664,8 @@ const NOT_A_DERIVATION: Record<string, string> = {
     "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
   domainsByPath: "a lookup from a path to a domain and its owning service",
+  gatheredDomainEdges:
+    "selects the domain edges behind the lines between services; the edges are unchanged",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts

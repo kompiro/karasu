@@ -57,7 +57,7 @@ scope:
 ## 既知の対処パターン
 
 - **派生事実はモデル構築時に求める。** 先例は `boundaryMembership` と `nodePathIndex`（Parser の後処理で求め、ImportResolver がマージ後のモデルで求め直す）。`KrsEdge.cyclic` は #2791 で `analyze()` の副作用からこの形に移した。読む側（`edge[cyclic]` の style、layout、routing、draw.io）は diff を外す指定のほかは変えていない。
-- **求める処理は純粋関数にして、警告を出す側と構築する側で共有する。** `findCyclicDependencies(file)`（`packages/core/src/parser/cyclic-dependencies.ts`）は循環に入る edge の集合と警告を返し、モデルには書き込まない。構築側の `markCyclicEdges` はその集合から edge にフラグを立て、`analyze()` は警告だけを使う。
+- **求める処理は、モデルに書き込まない純粋関数にする。** `findCyclicDependencies(file)`（`packages/core/src/parser/cyclic-dependencies.ts`）は警告を返すだけで、モデルには書き込まない。`analyze()` はこれを使う。edge にフラグを立てるのは構築側の `markCyclicEdges` だけである。赤く描く循環は警告する循環より狭いので（#4417）、2 つは同じグラフの探し方を共有し、数える edge がそれぞれ違う。
 
 ## 関連テスト
 
