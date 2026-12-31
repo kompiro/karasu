@@ -556,7 +556,7 @@ export function PreviewPane({
     // Only a click acts on what is under it; the end of a pan does not.
     if (endDrag(e)) press(e.target as Element, e.metaKey || e.ctrlKey, false);
   };
-  const pressByKey = useControlKeys({ svgRef, svg, press: (c) => press(c, false, true) });
+  const controlKeys = useControlKeys({ svgRef, svg, press: (c) => press(c, false, true) });
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
@@ -577,7 +577,7 @@ export function PreviewPane({
         onMouseMove={drag}
         onMouseUp={handleMouseUp}
         onMouseLeave={cancelDrag}
-        onKeyDown={pressByKey}
+        {...controlKeys}
         onContextMenu={handleContextMenu}
         style={{ cursor: isDragging ? "grabbing" : "grab", position: "relative" }}
       >

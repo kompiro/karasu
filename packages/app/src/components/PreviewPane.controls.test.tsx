@@ -156,6 +156,34 @@ system ${name} { service Web { label "Mart web" description "Sells too." } }`;
   });
 });
 
+describe("the reader's place through the redraw of a ⊕", () => {
+  const second = `${model()}
+system Mart { service Web { label "Mart web" domain Stock {} } }`;
+
+  it("comes back to the pressed one of two services with the same id", () => {
+    const { button, press, show } = open("en", second);
+    press("Expand Mart web");
+    show({ krs: second, expanded: ["Web"] });
+    expect(document.activeElement).toBe(button("Collapse Mart web"));
+  });
+
+  it("stays on the control the reader has gone on to before the redraw", () => {
+    const { button, press, show } = open();
+    press("Expand Web");
+    button("Details of Api").focus();
+    show({ expanded: ["Web"] });
+    expect(document.activeElement).toBe(button("Details of Api"));
+  });
+
+  it("goes back to the pressed one when the redraw has taken that control away", () => {
+    const { button, press, show } = open();
+    press("Expand Web");
+    button("Details of Web").focus();
+    show({ expanded: ["Web"] });
+    expect(document.activeElement).toBe(button("Collapse Web"));
+  });
+});
+
 it("a press that replaces the pane leaves focus on the tab of the view, not on the page", () => {
   const pane = (key: string) => (
     <LocaleProvider initialLocale="en">

@@ -24,9 +24,9 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `Tab goes through the named controls of a card, and marks where it is (AC-1)`
 
-- [x] 新しいアイコンだけのボタンは、例外表に理由が無ければテストで落ちる
+- [x] 新しいアイコンだけのボタンは、例外表に理由が無いか、`aria-label` が無ければテストで落ちる
 
-  > ✅ Automated — `packages/app/src/test-guards/a11y-sweep.test.tsx` › `reports an icon-only button, even with an aria-label`
+  > ✅ Automated — `packages/app/src/test-guards/a11y-sweep.test.tsx` › `reports an icon-only button, even with an aria-label`、`asks an icon-only button that is let through for an aria-label`
 
 ### AC-2: Enter と Space で、クリックと同じことが起きる
 
@@ -38,9 +38,9 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `does what a click on it does`、`packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `D goes to the Deploy view, and the reader goes on from the page (AC-2)`
 
-- [x] ⊕ を押すと ⊖ に変わり、フォーカスはそこに残る
+- [x] ⊕ を押すと ⊖ に変わり、フォーカスはそこに残る。別の system に同じ id の service があっても、描き直しの前に次の操作へ進んでいても、読み手のいた場所に残る
 
-  > ✅ Automated — `packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `⊕ keeps the reader's place through the redraw (AC-2)`
+  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `comes back to the pressed one of two services with the same id`、`stays on the control the reader has gone on to before the redraw`、`packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `⊕ keeps the reader's place through the redraw (AC-2)`
 
 ### AC-3: 押せない場所では、ボタンにならない
 

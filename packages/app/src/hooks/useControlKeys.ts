@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type FocusEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { CARD_BUTTONS } from "./useCardButton.js";
 import { returnFocusTo } from "../keyboard/return-place.js";
 
@@ -10,30 +18,45 @@ interface UseControlKeysArgs {
   press: (control: Element) => void;
 }
 
-/** What a control acts on: the same on the button that stands for it after a redraw. */
-const TARGET = ["data-expand-node", "data-collapse-group", "data-collapse-category"];
+/** What a ⊕/⊖ acts on: the same on the one that stands for it after a redraw. */
+const TOGGLES = ["data-expand-path", "data-collapse-group", "data-collapse-category"];
+/** What a control of a card is. The card says which one of its kind. */
+const ON_CARD = [...CARD_BUTTONS, "data-deploy-button", "data-team-button"];
+
+/** The control in `layer` that stands for `control` after a redraw. */
+function counterpartOf(control: Element, layer: Element | null): Element | undefined {
+  const cardOf = (el: Element) => {
+    const card = el.closest("[data-node-id]");
+    return card && cardKeyOf(card);
+  };
+  const toggle = TOGGLES.find((name) => control.hasAttribute(name));
+  const name = toggle ?? ON_CARD.find((attribute) => control.hasAttribute(attribute));
+  if (!name) return undefined;
+  return [...(layer?.querySelectorAll(`[${name}]`) ?? [])].find(
+    (el) =>
+      el.getAttribute(name) === control.getAttribute(name) &&
+      (toggle !== undefined || cardOf(el) === cardOf(control)),
+  );
+}
 
 /**
  * Enter and Space on a control drawn in the diagram (`role="button"`), as a click on it
  * (#4495). SVG has no button of its own to do that.
  */
 export function useControlKeys({ svgRef, svg, press }: UseControlKeysArgs) {
-  /** The control whose press is about to redraw the diagram, and the reader's place with it. */
-  const pressed = useRef<Element | null>(null);
+  /**
+   * The control whose press is about to redraw the diagram, and the reader's place with
+   * it. First the control they have gone on to since, if any.
+   */
+  const places = useRef<Element[]>([]);
   useLayoutEffect(() => {
-    const control = pressed.current;
-    if (!control) return;
-    pressed.current = null;
+    const before = places.current;
+    if (before.length === 0) return;
+    places.current = [];
     const now = document.activeElement;
-    // The reader has gone on meanwhile.
+    // The reader has gone on to something that the redraw left alone.
     if (now && now !== document.body) return;
-    const name = TARGET.find((attribute) => control.hasAttribute(attribute));
-    const again =
-      name &&
-      [...(svgRef.current?.querySelectorAll(`[${name}]`) ?? [])].find(
-        (el) => el.getAttribute(name) === control.getAttribute(name),
-      );
-    returnFocusTo(again || null);
+    returnFocusTo(before.map((el) => counterpartOf(el, svgRef.current)).find(Boolean));
     // `svg` is the trigger: the control is looked for in the DOM it was injected into.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [svg, svgRef]);
@@ -41,20 +64,27 @@ export function useControlKeys({ svgRef, svg, press }: UseControlKeysArgs) {
   // A press can also replace this pane with another one (the Org view in Tree View).
   useEffect(
     () => () => {
-      if (pressed.current && document.activeElement === document.body) returnFocusTo(null);
-      pressed.current = null;
+      if (places.current.length > 0 && document.activeElement === document.body) {
+        returnFocusTo(null);
+      }
+      places.current = [];
     },
     [],
   );
 
-  return (e: KeyboardEvent) => {
+  const onFocus = (e: FocusEvent) => {
+    const control = places.current.at(-1);
+    if (control) places.current = [e.target, control];
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const control = (e.target as Element).closest('[role="button"]');
     if (!control || !svgRef.current?.contains(control)) return;
     // Space would scroll the page. A held key is one press.
     e.preventDefault();
     if (e.repeat) return;
-    if (!CARD_BUTTONS.some((name) => control.hasAttribute(name))) pressed.current = control;
+    if (!CARD_BUTTONS.some((name) => control.hasAttribute(name))) places.current = [control];
     press(control);
   };
+  return { onFocus, onKeyDown };
 }

@@ -34,7 +34,8 @@ function visibleText(el: Element): string {
  * of these selectors needs a text label. Two kinds may be added here without
  * asking: the × in the corner of a panel, and an icon on a card or a line where a
  * label would take the room of the node's or the line's own text. The reason says
- * which text (.claude/rules/app-ui.md, Label rule; ADR-4495).
+ * which text (.claude/rules/app-ui.md, Label rule; ADR-4495). Each still needs an
+ * `aria-label`.
  * The guard's own test checks that every class in a selector is still written
  * in the app or the renderer; an attribute part is not checked.
  */
@@ -84,7 +85,9 @@ function isShownButton(el: Element): boolean {
 /** A problem with this button's label, or null when it reads fine. */
 export function buttonLabelProblem(el: Element): string | null {
   if (!isShownButton(el)) return null;
-  if (BUTTON_LABEL_EXEMPTIONS.some((x) => el.matches(x.selector))) return null;
   if (LETTER_OR_DIGIT.test(visibleText(el))) return null;
+  if (BUTTON_LABEL_EXEMPTIONS.some((x) => el.matches(x.selector))) {
+    return el.getAttribute("aria-label")?.trim() ? null : "icon-only button has no aria-label";
+  }
   return "button has no visible text label (an icon or aria-label alone is not enough)";
 }

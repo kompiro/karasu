@@ -105,6 +105,16 @@ describe("a11y sweep: button labels (TPL-1399 item 3)", () => {
     ]);
   });
 
+  it("asks an icon-only button that is let through for an aria-label", () => {
+    const icon = (name?: string) => (
+      <svg>
+        <g className="krs-node-controls" role="button" tabIndex={0} aria-label={name} />
+      </svg>
+    );
+    expect(problemsOf(icon("Details of Web"))).toEqual([]);
+    expect(problemsOf(icon())).toEqual(["button-label: icon-only button has no aria-label"]);
+  });
+
   it("does not count aria-hidden text as visible", () => {
     expect(
       problemsOf(
