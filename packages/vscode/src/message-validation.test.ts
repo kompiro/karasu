@@ -86,6 +86,7 @@ describe("parseWebviewMessage (#3312, TPL-168)", () => {
     [{ type: "fs", id: 1, op: "readFile", path: "/p/index.krs" }],
     [{ type: "fs", id: 7, op: "readDir", path: "/p" }],
     [{ type: "fs", id: 9, op: "exists", path: "/p/a.krs.style" }],
+    [{ type: "fs", id: 9, op: "documentStatus", path: "/p/notes/A.md" }],
     [{ type: "revealNode", nodeId: "Api", filePath: "/p/index.krs" }],
     [
       {

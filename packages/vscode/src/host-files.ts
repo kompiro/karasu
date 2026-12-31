@@ -10,6 +10,8 @@
  *   it lies, so a model that imports from outside the workspace folder still
  *   previews (the old preview and the LSP read them too). Only model files are
  *   exposed, and a symlink named `.krs` that points at another file is refused.
+ * - documents (`.md`, #4481): inside the entry's own workspace folder only, or its
+ *   directory when it lies in none. Any note on the disk is not the preview's to show.
  * - directory listings (directory imports): inside the workspace folders only,
  *   plus the entry's directory when the entry lies outside them.
  *
@@ -17,6 +19,7 @@
  * extension host, like `message-validation.ts`.
  */
 import * as nodePath from "node:path";
+import type { DocumentStatus } from "@karasu-tools/core";
 
 /**
  * Where the preview may read: the workspace folders, plus the entry's own
@@ -29,6 +32,18 @@ export function allowedRoots(workspaceFolders: readonly string[], entryPath: str
     roots.push(nodePath.dirname(nodePath.resolve(entryPath)));
   }
   return roots;
+}
+
+/**
+ * The project whose documents the preview may read: the workspace folder that holds the
+ * entry (the innermost, when folders nest), or the entry's directory.
+ */
+export function documentRoot(workspaceFolders: readonly string[], entryPath: string): string {
+  const holding = workspaceFolders
+    .map((folder) => nodePath.resolve(folder))
+    .filter((folder) => isWithinRoots(entryPath, [folder]))
+    .sort((a, b) => b.length - a.length);
+  return holding[0] ?? nodePath.dirname(nodePath.resolve(entryPath));
 }
 
 /**
@@ -98,8 +113,20 @@ export function isKarasuSourcePath(
   path: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const name = platform === "win32" || platform === "darwin" ? path.toLowerCase() : path;
+  const name = comparableName(path, platform);
   return name.endsWith(".krs") || name.endsWith(".krs.style");
+}
+
+/** Whether a path names a Markdown file, which a `link` may lead to (#4481). */
+export function isDocumentPath(
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return comparableName(path, platform).endsWith(".md");
+}
+
+function comparableName(path: string, platform: NodeJS.Platform): string {
+  return platform === "win32" || platform === "darwin" ? path.toLowerCase() : path;
 }
 
 /** What the host needs to judge a request. `realpath` rejects for a missing path. */
@@ -131,6 +158,39 @@ export async function decideFileRead(path: string, deps: HostFileDeps): Promise<
     return { kind: "refused", reason: "Only .krs and .krs.style files are read." };
   }
   return { kind: "read", path, diskPath: real };
+}
+
+/**
+ * Whether the document a checked path names may be read, and from where (#4481). Only a
+ * `.md` file whose real path lies inside `root`. What lies outside is refused whether or
+ * not it is there, so an answer tells nothing about it.
+ */
+export async function decideDocumentRead(
+  path: string,
+  root: string,
+  deps: HostFileDeps & { isFile: (path: string) => Promise<boolean> },
+): Promise<FileReadDecision> {
+  const refused: FileReadDecision = {
+    kind: "refused",
+    reason: "Only .md files of the project are read.",
+  };
+  const realpath = (p: string) => deps.realpath(p).catch(() => null);
+  const real = await realpath(path);
+  // Not on disk: its directory says where it would be.
+  const parent = real === null ? await realpath(nodePath.dirname(path)) : null;
+  const place = real ?? (parent === null ? path : nodePath.join(parent, nodePath.basename(path)));
+  const roots = parent === null && real === null ? [root] : [(await realpath(root)) ?? root];
+  if (!isWithinRoots(place, roots) || !isDocumentPath(place, deps.platform)) return refused;
+  if (real === null) {
+    return deps.hasBuffer(path) ? { kind: "read", path, diskPath: path } : { kind: "notFound" };
+  }
+  return (await deps.isFile(real)) ? { kind: "read", path, diskPath: real } : { kind: "notFound" };
+}
+
+/** What the viewer is told of a document: the decision its read would get. */
+export function documentStatusOf(decision: FileReadDecision): DocumentStatus {
+  if (decision.kind === "read") return "found";
+  return decision.kind === "notFound" ? "missing" : "outside";
 }
 
 /**

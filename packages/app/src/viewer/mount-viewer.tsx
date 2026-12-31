@@ -303,7 +303,11 @@ export function mountViewer(container: HTMLElement, options: ViewerOptions): Vie
   );
 
   return {
-    filesChanged: (paths) => controller.filesChanged(paths),
+    filesChanged: (paths) => {
+      controller.filesChanged(paths);
+      // The project reads its models again itself; the open document watches `fs`.
+      fs.changedOutside(paths.filter((path) => path.endsWith(".md")));
+    },
     setEntry: (path) => controller.setEntry(path),
     setTheme: (theme) => controller.setTheme(theme),
     setLocale: (locale) => controller.setLocale(locale),

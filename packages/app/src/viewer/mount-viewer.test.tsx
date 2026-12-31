@@ -154,6 +154,32 @@ describe("mountViewer — host file system", () => {
     expect(nodeIds(el)).not.toContain("Orders");
   });
 
+  it("opens a document the host hands over, and follows its changes (#4481)", async () => {
+    const fs = await projectFs();
+    const NOTE = "/p/notes/Api.md";
+    await fs.writeFile(NOTE, "# Before");
+    await fs.writeFile(ENTRY, `system Shop { service Api { link "./notes/Api.md" "Note" } }`);
+    const documentStatus = async (path: string) =>
+      (await fs.exists(path)) ? ("found" as const) : ("missing" as const);
+    const el = mount({ fs: Object.assign(fs, { documentStatus }), entryPath: ENTRY });
+    await shows(el, "Api");
+    const button = () => el.querySelector("[data-document-button]");
+    await waitFor(() => expect(button()).not.toBeNull());
+    click(el, button()!);
+    await screen.findByRole("heading", { name: "Before" });
+    // Named from the folder of the entry.
+    expect(screen.getByText("notes/Api.md")).toBeTruthy();
+
+    await fs.writeFile(NOTE, "# After");
+    handle!.filesChanged([NOTE]);
+    await screen.findByRole("heading", { name: "After" });
+
+    await fs.delete(NOTE);
+    handle!.filesChanged([NOTE]);
+    expect((await screen.findByRole("status")).textContent).toContain("not found");
+    await waitFor(() => expect(button()).toBeNull());
+  });
+
   it("applies a call made before the first render", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });

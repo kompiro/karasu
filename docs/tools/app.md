@@ -171,7 +171,8 @@ The three dimensions behind System / Deploy / Org are explained in
   file or project. Opening a document loads nothing from the web: an image reads as its
   alternative text. `karasu serve` serves only the documents that a model links to, so a
   link from one document to another that no model names is not found there. The VS Code
-  preview shows the name and the path only, for now.
+  preview opens the documents of the workspace folder that holds the `.krs` file, and
+  shows an edit of one before it is saved.
 - **Edge in focus** — click an edge to open a second canvas over the preview with
   its two nodes and every edge between them, labels in full. A dense diagram
   shortens long labels and leaves off the ones that would overlap; this is where

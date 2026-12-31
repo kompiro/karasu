@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   allowedRoots,
   checkRequestedPath,
+  decideDocumentRead,
   decideExists,
   decideFileRead,
   decideFileWrite,
+  documentRoot,
+  documentStatusOf,
+  isDocumentPath,
   isKarasuSourcePath,
   isRealPathWithinRoots,
   isWithinRoots,
@@ -201,6 +205,77 @@ describe("decideFileRead / decideExists (#3312, TPL-168)", () => {
 
   it("answers false, not a refusal, for what lies outside the roots", async () => {
     expect(await decideExists("/etc", [ROOT], deps())).toBe(false);
+  });
+});
+
+describe("documentRoot (#4481)", () => {
+  it.each([
+    ["the workspace folder that holds the entry", ["/other", ROOT], ROOT],
+    ["the innermost of nested folders", ["/work", ROOT], ROOT],
+    ["the entry's directory outside every folder", ["/other"], `${ROOT}/models`],
+  ])("is %s", (_name, folders, root) => {
+    expect(documentRoot(folders, `${ROOT}/models/index.krs`)).toBe(root);
+  });
+});
+
+describe("decideDocumentRead (#4481, TPL-168)", () => {
+  /** Real paths by path; a path that is not here is not on disk. */
+  const files: Record<string, string> = {
+    [ROOT]: "/real/project",
+    "/other": "/other",
+    [`${ROOT}/notes`]: "/real/project/notes",
+    [`${ROOT}/notes/A.md`]: "/real/project/notes/A.md",
+    [`${ROOT}/folder.md`]: "/real/project/folder.md",
+    [`${ROOT}/leak.md`]: "/other/secret.md",
+    [`${ROOT}/env.md`]: "/real/project/.env",
+    [`${ROOT}/linked`]: "/other",
+    [`${ROOT}/linked/secret.md`]: "/other/secret.md",
+    "/other/secret.md": "/other/secret.md",
+    "/elsewhere/into.md": "/real/project/notes/A.md",
+  };
+  const decide = (path: string, open: string[] = []) =>
+    decideDocumentRead(path, ROOT, {
+      realpath: async (p) => files[p] ?? Promise.reject(new Error("ENOENT")),
+      hasBuffer: (p) => open.includes(p),
+      isFile: async (p) => p !== "/real/project/folder.md",
+      platform: "linux",
+    });
+
+  it("reads a document of the project from its real path", async () => {
+    expect(await decide(`${ROOT}/notes/A.md`)).toEqual({
+      kind: "read",
+      path: `${ROOT}/notes/A.md`,
+      diskPath: "/real/project/notes/A.md",
+    });
+  });
+
+  it.each([
+    ["found", `${ROOT}/notes/A.md`],
+    ["found", "/elsewhere/into.md"],
+    ["missing", `${ROOT}/notes/gone.md`],
+    ["missing", `${ROOT}/no-folder/gone.md`],
+    ["missing", `${ROOT}/folder.md`],
+    ["outside", `${ROOT}/leak.md`],
+    ["outside", `${ROOT}/env.md`],
+    ["outside", `${ROOT}/linked/secret.md`],
+    ["outside", `${ROOT}/linked/gone.md`],
+    // Whether or not it is there.
+    ["outside", "/other/secret.md"],
+    ["outside", "/other/gone.md"],
+    ["outside", "/nowhere/gone.md"],
+  ])("says %s of %s", async (status, path) => {
+    expect(documentStatusOf(await decide(path))).toBe(status);
+  });
+
+  it("reads an open editor's text that is not on disk, inside the project only", async () => {
+    const inside = `${ROOT}/notes/new.md`;
+    expect((await decide(inside, [inside])).kind).toBe("read");
+    expect((await decide("/other/new.md", ["/other/new.md"])).kind).toBe("refused");
+  });
+
+  it("judges the extension as the file system does", () => {
+    expect(isDocumentPath("/p/A.MD", "darwin")).toBe(true);
+    expect(isDocumentPath("/p/A.MD", "linux")).toBe(false);
   });
 });
 
