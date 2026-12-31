@@ -27,6 +27,12 @@ describe("TrackedDocuments (#4481)", () => {
     expect(tracked.affectedBy("/p/notes/Api.md")).toEqual(["/p/notes/api.md"]);
   });
 
+  it("takes another Unicode normalization for the same file on macOS", () => {
+    tracked = new TrackedDocuments("darwin");
+    tracked.track("/p/notes/caf\u00e9.md");
+    expect(tracked.affectedBy("/p/notes/cafe\u0301.md")).toEqual(["/p/notes/caf\u00e9.md"]);
+  });
+
   it("forgets them for another entry", () => {
     tracked.clear();
     expect(tracked.affectedBy("/p/notes")).toEqual([]);

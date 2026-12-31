@@ -54,6 +54,7 @@ describe("documentStatus (#4479)", () => {
     const files = new InMemoryFileSystemProvider();
     const host = new ObservableFileSystemProvider(
       Object.assign(files, { documentStatus: async () => "outside" as const }),
+      undefined,
       false,
     );
     expect(await host.documentStatus("/work/A.md", "/work/index.krs")).toBe("outside");

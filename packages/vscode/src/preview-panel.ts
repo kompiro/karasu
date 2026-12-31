@@ -23,7 +23,7 @@ import {
   isRealPathWithinRoots,
   isWithinRoots,
   readThroughBuffers,
-  type FileReadDecision,
+  type DocumentReadDecision,
   type DocumentFileDeps,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
@@ -174,7 +174,7 @@ export class PreviewPanel {
   }
 
   /** Whether the document at a checked path may be read, and from where (#4481). */
-  private async _decideDocument(path: string): Promise<FileReadDecision> {
+  private async _decideDocument(path: string): Promise<DocumentReadDecision> {
     const root = documentRoot(workspaceFolderPaths(), this._entryPath);
     const decision = await decideDocumentRead(path, root, HOST_FILE_DEPS);
     // One that leads outside may become a file of the project; one written outside is not ours.
@@ -257,7 +257,7 @@ export class PreviewPanel {
             ? await this._decideDocument(path)
             : await decideFileRead(path, HOST_FILE_DEPS);
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
-          if (decision.kind === "refused") return fail(decision.reason);
+          if (decision.kind !== "read") return fail(decision.reason);
           return reply(
             await readThroughBuffers(
               decision.path,
@@ -267,8 +267,10 @@ export class PreviewPanel {
             ),
           );
         }
-        case "documentStatus":
-          return reply(documentStatusOf(await this._decideDocument(path)));
+        case "documentStatus": {
+          const status = documentStatusOf(await this._decideDocument(path));
+          return status ? reply(status) : fail("The document cannot be read.");
+        }
         case "exists":
           return reply(await decideExists(path, this.listableRoots(), HOST_FILE_DEPS));
         case "writeFile": {
@@ -323,7 +325,11 @@ function workspaceFolderPaths(): string[] {
 const HOST_FILE_DEPS: DocumentFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
-  isFile: async (path) => (await nodeFs.stat(path)).isFile(),
+  isFile: async (path) => {
+    if (!(await nodeFs.stat(path)).isFile()) return false;
+    await nodeFs.access(path, nodeFs.constants.R_OK);
+    return true;
+  },
   readlink: (path) => nodeFs.readlink(path),
 };
 

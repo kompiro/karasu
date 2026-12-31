@@ -37,9 +37,9 @@ type: product
 
   > ✅ Automated — `packages/vscode/src/host-files.test.ts` › `says %s of %s`、`reads an open editor's text that is not on disk, inside the project only`
 
-- [x] AT-E: 有無の答えは、読むときと同じ判定で出す。ホストが答えられないときも図は描かれる
+- [x] AT-E: 有無の答えは、読むときと同じ判定で出す。権限が無くて読めない文書は「見つからない」と答えない。ホストが答えられないときも図は描かれる
 
-  > ✅ Automated — `packages/vscode/src/host-files.test.ts` › `says %s of %s` ／ `packages/app/src/viewer/vscode/host-fs.test.ts` › `cannot tell about a document when the host fails (#4481)`
+  > ✅ Automated — `packages/vscode/src/host-files.test.ts` › `says %s of %s`、`does not call %s missing` ／ `packages/app/src/viewer/vscode/host-fs.test.ts` › `cannot tell about a document when the host fails (#4481)`
 
 ### AC-3: 書き込めるファイルは変わらない
 

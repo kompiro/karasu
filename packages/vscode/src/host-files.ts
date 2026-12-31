@@ -140,6 +140,7 @@ export interface HostFileDeps {
 
 /** What judging a document takes besides. Both reject for a path that is not there. */
 export interface DocumentFileDeps extends HostFileDeps {
+  /** Whether it is a file; rejects too for one that may not be read. */
   isFile: (path: string) => Promise<boolean>;
   /** Where the symlink at `path` leads, as written; rejects for anything else. */
   readlink: (path: string) => Promise<string>;
@@ -150,6 +151,16 @@ export type FileReadDecision =
   | { kind: "read"; path: string; diskPath: string }
   | { kind: "notFound" }
   | { kind: "refused"; reason: string };
+
+/** `unreadable`: the file system does not say (no permission, a failed disk). */
+export type DocumentReadDecision = FileReadDecision | { kind: "unreadable"; reason: string };
+
+/** Nothing is at the path. `EINVAL` is `readlink` at a file that is no symlink. */
+const ABSENT = new Set(["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG", "EINVAL"]);
+
+function isAbsent(error: unknown): boolean {
+  return error instanceof Error && ABSENT.has((error as NodeJS.ErrnoException).code ?? "");
+}
 
 /** Whether the file a checked path names may be read, and from where. */
 export async function decideFileRead(path: string, deps: HostFileDeps): Promise<FileReadDecision> {
@@ -177,14 +188,24 @@ export async function decideDocumentRead(
   path: string,
   root: string,
   deps: DocumentFileDeps,
-): Promise<FileReadDecision> {
-  const real = await deps.realpath(path).catch(() => null);
+): Promise<DocumentReadDecision> {
+  let failure: unknown;
+  const noteFailure = (error: unknown): null => {
+    if (!isAbsent(error)) failure = error;
+    return null;
+  };
+  const real = await deps.realpath(path).catch(noteFailure);
   const place = real ?? (await realpathOfExisting(path, deps));
   if (!isWithinRoots(place, [await realpathOfExisting(root, deps)])) {
     return { kind: "refused", reason: "Only documents of the project are read." };
   }
-  const isThere = real === null ? deps.hasBuffer(path) : await deps.isFile(real);
-  if (!isThere || !isDocumentPath(place, deps.platform)) return { kind: "notFound" };
+  if (!isDocumentPath(place, deps.platform)) return { kind: "notFound" };
+  const isThere = real === null ? deps.hasBuffer(path) : await deps.isFile(real).catch(noteFailure);
+  if (!isThere) {
+    return failure === undefined
+      ? { kind: "notFound" }
+      : { kind: "unreadable", reason: `The document cannot be read: ${path}` };
+  }
   return { kind: "read", path, diskPath: place };
 }
 
@@ -216,8 +237,9 @@ async function realpathOfExisting(
   }
 }
 
-/** What the viewer is told of a document: the decision its read would get. */
-export function documentStatusOf(decision: FileReadDecision): DocumentStatus {
+/** What the viewer is told of a document: the decision its read would get, if there is one. */
+export function documentStatusOf(decision: DocumentReadDecision): DocumentStatus | undefined {
+  if (decision.kind === "unreadable") return undefined;
   if (decision.kind === "read") return "found";
   return decision.kind === "notFound" ? "missing" : "outside";
 }

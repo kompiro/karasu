@@ -3,7 +3,8 @@ import { isWithinRoots } from "./host-files.js";
 /**
  * The documents the viewer asked about (#4481), so that a change of any other `.md` file
  * is not passed on. An editor or a watcher names a file as it is on disk, and the viewer
- * as a `link` leads to it: through a symlink, or in another case where that is the same.
+ * as a `link` leads to it: through a symlink, or in another case or Unicode normalization
+ * where that is the same.
  *
  * Kept free of any `vscode` import, like `host-files.ts`.
  */
@@ -30,6 +31,7 @@ export class TrackedDocuments {
   }
 
   private comparable(path: string): string {
-    return this.platform === "win32" || this.platform === "darwin" ? path.toLowerCase() : path;
+    if (this.platform === "darwin") return path.normalize().toLowerCase();
+    return this.platform === "win32" ? path.toLowerCase() : path;
   }
 }

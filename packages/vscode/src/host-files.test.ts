@@ -226,6 +226,7 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     [`${ROOT}/notes`]: "/real/project/notes",
     [`${ROOT}/notes/A.md`]: "/real/project/notes/A.md",
     [`${ROOT}/folder.md`]: "/real/project/folder.md",
+    [`${ROOT}/private.md`]: "/real/project/private.md",
     [`${ROOT}/leak.md`]: "/other/secret.md",
     [`${ROOT}/env.md`]: "/real/project/.env",
     [`${ROOT}/linked`]: "/other",
@@ -240,12 +241,15 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     "/real/project/moved.md": "notes/gone.md",
     "/real/project/loop.md": "loop.md",
   };
+  const fails = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  const LOCKED = `${ROOT}/locked/`;
   const decide = (path: string, open: string[] = []) =>
     decideDocumentRead(path, ROOT, {
-      realpath: async (p) => files[p] ?? Promise.reject(new Error("ENOENT")),
+      realpath: async (p) => files[p] ?? fails(p.startsWith(LOCKED) ? "EACCES" : "ENOENT"),
       hasBuffer: (p) => open.includes(p),
-      isFile: async (p) => p !== "/real/project/folder.md",
-      readlink: async (p) => dangling[p] ?? Promise.reject(new Error("EINVAL")),
+      isFile: async (p) =>
+        p === "/real/project/private.md" ? fails("EACCES") : p !== "/real/project/folder.md",
+      readlink: async (p) => dangling[p] ?? fails("EINVAL"),
       platform: "linux",
     });
 
@@ -279,6 +283,15 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     ["outside", "/nowhere/gone.md"],
   ])("says %s of %s", async (status, path) => {
     expect(documentStatusOf(await decide(path))).toBe(status);
+  });
+
+  it.each([
+    ["a file without read permission", `${ROOT}/private.md`],
+    ["a file in a folder that may not be searched", `${ROOT}/locked/A.md`],
+  ])("does not call %s missing", async (_name, path) => {
+    const decision = await decide(path);
+    expect(decision.kind).toBe("unreadable");
+    expect(documentStatusOf(decision)).toBeUndefined();
   });
 
   it("reads an open editor's text that is not on disk, inside the project only", async () => {
