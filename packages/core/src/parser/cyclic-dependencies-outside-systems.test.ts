@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { compile } from "../compile/compile.js";
 import { compileDeployDiff, compileSystemDiff } from "../compile/compile-diff.js";
 import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
+import { buildDrawio } from "../exporter/drawio/build-drawio-project.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { buildAllViewsSvg } from "../renderer/drill-down-svg.js";
 import type { KrsEdge, KrsFile, KrsNode } from "../types/ast.js";
@@ -197,6 +198,14 @@ describe("a cycle outside every system is drawn in red (#4446)", () => {
       "Cart->Payment": [RED, RED],
       "Payment->Cart": [RED, RED],
     });
+  });
+
+  it("on the System page of the draw.io export too (#4484)", () => {
+    const xml = buildDrawio(Parser.parse(MUTUAL).value, { view: "system" });
+    const lineColors = [...xml.matchAll(/<mxCell [^>]*edge="1"[^>]*>/g)].map(
+      ([cell]) => /strokeColor=([^;"]*)/.exec(cell)?.[1],
+    );
+    expect(lineColors).toEqual(["#d32f2f", "#d32f2f"]);
   });
 
   it("but in no diff view", async () => {
