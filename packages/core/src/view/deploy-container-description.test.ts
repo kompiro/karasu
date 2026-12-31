@@ -75,6 +75,21 @@ describe("a deploy container is described by one node (#4499)", () => {
       `${NESTED} system T { service Foo @migration_target { label "The service" } } deploy P { oci d { realizes A.Foo } }`,
       ["Foo | The domain | deprecated | -"],
     ],
+    [
+      "domains of one id share a container that takes neither's label",
+      `system S { service A { domain Foo { label "One" } } service B { domain Foo @deprecated { label "Two" } } } deploy P { oci a { realizes A.Foo } oci b { realizes B.Foo } }`,
+      ["Foo | Foo | - | Foo"],
+    ],
+    [
+      "a user is no node a unit realizes",
+      `system S { user Foo { label "Customer" } service A {} } deploy P { oci d { realizes S.Foo } }`,
+      ["S.Foo | S.Foo | - | -"],
+    ],
+    [
+      "nor does it hide a domain of its id",
+      `system S { user Foo { label "Customer" } service A { domain Foo { label "The domain" } } } deploy P { oci d { realizes Foo } }`,
+      ["Foo | The domain | - | -"],
+    ],
   ])("%s", (_name, source, expected) => {
     expect(containers(source)).toEqual(expected);
   });

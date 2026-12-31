@@ -123,4 +123,13 @@ deploy P {
     ];
     expect(drawn.map((d) => d.containers)).toEqual([[`${id} unchanged`], [`${ref} unchanged`]]);
   });
+
+  it("does not pair a container with another node when its own ref stops naming one", async () => {
+    const drawn = await compare(
+      model("S.Api", S),
+      `system S { service Web {} } ${T} deploy P { oci "w" { realizes S.Api } oci "x" { realizes Web } oci "v" { realizes T.Api } }`,
+    );
+    expect(drawn.containers).toEqual(["Api added", "S.Api unchanged"]);
+    expect(drawn.cards).toEqual(["Api::v added", "S.Api::w unchanged"]);
+  });
 });

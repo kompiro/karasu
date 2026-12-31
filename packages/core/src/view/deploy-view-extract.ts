@@ -65,9 +65,10 @@ export interface DeployContainer {
   /**
    * The full path of the one node that stands for the container: the label is
    * its label, and what an export says about the frame (tags, annotations) is
-   * read from it (#4499). {@link nodePath} where that is set. Of several nodes (a
-   * broadcast ref, or domains of one id in different services) it is the one
-   * `KrsFile.nodePathRanking` puts first. Unset where the ref names no node.
+   * read from it (#4499). {@link nodePath} where that is set. Of the several nodes
+   * of a broadcast ref it is the one `KrsFile.nodePathRanking` puts first. Unset
+   * where the ref names no node, and where the container is shared by domains of
+   * one id in different services: its units realize different ones.
    */
   describedBy?: NodeIdPath;
   /**
@@ -177,7 +178,7 @@ export function extractDeployView(
     : deploys[0];
 
   const targets = collectRealizesTargets(systems);
-  const { candidates, candidatesByBareId } = targets;
+  const { systemChildren, candidatesByBareId } = targets;
   const { groups, unclassifiedUnits } = groupByRealizes(deployBlock.nodes, targets);
   const rankedFirst = (nodes: readonly RealizesTarget[]): RealizesTarget | undefined => {
     const byPath = new Map(nodes.map((n) => [nodePathRefId(n.modelPath), n]));
@@ -240,7 +241,9 @@ export function extractDeployView(
     if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
       containerIdByBareId.set(group.bareId, serviceId);
     }
-    const node = rankedFirst(group.matches.length > 0 ? group.matches : group.nestedMatches);
+    const domains = new Map(group.nestedMatches.map((n) => [nodePathRefId(n.modelPath), n]));
+    const onlyDomain = domains.size === 1 ? group.nestedMatches[0] : undefined;
+    const node = group.matches.length > 0 ? rankedFirst(group.matches) : onlyDomain;
     // A container is a job band member only when *every* unit is a `job`. A
     // mixed container (job + other kinds) stays on the dependency DAG so its
     // `realizes`-labelled cluster is not split (#1738).
@@ -282,7 +285,7 @@ export function extractDeployView(
   // answers only while one container holds the id: with `B.Db` and `C.Db` both
   // deployed, a service in A that declares no `Db` names neither, and picking
   // the first would draw a dependency the model never states.
-  const declaredPaths = new Set(candidates.map((c) => nodePathIdentityKey(c.path)));
+  const declaredPaths = new Set(systemChildren.map((c) => nodePathIdentityKey(c.path)));
   const containerIdFor = (endpointId: string, systemId: string): string | undefined => {
     const pathKey = nodePathIdentityKey([systemId, endpointId]);
     const byPath = containerIdByPath.get(pathKey);

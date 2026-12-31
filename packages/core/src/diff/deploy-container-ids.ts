@@ -53,20 +53,21 @@ function pairContainers(
     const match = container.nodePath && byPath.get(nodePathIdentityKey(container.nodePath));
     if (match) pairs.set(container, match);
   }
+  // Before the spellings: beside an unresolved `S.Api`, the id `Api` can be another node.
   const taken = new Set(pairs.values());
+  for (const container of before) {
+    if (pairs.has(container)) continue;
+    const match = after.find((c) => !taken.has(c) && isSameByRef(container, c));
+    if (!match) continue;
+    pairs.set(container, match);
+    taken.add(match);
+  }
+
   const byId = new Map(after.filter((c) => !taken.has(c)).map((c) => [c.serviceId, c]));
   for (const container of before) {
     if (pairs.has(container)) continue;
     const match = byId.get(container.serviceId);
     if (match && isSameBySpelling(container, match)) pairs.set(container, match);
-  }
-  const paired = new Set(pairs.values());
-  for (const container of before) {
-    if (pairs.has(container)) continue;
-    const match = after.find((c) => !paired.has(c) && isSameByRef(container, c));
-    if (!match) continue;
-    pairs.set(container, match);
-    paired.add(match);
   }
   return pairs;
 }

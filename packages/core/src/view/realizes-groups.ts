@@ -17,7 +17,9 @@ export interface RealizesTarget {
 
 /** The targets of `systems`, by how a ref reaches them. */
 interface RealizesTargets {
-  /** System-level children. */
+  /** System-level children, those of a kind no unit realizes (a `user`) included. */
+  systemChildren: RealizesTarget[];
+  /** Those of them a unit can realize. */
   candidates: RealizesTarget[];
   /** The nodes below them of a kind a unit can realize. */
   nestedCandidates: RealizesTarget[];
@@ -34,9 +36,10 @@ export function collectRealizesTargets(systems: readonly SystemNode[]): Realizes
   // ref that names none of them is looked up below, where a domain in a service
   // can be. Keyed by full path, so two systems' same-named services are two nodes,
   // which is what lets a qualified ref pick one of them.
+  const systemChildren: RealizesTarget[] = [];
   const candidates: RealizesTarget[] = [];
   const nestedCandidates: RealizesTarget[] = [];
-  // How many of them answer to each bare id — what decides whether a bare id
+  // How many system-level children answer to each bare id — what decides whether a bare id
   // can be handed to a consumer that matches nodes by it (see `nodeId`).
   const candidatesByBareId = new Map<string, number>();
   for (const system of systems) {
@@ -56,12 +59,14 @@ export function collectRealizesTargets(systems: readonly SystemNode[]): Realizes
     };
     for (const child of system.children) {
       const path = [system.id, child.id];
-      candidates.push(candidateOf(child, path));
+      const candidate = candidateOf(child, path);
+      systemChildren.push(candidate);
+      if (REALIZES_TARGET_KIND_SET.has(child.kind)) candidates.push(candidate);
       candidatesByBareId.set(child.id, countOf(candidatesByBareId, child.id) + 1);
       walkBelow(child, path);
     }
   }
-  return { candidates, nestedCandidates, candidatesByBareId };
+  return { systemChildren, candidates, nestedCandidates, candidatesByBareId };
 }
 
 /** The units whose refs share one container. */
