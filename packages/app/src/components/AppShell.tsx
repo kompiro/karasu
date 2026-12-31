@@ -31,7 +31,7 @@ import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
 import { useStyleSource } from "../hooks/useStyleSource.js";
-import { useEditorDocument } from "../hooks/useEditorDocument.js";
+import { useEditorDocument, type EditorSaves } from "../hooks/useEditorDocument.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
 import { useOutline } from "../hooks/useOutline.js";
 import { useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
@@ -48,13 +48,6 @@ import type { FileSelectionStatus } from "../hooks/useFileSelection.js";
 
 const NO_NODE_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
 
-export interface EditorSaves {
-  /** Saves the buffer as an edit of it would, after the saves asked for before. */
-  saveBuffer: () => Promise<void>;
-  /** Resolves once the saves under way have ended. */
-  settle: () => Promise<void>;
-}
-
 interface AppShellProps {
   entryPath: string | null;
   /**
@@ -69,6 +62,8 @@ interface AppShellProps {
   recompileRef?: RefObject<(() => void) | null>;
   /** Receives the editor's saves, for an operation that moves or removes files (#4082). */
   editorSavesRef?: RefObject<EditorSaves | null>;
+  /** Told of an edit, or a rule picked on the diagram, that could not be saved. */
+  onSaveFailed?: (path: string, error: unknown) => void;
   /**
    * When set, the diff banner renders a "View pasted" button that invokes
    * this callback to re-display the pasted blob (Issue #739).
@@ -126,6 +121,7 @@ export function AppShell({
   hideEditor,
   recompileRef,
   editorSavesRef,
+  onSaveFailed,
   onViewPasted,
   onFileChange,
   onRevealNode,
@@ -137,6 +133,7 @@ export function AppShell({
   const { state, dispatch, fs } = useAppContext();
   const {
     fileContent,
+    loadedFile,
     viewPath,
     activeView,
     viewResets,
@@ -247,7 +244,7 @@ export function AppShell({
     },
     [nodeFileIndex, nodeFileIndexByPath, orgFileIndexByPath],
   );
-  const { handleEditorReady, handleJumpToEditor } = useJumpToEditor({
+  const { handleEditorReady: onEditorReady, handleJumpToEditor } = useJumpToEditor({
     fileOfNode,
     currentFilePath,
     fileContent,
@@ -325,25 +322,19 @@ export function AppShell({
     onShowDetails: outline.onShowDetails,
   });
 
-  const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
-    useEditorDocument({
-      fs,
-      currentFilePath,
-      fileContent,
-      dispatch,
-      recompile,
-    });
-
-  useEffect(() => {
-    if (!editorSavesRef) return;
-    editorSavesRef.current = {
-      saveBuffer: () => handleEditorChange(fileContent),
-      settle: settleSaves,
-    };
-    return () => {
-      editorSavesRef.current = null;
-    };
-  }, [editorSavesRef, handleEditorChange, settleSaves, fileContent]);
+  const editorDocument = useEditorDocument({
+    fs,
+    currentFilePath,
+    fileContent,
+    dispatch,
+    recompile,
+    loadedFile,
+    hideEditor,
+    onSaveFailed,
+    onEditorReady,
+    savesRef: editorSavesRef,
+  });
+  const { handleEditorChange, trackAfterSaves, isStyleFile } = editorDocument;
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 
@@ -354,6 +345,8 @@ export function AppShell({
     currentFilePath,
     fileContent,
     handleEditorChange,
+    trackAfterSaves,
+    onSaveFailed,
     recompile,
   });
 
@@ -541,9 +534,11 @@ export function AppShell({
               documentKey={documentKey}
               value={fileContent}
               onChange={handleEditorChange}
-              onEditorReady={handleEditorReady}
-              onFormat={isStyleFile ? undefined : handleFormat}
-              onTidyStyle={isStyleFile ? handleTidyStyle : undefined}
+              onEditorReady={editorDocument.handleEditorReady}
+              onFormat={isStyleFile ? undefined : editorDocument.handleFormat}
+              onTidyStyle={isStyleFile ? editorDocument.handleTidyStyle : undefined}
+              outsideChange={editorDocument.outsideChange}
+              focusEditor={editorDocument.focusEditor}
               hasParseErrors={hasParseErrors}
               displayMode={displayMode}
               onDisplayModeChange={nav.handleDisplayModeChange}

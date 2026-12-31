@@ -22,6 +22,11 @@ import { appErrorsEn, appErrorsJa, type AppErrorTranslations } from "./diagnosti
 import { documentPaneEn, documentPaneJa, type DocumentPaneTranslations } from "./document-pane.js";
 import { fileTreeEn, fileTreeJa, type FileTreeTranslations } from "./file-tree.js";
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
+import {
+  outsideChangeEn,
+  outsideChangeJa,
+  type OutsideChangeTranslations,
+} from "./outside-change.js";
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
 import {
@@ -63,6 +68,7 @@ export type PartTranslations = SyntaxTranslations &
   PermalinkTranslations &
   DocumentPaneTranslations &
   FileTreeTranslations &
+  OutsideChangeTranslations &
   PreviewTranslations &
   RelatedLocationTranslations &
   TranslateWarningTranslations;
@@ -86,6 +92,7 @@ export const partsEn: PartTranslations = {
   ...permalinkEn,
   ...documentPaneEn,
   ...fileTreeEn,
+  ...outsideChangeEn,
   ...previewEn,
   ...relatedLocationEn,
   ...translateWarningEn,
@@ -110,6 +117,7 @@ export const partsJa: Partial<PartTranslations> = {
   ...permalinkJa,
   ...documentPaneJa,
   ...fileTreeJa,
+  ...outsideChangeJa,
   ...previewJa,
   ...relatedLocationJa,
   ...translateWarningJa,

@@ -479,6 +479,25 @@ describe("mountViewer — host callbacks", () => {
     fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 });
     await waitFor(() => expect(document.querySelector(".edge-context-menu")).not.toBeNull());
   });
+
+  it("writes a direction picked after the host changed the file, though no editor can ask (#4075)", async () => {
+    const plain = INDEX.replace('@import "app.krs.style"\n', "");
+    const fs = await projectFs();
+    await fs.writeFile(ENTRY, plain);
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Web");
+    const changed = plain.replace("service Web", "service Extra {}\n  service Web");
+    await fs.writeFile(ENTRY, changed);
+    handle!.filesChanged([ENTRY]);
+    await shows(el, "Extra");
+
+    const edge = el.querySelector("[data-edge-canonical-id]")!;
+    fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 });
+    await userEvent.click(await screen.findByRole("menuitem", { name: /right/i }));
+
+    await waitFor(async () => expect(await fs.readFile(`${ENTRY}.style`)).toContain("direction"));
+    expect(await fs.readFile(ENTRY)).toBe(`@import "index.krs.style"\n${changed}`);
+  });
 });
 
 describe("mountViewer — a click on a ghost card (#4366)", () => {

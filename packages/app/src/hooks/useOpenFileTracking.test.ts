@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { useCallback, useReducer } from "react";
+import { useReducer, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
-import { useEditorDocument } from "./useEditorDocument.js";
+import { useEditorDocument, type EditorSaves } from "./useEditorDocument.js";
 import { useFileSelection } from "./useFileSelection.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { useOpenFileTracking } from "./useOpenFileTracking.js";
@@ -23,17 +23,23 @@ async function setup(files: string[], open: string) {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const { currentFilePath, fileContent } = state;
     const { selectFile, followFileChange, readAfterCopy } = useFileSelection(fs, dispatch);
-    const editor = useEditorDocument({ fs, currentFilePath, fileContent, dispatch, recompile });
+    const editorSavesRef = useRef<EditorSaves | null>(null);
+    const editor = useEditorDocument({
+      fs,
+      currentFilePath,
+      fileContent,
+      loadedFile: state.loadedFile,
+      dispatch,
+      recompile,
+      savesRef: editorSavesRef,
+    });
     const tracking = useOpenFileTracking({
       currentFilePath,
       fileContent,
       dispatch,
       followFileChange,
       readAfterCopy,
-      saveBuffer: useCallback(async () => {
-        const { editor: latest, state: committed } = result.current;
-        await latest.handleEditorChange(committed.fileContent);
-      }, []),
+      editorSavesRef,
     });
     const ops = useFileTreeOps({
       fs,
@@ -41,7 +47,7 @@ async function setup(files: string[], open: string) {
       onFileDeleted: tracking.handleFileDeleted,
       onFileRenamed: tracking.handleFileRenamed,
       onFileRenameStart: tracking.handleFileRenameStart,
-      settleSaves: editor.settleSaves,
+      settleSaves: async () => editorSavesRef.current?.settle(),
       confirm: () => true,
     });
     return { state, dispatch, selectFile, editor, ops };
@@ -50,7 +56,7 @@ async function setup(files: string[], open: string) {
     act(async () => void (await result.current.selectFile(`/p/${file}`)));
   /** Types, without waiting for the save. */
   const type = (content: string) => {
-    let saved: Promise<void> = Promise.resolve();
+    let saved: Promise<unknown> = Promise.resolve();
     act(() => void (saved = result.current.editor.handleEditorChange(content)));
     return saved;
   };
@@ -429,12 +435,8 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     const copy = hold(store, "writeFile", "/p/lib/a.krs");
     const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
     await copy.asked;
-    const write = fs.writeFile.bind(fs);
-    vi.spyOn(fs, "writeFile").mockImplementation(async (path, content) => {
-      // The editor's own save, not the copy: it has moved by then.
-      if (state().currentFilePath === "/p/lib/a.krs") throw new Error("store failed");
-      return write(path, content);
-    });
+    // The editor's own save, not the copy: it has moved by then.
+    vi.spyOn(fs, "saveUnchecked").mockRejectedValue(new Error("store failed"));
     await type("last keys");
     await act(async () => {
       copy.release();

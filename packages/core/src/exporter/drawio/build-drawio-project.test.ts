@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { Parser } from "../../parser/parser.js";
 import type { KrsFile } from "../../types/ast.js";
 import { loadExampleCorpus } from "../../renderer/fixtures/example-corpus.js";
+import { compile } from "../../compile/compile.js";
+import { buildDrillDownSvg } from "../../renderer/drill-down-svg.js";
 import { buildDrawio } from "./build-drawio-project.js";
 
 function parse(src: string): KrsFile {
@@ -56,6 +58,246 @@ describe("buildDrawio — system drill-down", () => {
     expect(xml).toContain(`name="System ▸ ECプラットフォーム"`);
     expect(xml).toContain(`name="System ▸ ECプラットフォーム ▸ Checkout Service"`);
     expect(xml).toContain(`name="System ▸ ECプラットフォーム ▸ Checkout Service ▸ 受注"`);
+  });
+});
+
+it("names a page after its own node where another one has the same id (#4484)", () => {
+  const xml = buildDrawio(
+    parse(`system Shop {
+      service Old { domain Order { label "Orders (old)"  usecase A {} } }
+      service New { domain Order { label "Orders (new)"  usecase B {} } }
+    }`),
+    { view: "system" },
+  );
+  expect(xml).toContain('id="system_Shop_Old_Order" name="System ▸ Shop ▸ Old ▸ Orders (old)"');
+  expect(xml).toContain('id="system_Shop_New_Order" name="System ▸ Shop ▸ New ▸ Orders (new)"');
+});
+
+describe("buildDrawio: nodes outside every system (#4484)", () => {
+  const LOOSE = `
+    service Cart {
+      label "カート"
+      -> Payment "charge"
+      domain Basket {
+        usecase Add { resource Db.items { operations write } }
+      }
+    }
+    service Payment @deprecated {
+      domain Billing { -> Basket }
+    }
+    domain Audit { usecase Trace {} }
+    database Db { table items {} }
+    queue Jobs {}
+    storage Files {}
+  `;
+  const system = (src: string) => buildDrawio(parse(src), { view: "system" });
+  const pageNames = (xml: string) =>
+    [...xml.matchAll(/<diagram id="[^"]*" name="([^"]*)"/g)].map((m) => m[1]!);
+  const page = (xml: string, id: string) =>
+    xml.split("<diagram ").find((p) => p.startsWith(`id="${id}"`))!;
+  const cells = (xml: string) =>
+    [...xml.matchAll(/data-karasu-id="([^"]*)" data-karasu-kind="(?!container)/g)]
+      .map((m) => m[1]!)
+      .sort();
+
+  /** The tags on the cells of a page that have this id and kind. */
+  const badges = (xml: string, id: string, kind: string) =>
+    [...xml.matchAll(new RegExp(`data-karasu-id="${id}" data-karasu-kind="${kind}"([^>]*)`, "g"))]
+      .map((m) => /data-karasu-tags="([^"]*)"/.exec(m[1]!)?.[1] ?? "")
+      .join("|");
+
+  it("draws them in the Unassigned frame, with a page for each that has a view", () => {
+    const xml = system(LOOSE);
+    expect(pageNames(xml)).toEqual([
+      "System",
+      "System ▸ カート",
+      "System ▸ カート ▸ Basket",
+      "System ▸ カート ▸ Basket ▸ Add",
+      "System ▸ Payment",
+      "System ▸ Db",
+      "System ▸ Audit",
+    ]);
+    const root = page(xml, "system");
+    expect(root).toContain("Unassigned");
+    expect(cells(root)).toEqual(["Audit", "Cart", "Db", "Files", "Jobs", "Payment"]);
+    expect(root).toContain("charge");
+    expect(cells(page(xml, "system_Cart"))).toContain("Basket");
+  });
+
+  it("draws the same cards and lines on its first page as the system view, beside a system too", () => {
+    const shop = "system Shop { service Web { domain Pages {} } }";
+    for (const src of [LOOSE, `${shop}\n${LOOSE}`, `${LOOSE}\n${shop}`, shop]) {
+      const { svg } = compile(src, { diagramType: "system" });
+      const drawn = [...svg.matchAll(/data-node-id="([^"]*)"/g)].map((m) => m[1]!);
+      const root = page(system(src), "system");
+      expect(cells(root)).toEqual([...new Set(drawn)].sort());
+      expect(root.match(/ edge="1"/g)?.length ?? 0).toBe(
+        svg.match(/data-edge-from="/g)?.length ?? 0,
+      );
+    }
+  });
+
+  it("has a page for the same nodes as the SVG has a level, inside a system too", () => {
+    const inside = `
+      service Web { domain Pages { usecase Show { resource Db.items } } }
+      service Glossary { domain Terms { entity Term {} } }
+      database Db { table items {} }
+      queue Jobs { queue job {} }
+      storage Files { bucket images {} }
+      service Bare {}
+    `;
+    // Where a model is one system, the SVG's root level is that system's.
+    for (const [src, onlyInDrawio] of [
+      [inside, []],
+      [`system Shop { ${inside} }`, ["Shop"]],
+    ] as const) {
+      const { svg } = buildDrillDownSvg(parse(src));
+      const levels = [...svg.matchAll(/<g id="krs-system-([^"]*)"/g)].map((m) => m[1]!);
+      const names = pageNames(system(src)).map((n) => n.split(" ▸ ").at(-1)!);
+      const drilled = ["Db", "Files", "Glossary", "Jobs", "Pages", "Show", "Web"];
+      expect(names.slice(1).sort()).toEqual([...drilled, ...onlyInDrawio].sort());
+      expect(levels.filter((l) => l !== "root").sort()).toEqual(drilled);
+    }
+  });
+
+  it("keeps the badges of a node outside every system", () => {
+    const root = page(system("service Pay [external] {}\nservice Web {}"), "system");
+    expect(badges(root, "Pay", "service")).toBe("external");
+    expect(badges(root, "Web", "service")).toBe("");
+    // The view tags the card of `Db.items` as a table, for the styles. The model does not.
+    const basket = page(system(LOOSE), "system_Cart_Basket");
+    expect(cells(basket)).toContain("Db.items");
+    expect(basket).not.toContain("data-karasu-tags");
+  });
+
+  it("tells a node from the system that has its id, on pages and badges", () => {
+    const xml = system(`
+      system Web [internal] { label "The system"  service Api { domain Inner {} } }
+      service Web [external] { label "The service"  domain Outer {} }
+    `);
+    expect(pageNames(xml)).toEqual([
+      "System",
+      "System ▸ The system",
+      "System ▸ The system ▸ Api",
+      "System ▸ The service",
+    ]);
+    const pages = xml.split("<diagram ").slice(1);
+    expect(cells(pages[1]!)).toContain("Api");
+    expect(cells(pages[3]!)).toContain("Outer");
+    expect(badges(pages[0]!, "Web", "container")).toBe("internal");
+    expect(badges(pages[0]!, "Web", "service")).toBe("external");
+    expect(badges(pages[2]!, "Web", "container")).toBe("internal");
+    expect(badges(pages[3]!, "Web", "container")).toBe("external");
+  });
+
+  it("gives a path that two nodes have one page, the first one's", () => {
+    const loose = system(`
+      service Foo [external] { label "The service"  domain InService {} }
+      domain Foo [internal] { label "The domain"  usecase InDomain {} }
+    `);
+    expect(pageNames(loose)).toEqual(["System", "System ▸ The service"]);
+    expect(cells(page(loose, "system_Foo"))).toEqual(["InService"]);
+    expect(badges(page(loose, "system_Foo"), "Foo", "container")).toBe("external");
+    // The card is drawn from the last one.
+    expect(badges(page(loose, "system"), "Foo", "domain")).toBe("internal");
+
+    const twice = system(`
+      system S { label "S1"  service A { domain D {} } }
+      system S { label "S2"  service B { domain E {} } }
+    `);
+    expect(pageNames(twice)).toEqual([
+      "System",
+      "System ▸ S1",
+      "System ▸ S1 ▸ A",
+      "System ▸ S2 ▸ B",
+    ]);
+  });
+
+  it("gives cards and frames their own badges where two nodes have one path", () => {
+    const blocks = system(`
+      system S [s1] { label "S1"  service A [a1] { domain D [d1] { usecase U {} } } }
+      system S [s2] { label "S2"  service A [a2] { domain D [d2] {} }  service B {} }
+    `);
+    // The text of a frame: its tag, then its label.
+    expect(page(blocks, "system")).toContain('#s1&lt;/span&gt;&lt;br/&gt;S1"');
+    expect(page(blocks, "system")).toContain('#s2&lt;/span&gt;&lt;br/&gt;S2"');
+    expect(badges(page(blocks, "system_S"), "A", "service")).toBe("a1");
+    expect(badges(page(blocks, "system_S_A"), "D", "domain")).toBe("d1");
+
+    const kinds = system(`system S {
+      service Foo { domain X [x1] { usecase U [u1] {} } }
+      domain Foo { usecase X [x2] { resource U [u2] } }
+    }`);
+    expect(badges(page(kinds, "system_S_Foo"), "X", "domain")).toBe("x1");
+    expect(badges(page(kinds, "system_S_Foo_X"), "U", "usecase")).toBe("u1");
+  });
+
+  it("gives a ghost and a resource their own badges, not those of a node with their path or id", () => {
+    const ghost = system(`system S {
+      service B { domain X [x1] { label "X1"  -> X } }
+      service B { domain X [x2] { label "X2" } }
+    }`);
+    expect(page(ghost, "system_S_B")).toContain('#x1&lt;/span&gt;&lt;br/&gt;X1"');
+    expect(page(ghost, "system_S_B")).toContain('#x2&lt;/span&gt;&lt;br/&gt;X2"');
+
+    const ghostSystem = system(`
+      system Shop { service A { domain D {}  -> Pay.Gate } }
+      system Pay [external] { service Gate {}  service Pay [internal] {} }
+    `);
+    expect(badges(page(ghostSystem, "system_Shop_A"), "Pay", "container")).toBe("external");
+
+    // The second block calls `Shop.A`, and the first one is called by it.
+    const twoGhosts = system(`
+      system Shop { service A { domain D {}  -> Pay.Other } }
+      system Pay [s1] { label "Pay1"  service Other {} }
+      system Pay [s2] { label "Pay2"  service Gate { -> Shop.A } }
+    `);
+    expect(page(twoGhosts, "system_Shop_A")).toContain('#s1&lt;/span&gt;&lt;br/&gt;Pay1"');
+    expect(page(twoGhosts, "system_Shop_A")).toContain('#s2&lt;/span&gt;&lt;br/&gt;Pay2"');
+
+    const resources = system(`
+      system S { service A {
+        domain D { usecase Place { resource Order [r0] {} }  entity Order [e1] {} }
+        domain D1 { usecase U1 { resource Db.items [r1] } }
+        domain D2 { usecase U2 { resource Db.items [r2] } }
+        domain D3 { usecase U3 { resource Db.items } }
+      } }
+      database Db { table items {} }
+    `);
+    const tagsOn = (id: string) =>
+      badges(page(resources, `system_S_A_${id}`), "Db.items", "resource");
+    expect(badges(page(resources, "system_S_A_D"), "Order", "resource")).toBe("r0");
+    expect(cells(page(resources, "system_S_A_D3"))).toContain("Db.items");
+    expect([tagsOn("D1"), tagsOn("D2"), tagsOn("D3")]).toEqual(["r1", "r2", ""]);
+  });
+
+  it("keeps the badges of a deploy container whose id is qualified", () => {
+    const xml = buildDrawio(
+      parse(`
+        service Foo [loose] {}
+        system S { service Q {} }
+        deploy P {
+          oci c { realizes Foo }
+          oci d { realizes Nope.Foo }
+        }
+      `),
+      { view: "deploy" },
+    );
+    expect(badges(xml, "__unassigned__.Foo", "container")).toBe("loose");
+  });
+
+  it("gives a deploy unit no tag of the service that has its id", () => {
+    const xml = buildDrawio(
+      parse("system S { service api [external] {} } deploy P { oci api { realizes S.api } }"),
+      { view: "deploy" },
+    );
+    expect(badges(xml, "api", "container")).toBe("external");
+    expect(badges(xml, "api", "oci")).toBe("");
+    expect(cells(xml)).toContain("api");
+  });
+
+  it("gives a model with nothing to draw no page", () => {
+    expect(diagramIds(system("client App {}"))).toEqual([]);
   });
 });
 

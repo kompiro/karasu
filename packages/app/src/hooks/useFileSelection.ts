@@ -34,9 +34,9 @@ interface UseFileSelectionResult {
   keepOpenFile: () => void;
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
-   * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
-   * write from another tab, which the watcher does not see, is not loaded by
-   * this click, only by opening another file and back. A document opens beside the
+   * open file keeps its buffer (`keepOpenFile`); any other file is read. A
+   * write from another tab, which the watcher does not see, is loaded when the
+   * window gets the focus, not by this click (#4075). A document opens beside the
    * diagram, and the editor keeps its file (#4479).
    */
   clickFile: (path: string, openFilePath: string | null) => void;
