@@ -187,6 +187,103 @@ describe("ObservableFileSystemProvider", () => {
     });
   });
 
+  // Another tab writes to the delegate: this provider hears nothing of it.
+  describe("content in step with the editor (#4075)", () => {
+    const path = "/a.krs";
+    async function edited() {
+      const env = setup();
+      await env.delegate.writeFile(path, "base");
+      env.fs.setInStep(path, "base");
+      return { ...env, disk: () => env.delegate.readFile(path) };
+    }
+
+    it("saves over the content the editor had, and compares the next save with that", async () => {
+      const { fs, disk } = await edited();
+      const saves = [fs.save(path, "one"), fs.save(path, "two")];
+      expect(await Promise.all(saves)).toEqual(["saved", "saved"]);
+      expect(await disk()).toBe("two");
+    });
+
+    it("writes nothing over a change from another tab, however often it is asked", async () => {
+      const { delegate, fs, events, disk } = await edited();
+      await delegate.writeFile(path, "other");
+      expect(await fs.save(path, "mine")).toEqual({ conflict: "other" });
+      expect(await fs.save(path, "mine 2")).toEqual({ conflict: "other" });
+      expect(await disk()).toBe("other");
+      expect(events).toEqual([]);
+    });
+
+    it("does not take a read as seen by the editor", async () => {
+      const { delegate, fs } = await edited();
+      await delegate.writeFile(path, "other");
+      await fs.readFile(path);
+      expect(await fs.save(path, "mine")).toEqual({ conflict: "other" });
+    });
+
+    it("agrees with another tab that wrote the same content", async () => {
+      const { delegate, fs } = await edited();
+      await delegate.writeFile(path, "mine");
+      expect(await fs.save(path, "mine")).toBe("saved");
+      expect(fs.contentInStep(path)).toBe("mine");
+    });
+
+    it("creates a file that is gone, and one it has no content for", async () => {
+      const { delegate, fs, disk } = await edited();
+      await delegate.delete(path);
+      expect(await fs.save(path, "mine")).toBe("saved");
+      expect(await disk()).toBe("mine");
+      expect(await fs.save("/new.krs", "new")).toBe("saved");
+      expect(fs.contentInStep("/new.krs")).toBe("new");
+    });
+
+    it("writes nothing when the file is there and cannot be read", async () => {
+      const { delegate, fs, disk } = await edited();
+      const read = vi.spyOn(delegate, "readFile").mockRejectedValue(new Error("busy"));
+      await expect(fs.save(path, "mine")).rejects.toThrow("busy");
+      await expect(fs.update(path, (current) => `${current}+`)).rejects.toThrow("busy");
+      read.mockRestore();
+      expect(await disk()).toBe("base");
+    });
+
+    it.each(["update", "writeFile"] as const)("moves along with a %s from this tab", async (by) => {
+      const { fs } = await edited();
+      await (by === "update" ? fs.update(path, () => "ours") : fs.writeFile(path, "ours"));
+      expect(await fs.save(path, "mine")).toBe("saved");
+    });
+
+    it("still finds a change from another tab after an update was added to it", async () => {
+      const { delegate, fs, disk } = await edited();
+      await delegate.writeFile(path, "other");
+      await fs.update(path, (current) => `${current}+ours`);
+      expect(await disk()).toBe("other+ours");
+      expect(await fs.save(path, "mine")).toEqual({ conflict: "other+ours" });
+    });
+
+    it("takes the outside content only while it is what was shown", async () => {
+      const { delegate, fs, disk } = await edited();
+      await delegate.writeFile(path, "other");
+      expect(await fs.takeOutside(path, "other", "mine")).toBe("unchanged");
+      expect(await fs.takeOutside(path, "older", "mine")).toEqual({ conflict: "other" });
+      expect(await fs.takeOutside(path, "older", "other")).toBe("saved");
+      await delegate.delete(path);
+      expect(await fs.takeOutside(path, "other", "mine")).toBe("saved");
+      expect(await disk()).toBe("mine");
+    });
+
+    it("follows a folder that moves, and forgets one that is deleted", async () => {
+      const { fs } = setup();
+      fs.setInStep("/src/a.krs", "a");
+      fs.setInStep("/src2/b.krs", "b");
+      fs.moveInStep("/src", "/lib");
+      expect(fs.contentInStep("/src/a.krs")).toBeUndefined();
+      expect(fs.contentInStep("/lib/a.krs")).toBe("a");
+      await fs.mkdir("/lib");
+      await fs.delete("/lib");
+      expect(fs.contentInStep("/lib/a.krs")).toBeUndefined();
+      expect(fs.contentInStep("/src2/b.krs")).toBe("b");
+    });
+  });
+
   describe("read ops pass through without emitting", () => {
     it("readFile / readDir / exists are silent", async () => {
       const { fs, events } = setup();

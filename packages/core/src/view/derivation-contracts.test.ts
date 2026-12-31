@@ -611,13 +611,14 @@ const NOT_A_DERIVATION: Record<string, string> = {
   freeGhostKey: "a layout key for a ghost card; no output edge or node",
   freeCardKey: "a key for a card whose id is taken; no output edge or node",
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
+  createFrameKeys: "the set of keys a system frame has given out; no output edge or node",
   ghostKeyName: "spells a key for a reader; no output edge or node",
   // view-slice.ts
   splicedPath: "reads the path of a card; no output edge or node",
+  frameCardsOf: "reads the cards of a frame off the slice; no output edge or node",
   // expanded-services.ts
   resolveExpandedServices: "picks the services the expanded set names; no output edge",
-  domainCardIds: "gives each domain card its id; no output edge",
-  spliceExpandedFrames: "puts the domain cards in place of their service; no output edge",
+  expandInFrame: "puts the domain cards in place of their service; no output edge",
   // compare-slices.ts
   extractComparedViews: "calls extractView for each side of a compare",
   // anchored-edges.ts

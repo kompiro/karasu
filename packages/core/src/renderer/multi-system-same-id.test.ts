@@ -325,8 +325,7 @@ system Shop {
     });
     if (result.diagramType !== "system") throw new Error();
     const paths = [...result.svg.matchAll(/ data-node-path="([^"]*)"/g)].map((m) => m[1]);
-    // Only the first frame expands in place (#1921), so beside a system `Pay` stays a card.
-    expect(paths).toContain(system === "" ? "Pay.Billing" : "Pay");
+    expect(paths).toContain("Pay.Billing");
     for (const path of paths) expect(result.nodeMetadataByPath.has(path)).toBe(true);
   });
 

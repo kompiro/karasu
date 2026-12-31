@@ -15,11 +15,7 @@ import {
 } from "./derived-edges.js";
 import { projectStoreRelations, unionProjectedRelations } from "./entity-relations.js";
 import { emptyGhostSynthesis, synthesizeGhosts } from "./ghost-synthesis.js";
-import {
-  domainCardIds,
-  resolveExpandedServices,
-  spliceExpandedFrames,
-} from "./expanded-services.js";
+import { expandInFrame } from "./expanded-services.js";
 import type { GhostKeys } from "./ghost-key.js";
 import { edgeKey } from "./edge-key.js";
 import {
@@ -143,17 +139,6 @@ function extractRootSystemView(
   const system = systems[0];
   const allChildren = [...system.children, ...unassignedServices, ...unassignedDomains];
 
-  // In-place expansion (#1921): a service named in `expandedContainers` that
-  // actually has domain children is replaced by those domains as a boundary
-  // frame band; cross-boundary edges re-anchor to the exact internal domain.
-  // Primary-system only, so every other frame derives with an empty set.
-  const { expandedServices, expandedSet } = resolveExpandedServices(
-    allChildren,
-    expandedContainers,
-    ctx.ghostKeys?.expandable,
-  );
-  const cardIdOf = domainCardIds(allChildren, expandedServices, ctx.ghostKeys);
-
   // Every system frame owns the edge set derived from the nodes *it* places, and
   // the derivation is one function for all of them (#2756). Before this, only
   // `systems[0]` was ever handed to the derivation helpers, and the multi-system
@@ -161,43 +146,39 @@ function extractRootSystemView(
   // spelled as `usecase` / `resource` / `delivers` rather than an arrow was
   // dropped on every root view with more than one system, and on the
   // `__unassigned__` root a system-less model gets (TPL-219).
-  const systemEdges = new Map<string, SystemFrameEdges>();
-  const primaryFrame = deriveCanvasEdges({
-    scopeEdges: system.edges,
-    canvasChildren: allChildren,
-    // Service-anchored edges (#2223) are explicit edges of this canvas too: the
-    // peer set is the system's own children, so a spliced-in orphan is not a
-    // peer of a service the way a declared sibling is.
-    anchorChildren: system.children,
-    entityResolver,
-    expandedSet,
-    domainCardIdOf: cardIdOf,
-    system,
-  });
-  systemEdges.set(systemFrameKey(systems, 0), primaryFrame);
-  for (const [i, sys] of systems.entries()) {
-    if (i === 0) continue;
-    systemEdges.set(
-      systemFrameKey(systems, i),
-      deriveCanvasEdges({
-        scopeEdges: sys.edges,
-        canvasChildren: sys.children,
-        anchorChildren: sys.children,
-        entityResolver,
-        expandedSet: undefined,
-        system: sys,
-      }),
+  //
+  // In-place expansion (#1921) is one of the things every frame does by itself (#4096):
+  // a service named in `expandedContainers` that has domain children is replaced by
+  // those domains as a boundary frame band, and its edges re-anchor to them.
+  const frames = systems.map((sys, i) => {
+    const canvasChildren = i === 0 ? allChildren : sys.children;
+    const { cards, expandedSet, domainCardIdOf } = expandInFrame(
+      canvasChildren,
+      expandedContainers,
+      resourceInferredTagsMap,
+      ctx.ghostKeys?.frames.get(systemFrameKey(systems, i)),
     );
-  }
-
-  // Splice each expanded service's domains into the sibling grid, and record
-  // the frame band the layout draws around them.
-  const { childNodes, expandedFrames, splicedCards } = spliceExpandedFrames(
-    allChildren,
-    expandedServices,
-    resourceInferredTagsMap,
-    cardIdOf,
+    const edges = deriveCanvasEdges({
+      scopeEdges: sys.edges,
+      canvasChildren,
+      // Service-anchored edges (#2223) are explicit edges of this canvas too: the
+      // peer set is the system's own children, so a spliced-in orphan is not a
+      // peer of a service the way a declared sibling is.
+      anchorChildren: sys.children,
+      entityResolver,
+      expandedSet,
+      domainCardIdOf,
+      system: sys,
+    });
+    return { cards, edges };
+  });
+  const systemEdges = new Map<string, SystemFrameEdges>(
+    frames.map(({ cards, edges }, i) => [
+      systemFrameKey(systems, i),
+      i === 0 ? edges : { ...edges, cards },
+    ]),
   );
+  const [primary] = frames;
 
   // The union over every frame, so the consumers keyed off `childEdges` —
   // `assignEdgeCanonicalIds`, `resolveStyles`' `extraEdges`, the compare-mode
@@ -214,7 +195,7 @@ function extractRootSystemView(
 
   return {
     containerNode: system,
-    childNodes,
+    ...primary.cards,
     childEdges,
     ancestorChain: [],
     ghostUsers: [],
@@ -231,10 +212,8 @@ function extractRootSystemView(
     ghostEntityEdges: [],
     resourceLabelMap,
     resourceInferredTagsMap,
-    implicitEdgeDetails: primaryFrame.implicitEdgeDetails,
+    implicitEdgeDetails: primary.edges.implicitEdgeDetails,
     systemEdges,
-    expandedFrames,
-    splicedCards,
   };
 }
 
@@ -482,11 +461,11 @@ export function extractView(
    * Service ids to expand in place in the root system view (#1921). Each named
    * service is replaced by its domain children (spliced as a boundary-frame
    * band) while siblings stay collapsed; cross-boundary edges re-anchor to the
-   * exact internal domain. Only honoured on the root system view; ignored on
-   * drill-down levels. On a multi-system root only the primary system
-   * (`systems[0]`) expands, and its spliced domains keep the full path
-   * `<system>.<service>.<domain>` on their cards and metadata (#2917); the
-   * other system frames stay collapsed (Phase 1 scope).
+   * exact internal domain. Every system frame of the root view expands the
+   * services with these ids (#4096), and a spliced domain keeps the full path
+   * `<system>.<service>.<domain>` on its card and metadata (#2917). Ignored on
+   * drill-down levels. Leave it out for a view rendered with `groupBy`, which has
+   * no frame for an expanded service.
    */
   expandedContainers?: ReadonlySet<string>,
   /** Model-wide `<Parent>.<Child>` targets, so top-level clients reach labels (#3794). */

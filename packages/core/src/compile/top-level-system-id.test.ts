@@ -147,7 +147,8 @@ describe("a node outside any system that has the id of a system (#4357)", () => 
         afterEntryPath: "/after.krs",
         fs,
         viewPath,
-        groupBy: "boundary",
+        // Grouping leaves every service closed, so a test of expansion goes without it.
+        groupBy: expanded.length > 0 ? undefined : "boundary",
         selectedFacets: ["pii", "pci"],
         expandedContainers: new Set(expanded),
       });

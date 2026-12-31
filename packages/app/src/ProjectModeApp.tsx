@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ProjectSelector } from "./components/ProjectSelector.js";
 import { SwitchProjectCommand } from "./components/SwitchProjectCommand.js";
 import { FileTree } from "./components/FileTree.js";
-import { AppShell, type EditorSaves } from "./components/AppShell.js";
+import { AppShell } from "./components/AppShell.js";
 import { PasteCompareDialog } from "./components/PasteCompareDialog.js";
 import { ErrorBanner } from "./components/ErrorBanner.js";
 import { FirstRunExperience } from "./components/first-run/FirstRunExperience.js";
@@ -21,16 +21,15 @@ import { useTranslation } from "./i18n/index.js";
 import { ProjectManager } from "./fs/project-manager.js";
 import { SnapshotManager } from "./fs/snapshot-manager.js";
 import { useProjectNavigation, type DecideInitialHash } from "./hooks/useProjectNavigation.js";
+import type { EditorSaves } from "./hooks/useEditorDocument.js";
 import { useFileSelection } from "./hooks/useFileSelection.js";
 import { useOpenFileTracking } from "./hooks/useOpenFileTracking.js";
 import { useProjectInitialization } from "./hooks/useProjectInitialization.js";
 import { useProjectActions } from "./hooks/useProjectActions.js";
 import { usePasteCompare } from "./hooks/usePasteCompare.js";
+import { useActionError } from "./hooks/useActionError.js";
 import { useSnapshotCompare } from "./hooks/useSnapshotCompare.js";
-import { useTransientError } from "./hooks/useTransientError.js";
 import { type ExampleProject, type Project } from "@karasu-tools/core";
-
-const ACTION_ERROR_DISMISS_MS = 6000;
 
 /**
  * ProjectModeApp — OPFS モードのアプリケーションシェル。
@@ -38,7 +37,7 @@ const ACTION_ERROR_DISMISS_MS = 6000;
  *
  * 機能クラスタ（プロジェクト操作 / ペースト比較 / スナップショット比較）は
  * それぞれ専用フックに切り出してあり、本コンポーネントは配線に徹する（#1547）。
- * 各操作の失敗は `useTransientError` 経由で `ErrorBanner` に表示する（#1532）。
+ * 各操作の失敗は `useActionError` 経由で `ErrorBanner` に表示する（#1532）。
  */
 export function ProjectModeApp() {
   const { state, dispatch, fs } = useAppContext();
@@ -94,11 +93,7 @@ export function ProjectModeApp() {
   );
 
   const openTranslate = useOpenTranslateDialog();
-  const {
-    error: actionError,
-    reportError,
-    clearError,
-  } = useTransientError(ACTION_ERROR_DISMISS_MS);
+  const { actionError, reportError, reportSaveFailure, clearError } = useActionError();
 
   // Preview entry: the last `.krs` the user opened, falling back to
   // `${project}/index.krs` (Issue #811). Editing a non-`.krs` file (e.g.
@@ -189,7 +184,6 @@ export function ProjectModeApp() {
   );
 
   const editorSavesRef = useRef<EditorSaves | null>(null);
-  const saveBuffer = useCallback(async () => editorSavesRef.current?.saveBuffer(), []);
   const settleSaves = useCallback(async () => editorSavesRef.current?.settle(), []);
   const { handleFileRenameStart, handleFileRenamed, handleFileDeleted } = useOpenFileTracking({
     currentFilePath,
@@ -197,7 +191,7 @@ export function ProjectModeApp() {
     dispatch,
     followFileChange,
     readAfterCopy,
-    saveBuffer,
+    editorSavesRef,
   });
 
   const handleSelectProject = useCallback(
@@ -271,6 +265,7 @@ export function ProjectModeApp() {
         onViewPasted={compareSource?.kind === "pasted" ? paste.viewPasted : undefined}
         onFileChange={selectFile}
         editorSavesRef={editorSavesRef}
+        onSaveFailed={reportSaveFailure}
       />
       <SwitchProjectCommand
         projects={projects}

@@ -67,7 +67,7 @@ const BORDER_COST = 1;
 
 /**
  * Routes the loops of a canvas. An edge of the multi-system root names its card
- * by `fromKey`; `expandedFrames` answers a service expanded in place.
+ * by `fromKey`; `expandedFrames` answers a service expanded in place, by the same key.
  */
 export function routeCanvasLoops(
   nodes: ReadonlyMap<string, LayoutNode>,
@@ -79,7 +79,7 @@ export function routeCanvasLoops(
   routeSelfLoops(edges, nodes.values(), containers, (edge) => {
     const node = nodes.get(edge.fromKey ?? edge.from);
     if (node) return { rect: node, frame: ports?.(node)?.frame };
-    const rect = expandedFrames?.get(edge.from);
+    const rect = expandedFrames?.get(edge.fromKey ?? edge.from);
     return rect && { rect };
   });
 }

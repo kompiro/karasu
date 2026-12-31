@@ -170,7 +170,8 @@ export interface CompileOptions {
    * System-view service ids expanded in place (Issue #1921). Each named service
    * is drawn with its domain children inside a boundary frame while siblings
    * stay collapsed; cross-boundary edges re-anchor to the exact internal domain.
-   * Phase 1 honours at most one entry and only in the ungrouped system view.
+   * Every service with one of these ids is expanded, in whichever system frame it is
+   * drawn (#4096). Only the ungrouped root view expands.
    */
   expandedContainers?: ReadonlySet<string>;
   /**

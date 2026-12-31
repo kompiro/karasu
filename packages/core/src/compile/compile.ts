@@ -49,7 +49,12 @@ import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js
 import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
-import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
+import {
+  frameCardsOf,
+  viewSpelledEdges,
+  type ViewPath,
+  type ViewSlice,
+} from "../view/view-slice.js";
 import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
@@ -245,7 +250,7 @@ function _compileFromPreparedInput(
     viewPath ?? [],
     [],
     [],
-    expandedContainers,
+    groupBy ? undefined : expandedContainers,
     physicalTargets,
   );
   diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges));
@@ -464,32 +469,24 @@ function buildNodeMetadata(
     byPath.set(nodePathRefId(fullPath), meta);
   }
 
-  // A domain spliced onto the canvas by in-place expansion (#1921) belongs to
-  // its expanded service: key it (and resolve its owner) under that path, the
-  // same path the layout stamps on its card (#2917). On the multi-system root
-  // the canvas scope is empty, so the owning system is found from the frame's
-  // service (a member is spliced only from the system that declares it).
   for (const node of viewSlice.childNodes) {
-    const spliced = viewSlice.splicedCards?.get(node.id);
-    if (spliced === undefined) {
-      addNode(node, cardPathIn(viewSlice, [node.id]).slice(0, -1));
-      continue;
-    }
-    const { serviceId, domainId } = spliced;
-    const owningSystem = viewSlice.systems.find((s) =>
-      s.children.some((c) => c.id === serviceId && c.children.some((d) => d.id === domainId)),
-    );
-    const prefix =
-      owningSystem === undefined
-        ? cardPathIn(viewSlice, [serviceId])
-        : modelPathIn(owningSystem, [owningSystem.id, serviceId]);
-    // Its card's id may be a key (#4383); the metadata names the domain.
-    addNode({ ...node, id: domainId }, prefix);
+    if (viewSlice.splicedCards?.has(node.id)) continue;
+    addNode(node, cardPathIn(viewSlice, [node.id]).slice(0, -1));
   }
   // Root view (multi-system): add services from each system so drill-down has viewPath metadata
-  for (const sys of viewSlice.systems) {
+  for (const [i, sys] of viewSlice.systems.entries()) {
     for (const child of sys.children) {
       addNode(child, modelPathIn(sys, [sys.id, child.id]).slice(0, -1));
+    }
+    // A domain spliced onto the canvas by in-place expansion (#1921) belongs to
+    // its expanded service: key it (and resolve its owner) under that path, the
+    // same path the layout stamps on its card (#2917). Its card's id may be a key
+    // (#4383); the metadata names the domain.
+    const cards = frameCardsOf(viewSlice, i);
+    for (const node of cards.childNodes) {
+      const spliced = cards.splicedCards.get(node.id);
+      if (spliced === undefined) continue;
+      addNode({ ...node, id: spliced.domainId }, modelPathIn(sys, [sys.id, spliced.serviceId]));
     }
   }
   // Service view: add the users and the visible services of ghost systems, both

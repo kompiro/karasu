@@ -3,7 +3,8 @@ import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useTheme } from "../theme/index.js";
-import { KRS_MONARCH_LANGUAGE } from "./krs-monarch-language.js";
+import { KRS_LANGUAGE_ID, editorThemeFor, registerKrsLanguage } from "./krs-editor-language.js";
+import { useBufferValue } from "./use-buffer-value.js";
 
 interface EditorPaneProps {
   /**
@@ -17,65 +18,6 @@ interface EditorPaneProps {
   onEditorReady?: (editor: editor.IStandaloneCodeEditor) => void;
   /** Called when the user triggers the Format action (Shift+Alt+F) */
   onFormat?: () => void;
-}
-
-const KRS_LANGUAGE_ID = "krs";
-
-function registerKrsLanguage(monaco: Monaco): void {
-  if (monaco.languages.getLanguages().some((l: { id: string }) => l.id === KRS_LANGUAGE_ID)) {
-    return;
-  }
-
-  monaco.languages.register({ id: KRS_LANGUAGE_ID });
-
-  monaco.languages.setMonarchTokensProvider(KRS_LANGUAGE_ID, KRS_MONARCH_LANGUAGE);
-
-  monaco.editor.defineTheme("karasu-dark", {
-    base: "vs-dark",
-    inherit: true,
-    rules: [
-      { token: "keyword", foreground: "7dd3fc", fontStyle: "bold" },
-      { token: "annotation", foreground: "fbbf24" },
-      { token: "string", foreground: "86efac" },
-      { token: "comment", foreground: "64748b" },
-      { token: "operator", foreground: "f472b6" },
-      { token: "identifier", foreground: "e2e8f0" },
-      { token: "delimiter.bracket", foreground: "94a3b8" },
-      { token: "delimiter.curly", foreground: "94a3b8" },
-    ],
-    colors: {
-      "editor.background": "#0f172a",
-      "editor.foreground": "#e2e8f0",
-      "editor.lineHighlightBackground": "#1e293b",
-      "editorCursor.foreground": "#38bdf8",
-      "editor.selectionBackground": "#334155",
-    },
-  });
-
-  // Light counterpart of karasu-dark — selected when the app theme is
-  // light (see EditorPane below). Syntax hues mirror karasu-dark but
-  // darkened for contrast on a white editor background.
-  monaco.editor.defineTheme("karasu-light", {
-    base: "vs",
-    inherit: true,
-    rules: [
-      { token: "keyword", foreground: "0369a1", fontStyle: "bold" },
-      { token: "annotation", foreground: "b45309" },
-      { token: "string", foreground: "15803d" },
-      { token: "comment", foreground: "64748b" },
-      { token: "operator", foreground: "db2777" },
-      { token: "identifier", foreground: "1e293b" },
-      { token: "delimiter.bracket", foreground: "64748b" },
-      { token: "delimiter.curly", foreground: "64748b" },
-    ],
-    colors: {
-      "editor.background": "#ffffff",
-      "editor.foreground": "#1e293b",
-      "editor.lineHighlightBackground": "#eef2f7",
-      "editorCursor.foreground": "#2563eb",
-      "editor.selectionBackground": "#cfe0ff",
-    },
-  });
 }
 
 /**
@@ -140,6 +82,8 @@ export function EditorPane({
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [documentKey, endComposition]);
 
+  const replacingRef = useBufferValue({ editorRef, modelRef, documentKey, value });
+
   // A composition still held back here is in the open document, so a rename
   // meanwhile moved it too. One that a switch cut short was handed over above.
   useEffect(() => {
@@ -175,6 +119,7 @@ export function EditorPane({
 
   const handleChange = useCallback(
     (newValue: string | undefined) => {
+      if (replacingRef.current) return;
       const next = newValue ?? "";
       if (isComposingRef.current) {
         pendingRef.current = { value: next, onChange };
@@ -182,7 +127,7 @@ export function EditorPane({
       }
       renderChange(onChange, next);
     },
-    [onChange],
+    [onChange, replacingRef],
   );
 
   return (
@@ -190,7 +135,7 @@ export function EditorPane({
       <KarasuEditor
         height="100%"
         language={KRS_LANGUAGE_ID}
-        theme={effectiveTheme === "light" ? "karasu-light" : "karasu-dark"}
+        theme={editorThemeFor(effectiveTheme)}
         // Monaco parses it as a URI, which would read `a%20b` and `a b` as one file.
         path={encodeURIComponent(documentKey)}
         value={value}

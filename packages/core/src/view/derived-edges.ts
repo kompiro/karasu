@@ -346,7 +346,7 @@ export function deriveCanvasEdges(opts: {
   anchorChildren: KrsNode[];
   /** Model-wide entity resolver, so `resource` refs resolve in one namespace. */
   entityResolver: EntityResolver;
-  /** Services expanded in place (#1921); unset on every frame but the primary. */
+  /** Services expanded in place (#1921); unset where this frame has none. */
   expandedSet: ReadonlySet<string> | undefined;
   /** The card ids of the domains of those services (#4383). */
   domainCardIdOf?: (service: KrsNode, domain: KrsNode) => string;

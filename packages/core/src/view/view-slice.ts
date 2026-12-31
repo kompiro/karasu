@@ -222,7 +222,8 @@ export interface ViewSlice {
    * Containers expanded in place (#1921): each entry names a service whose
    * domain children were spliced into `childNodes` as a boundary-frame band.
    * The layout bands the members contiguously and draws a titled frame; empty
-   * on every view except the root system view with expansion active.
+   * on every view except the root system view with expansion active. Of the first
+   * system frame; {@link frameCardsOf} answers for each.
    */
   expandedFrames: ExpandedFrame[];
   /**
@@ -262,6 +263,40 @@ export interface ExpandedFrame {
   memberIds: string[];
 }
 
+/** The cards of one system frame, and what in-place expansion made of its services. */
+export interface FrameCards {
+  childNodes: KrsNode[];
+  expandedFrames: ExpandedFrame[];
+  splicedCards: ReadonlyMap<string, SplicedCard>;
+}
+
+const NO_SPLICED_CARDS: ReadonlyMap<string, SplicedCard> = new Map();
+
+/**
+ * The cards of the `index`-th system frame of a root canvas. Those of the first one are
+ * the slice's own, which the canvas of a lone system draws; the others are kept beside
+ * their edges (#4096).
+ */
+export function frameCardsOf(
+  slice: Pick<
+    ViewSlice,
+    "childNodes" | "expandedFrames" | "splicedCards" | "systemEdges" | "systems"
+  >,
+  index: number,
+): FrameCards {
+  if (index === 0) {
+    const { childNodes, expandedFrames, splicedCards = NO_SPLICED_CARDS } = slice;
+    return { childNodes, expandedFrames, splicedCards };
+  }
+  return (
+    slice.systemEdges?.get(systemFrameKey(slice.systems, index))?.cards ?? {
+      childNodes: slice.systems[index].children,
+      expandedFrames: [],
+      splicedCards: NO_SPLICED_CARDS,
+    }
+  );
+}
+
 /**
  * One root-view system frame's edge set, derived by `deriveCanvasEdges` in
  * `derived-edges.ts`.
@@ -299,6 +334,8 @@ export interface SystemFrameEdges {
    * one system decide the state of an identically named edge in another.
    */
   edgeDiffState?: ReadonlyMap<string, string>;
+  /** The cards of a frame after the first, read through {@link frameCardsOf}. */
+  cards?: FrameCards;
 }
 
 /**

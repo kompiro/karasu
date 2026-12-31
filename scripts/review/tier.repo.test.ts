@@ -227,3 +227,25 @@ describe("tier.ts classify --closes with #3320's spec diff (#3542)", () => {
     expect(classify().tier).toBe("medium");
   });
 });
+
+describe("tier.ts classify on a function budget change (#4474)", () => {
+  const FILE = "scripts/lint/function-budget.json";
+  const budget = (pin: number) =>
+    `${JSON.stringify({ max: 150, pins: { "a.ts::f": pin } }, null, 2)}\n`;
+
+  it.each([
+    ["lowered", 290, "medium"],
+    ["raised", 310, "high"],
+  ])("reads both sides from git when a pin is %s", (_, pin, tier) => {
+    write(FILE, budget(300));
+    commit("budget");
+    publish();
+    git("checkout", "-q", "-b", "impl");
+    write(FILE, budget(pin));
+    write("packages/app/src/x.ts", "export const x = 1;\n");
+    commit("impl");
+    const r = classify();
+    expect(r.tier).toBe(tier);
+    expect(r.reasons).toContain(`${FILE}: ${tier}`);
+  });
+});
