@@ -192,7 +192,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
    */
   async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
     if (!this.storesProjects) return undefined;
-    const root = /^\/(?:projects\/[^/]+|serve)(?=\/)/.exec(normalizePath(entryPath))?.[0];
+    const root = /^\/(?:projects\/[^/]+|serve\?)(?=\/)/.exec(normalizePath(entryPath))?.[0];
     if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
     const target = normalizePath(path);
     if (!target.startsWith(`${root}/`)) return "outside";

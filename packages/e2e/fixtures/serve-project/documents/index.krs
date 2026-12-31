@@ -4,5 +4,6 @@ system Documents {
   service Mail {
     link "./notes/Orders.md"
     link "./notes/Mail.md"
+    link "../../serve/documents/notes/Orders.md" "Not in this directory"
   }
 }

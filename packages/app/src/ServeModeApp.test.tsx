@@ -185,17 +185,17 @@ describe("ServeModeApp", () => {
     expect(await screen.findByText(`share-shown:${HOSTED_APP_ORIGIN}`)).toBeTruthy();
   });
 
-  // #3258: only the entry used to reach the in-memory fs, as /serve/index.krs.
+  // #3258: only the entry used to reach the in-memory fs, as /serve?/index.krs.
   describe("import resolution (#3258)", () => {
     it("mirrors the directory so whole-file, named, directory and style imports resolve", async () => {
       renderServe();
-      expect(await screen.findByText("/serve/index.krs")).toBeTruthy();
-      expect(screen.getByTestId("display-root").textContent).toBe("/serve");
+      expect(await screen.findByText("/serve?/index.krs")).toBeTruthy();
+      expect(screen.getByTestId("display-root").textContent).toBe("/serve?");
 
       for (const f of MULTI_FILE) {
-        expect(await ctx.fs.readFile(`/serve/${f.path}`)).toBe(f.content);
+        expect(await ctx.fs.readFile(`/serve?/${f.path}`)).toBe(f.content);
       }
-      const result = await compileProject("/serve/index.krs", ctx.fs);
+      const result = await compileProject("/serve?/index.krs", ctx.fs);
       expect(fileNotFound(result.diagnostics)).toEqual([]);
       for (const label of ["Reader", "Editor", "Moderation", "Shared"]) {
         expect(result.svg).toContain(label);
@@ -206,16 +206,16 @@ describe("ServeModeApp", () => {
     it("opens a file in a subdirectory at its real path, so relative imports resolve", async () => {
       window.history.replaceState({}, "", "/services/moderation");
       renderServe();
-      expect(await screen.findByText("/serve/services/moderation.krs")).toBeTruthy();
+      expect(await screen.findByText("/serve?/services/moderation.krs")).toBeTruthy();
       expect(dispatched("SELECT_FILE")).toEqual([
         {
           type: "SELECT_FILE",
-          path: "/serve/services/moderation.krs",
+          path: "/serve?/services/moderation.krs",
           content: MULTI_FILE[3]?.content,
         },
       ]);
 
-      const result = await compileProject("/serve/services/moderation.krs", ctx.fs);
+      const result = await compileProject("/serve?/services/moderation.krs", ctx.fs);
       expect(fileNotFound(result.diagnostics)).toEqual([]);
       expect(result.svg).toContain("Shared");
     });
@@ -224,7 +224,7 @@ describe("ServeModeApp", () => {
       project = [{ path: "my model.krs", content: "system A {}\n" }];
       window.history.replaceState({}, "", "/my%20model");
       renderServe();
-      expect(await screen.findByText("/serve/my model.krs")).toBeTruthy();
+      expect(await screen.findByText("/serve?/my model.krs")).toBeTruthy();
     });
 
     it("shows File not found when the opened file is not in the directory", async () => {
@@ -250,7 +250,7 @@ describe("ServeModeApp", () => {
 
     it("refetches when an imported file changes, and recompiles without touching the entry", async () => {
       renderServe();
-      await screen.findByText("/serve/index.krs");
+      await screen.findByText("/serve?/index.krs");
       const revision = Number(screen.getByTestId("revision").textContent);
       shell.recompile.mockClear();
       ctx.dispatch.mockClear();
@@ -262,7 +262,7 @@ describe("ServeModeApp", () => {
       );
       await emit("change");
 
-      expect(await ctx.fs.readFile("/serve/reader.krs")).toContain("Reader v2");
+      expect(await ctx.fs.readFile("/serve?/reader.krs")).toContain("Reader v2");
       expect(shell.recompile).toHaveBeenCalled();
       expect(Number(screen.getByTestId("revision").textContent)).toBeGreaterThan(revision);
       // The entry's text did not change, so the view the user is on is kept.
@@ -272,7 +272,7 @@ describe("ServeModeApp", () => {
 
     it("updates the entry's text in place when the entry itself changes", async () => {
       renderServe();
-      await screen.findByText("/serve/index.krs");
+      await screen.findByText("/serve?/index.krs");
       ctx.dispatch.mockClear();
 
       const next = 'system Blog {\n  label "Blog v2"\n}\n';
@@ -280,26 +280,26 @@ describe("ServeModeApp", () => {
       await emit("change");
 
       expect(dispatched("UPDATE_FILE_CONTENT")).toEqual([
-        { type: "UPDATE_FILE_CONTENT", path: "/serve/index.krs", content: next },
+        { type: "UPDATE_FILE_CONTENT", path: "/serve?/index.krs", content: next },
       ]);
       expect(dispatched("SELECT_FILE")).toEqual([]);
     });
 
     it("removes a file from the mirror when it is deleted, so its import reports File not found", async () => {
       renderServe();
-      await screen.findByText("/serve/index.krs");
+      await screen.findByText("/serve?/index.krs");
 
       project = MULTI_FILE.filter((f) => f.path !== "reader.krs");
       await emit("unlink");
 
-      expect(await ctx.fs.exists("/serve/reader.krs")).toBe(false);
-      const result = await compileProject("/serve/index.krs", ctx.fs);
+      expect(await ctx.fs.exists("/serve?/reader.krs")).toBe(false);
+      const result = await compileProject("/serve?/index.krs", ctx.fs);
       expect(fileNotFound(result.diagnostics)).toHaveLength(1);
     });
 
     it("refetches on a reconnect, but not on the first open", async () => {
       renderServe();
-      await screen.findByText("/serve/index.krs");
+      await screen.findByText("/serve?/index.krs");
       const afterLoad = projectFetches;
 
       await act(async () => {

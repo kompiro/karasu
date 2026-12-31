@@ -27,10 +27,10 @@ describe("documentStatus (#4479)", () => {
   });
 
   it("answers for the directory karasu serve was given (#4480)", async () => {
-    await fs.writeFile("/serve/notes/A.md", "a");
-    const status = (path: string) => fs.documentStatus(path, "/serve/sub/index.krs");
-    expect(await status("/serve/notes/A.md")).toBe("found");
-    expect(await status("/serve/notes/B.md")).toBe("missing");
+    await fs.writeFile("/serve?/notes/A.md", "a");
+    const status = (path: string) => fs.documentStatus(path, "/serve?/sub/index.krs");
+    expect(await status("/serve?/notes/A.md")).toBe("found");
+    expect(await status("/serve?/notes/B.md")).toBe("missing");
     expect(await status(`${ROOT}/notes/A.md`)).toBe("outside");
   });
 

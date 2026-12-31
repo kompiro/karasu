@@ -37,7 +37,7 @@ type: product
 
 - [x] AT-D: `link` された `.md` が外へ出る symlink なら渡さない。`../` で外を指す `link` の文書も渡さない
 
-  > ✅ Automated — `packages/cli/src/serve.test.ts` › `does not read a linked .md that is a symlink out of the served directory`、`returns the .md files that a model links to, and no other`
+  > ✅ Automated — `packages/cli/src/serve.test.ts` › `does not read a linked .md that is a symlink out of the served directory`、`does not take a link that leaves the directory for one inside it`、`returns the .md files that a model links to, and no other`
 
 ### AC-4: `--host` の警告が、読めるファイルを名指す
 

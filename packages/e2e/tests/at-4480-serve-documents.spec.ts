@@ -66,4 +66,6 @@ test("a document without a label is named by its path in the directory (AT-F)", 
     "📖 documents/notes/Orders.md",
     "📖 documents/notes/Mail.md",
   ]);
+  // A link out of the directory is a name, even one that spells the app's own mirror.
+  await expect(page.locator(".node-detail-panel")).toContainText("Not in this directory");
 });

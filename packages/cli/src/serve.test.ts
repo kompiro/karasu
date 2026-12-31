@@ -220,6 +220,13 @@ describe("collectProjectFiles", () => {
     ]);
   });
 
+  it("does not take a link that leaves the directory for one inside it", async () => {
+    // `serve` is the name of the app's mirror, not of this directory.
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "../serve/a.md" }');
+    await writeFile(join(tmpDir, "a.md"), "a");
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs"]);
+  });
+
   // Root reads everything.
   it.skipIf(process.getuid?.() === 0)(
     "still serves the models with a document it may not read",

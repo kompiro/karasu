@@ -8,8 +8,11 @@ import { useAppContext } from "./state/app-context.js";
 import { useTranslation } from "./i18n/index.js";
 import { HOSTED_APP_ORIGIN } from "./utils/hosted-app.js";
 
-/** Where the served directory is mirrored in the in-memory fs. */
-const SERVE_ROOT = "/serve";
+/**
+ * Where the served directory is mirrored in the in-memory fs. No link to a document may
+ * have a `?`, so none leads out of the directory and back in by this name (#4480).
+ */
+const SERVE_ROOT = "/serve?";
 
 /**
  * Serve mode builds its Share links on the public app (#3162). Built on this
@@ -65,7 +68,7 @@ async function fetchProject(): Promise<ProjectFile[] | null> {
  * Previews one file of the directory `karasu serve` was given.
  *
  * The whole directory is mirrored into the in-memory fs at its real paths
- * (`/serve/<path>`), and the entry is compiled from there, so its imports
+ * (`/serve?/<path>`), and the entry is compiled from there, so its imports
  * resolve the way `karasu render` resolves them (#3258). Any watch event
  * refetches the mirror, so saving an imported file or a style sheet redraws
  * the preview, not only saving the entry.

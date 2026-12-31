@@ -1,7 +1,10 @@
 import { documentLinksOf, Parser } from "@karasu-tools/core";
 
-/** Where the app mirrors the served directory: a path is resolved here as it is there. */
-const MIRROR_ROOT = "/serve/";
+/**
+ * Where the app mirrors the served directory: a path is resolved here as it is there.
+ * The `?` keeps a link from writing the name (`SERVE_ROOT` in the app's `ServeModeApp`).
+ */
+const MIRROR_ROOT = "/serve?/";
 
 /**
  * The documents that the models of a served directory link to, relative to it, whether
