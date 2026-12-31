@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
 import { openDocument } from "../state/open-document.js";
 import { readableDocumentsOf } from "../utils/linked-documents.js";
@@ -11,6 +11,8 @@ import type { PanelFocus } from "./usePanelFocus.js";
 interface UseCardButtonArgs {
   metadataAt: (nodeId: string, nodePath: string | null) => NodeMetadata | undefined;
   nodeMetadataByPath: ReadonlyMap<string, NodeMetadata>;
+  /** The key (`cardKeyOf`) of the open panel's card, now: an edit may give it another. */
+  panelKey: string | undefined;
   focusRequestsRef: RefObject<number>;
   /** Opens the detail panel of `card`. `focus`: from the keyboard. */
   open: (nodeId: string, card: Element, focus?: OpenedFocus) => void;
@@ -19,13 +21,13 @@ interface UseCardButtonArgs {
 /** The controls of a card that open something beside the diagram. */
 export const CARD_BUTTONS = ["data-info-button", "data-link-button", "data-document-button"];
 
-/** Back to `button` when the panel closes, also when an edit has redrawn it meanwhile. */
-function backTo(button: Element, card: Element): PanelFocus {
+/** Back to `button` when the panel closes, or to what an edit has drawn for it on the card `key`. */
+function backTo(button: Element, key: RefObject<string>): PanelFocus {
   const layer = button.closest("svg")?.parentElement;
   const kind = CARD_BUTTONS.find((name) => button.hasAttribute(name));
   const giveBack = () => {
     const cards = [...(layer?.querySelectorAll("[data-node-id]") ?? [])];
-    const again = cards.find((el) => cardKeyOf(el) === cardKeyOf(card));
+    const again = cards.find((el) => cardKeyOf(el) === key.current);
     return takesFocus(again?.querySelector(`[${kind}]`));
   };
   return { returnTo: button, giveBack };
@@ -35,9 +37,15 @@ function backTo(button: Element, card: Element): PanelFocus {
 export function useCardButton({
   metadataAt,
   nodeMetadataByPath,
+  panelKey,
   focusRequestsRef,
   open,
 }: UseCardButtonArgs) {
+  // Kept for the panel that has just closed.
+  const lastKey = useRef("");
+  useEffect(() => {
+    if (panelKey !== undefined) lastKey.current = panelKey;
+  }, [panelKey]);
   return useCallback(
     (target: Element, byKey: boolean): boolean => {
       const button = target.closest(CARD_BUTTONS.map((name) => `[${name}]`).join(", "));
@@ -59,7 +67,7 @@ export function useCardButton({
         }
       }
       if (!byKey) open(nodeId, card);
-      else open(nodeId, card, { ...backTo(button, card), id: (focusRequestsRef.current += 1) });
+      else open(nodeId, card, { ...backTo(button, lastKey), id: (focusRequestsRef.current += 1) });
       return true;
     },
     [metadataAt, nodeMetadataByPath, focusRequestsRef, open],

@@ -95,6 +95,7 @@ export function useDetailPanel({
   const openCardButton = useCardButton({
     metadataAt,
     nodeMetadataByPath,
+    panelKey: nodePanel?.cardKey,
     focusRequestsRef: focusRequests,
     open: openDetailPanel,
   });

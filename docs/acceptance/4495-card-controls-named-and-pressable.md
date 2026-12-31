@@ -26,13 +26,13 @@ type: product
 
 - [x] 新しいアイコンだけのボタンは、例外表に理由が無ければテストで落ちる
 
-  > ✅ Automated — `packages/app/src/test-guards/a11y-sweep.test.tsx`
+  > ✅ Automated — `packages/app/src/test-guards/a11y-sweep.test.tsx` › `reports an icon-only button, even with an aria-label`
 
 ### AC-2: Enter と Space で、クリックと同じことが起きる
 
-- [x] ⓘ は詳細パネルを開いてフォーカスを移し、Esc で ⓘ に戻る。開いている間に編集で描き直されても戻る
+- [x] ⓘ は詳細パネルを開いてフォーカスを移し、Esc で ⓘ に戻る。開いている間に編集で描き直されても、system の名前が変わっても戻る
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `%j on ⓘ opens the details, and Esc gives focus back to it`、`packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `Enter on ⓘ opens the details, and Esc comes back to it (AC-2)`
+  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `%j on ⓘ opens the details, and Esc gives focus back to it`、`Esc gives focus back to a card whose system was renamed meanwhile`、`packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `Enter on ⓘ opens the details, and Esc comes back to it (AC-2)`
 
 - [x] リンクのチップは詳細を開き、D は Deploy ビューへ、team のチップは Org ビューへ移る
 

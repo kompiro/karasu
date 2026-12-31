@@ -46,7 +46,7 @@ function Pane({ krs = model(), expanded = [] as string[] }) {
       diagnostics={[]}
       nodeMetadata={result.nodeMetadata}
       nodeMetadataByPath={result.nodeMetadataByPath}
-      systemIds={new Set(["Shop"])}
+      systemIds={new Set(Array.from(krs.matchAll(/^system (\w+)/gm), (m) => m[1]!))}
       onDeployButtonClick={on.deploy}
       onTeamButtonClick={on.team}
       onExpandToggle={on.expand}
@@ -54,13 +54,13 @@ function Pane({ krs = model(), expanded = [] as string[] }) {
   );
 }
 
-function open(locale: Locale = "en") {
+function open(locale: Locale = "en", krs = model()) {
   const tree = (props: Parameters<typeof Pane>[0]) => (
     <LocaleProvider initialLocale={locale}>
       <Pane {...props} />
     </LocaleProvider>
   );
-  const view = render(tree({}));
+  const view = render(tree({ krs }));
   const button = (name: string) => view.getByRole("button", { name });
   return {
     user: userEvent.setup(),
@@ -114,6 +114,17 @@ describe("a key on a control", () => {
       expect(document.activeElement).toBe(button("Details of Web"));
     },
   );
+
+  it("Esc gives focus back to a card whose system was renamed meanwhile", async () => {
+    // The second Web has a key of its own, which holds the name of its system.
+    const two = (name: string) => `${model()}
+system ${name} { service Web { label "Mart web" description "Sells too." } }`;
+    const { user, button, press, show } = open("en", two("Mart"));
+    press("Details of Mart web");
+    show({ krs: two("Market") });
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(button("Details of Mart web"));
+  });
 
   it("does what a click on it does", () => {
     const { press, panel } = open();
