@@ -1481,8 +1481,9 @@ service が realize 済みの infra ノードに依存し（usecase が `resourc
 store の両方が realize されているとき、deploy 図は service のコンテナから realize 先 store のコンテナへ依存エッジを
 描く（[ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)）。
 
-deploy 図は、1 つの system の realize 済みの子どうしか、どの system にも入らない realize 済みの node どうしの間に書いたエッジを、system の図と同じように 1 本ずつ、それぞれのラベルと
-スタイルで描く。1 つのコンテナが複数の system の node を表すとき、ラベルが同じで、どのスタイル規則でも見分けられないエッジは 1 本にする（1 つの system が同じエッジを何本も書いていれば、最も多い system の本数）。
+deploy 図は、system の realize 済みの子どうしの間に書いたエッジを、2 つが別の system にあるときも、system の図と同じように 1 本ずつ、それぞれの
+ラベルとスタイルで描く。どの system にも入らない realize 済みの node から出るエッジと、そこへ向かうエッジも同じである。service のブロックと system のブロックに同じエッジを書いても、線は 1 本である。service より下で終わるエッジ（`-> Shop.Order.Cart`）は、
+deploy 図には線が出ない。1 つのコンテナが複数の system の node を表すとき、ラベルが同じで、どのスタイル規則でも見分けられないエッジは 1 本にする（1 つの system が同じエッジを何本も書いていれば、最も多い system の本数）。
 `resource` から導いた線は、2 つのコンテナの間に、書いたエッジの線が無いときだけ描く（[ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)）。
 
 > スコープ: これは `deploy` の **ランタイム契約層**（どの concrete な形態がストアを裏付けるか）に収まる。
