@@ -1,9 +1,8 @@
 import { useId, useMemo } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import { ghostKeyName, isSafeLinkUrl } from "@karasu-tools/core";
 import type { DomainEdgeDetail } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
+import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 /**
@@ -36,8 +35,7 @@ export function EdgeDetailPanel(props: EdgeDetailPanelProps) {
   const descriptionHtml = useMemo(() => {
     const description = props.edge?.description;
     if (!description) return "";
-    const raw = marked.parse(description, { async: false }) as string;
-    return DOMPurify.sanitize(raw);
+    return renderMarkdown(description);
   }, [props.edge?.description]);
 
   return (
