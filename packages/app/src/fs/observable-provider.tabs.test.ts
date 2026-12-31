@@ -130,6 +130,27 @@ describe("ObservableFileSystemProvider with other tabs", () => {
       expect(await delegate.exists("/p/a.krs")).toBe(false);
     });
 
+    it("saves again under the new name what it was writing to the old one", async () => {
+      const { delegate, here } = await savedAt("/p/a.krs");
+      const write = delegate.writeFile.bind(delegate);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const spy = vi.spyOn(delegate, "writeFile").mockImplementationOnce(async (path, content) => {
+        await held;
+        await write(path, content);
+      });
+      const save = here.save("/p/a.krs", "typed");
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await write("/p/b.krs", "old");
+      await delegate.delete("/p/a.krs");
+      here.followMove("/p/a.krs", "/p/b.krs");
+      release();
+
+      expect(await save).toBe("saved");
+      expect(await delegate.readFile("/p/b.krs")).toBe("typed");
+      expect(here.contentInStep("/p/b.krs")).toBe("typed");
+    });
+
     it("looks for the outside content under the new name", async () => {
       const { delegate, here } = await savedAt("/p/a.krs");
       const { begun, release } = holdRead(delegate, "/p/a.krs");

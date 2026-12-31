@@ -7,7 +7,9 @@ import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { META_PATH, ProjectManager } from "../fs/project-manager.js";
 import type { OutsideEvent } from "../fs/tab-store.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
+import { useEditorDocument } from "./useEditorDocument.js";
 import type { EditorSaves } from "./useEditorSaves.js";
+import { useFileSelection } from "./useFileSelection.js";
 import { useFollowOtherTabs } from "./useFollowOtherTabs.js";
 
 afterEach(() => {
@@ -125,6 +127,19 @@ describe("useFollowOtherTabs", () => {
     expect(saves.checkOutside).toHaveBeenCalledTimes(2);
   });
 
+  it("follows a rename only after the deletion before it is dealt with", async () => {
+    const { saves, outside, openPath } = await setup();
+    let settle = () => {};
+    saves.settleAt.mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    await outside(
+      { type: "delete", path: "/projects/shop/old.krs" },
+      { type: "delete", path: OPEN, movedTo: "/projects/shop/b.krs" },
+    );
+    expect(openPath()).toBe(OPEN);
+    await act(async () => settle());
+    expect(openPath()).toBe("/projects/shop/b.krs");
+  });
+
   it("closes a deleted file, but not one that is there again", async () => {
     const { store, outside, openPath } = await setup();
     const deleted: OutsideEvent = { type: "delete", path: "/projects/shop/parts" };
@@ -206,5 +221,78 @@ describe("useFollowOtherTabs", () => {
     await act(async () => void window.dispatchEvent(new Event("focus")));
     expect(recompile).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(result.current.state.projects).toEqual([SHOP]));
+  });
+});
+
+/** The editor's saves over the store, and what follows the other tab, as in the app. */
+async function setupEditor() {
+  const store = new InMemoryFileSystemProvider();
+  await store.writeFile(META_PATH, JSON.stringify([SHOP]));
+  let send: (event: OutsideEvent) => void = () => {};
+  const fs = new ObservableFileSystemProvider(store, {
+    send: () => {},
+    listen: (callback) => {
+      send = callback;
+      return { dispose: () => {} };
+    },
+  });
+  const pm = new ProjectManager(fs);
+  const { result } = renderHook(() => {
+    const [state, dispatch] = useReducer(appReducer, {
+      ...initialState,
+      loading: false,
+      projects: [SHOP],
+      currentProject: SHOP,
+    });
+    const { currentFilePath, fileContent, loadedFile } = state;
+    const { selectFile, followFileChange } = useFileSelection(fs, dispatch);
+    const editorSavesRef = useRef<EditorSaves | null>(null);
+    const doc = useEditorDocument({
+      fs,
+      currentFilePath,
+      fileContent,
+      loadedFile,
+      dispatch,
+      recompile: noop,
+      savesRef: editorSavesRef,
+    });
+    useFollowOtherTabs({
+      fs,
+      pm,
+      state,
+      dispatch,
+      navigateToProject: noop,
+      followFileChange,
+      editorSavesRef,
+    });
+    return { state, selectFile, doc };
+  });
+  const outside = (...events: OutsideEvent[]) =>
+    act(async () => {
+      for (const event of events) send(event);
+    });
+  return { store, result, outside };
+}
+const noop = () => {};
+
+// The tab was asleep, or held by a confirmation, and hears of both at once.
+describe("another file has taken the name of the open one", () => {
+  const A = "/projects/shop/a.krs";
+  const B = "/projects/shop/b.krs";
+
+  it("is loaded, not taken for what the editor already shows", async () => {
+    const { store, result, outside } = await setupEditor();
+    await store.writeFile(A, "AAA");
+    await store.writeFile(B, "BBB");
+    await act(() => result.current.selectFile(B));
+    await act(() => result.current.selectFile(A));
+
+    await store.writeFile(A, "BBB");
+    await store.delete(B);
+    await outside({ type: "delete", path: A }, { type: "delete", path: B, movedTo: A });
+
+    await waitFor(() => expect(result.current.state.fileContent).toBe("BBB"));
+    await act(async () => void (await result.current.doc.handleEditorChange("BBB typed")));
+    expect(await store.readFile(A)).toBe("BBB typed");
   });
 });

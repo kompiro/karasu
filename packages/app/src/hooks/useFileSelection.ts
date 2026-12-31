@@ -34,8 +34,8 @@ interface UseFileSelectionResult {
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
    * open file keeps its buffer (`keepOpenFile`); any other file is read. A
-   * write from another tab, which the watcher does not see, is loaded when the
-   * window gets the focus, not by this click (#4075).
+   * write from another tab, which the watcher does not see, is loaded by
+   * `useFollowOtherTabs` or on coming back to the tab, not by this click (#4075).
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;

@@ -11,11 +11,11 @@ interface Subscription {
   callback: (event: FsEvent) => void;
 }
 
-/** A save of the editor that has not begun to write. */
-interface WaitingSave {
+/** A save of the editor that has not ended. */
+interface UnfinishedSave {
   path: string;
-  /** Takes a turn on the queue of the `path` it has by now. */
-  queue: () => void;
+  /** Goes on at `path`, whatever it was doing under the name before. */
+  startAt: (path: string) => void;
 }
 
 /**
@@ -60,7 +60,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   private readonly subscriptions = new Set<Subscription>();
   private readonly pathQueues = new Map<string, SerialQueue>();
   private readonly inStep = new Map<string, string>();
-  private readonly waitingSaves = new Set<WaitingSave>();
+  private readonly unfinishedSaves = new Set<UnfinishedSave>();
 
   constructor(
     private readonly delegate: FileSystemProvider,
@@ -154,47 +154,48 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
 
   followMove(from: string, to: string): void {
     this.moveInStep(from, to);
-    for (const waiting of this.waitingSaves) {
-      if (!isAtOrBelow(waiting.path, normalizePath(from))) continue;
-      waiting.path = pathAfterMove(waiting.path, normalizePath(from), normalizePath(to));
-      waiting.queue();
+    for (const save of this.unfinishedSaves) {
+      if (!isAtOrBelow(save.path, normalizePath(from))) continue;
+      save.startAt(pathAfterMove(save.path, normalizePath(from), normalizePath(to)));
     }
   }
 
   /**
-   * Runs `task` with what the disk has, on the queue of the file. When the file is
-   * moved by another tab before `task` begins, both happen under the new name:
-   * a write to the old one would make the file again.
+   * Runs `task` with what the disk has, on the queue of the file. When another tab
+   * moves the file before that has ended, both happen under the new name. One that
+   * waits would make the old file again, and one that is writing may have done so:
+   * the file under the new name has nothing of it.
    */
   private withDisk<T>(
     path: string,
     task: (path: string, disk: string | undefined) => Promise<T>,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const run = async (at: string) => {
-        const movedOn = () => waiting.path !== at || !this.waitingSaves.has(waiting);
-        if (movedOn()) return;
-        try {
-          const disk = await this.readOrMissing(at);
-          if (movedOn()) return;
-          this.waitingSaves.delete(waiting);
-          resolve(await task(at, disk));
-        } catch (err) {
-          // Of a read under the old name: the one under the new name answers.
-          if (waiting.path !== at) return;
-          this.waitingSaves.delete(waiting);
-          reject(err);
-        }
+      let latest = 0;
+      const startAt = (at: string) => {
+        const turn = ++latest;
+        unfinished.path = at;
+        const settle = (end: () => void) => {
+          // Of a turn under an old name: the one under the new name answers.
+          if (turn !== latest) return;
+          this.unfinishedSaves.delete(unfinished);
+          end();
+        };
+        void this.queueFor(at).run(async () => {
+          if (turn !== latest) return;
+          try {
+            const disk = await this.readOrMissing(at);
+            if (turn !== latest) return;
+            const result = await task(at, disk);
+            settle(() => resolve(result));
+          } catch (err) {
+            settle(() => reject(err));
+          }
+        });
       };
-      const waiting: WaitingSave = {
-        path: normalizePath(path),
-        queue: () => {
-          const at = waiting.path;
-          void this.queueFor(at).run(() => run(at));
-        },
-      };
-      this.waitingSaves.add(waiting);
-      waiting.queue();
+      const unfinished: UnfinishedSave = { path, startAt };
+      this.unfinishedSaves.add(unfinished);
+      startAt(normalizePath(path));
     });
   }
 

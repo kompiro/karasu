@@ -106,7 +106,13 @@ export function useEditorSaves({
         moveSaves(from, to);
         moveKeys(editCountsRef.current, from, to);
         moveKeys(lastEditsRef.current, from, to);
+        // The old file here may be gone, and `from` in its place, before we hear of
+        // either. The editor has not seen what is there now.
+        const open = openPathRef.current ?? "";
+        const isReplaced = isAtOrBelow(open, to) && !isAtOrBelow(open, from);
+        const inStep = isReplaced ? store?.contentInStep(open) : undefined;
         store?.followMove(from, to);
+        if (inStep !== undefined) store?.setInStep(open, inStep);
         follow(from, to);
       },
       settleAt,
@@ -127,6 +133,7 @@ export function useEditorSaves({
     moveSaves,
     follow,
     settleAt,
+    openPathRef,
     editCountsRef,
     lastEditsRef,
     checkOutside,
