@@ -33,12 +33,14 @@ function isLedToByOneRef(a: DeployContainer, b: DeployContainer): boolean {
   return [...(a.refs ?? [])].some((ref) => b.refs?.has(ref) === true);
 }
 
-/** Whether the ref of `a`, which names no node on its side (#4499), would name that of `b`. */
-function wouldName({ unresolvedRef }: DeployContainer, { nodePath }: DeployContainer): boolean {
+/** Whether the ref of `a`, which names no node on its side (#4499), would name one of `b`. */
+function wouldName(
+  { unresolvedRef }: DeployContainer,
+  { realizedPaths = [] }: DeployContainer,
+): boolean {
   return (
     unresolvedRef !== undefined &&
-    nodePath !== undefined &&
-    nodePathMatchesSuffix(unresolvedRef, nodePath)
+    realizedPaths.some((path) => nodePathMatchesSuffix(unresolvedRef, path))
   );
 }
 

@@ -24,7 +24,6 @@ import {
   collectRealizesTargets,
   countOf,
   groupByRealizes,
-  leavesOutDomain,
   type RealizesGroup,
   type RealizesTarget,
 } from "./realizes-groups.js";
@@ -79,10 +78,11 @@ export interface DeployContainer {
    */
   unresolvedRef?: NodeIdPath;
   /**
-   * Set where refs that name several domains of one id share the container and another
-   * domain has the id too: the style of the bare id can then be that one's (#4505).
+   * The full path of every node the container stands for, first the one its frame takes
+   * its style from (#4505): {@link describedBy} where that is set. Empty where the ref
+   * names no node.
    */
-  leavesOutDomain?: true;
+  realizedPaths?: readonly NodeIdPath[];
   /** The refs that put a unit here, as written, in the form of `nodePathRefId`. */
   refs?: ReadonlySet<string>;
   /** Human-readable label resolved from the system hierarchy */
@@ -268,15 +268,16 @@ export function extractDeployView(
     if (hasBareId(group) && !containerIdByBareId.has(group.bareId)) {
       containerIdByBareId.set(group.bareId, serviceId);
     }
-    const nested = group.hasMixedDomains ? [] : group.nestedMatches;
-    const node = rankedFirst(group.matches.length > 0 ? group.matches : nested);
+    const realized = group.matches.length > 0 ? group.matches : group.nestedMatches;
+    const first = rankedFirst(realized);
+    const node = group.matches.length === 0 && group.hasMixedDomains ? undefined : first;
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
       ...(group.path && node ? { nodePath: node.modelPath } : {}),
       ...(node ? { describedBy: node.modelPath } : {}),
       ...(group.unresolvedRef ? { unresolvedRef: group.unresolvedRef } : {}),
-      ...(leavesOutDomain(group, targets) ? { leavesOutDomain: true as const } : {}),
+      realizedPaths: first ? [...new Set([first, ...realized])].map((n) => n.modelPath) : [],
       refs: group.refs,
       serviceLabel: node?.label ?? (hasBareId(group) ? group.bareId : serviceId),
       units: group.units,

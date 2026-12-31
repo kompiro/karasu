@@ -90,17 +90,6 @@ export interface RealizesGroup {
   units: DeployNode[];
 }
 
-/** Whether refs to different domains of one id share `group`, and another domain has the id too. */
-export function leavesOutDomain(
-  { hasMixedDomains, bareId, nestedMatches }: RealizesGroup,
-  { nestedCandidates }: RealizesTargets,
-): boolean {
-  return (
-    hasMixedDomains &&
-    nestedCandidates.some((n) => n.path.at(-1) === bareId && !nestedMatches.includes(n))
-  );
-}
-
 /** Group `units` by what they realize, and set apart those that realize nothing. */
 export function groupByRealizes(
   units: readonly DeployNode[],

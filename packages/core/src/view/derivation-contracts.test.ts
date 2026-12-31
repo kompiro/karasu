@@ -651,7 +651,6 @@ const NOT_A_DERIVATION: Record<string, string> = {
   countOf: "reads one count from a map",
   collectRealizesTargets: "lists the nodes a `realizes` ref can name, in declaration order",
   groupByRealizes: "groups deploy units by the ref they already carry; draws no edge",
-  leavesOutDomain: "asks whether a container leaves out a domain of its id; draws no edge",
   // deploy-view-extract.ts
   deployStyleSystems:
     "gathers the authored edges of the top-level nodes for the style pass; draws none",

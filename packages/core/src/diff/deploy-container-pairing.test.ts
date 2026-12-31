@@ -218,13 +218,15 @@ deploy P { oci "b" { realizes B.Pay } oci "c" { realizes B.Pay } oci "a" { reali
     expect((await compare(one, both([...units].reverse()))).cards).toEqual(expected);
   });
 
-  it("compares two refs that start to name one node alike in any order of the units", async () => {
-    const refs = [`oci "v" { realizes Api }`, `oci "w" { realizes S.Api }`];
-    const none = (order: string[]) =>
-      `system S { service Web {} }\ndeploy P { ${order.join("\n")} }`;
-    const drawn = await Promise.all(
-      [refs, [...refs].reverse()].map((order) => compare(none(order), model("S.Api", S))),
-    );
-    expect(drawn[0].cards).toEqual(drawn[1].cards);
+  it.each([
+    ["A.Pay", "Pay"],
+    ["Pay", "S.A.Pay"],
+    ["A.Pay", "S.A.Pay"],
+  ])("keeps the container of a domain that comes or goes, `%s` then `%s`", async (none, some) => {
+    const side = (domain: string, ref: string) =>
+      `system S { service A { ${domain} } }\ndeploy P { oci u { realizes ${ref} } }`;
+    const [one, two] = [side("", none), side("domain Pay {}", some)];
+    expect((await compare(one, two)).cards).toEqual([expect.stringMatching(/ unchanged$/)]);
+    expect((await compare(two, one)).cards).toEqual([expect.stringMatching(/ unchanged$/)]);
   });
 });
