@@ -18,6 +18,7 @@ discovered_from:
   - issue: "#4057"
   - issue: "#4059"
   - issue: "#4075"
+  - issue: "#4478"
   - root_cause_file: "packages/app/src/components/AppShell.tsx"
   - root_cause_file: "packages/app/src/hooks/useFileSelection.ts"
 related_to:
@@ -62,6 +63,9 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - [ ] 開いているファイルを **読み直す経路**が、コミット前の保存を古い内容で巻き戻さないか。次の打鍵が古い内容を元に上書きする。開いているなら読まずに buffer を使えないか
 - [ ] 保存の直前に、ディスクが **buffer の元になった内容のままか** を確かめているか。通知の来ない write（別のタブなど）があれば、上書きせずに聞く（#4075）
 - [ ] 比べる相手の「元の内容」を、**エディタに入ったときと保存したときだけ** 控えているか。読んだだけで控えると、エディタに出ていない変更を見たことにして、次の保存が消す
+- [ ] 別のタブからの知らせを、**自分の write と同じ口（`watch`）に流していないか**。`watch` を聞く側は「同じタブの中では後から書いたほうが勝つ」として聞かずに buffer を置き換えるので、未保存の編集が消える（#4478）
+- [ ] 別のタブで名前が変わったファイルへの、**待っている保存と質問への答え**を、新しい名前に移しているか。元の名前のまま書くと、消えたファイルが作り直されて 2 つに分かれる（#4478）
+- [ ] 「写してから元を消す」操作は、**元を消す直前に、元と写した先の両方を**写したときの内容と比べているか。別のタブの write は通知に頼れず、写した先もほかのタブから見えている（#4478）
 - [ ] 非同期選択に **シーケンストークン**があり、最新の選択だけが state を更新するか（遅い先行 read が後勝ちしないか）
 - [ ] read 失敗時に **「存在しない（→空で良い）」と「存在するが read 失敗（→空で着地させない）」を区別**しているか。空 buffer が後続書き込みで実ファイルを上書きしないか
 - [ ] 巻き戻り / 取り違え / 空上書きの **negative テスト**（並行 write・out-of-order read・exists+read失敗）があるか
@@ -73,8 +77,9 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - buffer の更新は、どのファイルの内容かを持たせる（`UPDATE_FILE_CONTENT` の `path`）。ファイルを選んでから画面に出るまでの間に届いた前のファイルの内容は、reducer が捨てる
 - 非同期選択は `const seq = ++latest.current; … if (seq !== latest.current) return;` で最新のみ反映（`useFileSelection`）
 - read 失敗時は `fs.exists()` で分岐し、存在するなら空 buffer に着地させず選択を中止する
-- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: `selectFile` は、作成の後のように開いているファイルの今の内容が要る経路でも呼ばれる。watcher が拾わない別タブの write は、クリックではなく、ウィンドウにフォーカスが戻ったときに読み直す（#4075）
+- 開いているファイルを選び直すガイドのシーンは読まずに buffer を保ち、view の初期化と進行中の読み取りの追い越しだけを行う（`useFileSelection` の `keepOpenFile`、#3600）。ファイルツリーで開いているファイルをクリックする経路も同じ（`clickFile`、#3626）。**読まない判定は `selectFile` の中に置かず、クリックの側に置く**: `selectFile` は、作成の後のように開いているファイルの今の内容が要る経路でも呼ばれる。別のタブの write は、クリックではなく、その知らせが途切れたとき（#4478）と、ウィンドウにフォーカスが戻ったとき（#4075）に読み直す
 - 別のタブの write は、内容の比較で見つける（#4075）。`ObservableFileSystemProvider` がファイルごとに「エディタとそろっていた内容」を控え、`save` が書く前にディスクと比べる。フォーカスが戻ったときの確認（`useEditorExternalRefresh`）も同じ控えを使う。未保存の編集が無ければ聞かずに読み直し、あれば `useOutsideChange` で聞く。答えは、見せた内容にだけ効かせる
+- 別のタブからの知らせは `BroadcastChannel` で受け、`watch` ではなく `watchOutside` に流す（`fs/tab-store.ts`、#4478）。中身は種類とパスだけで、内容はいつもディスクから読む。届かなかった分は、タブに戻ったときの読み直しで埋める。保存は `withDisk` の中で行い、終わる前に名前が変われば、新しい名前の待ち行列に並び直す（`followMove`）
 - プロジェクトの切り替えで `index.krs` を開く effect は、プロジェクトのオブジェクトではなく id に依存させる。名前の変更でオブジェクトが入れ替わると、開いているファイルを読み直すことになる（`useProjectInitialization`、#4056）
 - 別のファイルへ移り、保存のコミット前に元のファイルへ戻るときは、元のファイルは開いていないので読み取りが要る。読み取りが保存を待つので、直前の編集を含む内容が開く（#4057）
 
@@ -96,3 +101,7 @@ watch + write するストア / 非同期選択を実装・修正するとき:
 - `packages/app/src/components/first-run/use-guided-scene.test.ts`（`keeps an edit made just before Next, in the buffer and on disk`: 書き込みの遅い fs で、打鍵の直後に同じファイルのシーンへ進んでも編集が残る）
 - `packages/app/src/fs/observable-provider.test.ts`（`commits writes to one path in the order they were asked for, one at a time` / `readFile waits for the writes asked for before it (#4057)` / `update (serialized read-modify-write)` › `serializes concurrent updates to the same path (no lost update)` / `serializes a writeFile against an update on the same path`: 同一 path への並行 write が直列化され、古い値で終わらない）
 - `packages/app/src/lib/append-style-rule.test.ts`（`upsertEdgeDirectionRule` › `does not clobber a concurrent editor save when run through the serialized provider`: スタイル追記とエディタ保存が同じストアに並行 write しても上書き消失しない）
+- `packages/app/src/fs/observable-provider.tabs.test.ts`（別のタブの write が `watch` に流れない / `has saves that wait write under the new name, in order, before later ones`: 待っている保存が、消えた元の名前のファイルを作り直さない）
+- `packages/app/src/utils/file-tree-fs.test.ts`（`copyForRename, right before the old name is removed`: 元と写した先のそれぞれを、名前の変更の途中に、知らせを出さずに書き換える）
+- `packages/app/src/hooks/useFollowOtherTabs.test.tsx`（続けて名前が変わっても途中で止まらない、確かめているあいだに打たれたら閉じない）
+- `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts`（同じことを、実ブラウザの 2 つのタブで確かめる）

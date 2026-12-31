@@ -71,6 +71,8 @@ export type Translations = {
   "project.error.export": (params: { detail: string }) => string;
   "project.error.import": (params: { detail: string }) => string;
   "project.error.openExample": (params: { detail: string }) => string;
+  /** The list was read again after another tab changed it, or on coming back (#4478). */
+  "project.error.list": (params: { detail: string }) => string;
   "project.error.save": (params: { file: string; detail: string }) => string;
   "project.error.snapshot": (params: { detail: string }) => string;
   "project.error.dismiss": string;

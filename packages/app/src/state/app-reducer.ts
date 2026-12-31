@@ -225,10 +225,21 @@ function entryAfterOpening(path: string, entry: string | null): string | null {
   return isKrsFile(path) ? path : entry;
 }
 
+/**
+ * The open project may have a new name in the list (#4478). One that is not in it
+ * stays open: a list may be older than the project.
+ */
+function withProjects(state: AppState, projects: Project[]): AppState {
+  const { currentProject } = state;
+  if (!currentProject) return { ...state, projects };
+  const listed = projects.find(({ id }) => id === currentProject.id) ?? currentProject;
+  return { ...state, projects, currentProject: listed };
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "SET_PROJECTS":
-      return { ...state, projects: action.projects };
+      return withProjects(state, action.projects);
 
     case "SET_CURRENT_PROJECT":
       return {
@@ -367,10 +378,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, selectedDeployBlockId: action.id };
 
     case "ADD_PROJECT":
-      return {
-        ...state,
-        projects: [...state.projects, action.project],
-      };
+      // It is there when the list was read again since it was made (#4478).
+      if (state.projects.some(({ id }) => id === action.project.id)) return state;
+      return { ...state, projects: [...state.projects, action.project] };
 
     case "REMOVE_PROJECT":
       return {

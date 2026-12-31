@@ -6,6 +6,7 @@ import { isEditorStore } from "../fs/editor-store.js";
 import type { AppAction, AppState } from "../state/app-reducer.js";
 import { useEditorExternalRefresh } from "./useEditorExternalRefresh.js";
 import { useEditorInstance } from "./useEditorInstance.js";
+import { useEditorSaves, type EditorSaves } from "./useEditorSaves.js";
 import {
   useOutsideChange,
   type OutsideChangeQuestion,
@@ -15,23 +16,6 @@ import { usePersistEdit } from "./usePersistEdit.js";
 import { useSettleBeforeMove } from "./useSettleBeforeMove.js";
 import { useSourceFormatting } from "./useSourceFormatting.js";
 import { useTrackedSaves, type TrackedSaves } from "./useTrackedSaves.js";
-
-/** The editor's saves, for an operation of the file tree that moves or removes files (#4082). */
-export interface EditorSaves {
-  /** Resolves once the saves under way have ended, and the questions they led to are answered. */
-  settle: () => Promise<void>;
-  /**
-   * Before the file or folder `from` moves: resolves once the open file there has
-   * no save under way and no change from another tab that the editor lacks (#4075).
-   */
-  settleBeforeMove: (from: string) => Promise<void>;
-  /** `from` is `to` now, for the editor too. */
-  moved: (from: string, to: string) => void;
-  /** Saves the buffer over the copy that this tab has just made at its new path. */
-  saveBuffer: () => Promise<void>;
-  /** What is at or below `path` is being deleted: what was typed there is not asked about. */
-  drop: (path: string) => void;
-}
 
 interface UseEditorDocumentArgs {
   fs: FileSystemProvider;
@@ -93,10 +77,11 @@ export function useEditorDocument({
   hideEditor = false,
   onSaveFailed,
   onEditorReady,
-  savesRef: exposedSavesRef,
+  savesRef,
 }: UseEditorDocumentArgs): EditorDocument {
   const store = useMemo(() => (!hideEditor && isEditorStore(fs) ? fs : null), [fs, hideEditor]);
   const editCountsRef = useRef(new Map<string, number>());
+  const lastEditsRef = useRef(new Map<string, string>());
   const { handleEditorReady, composingRef, focusEditor } = useEditorInstance(onEditorReady);
 
   // Before the first key can be pressed in the file, and only here: a read that
@@ -112,9 +97,10 @@ export function useEditorDocument({
     [dispatch],
   );
   const outside = useOutsideChange(store, showContent);
-  const { question, ask, isAsking, drop } = outside;
+  const { question, ask, isAsking } = outside;
 
-  const { track, settleSaves, trackAfterSaves, hasSaves, dropSaves } = useTrackedSaves();
+  const saves = useTrackedSaves();
+  const { track, settleSaves, trackAfterSaves, hasSaves } = saves;
 
   const persist = usePersistEdit({
     fs,
@@ -123,13 +109,18 @@ export function useEditorDocument({
     dispatch,
     recompile,
     editCountsRef,
+    lastEditsRef,
     composingRef,
     outside,
     showContent,
     track,
     onSaveFailed,
   });
-  const handleEditorChange = useCallback((value: string) => persist(value, true), [persist]);
+  const handleEditorChange = useCallback((value: string) => persist(value), [persist]);
+  const saveBuffer = useCallback(
+    async (copied: string | undefined) => void (await persist(fileContent, copied)),
+    [persist, fileContent],
+  );
 
   // External writes (GUI direction append, AI translate, snapshot writes, …)
   // reach the editor via the ObservableFileSystemProvider. Refresh Monaco's
@@ -169,31 +160,19 @@ export function useEditorDocument({
     checkOutside,
   });
 
-  useEffect(() => {
-    if (!exposedSavesRef) return;
-    exposedSavesRef.current = {
-      settle: settleSaves,
-      settleBeforeMove,
-      moved: (from, to) => store?.moveInStep(from, to),
-      saveBuffer: async () => void (await persist(fileContent, false)),
-      drop: (path) => {
-        dropSaves(path);
-        drop(path);
-      },
-    };
-    return () => {
-      exposedSavesRef.current = null;
-    };
-  }, [
-    exposedSavesRef,
-    settleSaves,
-    settleBeforeMove,
+  useEditorSaves({
+    savesRef,
     store,
-    persist,
-    fileContent,
-    dropSaves,
-    drop,
-  ]);
+    currentFilePath,
+    saves,
+    outside,
+    editCountsRef,
+    lastEditsRef,
+    composingRef,
+    settleBeforeMove,
+    saveBuffer,
+    checkOutside,
+  });
 
   const { handleFormat, handleTidyStyle } = useSourceFormatting(fileContent, handleEditorChange);
 

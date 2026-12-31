@@ -86,6 +86,20 @@ test.describe("AT-1646 open a gallery example via deep-link", () => {
     await expect(page.locator(".preview-column svg").first()).toContainText("Payment Gateway");
   });
 
+  test("stays open on a first visit, also when it arrives before the samples do (#4478)", async ({
+    page,
+    opfs,
+  }) => {
+    await interceptRawOrigin(page);
+    await opfs.gotoApp("/?example=payment-platform&lang=en");
+
+    const options = page.getByRole("combobox", { name: "Project", exact: true }).locator("option");
+    await expect(options.filter({ hasText: "payment-platform" })).toHaveCount(1);
+    await expect(options.filter({ hasText: "getting-started" })).toHaveCount(1);
+    await openFile(page, "system.krs");
+    await expect(page.locator(".preview-column svg").first()).toContainText("Payment Gateway");
+  });
+
   test("lang=ja selects the Japanese bundled variant (#1670)", async ({ page, opfs }) => {
     // UI locale stays English (fixture default) — only the deep-link `lang`
     // differs, isolating the locale-variant selection.
