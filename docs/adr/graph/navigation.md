@@ -24,6 +24,7 @@ flowchart TD
     ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
     ADR_3059["ADR-3059<br/>focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
+    ADR_3285["ADR-3285<br/>deep link の復元は、索引の中身ではなく、開いたファイルのコンパイルが済んだことを待つ"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
     ADR_4357["ADR-4357<br/>トップレベルのノードの path は擬似 system の段を省き、同じ id の syste..."]
@@ -74,6 +75,7 @@ flowchart TD
   class ADR_2935 accepted
   class ADR_3059 accepted
   class ADR_3113 accepted
+  class ADR_3285 accepted
   class ADR_4138 accepted
   class ADR_4241 accepted
   class ADR_4357 accepted

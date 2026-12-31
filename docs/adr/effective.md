@@ -77,8 +77,11 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3601](3601-first-run-second-sample.md) — Design a service split のガイドに給与システムの題材を同梱し、Step 1 で切り替えられるようにする
 - [ADR-3689](3689-feedback-discussions-category.md) — フィードバックは GitHub Discussions の Feedback カテゴリで受け、アプリはガイドの最後のステップからだけリンクする
 - [ADR-3883](3883-fit-diagram-to-pane.md) — プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする
+- [ADR-3932](3932-preview-layers-and-edge-details.md) — 図の上に開く面は開いた元の面の 1 つ上に出し、Esc は 1 つずつ閉じる。線の説明とリンクは focus canvas からも開く
 - [ADR-4060](4060-pan-selects-nothing-and-focus-label-width.md) — プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせて折り返す
+- [ADR-4075](4075-ask-about-file-changed-in-another-tab.md) — 別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差分を見せて聞く
 - [ADR-4289](4289-auto-switch-once-per-opening.md) — 自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う
+- [ADR-4478](4478-follow-other-tabs.md) — 別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに戻ったときに読み直す
 - [ADR-9009](9009-toolbar-icon-label.md) — ツールバーボタンはアイコン+テキストラベル必須
 - [ADR-9010](9010-memory-project-mode-unification.md) — MemoryMode と ProjectMode の統一 — Reducer + `KarasuPreviewColumn`
 - [ADR-9011](9011-editor-diagnostics-display.md) — Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ
@@ -248,6 +251,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4331](4331-hosted-mcp-server.md) — Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモデルを保存もログ出力もしない
 - [ADR-4384](4384-dependabot-triage-2026-12-25.md) — Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
 - [ADR-4435](4435-dependabot-triage-2026-12-29.md) — Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま採用し、`azure/login` は pre-release の前に手動の workflow で確かめる
+- [ADR-4474](4474-lowered-pin-is-not-high.md) — 関数の行数の pin を下げるか消すだけの変更は、PR を High にしない
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -341,6 +345,8 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4050](4050-block-draws-edges-between-its-children.md) — ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま写せる形で示す
 - [ADR-4102](4102-compare-edges-one-by-one.md) — 比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消えた辺と足された辺として描く
 - [ADR-4385](4385-cyclic-edges-routed-like-others.md) — 循環に入る edge も、ほかの edge と同じ配線に載せる
+- [ADR-4493](4493-edge-style-per-edge.md) — 線のスタイルは、セレクターが見分ける線ごとに持つ
+- [ADR-4497](4497-deploy-lines-one-per-edge.md) — deploy の図も、書いた edge を 1 本ずつ描く
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 
 ## navigation
@@ -363,6 +369,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2935](2935-node-path-handovers.md) — 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か所で行う
 - [ADR-3059](3059-focus-canvas-drill-down.md) — focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる
 - [ADR-3113](3113-top-level-same-id-drill.md) — system の段のない path は、トップレベルのノードとして先に解決する
+- [ADR-3285](3285-restore-tab-after-first-compile.md) — deep link の復元は、索引の中身ではなく、開いたファイルのコンパイルが済んだことを待つ
 - [ADR-4138](4138-non-ascii-anchors.md) — ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレベルだけが持つ
 - [ADR-4241](4241-org-anchor-with-organization.md) — team のアンカーは organization と team の id で書き、team の id だけの形は読むために残す
 - [ADR-4357](4357-top-level-node-path-form.md) — トップレベルのノードの path は擬似 system の段を省き、同じ id の system があるときだけ付ける
@@ -498,6 +505,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
 - [ADR-3253](3253-all-layers-edge-hover-from-app.md) — 全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
+- [ADR-4096](4096-expand-in-every-system-frame.md) — system が 2 つ以上ある図でも、どの system の service もその場で展開する
 - [ADR-4098](4098-self-loop-around-a-corner.md) — 自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く
 - [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
 - [ADR-4237](4237-same-id-team-keys.md) — team は organization から始まるパスで引き、チーム間の依存の表示名だけは重なるときにパスを足す
@@ -532,6 +540,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4234](4234-infra-reopen-by-distance.md) — 再オープンした database / queue / storage の値は、system と同じく entry からの距離で決め、リストは和集合にする
 - [ADR-4389](4389-cyclic-edges-by-component.md) — 循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする
 - [ADR-4404](4404-cycles-written-inside-nodes.md) — 循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間だけにする
+- [ADR-4417](4417-cycles-between-services-and-outside-systems.md) — 循環の警告は domain の呼び出しと system の外の node も数え、赤く描くのは直接書いた循環だけにする
 
 ## styling
 

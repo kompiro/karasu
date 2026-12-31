@@ -9,12 +9,12 @@ Active TPLs grouped by `topic`, then deprecated ones.
 
 ### core-concepts
 
-- [TPL-1160](TPL-1160-top-level-orphans.md) — KrsFile のトップレベル宣言（unassigned orphans）を全消費側で扱う (#1160, #412) · unguarded 0/3, judgment 2
+- [TPL-1160](TPL-1160-top-level-orphans.md) — KrsFile のトップレベル宣言（unassigned orphans）を全消費側で扱う (#1160, #412, #4484) · unguarded 0/3, judgment 2
 - [TPL-1207](TPL-1207-text-as-single-source-of-truth.md) — 新しい入力経路 / 永続化 / 状態保持はすべて `.krs` テキストに収束させる · judgment 5
 - [TPL-1223](TPL-1223-scoped-glance-drill-down.md) — 一度に見せる範囲を限定し、drill-down を first-class に保つ · unguarded 0/2, judgment 4
 - [TPL-1225](TPL-1225-three-face-intersection-single-artifact.md) — 論理・物理・組織の三面は一つの `.krs` artifact 内で交差させる · unguarded 0/1, judgment 5
 - [TPL-1281](TPL-1281-keyword-lexical-ambiguity-fence-vs-deprecate.md) — 既存キーワードの語彙的曖昧さは、まず外部 fence（別 ADR）で意味を縛れるか検討してから deprecate を判断する (#1281) · judgment 4
-- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702, #4102, #4175, #4179, #4138, #4149, #4237, #3490, #4383, #4300, #4345, #4346, #4347, #4355, #4370) · unguarded 0/4, judgment 3
+- [TPL-1352](TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md) — 値ごとに区別が必要な属性は、その値を格納するマップのキーに含める (#1352, #2714, #2817, #2917, #2819, #2933, #3111, #3481, #3702, #4102, #4175, #4179, #4138, #4149, #4237, #3490, #4383, #4300, #4345, #4346, #4347, #4355, #4370, #4493) · unguarded 0/4, judgment 3
 - [TPL-1386](TPL-1386-diagnostic-register-fact-vs-style.md) — 新規 resolver diagnostic の register は「事実か流派判断か」で決める (#1386) · guarded 1/1, judgment 4
 - [TPL-1417](TPL-1417-single-renderer-for-structured-messages.md) — 構造化メッセージ（Warning / Diagnostic）の文字列化は単一の renderer に集約する (#1417) · partial 2/4
 - [TPL-1522](TPL-1522-style-coupled-diagnostics-sheetless-context.md) — style 連動の diagnostic はシート不在の文脈（LSP 単一ドキュメント）での挙動を仕様化する (#1522, #2082, #2410, #3726) · partial 1/2, judgment 3
@@ -126,7 +126,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 
 - [TPL-1503](TPL-1503-accepted-vocabulary-must-have-effect.md) — 受理される語彙は「効果を持つ」「警告される」「open set と明文化」のいずれかに属する · partial 1/3, judgment 2
 - [TPL-1697](TPL-1697-kind-style-sets-text-color-per-theme.md) — ノード kind ルールで background-color を設定したら、対になる text color も設定する（テーマごと） (#1697) · guarded 3/3
-- [TPL-1755](TPL-1755-edge-endpoint-selector-id-form.md) — エッジの端点で引くセレクタ / lookup は、ビューが格納する端点 id 形（bare / dot-notation）で比較する (#1755) · unguarded 0/4
+- [TPL-1755](TPL-1755-edge-endpoint-selector-id-form.md) — エッジの端点で引くセレクタ / lookup は、ビューが格納する端点 id 形（bare / dot-notation）で比較する (#1755, #4502) · unguarded 0/4
 - [TPL-2193](TPL-2193-theme-token-contrast-every-surface.md) — テーマトークンの文字色は、載りうる全 surface に対してテーマごとに 4.5:1 を機械検証する (#2193, #2461) · partial 6/8, judgment 2
 - [TPL-2269](TPL-2269-shipped-defaults-must-not-leak-into-a-second-rendering.md) — 出荷側の既定値を持つエンティティに 2 つ目の描画面を足すとき、既定値は面ごとに分ける（著者の宣言だけを渡す） (#2269, #3776) · unguarded 0/4, judgment 1
 - [TPL-2366](TPL-2366-badge-color-canvas-contrast.md) — canvas 上に直接描かれる文字色（badge-color 等）はテーマごとに 4.5:1 を機械検証する (#2366) · guarded 1/1, judgment 2
@@ -138,7 +138,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 
 - [TPL-1094](TPL-1094-enum-member-addition.md) — 列挙型メンバー追加時に消費側の網羅性を型で強制する (#1094) · unguarded 0/1, judgment 3
 - [TPL-1827](TPL-1827-deep-link-anchor-cross-surface-parity.md) — deep-link アンカーは id ベースの単一文法を全サーフェスで共有する (#1827, #4138, #4241) · partial 4/6
-- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145, #4155) · partial 2/8
+- [TPL-1842](TPL-1842-restore-state-survive-later-reset.md) — URL/共有から復元する state は、後発の seed reset を越えて再適用する (#1842, #3208, #3284, #4145, #4155, #3285) · partial 2/8
 - [TPL-1961](TPL-1961-catch-all-route-inverts-default.md) — 既定を反転させる catch-all ルートは、反転しない側の経路を判別子か機械チェックで固定する (#1961) · partial 5/7, judgment 1
 - [TPL-2249](TPL-2249-resolution-stays-deterministic.md) — 解決（resolution）に生成・パーソナライズを混ぜない — URL が内容を決める性質を壊さず、生成は別資源として mint する (#2249) · unguarded 0/1, judgment 4
 - [TPL-2259](TPL-2259-shared-budget-enforced-at-every-producer.md) — 共有された予算・上限は、定数を export するのではなく判定そのものを共有し、生成点すべてで強制する (#2259) · guarded 3/3, judgment 2
@@ -158,7 +158,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 - [TPL-1468](TPL-1468-overlay-z-index-scale.md) — overlay/portal surface の重なり順はマジックナンバーではなく文書化された z-index スケールから選ぶ (#1468) · partial 2/4
 - [TPL-1530](TPL-1530-persistent-store-init-and-mutation-resilience.md) — 永続ストアの初期化・更新は fail-closed に — RMW は直列化し、not-found と read error を区別する (#1530, #1531, #4091) · unguarded 0/6
 - [TPL-1534](TPL-1534-cancel-stale-async-effect-results.md) — 非同期 effect は入力変化・unmount で in-flight 結果を破棄してから publish する (#1534, #1540, #4289) · unguarded 0/5
-- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056, #4057, #4059) · unguarded 0/11
+- [TPL-1535](TPL-1535-edit-and-watch-same-store.md) — 自分で書き込みつつ監視するストアでは、書き込みを直列化し自己エコーと非同期 read レースを処理する (#1535, #1536, #3626, #4056, #4057, #4059, #4075, #4478) · unguarded 0/16
 - [TPL-1537](TPL-1537-react-passive-event-preventdefault-noop.md) — React の synthetic onWheel / onTouchMove では preventDefault が no-op になる (#1537) · partial 2/6
 - [TPL-2019](TPL-2019-i18n-key-naming-max-4-segments.md) — i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段命名規約に従う (#2019) · guarded 2/2, judgment 2
 - [TPL-2316](TPL-2316-declarable-construct-reachable-from-reference.md) — 宣言できる構文は Reference から到達できる — 半分だけ載っている状態を作らない (#2316) · partial 1/3, judgment 3

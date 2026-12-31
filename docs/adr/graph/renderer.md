@@ -82,6 +82,7 @@ flowchart TD
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3253["ADR-3253<br/>全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4096["ADR-4096<br/>system が 2 つ以上ある図でも、どの system の service もその場で展開する"]
     ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
@@ -242,6 +243,7 @@ flowchart TD
   class ADR_3155 accepted
   class ADR_3253 accepted
   class ADR_3309 accepted
+  class ADR_4096 accepted
   class ADR_4098 accepted
   class ADR_4135 accepted
   class ADR_4237 accepted
