@@ -277,6 +277,38 @@ test("a document from the details over the focus canvas is in front, and Esc clo
   await expect(page.locator(".focus-canvas")).toBeVisible();
 });
 
+test("the facet overview stands beside the document that opened from it (AT-F)", async ({
+  page,
+}) => {
+  await replaceEditorContent(
+    page,
+    `facet pii { label "Personal data" link "./notes/Mail.md" "Rules" }
+system Shop { service Orders { facets pii } }
+`,
+  );
+  await page.getByRole("button", { name: /Facets/ }).click();
+  await page.getByRole("menuitem", { name: /Membership overview/ }).click();
+  const overview = page.locator(".facet-overview-panel");
+  await overview.getByRole("button", { name: "📖 Rules" }).click();
+  await expect(heading(page, "Mail")).toBeVisible();
+  const edges = async () => {
+    const [panel, document] = [await overview.boundingBox(), await pane(page).boundingBox()];
+    const split = await page.locator(".document-split").boundingBox();
+    return {
+      gap: Math.round(document!.x - (panel!.x + panel!.width)),
+      inside: panel!.x >= split!.x,
+    };
+  };
+  await expect.poll(edges).toEqual({ gap: 16, inside: true });
+  await page.keyboard.press("Escape");
+  await expect(pane(page)).toHaveCount(0);
+  const [panel, split] = [
+    await overview.boundingBox(),
+    await page.locator(".document-split").boundingBox(),
+  ];
+  expect(Math.round(split!.x + split!.width - panel!.x - panel!.width)).toBe(16);
+});
+
 test("the Relations pill leaves the card's document button free (AT-G)", async ({ page }) => {
   await card(page, "Shop.Orders").hover();
   const pill = page.locator(".node-focus-pill");

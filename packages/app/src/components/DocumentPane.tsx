@@ -101,6 +101,12 @@ function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
     handle: "left",
   });
   const width = resize.width ?? DEFAULT_WIDTH;
+  // The facet overview, in the corner of the diagram, stands clear of the pane.
+  useLayoutEffect(() => {
+    const column = splitRef.current?.parentElement;
+    column?.style.setProperty("--document-pane-width", `${width}px`);
+    return () => void column?.style.removeProperty("--document-pane-width");
+  }, [splitRef, width]);
 
   /** Follows the pane's own link under `target`; the browser follows the web's. */
   const follow = (target: EventTarget): boolean => {

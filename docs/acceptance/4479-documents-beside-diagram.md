@@ -96,11 +96,11 @@ system Shop {
 
 ### AC-5: ペインの幅と取り込み
 
-- [x] AT-F: 幅をドラッグとキーで変えられる。プレビューが狭いときは図に重なり、図の幅を取らない。焦点キャンバスやその上の詳細より手前に出て、Esc では文書だけが閉じる
+- [x] AT-F: 幅をドラッグとキーで変えられる。プレビューが狭いときは図に重なり、図の幅を取らない。焦点キャンバスやその上の詳細より手前に出て、Esc では文書だけが閉じる。ファセット所属一覧は文書の左に寄る
 
   > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `the pane is resized by dragging and by keys, and covers a narrow preview (AT-F)`
   >
-  > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `a document from the details over the focus canvas is in front, and Esc closes it alone (AT-F)`
+  > ✅ Automated — `packages/e2e/tests/at-4479-documents-beside-diagram.spec.ts` › `a document from the details over the focus canvas is in front, and Esc closes it alone (AT-F)`、`the facet overview stands beside the document that opened from it (AT-F)`
 
 - [x] AT-H: モデルを編集して `link` を足すと、ある文書なら 📖 が出る
 

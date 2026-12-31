@@ -33,11 +33,8 @@
     position: absolute;
     inset: 0 0 0 auto;
     max-width: 100%;
-    z-index: var(--z-panel);
-  }
-  /* All that opens over the diagram stays under the pane. */
-  .document-split-diagram {
-    isolation: isolate;
+    /* Over all that opens on the diagram: it comes later, so it wins the tie. */
+    z-index: var(--z-canvas-panel);
   }
 }
 .document-pane-handle {
