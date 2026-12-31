@@ -182,8 +182,8 @@ export function applyEdgeDirectionWithinLayer(
   const inScope = edges.filter(
     ({ from, to }) => inLayer.has(from) && inLayer.has(to) && layerOf.get(from) === layerOf.get(to),
   );
-  const directionOf = edgeDirectionsIn(inScope, edgeDirections);
-  for (const edge of inScope) {
+  const { directionOf, hinted } = edgeDirectionsIn(inScope, edgeDirections);
+  for (const edge of hinted) {
     const dir = directionOf(edge);
     if (dir === "left" || dir === "right") {
       applicable.push({ from: edge.from, to: edge.to, direction: dir });

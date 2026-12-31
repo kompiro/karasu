@@ -28,7 +28,7 @@ function buildGraph(
   // assignment stays valid. `down` / `auto` / `left` / `right` use the
   // natural `from -> to` orientation (left/right are not honored by the
   // layered layout — see docs/spec/style.md).
-  const directionOf = edgeDirectionsIn(edges, edgeDirections);
+  const { directionOf } = edgeDirectionsIn(edges, edgeDirections);
   const dependencyPairs: Array<{ from: string; to: string }> = [];
   for (const edge of edges) {
     if (!idSet.has(edge.from) || !idSet.has(edge.to)) continue;
@@ -90,8 +90,8 @@ function applyDirectionHintsToForcedLayers(
   edgeDirections: Map<string, EdgeDirection>,
 ): Map<string, number> {
   const adjusted = new Map(layers);
-  const directionOf = edgeDirectionsIn(edges, edgeDirections);
-  for (const edge of edges) {
+  const { directionOf, hinted } = edgeDirectionsIn(edges, edgeDirections);
+  for (const edge of hinted) {
     const dir = directionOf(edge);
     if (dir === undefined || dir === "auto") continue;
     if (!adjusted.has(edge.from) || !adjusted.has(edge.to)) continue;
