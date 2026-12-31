@@ -11,6 +11,7 @@ related_to:
   - ADR-3027
   - ADR-4385
   - ADR-4404
+  - ADR-4417
 scope:
   packages: [core, i18n]
 assumptions:

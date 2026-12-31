@@ -107,8 +107,10 @@ export function render(
   options?: RenderOptions,
 ): string {
   const edgeDirections = new Map<string, EdgeDirection>();
-  for (const [key, edgeStyle] of styles.edges) {
-    if (edgeStyle.direction !== "auto") edgeDirections.set(key, edgeStyle.direction);
+  // Empty without a hint. With one, an `auto` is in it too: it answers for its own edge
+  // before the entry of the pair does.
+  if ([...styles.edges.values()].some((edgeStyle) => edgeStyle.direction !== "auto")) {
+    for (const [key, edgeStyle] of styles.edges) edgeDirections.set(key, edgeStyle.direction);
   }
   // Resolved-shape lookup for measureNode's inset-aware sizing (#2366 F) —
   // the same resolveNodeStyle chain renderFromLayout draws with.
@@ -323,9 +325,7 @@ export function renderFromLayout(
       : (overlay?.membership.get(nodeId) ?? overlay?.membership.get(layoutId))) ??
     [];
 
-  parts.push(
-    ...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options?.edgeDiffState),
-  );
+  parts.push(...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options));
 
   // Nodes (ghost users first, then normal children). As with edges, a ghost
   // node that is diff-tagged (added / removed / changed) gets promoted to the

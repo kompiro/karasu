@@ -211,7 +211,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | `legend-not-top-level` | KRS011 | error | `legend` ブロックがトップレベル以外で宣言されている。 |
 | `top-level-declaration` | KRS012 | error | `user` またはエッジが `system` ブロック内ではなくトップレベルで宣言されている。 |
 | `system-property-conflict` | KRS013 | warning | merge された import 間で `system`・`deploy`・`organization` の `label` / `description` が衝突する。 |
-| `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。`system` とその中のすべての node について、親ごとに、その子どうしを結ぶエッジと、子から自分自身へのエッジを探す。どの `system` にも入らないトップレベルの node も、1 つの `system`（「Unassigned」の枠）の子とみなして、同じように探す。起点の node の中に書いたエッジ（`A` の中の `-> B`）は、外に並べた `A -> B` と同じに数える。起点になれないブロックに書いたエッジ（`edge-source-mismatch`）は、そのブロックの子どうしを結ぶときだけ数え、ブロックと並ぶ node の間の循環には数えない。import で届いた再オープンのエッジも合わせて見る。2 つの service の domain を通る循環など、親の違う子にまたがる循環は見つからない。entity の関連と、`system` の中の node と外の node の両方を通る循環は対象外。`database` の `table` どうしの参照は数える。[`[cyclic]`](tags-annotations.ja.md) が付いて、system の図と deploy の図で赤く描かれる（差分のビューでは描かれない）のは、`system` の直接の子の間か、そのトップレベルの node の間の循環に入るエッジだけで、service の中の domain の間など、それより下の循環はこの警告でだけ知らせる。sync edge をたどって互いに行き来できる node を 1 つのかたまりとし、行の順によらず、かたまり 1 つに 1 件の警告を出す。警告は、かたまりの 2 つの node を結ぶエッジのうち最初に書かれたものを通る最短の循環（`params.cyclePath`）を示し、かたまりのほかの node（`params.alsoInCycle`）の名前を添える（メッセージに出すのは 5 個までで、残りは個数）。示された循環を切っても、かたまりに別の循環が残っていれば警告は残る。自分自身へのエッジは、別に 1 件の警告になる。 |
+| `cyclic-dependency` | KRS014 | warning | sync edge（`->`）が依存の循環を形成する。`system` とその中のすべての node について、親ごとに、その子どうしを結ぶエッジと、子から自分自身へのエッジを探す。どの `system` にも入らないトップレベルの node も、1 つの `system`（「Unassigned」の枠）の子とみなして、同じように探す。起点の node の中に書いたエッジ（`A` の中の `-> B`）は、外に並べた `A -> B` と同じに数える。起点になれないブロックに書いたエッジ（`edge-source-mismatch`）は、そのブロックの子どうしを結ぶときだけ数え、ブロックと並ぶ node の間の循環には数えない。import で届いた再オープンのエッジも合わせて見る。`system` の子の間と、そのトップレベルの node の間では、service の domain から別の service の domain へのエッジも、2 つの service の間のエッジに数える。ただし、同じ向きに service から service へのエッジ（sync でも async でも）が書いてあれば数えない。`system` の子から別の子の中を指すエッジ（`-> Shop.Payment.Billing`）も、その子へのエッジに数える。VS Code 拡張は 1 ファイルずつ調べる。import のあるファイルでは、service の間のエッジが import 先にあるかもしれないので、domain の間のエッジを数えない。ほかのファイルから import されるファイルには、プロジェクト全体では出ない警告が出ることがある。`resource` や `delivers` から図が導く線は数えない。2 つの domain の usecase を通る循環など、親の違う子にまたがるほかの循環は見つからない。entity の関連と、`system` の中の node と外の node の両方を通る循環は対象外。`database` の `table` どうしの参照は数える。[`[cyclic]`](tags-annotations.ja.md) が付いて、system の図と deploy の図で赤く描かれる（差分のビューでは描かれない）のは、`system` の直接の子の間か、そのトップレベルの node の間に直接書いたエッジだけで一周する循環に入るエッジだけである。並ぶ node の中に届くエッジが要る循環と、service の中の domain の間など、それより下の循環は、この警告でだけ知らせる。sync edge をたどって互いに行き来できる node を 1 つのかたまりとし、行の順によらず、かたまり 1 つに 1 件の警告を出す。警告は、かたまりの 2 つの node を結ぶエッジのうち最初に書かれたものを通る最短の循環（`params.cyclePath`）を示し、かたまりのほかの node（`params.alsoInCycle`）の名前を添える（メッセージに出すのは 5 個までで、残りは個数）。示した循環のうち、2 つの node の間にエッジを直接書いていない区間には、その依存を作るエッジのうち最初に書かれたものを挙げる（`params.via`。それぞれの `from` と `to` は `system` より下の path）。示された循環を切っても、かたまりに別の循環が残っていれば警告は残る。自分自身へのエッジは、別に 1 件の警告になる。 |
 
 > Related TPLs: [TPL-2542](../test-perspectives/TPL-2542-sugar-form-shares-one-ast-and-element-ranges.md)（同じ意味を 2 通りで書けるようにしたら、両形が同一 AST に落ちること・二重記述に専用の診断があることを同じ PR で固定する。`duplicate-edge-label` はその診断側）。
 
@@ -262,7 +262,7 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | `import-target-not-placed` | KRS118 | warning | 素の id の `import { … }` エントリが、import 先の `system` の中のノードを名指しているが、import 元には同じ id の `system` が、自分の宣言としても、どの `import` の行からも無く、何も読み込まれない。メッセージが、`system` ごと import する path を示す。`system` の id に引用符が要り path で書けないときは、ほかの直し方を示す。 |
 | `unresolved-edge-endpoint` | KRS041 | warning | edge の端点 id が merge 後のモデルのどこにも見つからない。 |
 | `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。import 結合の診断だが、未解決の import が残るドキュメントでも判定する（ADR-2173）。LSP の単一ドキュメント文脈では import 先が宣言する対象にも警告が出るが、打ち間違いを書いたその場で示すことを優先する。App / CLI はマージ後モデルで判定する（#3726）。 |
-| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
+| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。deploy view のコンテナには、書かれた参照がそのままラベルとして出る。末尾の id が同じだけのノードのラベル・タグ・アノテーションは付かない（#4499）。 |
 | `legend-ref-unresolved` | KRS044 | warning | `legend` の `ref` がどのスタイル規則にも node にも一致しない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `cross-system-ref-unresolved` | KRS045 | warning | qualified の edge 端点（`Sys.Svc`、`Domain.Entity`）が、merge 後のモデルのどのノードも指していない。どのブロックで宣言したエッジも対象になる。そのエッジはどのビューにも描画されない。 |
 | `cross-system-ref-implicit-external` | KRS046 | warning | cross-system edge が `[external]` 未付与の system に跨る。 |
@@ -341,6 +341,7 @@ annotation 語彙（`.krs language v2.0` はツール語彙のみを受理する
 | `file-not-found` | KRS080 | error | import されたファイルが存在しない。 |
 | `directory-not-found` | KRS081 | error | import されたディレクトリが存在しない。 |
 | `style-file-not-found` | KRS082 | warning | import されたスタイルファイルが存在しない。 |
+| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクトと CLI）で報告する。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
 
 ### スタイル検証
 
@@ -395,7 +396,7 @@ token が妥当な構文を成さないときに上がる低レベルのパー�
 | `label-on-later-line` | KRS120 | error | エッジのラベルが接続先より後の行に、または `link` のラベルが URL より後の行に書かれている（[syntax.ja.md](syntax.ja.md#文と改行)）。文字列はラベルとして残す。その行に `->` か `-->` が続く文字列は次のエッジの起点なので、報告しない。 |
 | `invalid-node-kind` | KRS109 | error | node kind の keyword が認識されない。 |
 | `property-not-for-node-kind` | KRS110 | error | プロパティがその node kind に対して妥当でない。 |
-| `link-url-scheme-not-allowed` | KRS111 | warning | `link` URL の scheme が許可集合（http / https / mailto）に無い。 |
+| `link-url-scheme-not-allowed` | KRS111 | warning | `link` URL の scheme が許可集合（http / https / mailto）に無く、[プロジェクト内の文書](syntax.ja.md#プロジェクト内の文書)のパスでもない。 |
 
 ### アプリケーションレベルのフォールバック
 

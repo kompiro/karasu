@@ -18,6 +18,7 @@ import { DY_CENTER, el, escapeXml, levelLink } from "./svg-builder.js";
 import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
+import { cornerButtonPlaces, cornerButtonsOf, renderCornerButtons } from "./corner-buttons.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
@@ -105,21 +106,10 @@ export function renderNode(
   // Corner lane (#2420): the annotation chip and the icon buttons share one
   // right-packed row, so the chip is measured against the buttons that will be
   // drawn beside it and the two can never collide.
-  //
-  // Which buttons a node *could* carry is decided by its own data; whether
-  // they are actually drawn is decided by `nodeControls` — a static SVG has
-  // nothing to click, so the i / D affordances would be noise there
-  // (ADR-1821 draws the same line for the category controls).
-  const canShowDeployButton =
-    DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);
-  // Show info button when the node has any metadata worth displaying in the detail panel.
-  // Container nodes (hasChildren) need the button because clicking the body drills down.
-  // Leaf nodes also get the button for discoverability, even though clicking the body also opens the panel.
-  const canShowInfoButton =
-    node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role;
-  const showInfoButton = nodeControls && canShowInfoButton;
-  const showDeployButton = nodeControls && canShowDeployButton;
-  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0);
+  const buttons = nodeControls
+    ? cornerButtonsOf(node, canShowDeploy(node, nodeId, serviceIdsWithDeploy))
+    : [];
+  const buttonCount = buttons.length;
   const laneInset = laneInsetOf(style, node, applyShapeInsets);
   const annotationsRemoved = diffMeta?.changes?.annotations?.removed ?? [];
   const packLane = (chipStyle: ResolvedNodeStyle): OccupiedLane => {
@@ -205,38 +195,7 @@ export function renderNode(
   const subLabel = renderSubLabel(node, style, textColor, fontSize);
   if (subLabel) children.push(subLabel);
 
-  // Top-right icon buttons, in lane order: [i] rightmost, then [D].
-  let btnSlot = 0;
-
-  if (showInfoButton) {
-    const btn = lane.buttons[btnSlot++];
-    children.push(
-      renderIconButton(
-        "data-info-button",
-        nodeId,
-        palette.textMuted,
-        "i",
-        { fontSize: "10px", italic: true },
-        btn.cx,
-        btn.cy,
-      ),
-    );
-  }
-
-  if (showDeployButton) {
-    const btn = lane.buttons[btnSlot];
-    children.push(
-      renderIconButton(
-        "data-deploy-button",
-        nodeId,
-        palette.accent,
-        "D",
-        { fontSize: "9px", bold: true },
-        btn.cx,
-        btn.cy,
-      ),
-    );
-  }
+  children.push(...renderCornerButtons(buttons, lane.buttons, nodeId, palette));
 
   // 縮退 tabs paint last so they sit on top of the card body (#2179).
   children.push(...renderDegradedTabs(node, style, palette, boundaryFrames));
@@ -405,13 +364,7 @@ export function chipZoneOf(
       node.id,
       node.path ?? node.sourcePath,
     );
-    const buttonCount =
-      (node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role
-        ? 1
-        : 0) +
-      (DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false)
-        ? 1
-        : 0);
+    const buttonCount = cornerButtonPlaces(node, canShowDeploy(node, nodeId, serviceIdsWithDeploy));
     return packCornerLane(
       node,
       style,
@@ -516,63 +469,9 @@ function renderSubLabel(
   );
 }
 
-/**
- * A top-right circular icon button — the shared `g > circle + text` affordance
- * behind the "i" info button and the "D" deploy button. The two differ only in
- * their `data-*` attribute, color, glyph, font size, and glyph emphasis
- * (`italic` vs `bold`), all threaded through params. The `<text>` attribute
- * order keeps `font-style` before `font-weight`; whichever `opts` flag is unset
- * is emitted as `undefined` and dropped by `el`, so each button's serialized
- * string stays byte-identical to the pre-merge dedicated helpers.
- *
- * - Info button (Issue #914): drawn on nodes with metadata worth surfacing in
- *   the detail panel (description, links, team, role). Container nodes get it
- *   too even though clicking the body also drills down, for discoverability.
- * - Deploy button: drawn on service/domain nodes that have at least one deploy
- *   unit realizing them, to jump to the deploy view for this node.
- */
-function renderIconButton(
-  dataAttr: string,
+const canShowDeploy = (
+  node: LayoutNode,
   nodeId: string,
-  color: string,
-  glyph: string,
-  opts: { fontSize: string; italic?: boolean; bold?: boolean },
-  btnX: number,
-  btnY: number,
-): string {
-  return el(
-    "g",
-    {
-      [dataAttr]: nodeId,
-      // Interactive-only chrome: `stripInteractiveChrome` removes this class
-      // when the live SVG is exported as a file, so a downloaded diagram
-      // matches one rendered statically (#2420).
-      class: "krs-node-controls",
-      style: "cursor: pointer",
-      "pointer-events": "all",
-    },
-    el("circle", {
-      cx: btnX,
-      cy: btnY,
-      r: 8,
-      fill: "transparent",
-      stroke: color,
-      "stroke-width": 1,
-    }),
-    el(
-      "text",
-      {
-        x: btnX,
-        y: btnY,
-        "text-anchor": "middle",
-        dy: DY_CENTER,
-        fill: color,
-        "font-size": opts.fontSize,
-        "font-family": "sans-serif",
-        "font-style": opts.italic ? "italic" : undefined,
-        "font-weight": opts.bold ? "bold" : undefined,
-      },
-      glyph,
-    ),
-  );
-}
+  serviceIdsWithDeploy: ReadonlySet<string> | undefined,
+): boolean =>
+  DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);

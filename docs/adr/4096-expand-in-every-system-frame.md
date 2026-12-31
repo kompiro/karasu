@@ -12,6 +12,7 @@ related_to:
   - ADR-1884
   - ADR-2521
   - ADR-681
+  - ADR-4493
 scope:
   packages: [core, app]
 assumptions:

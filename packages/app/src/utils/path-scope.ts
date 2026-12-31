@@ -10,3 +10,12 @@ export function isAtOrBelow(path: string, root: string): boolean {
 export function pathAfterMove(path: string, from: string, to: string): string {
   return isAtOrBelow(path, from) ? to + path.slice(from.length) : path;
 }
+
+/** Moves the entries of `map`, which is keyed by path, along with `from`. */
+export function moveKeys<T>(map: Map<string, T>, from: string, to: string): void {
+  for (const [path, value] of [...map]) {
+    if (!isAtOrBelow(path, from)) continue;
+    map.delete(path);
+    map.set(pathAfterMove(path, from, to), value);
+  }
+}

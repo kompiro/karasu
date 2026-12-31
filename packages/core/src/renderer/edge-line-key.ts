@@ -11,21 +11,21 @@ import { edgeDiffStateOf } from "./card-edge.js";
 import type { LayoutEdge } from "./layout-types.js";
 
 /**
- * The resolved style an edge is drawn with. Prefers the kind-qualified entry so
- * parallel sync/async edges between the same pair keep their own stroke style, and
- * the entry of its own that an implicit edge has (#4413);
- * falls back to the bare key for synthetic layout edges (delivers, owns,
- * aggregated domain edges).
+ * The resolved style an edge is drawn with: the edge's own entry (#4493), which a
+ * line of the deploy view has too (#4497). A collapse stub finds none, and takes the
+ * entry of its ends.
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "implicit">,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey">,
 ): ResolvedEdgeStyle {
   const to = edge.writtenTo ?? edge.to;
-  const entry = (implicit: boolean) =>
-    styles.edges.get(edgeStyleKey(edge.from, to, edge.kind, implicit)) ??
-    styles.edges.get(edgeStyleKey(edge.from, to, undefined, implicit));
-  return (edge.implicit ? entry(true) : undefined) ?? entry(false) ?? styles.defaultEdgeStyle;
+  return (
+    (edge.styleKey === undefined ? undefined : styles.edges.get(edge.styleKey)) ??
+    styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
+    styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
+    styles.defaultEdgeStyle
+  );
 }
 
 /**

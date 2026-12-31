@@ -1,3 +1,4 @@
+import { resolveDeployStyles } from "./deploy-styles.js";
 import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
 import type { ResolvedStyleWarning, StyleSheet } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
@@ -14,7 +15,7 @@ import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
 import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
-import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
 import { systemAnchorOwners, type AnchorOwner, type SystemAnchorOwners } from "./anchor-owner.js";
 import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
@@ -428,21 +429,9 @@ function collectDeployLevel(
   const deployView = extractModelDeployView(krsFile);
   if (deployView.containers.length === 0 && deployView.unclassifiedUnits.length === 0) return null;
 
-  // The units this level draws, as the per-view compile resolves them: the
+  // Its units are those this level draws, as the per-view compile resolves them: the
   // first deploy block's, not every block's (#3097).
-  const deployUnits = [
-    ...deployView.containers.flatMap((c) => c.units),
-    ...deployView.unclassifiedUnits,
-  ];
-  const styles = resolveStyles(
-    deployStyleSystems(krsFile),
-    sheets,
-    deployUnits,
-    undefined,
-    undefined,
-    undefined,
-    krsFile.nodePathRanking,
-  );
+  const styles = resolveDeployStyles(krsFile, sheets, deployView);
   styleWarningPasses?.push(styles.warnings);
   const svg = renderDeploy(deployView, styles, displayMode, {
     theme,

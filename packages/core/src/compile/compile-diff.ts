@@ -28,10 +28,11 @@ import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
-import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
+import { foreignEdges, viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
+import { resolveDeployDiffStyles } from "../renderer/deploy-styles.js";
 import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
-import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
@@ -263,8 +264,8 @@ export async function compileSystemDiff(
   );
   const { systems: beforeSystems, slice: beforeSlice } = before;
   const { systems: afterSystems, slice: afterSlice } = after;
-  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges));
-  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges));
+  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges, foreignEdges(beforeSlice)));
+  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges, foreignEdges(afterSlice)));
 
   const diffed = diffSystemViewSlices(
     beforeSlice,
@@ -588,8 +589,8 @@ export async function compileDeployDiff(
 
   // Orphan-wrap so `realizes` targets that point at top-level (unassigned)
   // services/domains resolve to their declared labels (see extractDeployView).
-  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId);
-  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId);
+  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId, false);
+  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId, false);
 
   const diffed = diffDeployViewSlices(beforeSlice, afterSlice);
 
@@ -600,21 +601,11 @@ export async function compileDeployDiff(
     options.annotationBadgeLabels,
     displayMode,
   );
-  const deployUnits = [
-    ...diffed.slice.containers.flatMap((c) => c.units),
-    ...diffed.slice.unclassifiedUnits,
-  ];
-  const styles = resolveStyles(
-    deployStyleSystems(afterResolved.krsFile),
+  const styles = resolveDeployDiffStyles(
+    beforeResolved.krsFile,
+    afterResolved.krsFile,
     resolveSheets,
-    deployUnits,
-    undefined,
-    [...afterResolved.krsFile.services, ...afterResolved.krsFile.domains],
-    undefined,
-    afterResolved.krsFile.nodePathRanking,
-    // The deploy canvas draws its unit-to-unit edges with the style of the
-    // service edge they stand for, looked up by from / to / kind (#2791).
-    NO_CYCLIC_TAG,
+    diffed.slice,
   );
 
   // Per card, not per unit: one unit is a card in each container it realizes.
@@ -632,7 +623,7 @@ export async function compileDeployDiff(
   return {
     diagramType: "deploy",
     svg: injectDiffStyle(svg),
-    diagnostics,
+    diagnostics: [...diagnostics, ...(diffed.slice.edgeDiagnostics ?? [])],
     warnings: collectAfterWarnings(afterResolved, theme, options.annotationBadgeLabels),
     nodeDiff: diffed.nodes,
     edgeDiff: diffed.edges,

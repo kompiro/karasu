@@ -35,6 +35,7 @@ discovered_from:
   - issue: "#4347"
   - issue: "#4355"
   - issue: "#4370"
+  - issue: "#4493"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167
@@ -63,7 +64,7 @@ scope:
 - 同じ ID を持つ移行共存ノード（annotation 違い）が同じスタイルで描画される（nodeStyleKey が annotations を含むことで対処済み）。
 - diff メタデータ・レイアウトヒントなど、`id` 系キーで引く他のキャッシュでも同型の衝突が起こりうる。
 - 比較表示が edge を `(from, to)` だけで対にし、同じ 2 つの間の 2 本目の edge の追加・削除、ラベルや kind の変更がすべて「変更なし」になる（#4102）。状態は edge ごとのキー（`edgeDiffKey`: 端点・kind・書いたラベル）に書き、ペアのキーには畳んだ状態を置く。
-- 同じ取り違えが deploy ビューの比較に残る。コンテナの組ごとに 1 本だけ描く線をコンテナの組で対にし、ラベルの変更や、組の最初の edge の削除が「変更なし」になる（#4175）。描く線が kind を持たないとき、キーで引き直すと古い線と新しい線を区別できないので、状態は線そのものに載せる。
+- 同じ取り違えが deploy ビューの比較にもあった。線をコンテナの組で対にし、ラベルの変更や、組の最初の edge の削除が「変更なし」になった（#4175）。線そのものもコンテナの組ごとに 1 本だけで、最初の edge のラベルに最後の edge のスタイルが付いた。いまは edge ごとに 1 本描く（#4497）。描く線が kind を持たないとき、キーで引き直すと古い線と新しい線を区別できないので、状態は線そのものに載せる。
 - キーからラベルを外した派生 edge（domain edge から作るサービスの edge）は、外したラベルの代わりに、その裏の domain edge で変化を判定する。裏の一覧を 2 本以上のときだけ持つと、1 本の改名・差し替え・2 本目の追加が「変更なし」になる（#4179）。
 - org view が team を organization の無いパス（`["T"]`）で引き、2 つ目の organization の同じ id の team がどこからも開けない（#4149）。id が一意な範囲（1 つの organization の中）の外で引くなら、その範囲を名指す次元をパスに入れる。
 - パスを直しても、同じ要素の**スタイル・所有・ラベル・折りたたみ・強調**が id だけのキーのまま残る（#4237）。片方の team に付けたバッジが両方に出て、2 つの team のサービスが 1 つの枠に入っていた。ある要素の identity に次元を足したら、その要素を引く Map と属性をすべて数え、同じキーに揃える。
@@ -223,6 +224,15 @@ path は segment の区切りを保つ injective な形に揃えること（call
 `edgeKey` が `#`（`edgeKindKey` が足す区切り）を含む端点も囲むこと。kind 無しのキーは `#sync` /
 `#async` で終わらなくなる。`ownsEdgeKey`（`#owns#` の区切り）が同じ規則をすでに使っていた。
 
+## 既知の consumer: 同じ 2 つの id を結ぶ 2 本の線（#4493）
+
+キーが injective でも、線を見分けるものが id と種類のほかにもあった。片方にだけ `#main` を書いた 2 本の線は、
+2 つの system に分かれていても、1 つの system の中でも、`edge#main` の色が 2 本に付くか、どちらにも付かなかった。
+
+- 結果を格納するキーには、照合が読むものをすべて入れる（`edgeOwnStyleKey`）。`edgeSelectorMatches` が新しい属性を
+  読むようになったら、キーにも足す
+- 1 つの属性（system）を足すだけでは、同じ system の中の 2 本が残る
+
 ## 既知の consumer: deep link のアンカー（#4138）
 
 アンカー `krs-<view>-<id>` の `<id>` は `sanitizeId` を通り、ASCII の英数字以外がすべて `_` に
@@ -280,6 +290,7 @@ path は segment の区切りを保つ injective な形に揃えること（call
 - `packages/core/src/compile/service-on-both-sides.test.ts` — "a service that calls the viewed service and is called by it (#4347)"
 - `packages/core/src/view/view-extract.test.ts` — "two foreign entities whose short names are equal (#3490)"
 - `packages/core/src/view/edge-key.test.ts` — "edgeKindKey (#3111)"
+- `packages/core/src/compile/edge-own-style.test.ts` — "two lines of one kind between the same two ids"
 - `packages/core/src/renderer/static-bundle-same-id.test.ts` — "one level per anchor id (#2933) › draws the later system's subtree from its own nodes"
 - `packages/core/src/renderer/facet-overview.test.ts` — "buildFacetOverview › keeps two same-named nodes in different scopes apart (TPL-1352)" / "keeps two same-arrow edges in different scopes apart (TPL-1352)"
 - `packages/core/src/resolver/style-resolver.test.ts` — "edgeStyleKey (#3481)" / "keeps kind-less keys apart from kind keys when an endpoint contains # (#3702)"

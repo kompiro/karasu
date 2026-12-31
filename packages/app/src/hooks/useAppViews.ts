@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useMemo, type Dispatch, type SetStateAction } from "react";
 import { anchorPathIndex, buildOrgAnchorIndex, buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
@@ -19,6 +19,7 @@ import type {
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
+import type { Folds } from "./useFolds.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
@@ -30,6 +31,7 @@ import {
   shouldAutoSwitchToDeploy,
   shouldAutoSwitchToOrg,
 } from "./useAutoSwitchView.js";
+import { useRecompile } from "./useRecompile.js";
 import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
 import type { SnapshotManager } from "../fs/snapshot-manager.js";
@@ -114,6 +116,7 @@ export interface SystemViewBundle {
   collapsedCategories: ReadonlySet<CategoryId>;
   toggleCategory: (category: CategoryId) => void;
   toggleGroup: (groupId: string) => void;
+  folds: Folds;
   /** In-place expanded service ids and their toggle (Issue #1921). */
   expandedContainers: ReadonlySet<string>;
   toggleExpand: (serviceId: string) => void;
@@ -274,6 +277,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     facets,
     facetOverview,
     toggleGroup,
+    folds,
     expandedContainers,
     toggleExpand,
     anyCollapsible,
@@ -415,11 +419,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     dispatch,
   });
 
-  const recompile = useCallback(() => {
-    recompileSystem();
-    recompileDeploy();
-    recompileOrg();
-  }, [recompileSystem, recompileDeploy, recompileOrg]);
+  const recompile = useRecompile(fs, projectRoot, recompileSystem, recompileDeploy, recompileOrg);
 
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({
@@ -472,6 +472,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamAxis: hasOrgDiagram,
       hasBoundaryAxis: hasBoundaries,
       toggleGroup,
+      folds,
       expandedContainers,
       toggleExpand,
       anyCollapsible,

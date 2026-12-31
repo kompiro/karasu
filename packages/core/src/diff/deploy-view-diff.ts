@@ -5,12 +5,8 @@ import type {
   DeployViewSlice,
 } from "../view/deploy-view-extract.js";
 import { alignContainerIds } from "./deploy-container-ids.js";
-import {
-  pairEdgesOneByOne,
-  type DiffState,
-  type EdgeDiffMeta,
-  type NodeDiffMeta,
-} from "./view-diff.js";
+import { pairEdgesOneByOne } from "./pair-edges.js";
+import type { DiffState, EdgeDiffMeta, NodeDiffMeta } from "./diff-meta.js";
 
 export interface DiffedDeployView {
   /** Union DeployViewSlice — passed to the existing layout/render pipeline. */
@@ -136,15 +132,16 @@ function diffGhostEdges(
   after: readonly DeployGhostEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): DeployGhostEdge[] {
-  // One by one, as the system view (#4175): the one line a container pair
-  // draws is its first edge, so a relabel, or losing that first edge, changes
-  // which edge the line is. Each line carries its own state, because an old
+  // One by one, as the system view (#4175): each edge is a line of its own
+  // (#4497), so a relabelled one is the old line and a new one. Each line carries its own state, because an old
   // and a new line share their two ends, and may share their kind, so the
   // renderer could not tell one from the other by the key.
-  return pairEdgesOneByOne(before, after, diff).map(({ edge, state }) => ({
-    ...edge,
-    diffState: state,
-  }));
+  return pairEdgesOneByOne(before, after, diff, (line) => line.modelEdge).map(
+    ({ edge, state }) => ({
+      ...edge,
+      diffState: state,
+    }),
+  );
 }
 
 /**
@@ -195,6 +192,7 @@ export function diffDeployViewSlices(
     containers,
     unclassifiedUnits,
     ghostEdges,
+    edgeDiagnostics: [...(before.edgeDiagnostics ?? []), ...(after.edgeDiagnostics ?? [])],
   };
 
   const nodes = new Map([...cardsByUnit].map(([id, cards]) => [id, foldCards(cards)]));

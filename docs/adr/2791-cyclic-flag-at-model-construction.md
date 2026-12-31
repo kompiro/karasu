@@ -8,6 +8,7 @@ supersedes: [ADR-287]
 related_to:
   - ADR-4389
   - ADR-4404
+  - ADR-4417
 scope:
   packages:
     - core

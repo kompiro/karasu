@@ -4,6 +4,7 @@ import type { FileSystemProvider } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
 import { isEditorStore } from "../fs/editor-store.js";
 import type { AppAction } from "../state/app-reducer.js";
+import { onTabShown } from "../utils/on-tab-shown.js";
 
 interface UseEditorExternalRefreshArgs {
   fs: FileSystemProvider;
@@ -150,17 +151,7 @@ export function useEditorExternalRefresh({
     else outsideRef.current?.onConflict(path, buffer, fresh);
   }, [fs, store, editCountsRef, show]);
 
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState === "visible") void checkOutside();
-    };
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [checkOutside]);
+  useEffect(() => onTabShown(() => void checkOutside()), [checkOutside]);
 
   useLayoutEffect(() => {
     if (!currentFilePath || !fs.watch) return;

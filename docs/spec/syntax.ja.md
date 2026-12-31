@@ -405,13 +405,38 @@ system Shop {
 すべてのプロパティは省略可。`link` は同一ノード内に複数記述できる。
 使用可能な種別以外で記述した場合はエラーを出す。
 
-`link` の URL は `http:` / `https:` / `mailto:` の絶対 URL を推奨する。
-それ以外のスキーム（例: `javascript:`）や相対パスは
+`link` の URL には `http:` / `https:` / `mailto:` の絶対 URL か、
+[プロジェクト内の文書](#プロジェクト内の文書)のパスを書く。
+それ以外のスキーム（例: `javascript:`）やパスは
 `link-url-scheme-not-allowed` 警告の対象になる。リンク自体はモデルに保持
 される（フォーマットしても元ソースから消えない）が、リンク URL を
 クリック可能な `<a href>` として描画するプレビューパネルは `http:` /
 `https:` / `mailto:` のリンクのみを表示する（`javascript:` href は
 アプリの origin で実行されてしまうため）。
+
+#### プロジェクト内の文書
+
+`link` は、プロジェクトの中にある Markdown ファイルも指せる。境界がそこにある理由を
+書いたノートなどである。
+
+```krs
+domain Gallery {
+  link "./notes/Gallery.md" "設計ノート"
+}
+```
+
+- URL は `.md` で終わる相対パスで、`?`・`#`・`%`・`\` を含まない。空白や日本語の
+  ファイル名はそのまま書く。`import` のパスと同じく、その行を書いた `.krs` ファイルからの
+  相対パスで、`..` も使える。
+- `entity` を除くすべてのノード、エッジ、`facet` ブロックで使える。`entity` とその中に
+  書いた関連、`organization`・`team`・`member`・`boundary` の `link` を出すパネルは無いので、そこに
+  書いたパスは `link-url-scheme-not-allowed` になる。
+- app は、カードのボタン、詳細パネル、パンくず、ファイルツリーから、ファイルを図の横に
+  開く。ファイルはプロジェクトの中になければならない。外に出るパスと、ファイルが無い
+  パスは `link-file-not-found` 警告になり、ボタンは出ない。カードの 🔗 の数は文書を数えない。
+- CLI では、作業ディレクトリをプロジェクトとみなす。エントリのファイルがその外にあれば、
+  そのファイルのフォルダとする。
+- 共有リンクのように、プロジェクトのファイルを読めない場所では、詳細パネルに名前とパスだけを出す。
 
 > Related TPLs: TPL-168 — `外部から来る input は trust boundary を越える前に validate / canonicalize する`
 
@@ -1184,7 +1209,7 @@ system Shop {
 }
 ```
 
-`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。識別子 1 つで書けない端点は、この id の中で文字列リテラルになる。`"a b" -> c` の id は `"a b"->c` で、セレクタは `edge#a b->c` ではなく `edge#"a b"->c` と書く。正確な規則は [識別子 1 つで書けない端点](style.ja.md#識別子-1-つで書けない端点) を参照。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる。
+`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。識別子 1 つで書けない端点は、この id の中で文字列リテラルになる。`"a b" -> c` の id は `"a b"->c` で、セレクタは `edge#a b->c` ではなく `edge#"a b"->c` と書く。正確な規則は [識別子 1 つで書けない端点](style.ja.md#識別子-1-つで書けない端点) を参照。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる（ビューの外へ出るエッジは、中のエッジから base を奪わない。[エッジ ID セレクタ](style.ja.md#エッジ-id-セレクタedgeid)）。
 
 同じサフィックスは `usecase` ブロックの `resource` 行にも付けられ、合成された usecase→resource エッジに id を与えられる:
 
@@ -1455,6 +1480,10 @@ infra を realize できるが、`store` を使うと意図が明確になる。
 service が realize 済みの infra ノードに依存し（usecase が `resource <Infra>.<Sub>` で参照）、その service と
 store の両方が realize されているとき、deploy 図は service のコンテナから realize 先 store のコンテナへ依存エッジを
 描く（[ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)）。
+
+deploy 図は、1 つの system の realize 済みの子どうしか、どの system にも入らない realize 済みの node どうしの間に書いたエッジを、system の図と同じように 1 本ずつ、それぞれのラベルと
+スタイルで描く。1 つのコンテナが複数の system の node を表すとき、ラベルが同じで、どのスタイル規則でも見分けられないエッジは 1 本にする（1 つの system が同じエッジを何本も書いていれば、最も多い system の本数）。
+`resource` から導いた線は、2 つのコンテナの間に、書いたエッジの線が無いときだけ描く（[ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)）。
 
 > スコープ: これは `deploy` の **ランタイム契約層**（どの concrete な形態がストアを裏付けるか）に収まる。
 > インフラのトポロジ（リージョン・AZ・クラスタ・ノード）は依然として対象外（[concepts.ja.md](../concepts.ja.md) 参照）。
@@ -2244,7 +2273,7 @@ importer が吸収するもの:
 - **system 本体プロパティ**（`label` / `description`）: **import グラフの root に近いファイル**で書かれた宣言が勝つ。root とは `ImportResolver.resolve(entryPath)` に渡された `entryPath` — 実用上は App / VS Code 拡張で開いているファイル、または `karasu render` に渡したファイル。resolver は import グラフを bottom-up に traverse し、root 側で未設定のフィールドだけを imported 側の値で埋める。
   - 「近い」は root からの最短の import 経路で測り、`import` 行の順には依らない。深いファイルから埋めた値はそのファイルの距離を持ち続けるので、1 段下のファイルは 2 段下から運ばれた値に勝つ。距離が同じなら、先にマージしたファイル（先の `import`）が勝つ。これはブロックを持ち込むどの import でも同じで、whole-file import・directory import、`system` 全体の named import（`import { S }`）、ブロックを通る path import（`import { S.A }`）、deploy unit の named import が当たる。`system` の子の素の id の import（`import { A }`）は子だけを持ち込み、ブロックのプロパティは持ち込まない。
   - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指し、採用された側の宣言の場所も示す。
-- **タグ・アノテーション・`facets`・`link` 行**: すべての宣言のものの和集合で、診断は出ない。root に近いファイルのものが先に並び（距離と同じ距離での決め方は上と同じ）、2 回宣言されたものは 1 つにまとまる（`link` は URL とラベルが同じもの）。アノテーションのパラメータ（`@deprecated(until: "…")`）は、それを書いたいちばん近い宣言のものになる。これは上の、`system` のブロックを持ち込むどの import でも同じで、ブロックを通る path import も当たる（#3809）。
+- **タグ・アノテーション・`facets`・`link` 行**: すべての宣言のものの和集合で、診断は出ない。root に近いファイルのものが先に並び（距離と同じ距離での決め方は上と同じ）、2 回宣言されたものは 1 つにまとまる（`link` は URL とラベルが同じもの。文書は、解決した後のパスとラベルが同じもの）。アノテーションのパラメータ（`@deprecated(until: "…")`）は、それを書いたいちばん近い宣言のものになる。これは上の、`system` のブロックを持ち込むどの import でも同じで、ブロックを通る path import も当たる（#3809）。
 - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
   - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる。宣言が中身の無い `service` なら、`label` と `description` は下の規則に従う

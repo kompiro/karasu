@@ -40,16 +40,36 @@ const ALLOWED_TAGS = [
 ];
 const ALLOWED_ATTR = ["href", "title", "align", "start"];
 
+const ALLOWLIST = { ALLOWED_TAGS, ALLOWED_ATTR, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false };
+
 /**
  * HTML for Markdown written in a `.krs` file, which may come from someone else
  * (TPL-168). An allowlist, so an element or attribute that Markdown does not
  * produce never reaches the app.
  */
 export function renderMarkdown(source: string): string {
-  return DOMPurify.sanitize(markdown.parse(source) as string, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
+  return DOMPurify.sanitize(markdown.parse(source) as string, ALLOWLIST);
+}
+
+/**
+ * The same with `change` applied to the sanitized elements. What it adds is the
+ * app's own: `attributes` are let through only here, after the author's were taken off.
+ */
+export function renderMarkdownWith(
+  source: string,
+  attributes: readonly string[],
+  change: (body: HTMLElement) => void,
+): string {
+  const fragment = DOMPurify.sanitize(markdown.parse(source) as string, {
+    ...ALLOWLIST,
+    RETURN_DOM_FRAGMENT: true,
+  });
+  if (!fragment) return "";
+  const body = fragment.ownerDocument.createElement("div");
+  body.append(fragment);
+  change(body);
+  return DOMPurify.sanitize(body, {
+    ...ALLOWLIST,
+    ALLOWED_ATTR: [...ALLOWED_ATTR, ...attributes],
   });
 }

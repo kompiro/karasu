@@ -29,7 +29,7 @@ import { routeCanvasLoops } from "./self-loop.js";
 import { degradedTabsZone } from "./degraded-tabs.js";
 import { getShapePortFrame } from "../shapes/shape-registry.js";
 import { canvasScopeOf } from "../view/unassigned-system.js";
-import { isSelfLoop, type CardEdge, type FrameEnd } from "./card-edge.js";
+import { cardEdgeStyleKey, isSelfLoop, type CardEdge, type FrameEnd } from "./card-edge.js";
 import type { GroupBand } from "./group-layout.js";
 import type { LayoutNode, LayoutEdge, ContainerRect, LayoutOptions, Rect } from "./layout-types.js";
 
@@ -206,13 +206,15 @@ export function computeLayoutEdges(
  * place that edge is drawn — dropping either there would make the accepted
  * vocabulary invisible on exactly the view it was written for (TPL-1503).
  * `kind` is content for the same reason: without it a sync and an async edge of
- * one pair share the pair's last style (#4055).
+ * one pair share the pair's last style (#4055), and `styleKey` tells two edges of one
+ * pair and kind apart (#4493).
  */
 export function edgeDetailOf(
-  edge: KrsEdge,
-): Pick<LayoutEdge, "kind" | "description" | "links" | "facets" | "implicit"> {
+  edge: CardEdge,
+): Pick<LayoutEdge, "kind" | "styleKey" | "description" | "links" | "facets" | "implicit"> {
   return {
     kind: edge.kind,
+    styleKey: cardEdgeStyleKey(edge),
     ...(edge.tags?.includes("implicit") ? { implicit: true } : {}),
     ...(edge.description !== undefined ? { description: edge.description } : {}),
     ...(edge.links !== undefined && edge.links.length > 0 ? { links: edge.links } : {}),

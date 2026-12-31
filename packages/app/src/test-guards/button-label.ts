@@ -51,7 +51,7 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
   {
     selector: ".focus-canvas__info",
     reason:
-      "The press area over the ⓘ that a card's copy on the focus canvas draws: the same control as on the main canvas, with no room for text on a card corner. Named by aria-label (#3932).",
+      "The ⓘ of a card or a line on the focus canvas: the same control as on the main canvas, with no room for text on a card corner or beside a label. Named by aria-label (#3932, #3058).",
   },
   {
     selector: ".node-detail-close",

@@ -16,8 +16,8 @@ scope:
 assumptions:
   - "symbol: packages/core/src/view/edge-key.ts :: edgeDiffKey"
   - "symbol: packages/core/src/view/edge-key.ts :: edgeKey"
-  - "symbol: packages/core/src/diff/view-diff.ts :: pairEdgesOneByOne"
-  - "symbol: packages/core/src/diff/view-diff.ts :: foldPairStates"
+  - "symbol: packages/core/src/diff/pair-edges.ts :: pairEdgesOneByOne"
+  - "symbol: packages/core/src/diff/pair-edges.ts :: foldPairStates"
   - "grep: packages/core/src/diff/deploy-view-diff.ts :: pairEdgesOneByOne\\("
   - "symbol: packages/core/src/renderer/card-edge.ts :: edgeDiffStateOf"
   - "symbol: packages/core/src/renderer/layout-edges.ts :: listedDomainEdges"

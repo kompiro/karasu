@@ -1,3 +1,4 @@
+import { edgeDetailAttributes } from "./edge-detail-attributes.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
 import { arrowMarkerId } from "./arrow-markers.js";
 import type { HopMark, LayoutEdge } from "./layout-types.js";
@@ -175,6 +176,8 @@ export function renderEdge(
   markIndex?: number,
   /** The two ends, where the edge calls a card by a key (#4383). */
   ends: { from: EdgeEnd; to: EdgeEnd } = { from: { id: edge.from }, to: { id: edge.to } },
+  /** See {@link edgeDetailAttributes}. */
+  withDocuments = false,
 ): string {
   const { fromPoint, toPoint } = edge;
   const points: Point[] = [fromPoint, ...(edge.waypoints ?? []), toPoint];
@@ -208,7 +211,7 @@ export function renderEdge(
   // `edge-hover.css` keys the hover highlight and the peer dim (#1186) on
   // `.krs-edge`. A reader can follow any edge they can see, whether or not the
   // author gave it an identity: deploy edges are derived from `realizes`, and
-  // ghost edges never get a canonical id, and a base collision clears one.
+  // ghost edges are drawn without theirs (#4502), and a base collision clears one.
   //
   // `interactive` drives the `krs-edge--interactive` class, and that class is
   // the *right-click* advertisement only: `preview.css` gives it `cursor:
@@ -357,14 +360,7 @@ export function renderEdge(
       "data-edge-index": markIndex,
       "data-edge-label": edge.syntheticLabel ? undefined : edge.label || undefined,
       "data-edge-label-withheld": labelWithheld,
-      // The property block's payload, read back by the app to open
-      // EdgeDetailPanel on a left click (#2543). Emitted only when authored, so
-      // a file that writes no block produces byte-identical SVG.
-      "data-edge-description": edge.description,
-      "data-edge-links":
-        edge.links !== undefined && edge.links.length > 0
-          ? JSON.stringify(edge.links.map((l) => ({ url: l.url, label: l.label })))
-          : undefined,
+      ...edgeDetailAttributes(edge, withDocuments),
       // Selected facets this edge belongs to, spelled the way a node card
       // spells them (#2544). Absent while the overlay is off.
       "data-facet-member": facets.length > 0 ? facets.join(" ") : undefined,

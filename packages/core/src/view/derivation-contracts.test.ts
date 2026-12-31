@@ -51,6 +51,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, it, expect } from "vitest";
 import { Parser } from "../parser/parser.js";
+import { extractModelDeployView } from "./deploy-view-extract.js";
 import { extractView } from "./view-extract.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { extractTeamDependencies } from "./team-dependency-extract.js";
@@ -182,6 +183,48 @@ system S {
       const edge = view.childEdges.find((e) => e.tags.includes("delivers"));
       if (!edge) throw new Error("expected delivers edge");
       return { from: edge.from, to: edge.to, kind: edge.kind, tags: edge.tags };
+    },
+  },
+  {
+    name: "extractDeployView: service edges → lines between the containers that realize them",
+    preserves: {
+      // One line per edge, so a sync and an async one stay two (#4497).
+      lines: [
+        ["Order", "Stock", "sync", "reserves"],
+        ["Order", "Stock", "async", "notifies"],
+      ],
+      // Style rules read the edge behind the line, tags included.
+      tags: [["external"], []],
+      // So do its ends: the ids of the model, also where a container is spelled by path.
+      modelEnds: ["Order->Stock"],
+    },
+    transforms: {
+      // A container that shares its bare id is spelled by path.
+      containerEnds: ["Shop.Order->Stock"],
+    },
+    observe: () => {
+      const linesOf = (rest: string) =>
+        extractModelDeployView(
+          Parser.parse(`
+system Shop {
+  service Order {}
+  service Stock {}
+  Order -> Stock "reserves" [external]
+  ${rest}
+deploy P {
+  oci o { realizes Shop.Order }
+  oci s { realizes Stock }
+  oci a { realizes Admin.Order }
+}`).value,
+        ).ghostEdges;
+      const lines = linesOf(`Order --> Stock "notifies"\n}`);
+      const qualified = linesOf(`}\nsystem Admin { service Order {} }`);
+      return {
+        lines: lines.map((l) => [l.from, l.to, l.kind, l.label]),
+        tags: lines.map((l) => l.modelEdge?.tags),
+        modelEnds: qualified.map((l) => `${l.modelEdge?.from}->${l.modelEdge?.to}`),
+        containerEnds: qualified.map((l) => `${l.from}->${l.to}`),
+      };
     },
   },
   {
@@ -635,6 +678,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
     "comes back through withTarget, the rest as the same objects",
+  edgesPastPeers: "selects the authored edges of a system that end past its children, unchanged",
   withChildAnchoredEdges: "concatenates a block's authored edges with its children's, unchanged",
   containerCanvasEdges:
     "selects a container's authored edges; one that spells its target as a path comes back " +
@@ -647,22 +691,18 @@ const NOT_A_DERIVATION: Record<string, string> = {
   formatCell: "formats a table cell",
   formatMatrixAsMarkdown: "serializes the CRUD matrix",
   formatMatrixAsCsv: "serializes the CRUD matrix",
+  // realizes-groups.ts
+  countOf: "reads one count from a map",
+  collectRealizesTargets: "lists the nodes a `realizes` ref can name, in declaration order",
+  groupByRealizes: "groups deploy units by the ref they already carry; draws no edge",
   // deploy-view-extract.ts
-  deployStyleSystems:
-    "gathers the authored edges of the top-level nodes for the style pass; draws none",
+  deployStyleNodes: "lists the top-level nodes for the style pass",
   extractModelDeployView:
     "calls extractDeployView with a file's deploys, wrapped systems and model-wide target index (#3794)",
-  extractDeployView:
-    "synthesizes ghost edges: re-endpoints `system.edges` and deriveInfraEdges' output onto " +
-    "deploy containers, keeps `label` and `kind`, drops tags and annotations, and dedupes by " +
-    "`from`/`to` alone, so a sync and an async edge between the same containers collapse into " +
-    "whichever came first. Not a row because neither distinction TPL-510 guards (`kind`, tags) " +
-    "reaches the deploy view: layoutDeploy hands the renderer only `from`, `to` and `label` " +
-    "(`label` passes through as authored), so every ghost edge is drawn in one style and the " +
-    "kept `kind` reaches no style rule. Once the deploy " +
-    "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
   domainsByPath: "a lookup from a path to a domain and its owning service",
+  gatheredDomainEdges:
+    "selects the domain edges behind the lines between services; the edges are unchanged",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts
@@ -670,6 +710,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   edgeDiffKey: "a map key",
   edgeKindKey: "a map key",
   edgeStyleKey: "a map key",
+  edgeOwnStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
@@ -713,6 +754,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   resolveContainerChain: "resolves a view path to nodes",
   emptySlice: "the empty slice",
   systemFrameKey: "a map key for a system frame",
+  foreignEdges: "concatenates the edge lists of a slice beside `childEdges`, unchanged",
   viewSpelledEdges: "concatenates two edge lists of a slice, unchanged, for the style map",
   physicalTargetsOf:
     "re-exported index of what a `<Parent>.<Child>` can name (#3794); builds no node or edge",

@@ -1,12 +1,28 @@
-import type { DirEntry, Disposable, FileSystemProvider, FsEvent } from "@karasu-tools/core";
+import type {
+  DirEntry,
+  Disposable,
+  DocumentStatus,
+  FileSystemProvider,
+  FsEvent,
+} from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
-import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
+import { isAtOrBelow, moveKeys, pathAfterMove } from "../utils/path-scope.js";
 import type { EditorStore, SaveResult } from "./editor-store.js";
+import { PASTE_COMPARE_FILE } from "./paste-compare-file.js";
 import { SerialQueue } from "./serial-queue.js";
+import type { TabChannel } from "./tab-channel.js";
+import type { OutsideEvent, TabStore } from "./tab-store.js";
 
 interface Subscription {
   rootPath: string;
   callback: (event: FsEvent) => void;
+}
+
+/** A save of the editor that has not ended. */
+interface UnfinishedSave {
+  path: string;
+  /** Goes on at `path`, whatever it was doing under the name before. */
+  startAt: (path: string) => void;
 }
 
 /**
@@ -43,13 +59,25 @@ interface Subscription {
  * with (`EditorStore`), so a save can tell that another tab has written the file
  * since (#4075). Writes from this tab go through the queue and move that content
  * along; a write from another tab is only seen by comparing.
+ *
+ * With `tabs`, every event also goes to the other tabs, and theirs come in through
+ * `watchOutside` (#4478).
  */
-export class ObservableFileSystemProvider implements FileSystemProvider, EditorStore {
+export class ObservableFileSystemProvider implements FileSystemProvider, EditorStore, TabStore {
   private readonly subscriptions = new Set<Subscription>();
   private readonly pathQueues = new Map<string, SerialQueue>();
   private readonly inStep = new Map<string, string>();
+  private readonly unfinishedSaves = new Set<UnfinishedSave>();
 
-  constructor(private readonly delegate: FileSystemProvider) {}
+  /**
+   * Without `tabs`, no other tab is told or heard. `storesProjects` is false over a
+   * host's own files, where `/projects` is any folder.
+   */
+  constructor(
+    private readonly delegate: FileSystemProvider,
+    private readonly tabs?: TabChannel,
+    private readonly storesProjects = true,
+  ) {}
 
   /** The serial queue for a path, created on first use. Keyed by normalized path. */
   private queueFor(path: string): SerialQueue {
@@ -133,43 +161,96 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   }
 
   moveInStep(from: string, to: string): void {
-    for (const [path, content] of [...this.inStep]) {
-      if (!isAtOrBelow(path, normalizePath(from))) continue;
-      this.inStep.delete(path);
-      this.inStep.set(pathAfterMove(path, normalizePath(from), normalizePath(to)), content);
+    moveKeys(this.inStep, normalizePath(from), normalizePath(to));
+  }
+
+  followMove(from: string, to: string): void {
+    this.moveInStep(from, to);
+    for (const save of this.unfinishedSaves) {
+      if (!isAtOrBelow(save.path, normalizePath(from))) continue;
+      save.startAt(pathAfterMove(save.path, normalizePath(from), normalizePath(to)));
     }
   }
 
+  /**
+   * Runs `task` with what the disk has, on the queue of the file. When another tab
+   * moves the file before that has ended, both happen under the new name. One that
+   * waits would make the old file again, and one that is writing may have done so:
+   * the file under the new name has nothing of it.
+   */
+  private withDisk<T>(
+    path: string,
+    task: (path: string, disk: string | undefined) => Promise<T>,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let latest = 0;
+      const startAt = (at: string) => {
+        const turn = ++latest;
+        unfinished.path = at;
+        const settle = (end: () => void) => {
+          // Of a turn under an old name: the one under the new name answers.
+          if (turn !== latest) return;
+          this.unfinishedSaves.delete(unfinished);
+          end();
+        };
+        void this.queueFor(at).run(async () => {
+          if (turn !== latest) return;
+          try {
+            const disk = await this.readOrMissing(at);
+            if (turn !== latest) return;
+            const result = await task(at, disk);
+            settle(() => resolve(result));
+          } catch (err) {
+            settle(() => reject(err));
+          }
+        });
+      };
+      const unfinished: UnfinishedSave = { path, startAt };
+      this.unfinishedSaves.add(unfinished);
+      startAt(normalizePath(path));
+    });
+  }
+
   save(path: string, content: string, expected?: string): Promise<SaveResult> {
-    return this.queueFor(path).run(async () => {
-      const disk = await this.readOrMissing(path);
-      const known = expected ?? this.contentInStep(path);
+    return this.withDisk<SaveResult>(path, async (at, disk) => {
+      const known = expected ?? this.contentInStep(at);
       if (disk !== undefined && known !== undefined && disk !== known) {
         if (disk !== content) return { conflict: disk };
       } else {
-        await this.write(path, content, disk !== undefined);
+        await this.write(at, content, disk !== undefined);
       }
-      this.setInStep(path, content);
+      this.setInStep(at, content);
       return "saved";
     });
   }
 
   takeOutside(path: string, shown: string, mine: string): Promise<SaveResult | "unchanged"> {
-    return this.queueFor(path).run(async () => {
-      const disk = await this.readOrMissing(path);
+    return this.withDisk<SaveResult | "unchanged">(path, async (at, disk) => {
       if (disk === shown) return "unchanged";
       if (disk !== undefined && disk !== mine) return { conflict: disk };
-      if (disk === undefined) await this.write(path, mine, false);
-      this.setInStep(path, mine);
+      if (disk === undefined) await this.write(at, mine, false);
+      this.setInStep(at, mine);
       return "saved";
     });
   }
 
-  saveUnchecked(path: string, content: string): Promise<void> {
-    return this.queueFor(path).run(async () => {
-      await this.write(path, content, await this.delegate.exists(path).catch(() => false));
-      this.setInStep(path, content);
-    });
+  /**
+   * Whether a project's document can be opened beside the diagram. Unanswered for
+   * an entry outside a stored project (a shared link, the VS Code webview), whose
+   * files are not here, and for text pasted to compare, whose project is unknown.
+   */
+  async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
+    if (!this.storesProjects) return undefined;
+    const root = /^\/projects\/[^/]+(?=\/)/.exec(normalizePath(entryPath))?.[0];
+    if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
+    const target = normalizePath(path);
+    if (!target.startsWith(`${root}/`)) return "outside";
+    try {
+      await this.readFile(target);
+      return "found";
+    } catch {
+      return "missing";
+    }
   }
 
   async readDir(path: string): Promise<DirEntry[]> {
@@ -181,6 +262,14 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   }
 
   delete(path: string): Promise<void> {
+    return this.remove(path);
+  }
+
+  deleteMoved(from: string, to: string): Promise<void> {
+    return this.remove(from, normalizePath(to));
+  }
+
+  private remove(path: string, movedTo?: string): Promise<void> {
     // Serialized on the same per-path queue so a delete can't interleave with a
     // queued write/update of the same file.
     return this.queueFor(path).run(async () => {
@@ -188,7 +277,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
       for (const kept of [...this.inStep.keys()]) {
         if (isAtOrBelow(kept, normalizePath(path))) this.inStep.delete(kept);
       }
-      this.emit({ type: "delete", path: normalizePath(path) });
+      this.emit({ type: "delete", path: normalizePath(path) }, movedTo);
     });
   }
 
@@ -203,12 +292,23 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
     return { dispose: () => this.subscriptions.delete(sub) };
   }
 
-  private emit(event: FsEvent): void {
+  watchOutside(rootPath: string, callback: (event: OutsideEvent) => void): Disposable {
+    const root = normalizePath(rootPath);
+    const listening = this.tabs?.listen((event) => {
+      if (isDescendant(event.path, root)) callback(event);
+    });
+    return { dispose: () => listening?.dispose() };
+  }
+
+  private emit(event: FsEvent, movedTo?: string): void {
     for (const sub of this.subscriptions) {
       if (isDescendant(event.path, sub.rootPath)) {
         sub.callback(event);
       }
     }
+    // Snapshots and temporary files, which no tab shows.
+    if (event.path.includes("/.")) return;
+    this.tabs?.send(movedTo === undefined ? event : { ...event, movedTo });
   }
 }
 

@@ -345,7 +345,7 @@ register を分ける理由は、所属のセマンティクスがアーキタ�
 | `[implicit]` | domain エッジから派生した暗黙のサービス間エッジ | アンバー（`#F59E0B`）。線種は元のドメインエッジの `kind` に従う（`[async]` で破線、`[sync]` で実線） |
 | `[async]` | `-->` で宣言されたエッジ | 破線 |
 | `[sync]` | `->` で宣言されたエッジ | 実線 |
-| `[cyclic]` | `system` の直接の子の間か、どの `system` にも入らないトップレベルの node の間の循環に入る sync エッジのすべて（行の順にも、エッジを起点の中に書いたか外に並べたかにもよらない）。service の中の domain の間など、それより下の循環は [`cyclic-dependency`](diagnostics.ja.md) の警告だけで、タグは付かない | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる |
+| `[cyclic]` | `system` の直接の子の間か、どの `system` にも入らないトップレベルの node の間の循環に入る sync エッジのすべて（行の順にも、エッジを起点の中に書いたか外に並べたかにもよらない）。数えるのは、それらの node の間に直接書いたエッジだけである。domain から別の service の domain へのエッジや、node の中を指すエッジが要る循環と、service の中の domain の間など、それより下の循環は [`cyclic-dependency`](diagnostics.ja.md) の警告だけで、タグは付かない | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる |
 | `[write]` | usecase→resource の合成エッジで、対象 resource の `operations` に `create` / `update` / `delete` が含まれる場合。`resource <ClientId>.<Id>` で参照した client の storage も対象になる（experimental、#3794） | `stroke-width: 2`、ラベル `"W"` |
 | `[read]` | usecase→resource の合成エッジで read-only と分類される場合（write 動詞なし、または `operations` 省略） | `stroke-width: 1.5`、ラベル `"R"` |
 | `[inferred]` | `translate --from db` が **Soft FK**（`REFERENCES` / `FOREIGN KEY` 宣言の無い `<stem>_id` / `<stem>_code` 列）から導いた entity 関連、または `table` → `table` エッジ（#2722）。明示 FK 由来の関連は無タグ（確認済み） | 暖色寄りのグレー（dark `#A8A29E` / light `#78716C`）。エッジの既定色と同じ明るさで色味だけを変え、無タグ（確認済み）のエッジと見分けられるが、より重要には見えない（#3115）。**色のみ** — 線種は `[sync]` / `[async]` が所有する |
@@ -354,8 +354,6 @@ register を分ける理由は、所属のセマンティクスがアーキタ�
 
 > `[implicit]` は色（アンバー）で「派生」を表し、線種は同期/非同期の区別に使う。
 > 同一サービスペア間に sync と async の両方のドメインエッジがある場合は、kind ごとに別の暗黙エッジとして派生される。
->
-> system の図と deploy の図（すべての図をまとめた書き出しの中でも同じ）では、線のスタイルを、種類と両端の id で引く。2 つの system の両方や、system の中とどの `system` にも入らない node の両方など、モデルの 2 か所に `Cart` から `Payment` への同じ種類（`->` か `-->`）のエッジがあると、2 本の線は 1 つのスタイルを共有する。そのため、`[cyclic]` の赤がもう一方の組の線に出たり、循環している線に出なかったりすることがある。両方の組が deploy されて 1 つの deploy の図に並ぶと、その図は `system` の中のコンテナを system の名前で区別するので、その間の線はスタイルが見つからず、赤の無い既定のスタイルで描かれる。`cyclic-dependency` の警告は、どの場合も正しい循環を示す。差分のビューは `[cyclic]` を付けないので、この赤のずれは起きない。
 >
 > `[write]` / `[read]` は usecase→resource の合成エッジに対してのみ自動付与される。**明示的なエッジに手で書かないこと** — 構文上はパーサが受け付けるが、意味（対象 resource の `operations` を write-dominates 分類した結果）は合成エッジに対してしか成立しない。線幅の階層は意図的に `read (1.5) < write (2) < cyclic (2.5)` の順で、循環依存が最も目立つ軸として残るようにしている。
 >

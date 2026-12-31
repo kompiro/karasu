@@ -634,7 +634,7 @@ deploy prod {
 }
 `).value;
     const slice = extractDeployView(file.deploys, withUnassignedSystem(file));
-    expect(slice.ghostEdges).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+    expect(slice.ghostEdges).toMatchObject([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
   });
 
   const ghostEdgesOf = (src: string) => {
@@ -665,7 +665,7 @@ deploy prod {
   oci x { realizes A }
   store y { type "Postgres" realizes Db }
 }`;
-    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "Db", kind: "sync" }]);
+    expect(ghostEdgesOf(src)).toMatchObject([{ from: "A", to: "Db", kind: "sync" }]);
   });
 
   it.each([
@@ -700,7 +700,7 @@ deploy prod {
   oci x { realizes A }
   oci y { realizes B }
 }`;
-    expect(ghostEdgesOf(src)).toEqual([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
+    expect(ghostEdgesOf(src)).toMatchObject([{ from: "A", to: "B", label: "calls", kind: "sync" }]);
   });
 
   it("leaves out an edge in a block that does not start at the block", () => {
@@ -771,7 +771,7 @@ deploy prod {
     expect(slice.containers[0].serviceLabel).toBe("API");
     // The ghost edge still connects the two containers: an endpoint is a bare
     // id in its system's scope and is mapped to the container it realizes.
-    expect(slice.ghostEdges).toEqual([
+    expect(slice.ghostEdges).toMatchObject([
       { from: "Api", to: "Worker", label: "queues", kind: "sync" },
     ]);
   });
@@ -800,7 +800,7 @@ deploy prod {
 `).value;
     const slice = extractDeployView(file.deploys, withUnassignedSystem(file));
 
-    expect(slice.ghostEdges).toEqual([
+    expect(slice.ghostEdges).toMatchObject([
       { from: "TenantA.Api", to: "Worker", label: "queues", kind: "sync" },
     ]);
   });
@@ -846,7 +846,7 @@ deploy prod {
     const file = Parser.parse(DOTTED_AND_QUALIFIED).value;
     const slice = extractDeployView(file.deploys, withUnassignedSystem(file));
 
-    expect(slice.ghostEdges).toEqual([
+    expect(slice.ghostEdges).toMatchObject([
       { from: "Shop.Api", to: "Worker", label: "queues", kind: "sync" },
     ]);
     // The endpoint names Shop's service, so it has to reach the unit that

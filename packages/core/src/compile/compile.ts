@@ -5,6 +5,7 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
+import { resolveDeployStyles } from "../renderer/deploy-styles.js";
 import type { ParseResult, KrsFile, Diagnostic, KrsNode } from "../types/ast.js";
 import { DEPLOY_AFFORDANCE_KIND_SET, OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, collapsedTeamKeys, teamPathOf } from "../types/group-key.js";
@@ -51,13 +52,14 @@ import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
 import {
   frameCardsOf,
+  foreignEdges,
   viewSpelledEdges,
   type ViewPath,
   type ViewSlice,
 } from "../view/view-slice.js";
 import { cardPathIn, modelPathIn, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
-import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -201,15 +203,7 @@ function _compileFromPreparedInput(
   const teamLabels = buildTeamLabelIndex(krsFile);
 
   if (diagramType === "deploy") {
-    const styles = resolveStyles(
-      deployStyleSystems(krsFile),
-      resolveSheets,
-      deployUnits,
-      undefined,
-      [...krsFile.services, ...krsFile.domains],
-      undefined,
-      krsFile.nodePathRanking,
-    );
+    const styles = resolveDeployStyles(krsFile, resolveSheets, deploySliceForStyle);
     mergeResolvedStyleWarnings(styles);
     const svg = renderDeploy(deploySliceForStyle, styles, displayMode, {
       emptyLabels: emptyStateLabels,
@@ -227,7 +221,7 @@ function _compileFromPreparedInput(
       diagramType: "deploy",
       svg,
       warnings,
-      diagnostics,
+      diagnostics: [...diagnostics, ...(deploySliceForStyle.edgeDiagnostics ?? [])],
       nodeMetadata,
       deployBlocks,
       deployTree: krsFile.deploys,
@@ -235,9 +229,8 @@ function _compileFromPreparedInput(
   }
 
   // system (default)
-  // extractView must be called before resolveStyles so that derived edges (e.g. implicit
-  // service edges synthesized from cross-service domain edges) can be included in the
-  // edgeStyles cache. Without this, derived edges fall back to defaultEdgeStyle.
+  // extractView must be called before resolveStyles: a derived edge (e.g. an implicit
+  // service edge) that is not handed to it falls back to defaultEdgeStyle.
   //
   // `effectiveSystems` (computed above) wraps top-level (unassigned)
   // services/domains in a synthesized "Unassigned" pseudo-system so they
@@ -253,7 +246,7 @@ function _compileFromPreparedInput(
     groupBy ? undefined : expandedContainers,
     physicalTargets,
   );
-  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges));
+  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges, foreignEdges(viewSlice)));
   const styles = resolveStyles(
     effectiveSystems,
     resolveSheets,

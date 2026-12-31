@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { nodePathRefId, parseNodePathRefId, UNASSIGNED_SYSTEM_ID } from "@karasu-tools/core";
 import { canFocus, readFocusSource } from "./build.js";
 import type { Focus, FocusSource } from "./focus-types.js";
+import { useRevealRequest } from "../../state/preview-reveal.js";
 
 /** The nodes of one diagram, by their paths, and the systems of its model, by their ids. */
 export interface DrawnNodes {
@@ -10,12 +11,13 @@ export interface DrawnNodes {
 }
 
 /** A canvas the reader opened, with the path of each card it is about. */
-interface Visit {
+export interface Visit {
   focus: Focus;
-  /** Path by card key. A card with no path of its own is absent. */
+  /** Path by card key, on the diagram of `drawn`. A card with no path of its own is absent. */
   paths: ReadonlyMap<string, string>;
-  /** The diagram the keys were read from, and its nodes. */
+  /** The diagram the keys were read from. */
   source: FocusSource;
+  /** The nodes of the last diagram the cards were found on: that of `source`, or a later one. */
   drawn: DrawnNodes;
 }
 
@@ -102,7 +104,7 @@ const nodesOf = (source: FocusSource, systems: ReadonlySet<string>): DrawnNodes 
   systems,
 });
 
-function visitOf(source: FocusSource, focus: Focus, systems: ReadonlySet<string>): Visit {
+export function visitOf(source: FocusSource, focus: Focus, systems: ReadonlySet<string>): Visit {
   const paths = new Map<string, string>();
   for (const key of keysOf(focus)) {
     const path = source.cards.get(key)?.path;
@@ -125,7 +127,8 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
     // The node is gone, and another one has its path.
     if (moved === null && !wasRemoved && drawn.paths.has(path)) return null;
     // One that is gone from the model may still be drawn as removed, and cardAt finds it.
-    return cardAt(source, moved ?? path, { source: visit.source, path, key });
+    const was = visit.source.cards.get(key)?.path ?? path;
+    return cardAt(source, moved ?? path, { source: visit.source, path: was, key });
   };
   if (focus.kind === "node") {
     const id = now(focus.id);
@@ -139,6 +142,19 @@ function focusOn(source: FocusSource, visit: Visit, systems: ReadonlySet<string>
 const sameFocus = (a: Focus, b: Focus) => keysOf(a).join("\n") === keysOf(b).join("\n");
 
 /**
+ * `visit` on the diagram of `source`; null when a card of it is gone. The diagram may still
+ * have no line to draw for it, which `canFocus` tells.
+ */
+export function followVisit(
+  source: FocusSource,
+  visit: Visit,
+  systems: ReadonlySet<string>,
+): Visit | null {
+  const focus = focusOn(source, visit, systems);
+  return focus && visitOf(source, focus, systems);
+}
+
+/**
  * `visits` on the diagram of `source`, less the ones whose card is gone, and
  * a canvas that then follows itself. They stay as they
  * are when the last one, the canvas on screen, is among those: the pane then closes it.
@@ -149,8 +165,8 @@ function follow(
   systems: ReadonlySet<string>,
 ): readonly Visit[] {
   const now = visits.map((visit) => {
-    const focus = focusOn(source, visit, systems);
-    return focus !== null && canFocus(source, focus) ? visitOf(source, focus, systems) : null;
+    const followed = followVisit(source, visit, systems);
+    return followed && canFocus(source, followed.focus) ? followed : null;
   });
   if (now.at(-1) == null) return visits;
   return now
@@ -208,5 +224,12 @@ export function useFocusTrail(svg: string, systems: ReadonlySet<string>) {
     setStep((n) => n + 1);
   }, []);
   const close = useCallback(() => setTrail([]), []);
+  // A document's link shows a card of the diagram, which the canvas covers (#4479).
+  const reveal = useRevealRequest();
+  const [answered, setAnswered] = useState(reveal);
+  if (answered !== reveal) {
+    setAnswered(reveal);
+    if (reveal?.nodePath) setTrail([]);
+  }
   return { step, canGoBack: trail.length > 1, isOpen, shown, open, move, back, close };
 }

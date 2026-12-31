@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { NodeDiffMeta } from "@karasu-tools/core";
 import type { useDetailPanel } from "../hooks/useDetailPanel.js";
 import { keyFocus } from "../keyboard/palette-origin.js";
@@ -31,29 +32,49 @@ export function DetailPanel({
   nodeDiff,
   nodeDiffByPath,
 }: DetailPanelProps) {
-  const { detailPanel, nodePanel, nodePanelMetadata, panelCard, closeDetailPanel } = details;
+  const { detailPanel, nodePanel, nodePanelMetadata, panelCard, edgeRelations, closeDetailPanel } =
+    details;
   if (detailPanel === null) return null;
-  const { anchorX, anchorY } = detailPanel;
-  const place = { anchorX, anchorY, onClose: closeDetailPanel };
+  const { anchorX, anchorY, endsAtAnchor, focus } = detailPanel;
+  const isOverCanvas = detailPanel.overCanvas !== null;
+  const place = {
+    anchorX,
+    anchorY,
+    endsAtAnchor,
+    onClose: closeDetailPanel,
+    isOverCanvas,
+    focus,
+  };
+  const layered = (panel: ReactElement) =>
+    isOverCanvas ? <CanvasPanelLayer anchorY={anchorY}>{panel}</CanvasPanelLayer> : panel;
+  // The touch route to the focus canvas (#3057). Counted the way the canvas draws, so
+  // the number equals the lanes. Not to the canvas the reader is on.
+  const relationsTo = (to: Focus, count: number) =>
+    canvasFocus && isSameCanvas(canvasFocus, to)
+      ? undefined
+      : { count, onOpen: () => onShowRelations(to, keyFocus()) };
+  // Focus moves when a panel mounts, so each request mounts another one.
+  const key = focus?.id ?? 0;
   if (detailPanel.kind === "edge") {
-    return <EdgeDetailPanel domainEdges={detailPanel.domainEdges} {...place} />;
-  }
-  if (detailPanel.kind === "single-edge") {
-    return <EdgeDetailPanel edge={detailPanel.edge} {...place} />;
+    return layered(
+      <EdgeDetailPanel
+        key={key}
+        {...detailPanel.details}
+        {...place}
+        relations={
+          edgeRelations ? relationsTo(edgeRelations.focus, edgeRelations.count) : undefined
+        }
+      />,
+    );
   }
   if (!nodePanel || !nodePanelMetadata) return null;
 
-  const { nodeId, nodePath, focus } = nodePanel;
+  const { nodeId, nodePath } = nodePanel;
   // Of a card with a path, only what is under that path: the bare id may be another node's.
   const diff = nodePath === null ? nodeDiff?.get(nodeId) : nodeDiffByPath?.get(nodePath);
-  const isOnCanvas = canvasFocus?.kind === "node" && canvasFocus.id === panelCard?.key;
-  const isOverCanvas = nodePanel.overCanvas !== null;
-  const panel = (
+  return layered(
     <NodeDetailPanel
-      // Focus moves when the panel mounts, so each request mounts another one.
-      key={focus?.id ?? 0}
-      focus={focus}
-      isOverCanvas={isOverCanvas}
+      key={key}
       nodeId={nodeId}
       metadata={nodePanelMetadata}
       {...place}
@@ -63,17 +84,18 @@ export function DetailPanel({
       onNavigateToOrg={onTeamButtonClick}
       onJumpToEditor={onJumpToEditor ? () => onJumpToEditor(nodeId, nodePath) : undefined}
       annotationDiff={diff?.changes?.annotations}
-      // The touch route to the focus canvas (#3057). Counted the way the pill
-      // counts, so the number equals the lanes.
       relations={
-        panelCard && !isOnCanvas
-          ? {
-              count: panelCard.relations,
-              onOpen: () => onShowRelations({ kind: "node", id: panelCard.key }, keyFocus()),
-            }
+        panelCard
+          ? relationsTo({ kind: "node", id: panelCard.key }, panelCard.relations)
           : undefined
       }
-    />
+    />,
   );
-  return isOverCanvas ? <CanvasPanelLayer anchorY={anchorY}>{panel}</CanvasPanelLayer> : panel;
+}
+
+/** Whether both show the same canvas. That of a pair is the same from either end. */
+function isSameCanvas(a: Focus, b: Focus): boolean {
+  if (a.kind === "node" || b.kind === "node")
+    return a.kind === "node" && b.kind === "node" && a.id === b.id;
+  return (a.from === b.from && a.to === b.to) || (a.from === b.to && a.to === b.from);
 }
