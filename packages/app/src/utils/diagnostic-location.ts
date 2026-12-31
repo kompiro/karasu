@@ -88,3 +88,24 @@ export function displayPath(file: string, displayRoot: string | null): string {
   const rootPrefix = `${displayRoot.replace(/\/+$/, "")}/`;
   return file.startsWith(rootPrefix) ? file.slice(rootPrefix.length) : file;
 }
+
+/**
+ * `diagnostic` with the paths its message prints as a reader knows them: core resolves
+ * an import to a path in the app's own store, whose root the reader never chose.
+ */
+export function withDisplayPaths(diagnostic: Diagnostic, displayRoot: string | null): Diagnostic {
+  switch (diagnostic.code) {
+    case "circular-import":
+    case "file-not-found":
+    case "style-file-not-found": {
+      const filePath = displayPath(diagnostic.params.filePath, displayRoot);
+      return { ...diagnostic, params: { filePath } };
+    }
+    case "directory-not-found": {
+      const dirPath = displayPath(diagnostic.params.dirPath, displayRoot);
+      return { ...diagnostic, params: { dirPath } };
+    }
+    default:
+      return diagnostic;
+  }
+}
