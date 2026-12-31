@@ -1,6 +1,10 @@
 ---
 paths:
   - "packages/app/**/*.tsx"
+  - "packages/app/src/components/focus-canvas/*.ts"
+  - "packages/app/src/test-guards/button-label.ts"
+  - "packages/core/src/renderer/canvas-controls.ts"
+  - "packages/core/src/renderer/node-card.ts"
   - "packages/app/**/*.css"
 ---
 
@@ -59,12 +63,12 @@ A caller may use these two exceptions without asking. Both still need an
 
 - **The `×` in the corner of a panel** that closes it (kompiro's decision,
   [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
-- **An icon on a card of the diagram that leaves the reader on the same
-  diagram**, such as the ⊕/⊖ that expand and collapse a card and the ⓘ that opens
-  its details: the space on a card is for the node's own text
+- **An icon that assists an operation on a card**, drawn inside the card or on
+  the corner of the frame it expands into, such as ⊕/⊖ and ⓘ: the space on a
+  card is for the node's own text
   ([ADR-4495](../../docs/adr/4495-card-assist-icon-without-label.md)). A control
-  that takes the reader to another diagram keeps its text label, such as
-  **↓ Drill down** on the focus canvas.
+  that takes no space inside the card keeps its text label, such as
+  **↓ Drill down** across the lower edge of a focus-canvas card.
 
 The app tests fail on any other icon-only button they render. They do not see a
 button no test renders, a `<button>` with another role (`tab`, `option`), or a
