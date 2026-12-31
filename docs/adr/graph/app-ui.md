@@ -55,8 +55,11 @@ flowchart TD
     ADR_3601["ADR-3601<br/>Design a service split のガイドに給与システムの題材を同梱し、Step ..."]
     ADR_3689["ADR-3689<br/>フィードバックは GitHub Discussions の Feedback カテゴリで受け、..."]
     ADR_3883["ADR-3883<br/>プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする"]
+    ADR_3932["ADR-3932<br/>図の上に開く面は開いた元の面の 1 つ上に出し、Esc は 1 つずつ閉じる。線の説明とリンク..."]
     ADR_4060["ADR-4060<br/>プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせ..."]
+    ADR_4075["ADR-4075<br/>別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差..."]
     ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
+    ADR_4478["ADR-4478<br/>別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに..."]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -160,8 +163,11 @@ flowchart TD
   class ADR_3601 accepted
   class ADR_3689 accepted
   class ADR_3883 accepted
+  class ADR_3932 accepted
   class ADR_4060 accepted
+  class ADR_4075 accepted
   class ADR_4289 accepted
+  class ADR_4478 accepted
   class ADR_9009 accepted
   class ADR_9010 accepted
   class ADR_9011 accepted
