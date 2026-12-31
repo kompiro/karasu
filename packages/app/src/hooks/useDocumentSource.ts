@@ -35,15 +35,22 @@ export function useDocumentSource(
       } catch {
         // Gone between the two.
       }
-      if (!closed && turn === latest) setLoaded({ path, source });
+      if (closed || turn !== latest) return;
+      setLoaded((prev) =>
+        prev?.path === path && prev.source === source ? prev : { path, source },
+      );
     };
     void read();
     // A folder above it can go too.
     const watcher = fs.watch?.("/", (event) => {
       if (isAtOrBelow(target, normalizePath(event.path))) void read();
     });
+    // The watcher does not see a write from another tab.
+    const onFocus = () => void read();
+    window.addEventListener("focus", onFocus);
     return () => {
       closed = true;
+      window.removeEventListener("focus", onFocus);
       watcher?.dispose();
     };
   }, [fs, path, projectRoot]);

@@ -56,7 +56,11 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   private readonly pathQueues = new Map<string, SerialQueue>();
   private readonly inStep = new Map<string, string>();
 
-  constructor(private readonly delegate: FileSystemProvider) {}
+  /** `storesProjects` is false over a host's own files, where `/projects` is any folder. */
+  constructor(
+    private readonly delegate: FileSystemProvider,
+    private readonly storesProjects = true,
+  ) {}
 
   /** The serial queue for a path, created on first use. Keyed by normalized path. */
   private queueFor(path: string): SerialQueue {
@@ -185,6 +189,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
    * files are not here, and for text pasted to compare, whose project is unknown.
    */
   async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
+    if (!this.storesProjects) return undefined;
     const root = /^\/projects\/[^/]+(?=\/)/.exec(normalizePath(entryPath))?.[0];
     if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
     const target = normalizePath(path);

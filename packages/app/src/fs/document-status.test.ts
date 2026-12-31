@@ -33,6 +33,11 @@ describe("documentStatus (#4479)", () => {
     },
   );
 
+  it("does not answer over a host's files, wherever they are on its disk", async () => {
+    const host = new ObservableFileSystemProvider(fs, false);
+    expect(await host.documentStatus(`${ROOT}/notes/B.md`, `${ROOT}/index.krs`)).toBeUndefined();
+  });
+
   it("does not answer for a snapshot, but does for the file compared with it", async () => {
     const snapshots = new SnapshotManager(fs, ROOT);
     const record = await snapshots.capture("index.krs", "system A {}", { trigger: "manual" });

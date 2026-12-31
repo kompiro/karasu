@@ -138,6 +138,24 @@ describe("useRevealNode", () => {
     expect(above.pan()).toEqual({ scale: 1, x: 250, y: -80 + 100 + REVEAL_MARGIN - 60 });
   });
 
+  it.each([
+    [400, 400 - REVEAL_MARGIN - 450],
+    [600, 0],
+    // Hardly any of the diagram is left: the document covers the card either way.
+    [40, 0],
+  ])("keeps a card clear of a document whose edge is at %d (#4479)", (edge, x) => {
+    const { container, pan } = mountPane(rect(250, 200, 450, 300));
+    const split = document.createElement("div");
+    split.className = "document-split";
+    const over = document.createElement("aside");
+    over.className = "document-pane";
+    over.getBoundingClientRect = () => rect(edge, 100, 600, 500);
+    container.replaceWith(split);
+    split.append(container, over);
+    act(() => requestReveal("CommerceApp", "Shop.CommerceApp"));
+    expect(pan()).toEqual({ scale: 1, x, y: 0 });
+  });
+
   it("moves the node again when only the scale changes (#3883)", () => {
     const { node, hook, pan } = mountPane(rect(100, 200, 300, 300));
     act(() => requestReveal("CommerceApp"));

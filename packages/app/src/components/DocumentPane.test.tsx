@@ -184,6 +184,19 @@ describe("DocumentPane (#4479)", () => {
     expect(await screen.findByRole("heading", { name: "Back again" })).toBeTruthy();
   });
 
+  it("shows what another tab did to it when the window gets the focus", async () => {
+    const store = new InMemoryFileSystemProvider();
+    await store.writeFile(A, "# A");
+    fs = new ObservableFileSystemProvider(store);
+    show();
+    act(() => openDocument(A));
+    const opened = await pane();
+    await within(opened).findByRole("heading", { name: "A" });
+    await store.writeFile(A, "# Changed");
+    act(() => void window.dispatchEvent(new Event("focus")));
+    expect(await within(opened).findByRole("heading", { name: "Changed" })).toBeTruthy();
+  });
+
   it("highlights a node on the diagram on screen without leaving it", async () => {
     const user = userEvent.setup();
     show();

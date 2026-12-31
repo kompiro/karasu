@@ -103,6 +103,22 @@ export function revealDelta(node: Rect, pane: Rect): { x: number; y: number } {
   };
 }
 
+/** The least width beside a document that a card is moved into. */
+const MIN_CLEAR_WIDTH = 80;
+
+/** Where `container` can be seen: a document can lie over its right side (#4479). */
+function clearRect(container: Element): Rect {
+  const { left, top, right, bottom } = container.getBoundingClientRect();
+  const over = container.closest(".document-split")?.querySelector(":scope > .document-pane");
+  const edge = over ? over.getBoundingClientRect().left : right;
+  return {
+    left,
+    top,
+    bottom,
+    right: edge - left < MIN_CLEAR_WIDTH ? right : Math.min(right, edge),
+  };
+}
+
 type Pan = { scale: number; x: number; y: number };
 
 /**
@@ -153,7 +169,7 @@ export function useRevealNode(
     const [target] = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
     if (!target) return;
     const node = target.getBoundingClientRect();
-    const pane = container.getBoundingClientRect();
+    const pane = clearRect(container);
     setTransform((prev) => {
       // The translate is in screen pixels, so taking it off gives the node's
       // box with no pan; the reveal's shift from there is the pan to set.
