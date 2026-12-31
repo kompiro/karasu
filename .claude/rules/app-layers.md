@@ -1,5 +1,6 @@
 ---
 paths:
+  - "packages/app/**/*.ts"
   - "packages/app/**/*.tsx"
   - "packages/app/**/*.css"
 ---
@@ -27,7 +28,7 @@ From the bottom up. The `z-index` comes from the `--z-*` token named here
 | --- | --- | --- | --- |
 | Facet overview, first-run tour | `--z-floating-panel` | Its own buttons only | Stay open while the reader uses the diagram |
 | Detail panel opened from the diagram | `--z-floating-panel` | ×, Esc, a click on the diagram's background, leaving the diagram | One detail panel at a time (ADR-607). Opening the focus canvas closes it |
-| `⇄ Relations` pill on a hovered card | `--z-panel` | Leaving the diagram, opening the focus canvas | Not shown while the focus canvas is open |
+| `⇄ Relations` pill on a hovered card | `--z-panel` | A press on the diagram, leaving the diagram, opening the focus canvas | Not shown while the focus canvas is open |
 | Focus canvas | `--z-panel` | Close, Esc, a click on its backdrop, its subject gone from the diagram, leaving the diagram | One at a time. A detail panel the keyboard opens at a card of the diagram closes it |
 | Detail panel opened from the focus canvas | `--z-canvas-panel` | ×, Esc, a click on the canvas's drawing or backdrop, a move of the canvas, the canvas closing | The same single detail panel, above the canvas it came from |
 | Context menus | `--z-context-menu` | Esc, a click or right-click outside | One at a time |

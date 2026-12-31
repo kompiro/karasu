@@ -14,7 +14,7 @@ import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
 import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas } from "./build.js";
-import type { Focus, FocusSource } from "./focus-types.js";
+import type { Focus, FocusEdge, FocusSource } from "./focus-types.js";
 import { useCanvasScale } from "./use-canvas-scale.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
@@ -24,10 +24,12 @@ const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
 const CLICK_THRESHOLD = 3;
 
 interface CanvasDetails {
-  /** Whether the card has details to open. */
+  /** Whether the card has details to open. An edge has those in its `details`. */
   has: (card: Element) => boolean;
   /** Opens them from `info`, the ⓘ of the card's copy. `byKey` when a key pressed it. */
   open: (card: Element, info: Element, byKey: boolean) => void;
+  /** Opens those of an edge from `info`, the ⓘ of its line. */
+  openEdge: (edge: FocusEdge, info: Element, byKey: boolean) => void;
   /** Closes the panel over the canvas; null while there is none. A click on the drawing or the backdrop does only that. */
   close: (() => void) | null;
 }
@@ -202,10 +204,7 @@ export function FocusCanvas({
   const drillLabel = onDrillDown ? t("focusCanvas.drillDown") : null;
   const hasDetails = details.has;
   const drawing = useMemo(() => {
-    const info = {
-      has: hasDetails,
-      name: (card: string) => t("focusCanvas.details", { name: card }),
-    };
+    const info = { has: hasDetails, name: (name: string) => t("focusCanvas.details", { name }) };
     return buildFocusCanvas(source, focus, { drillLabel, info });
   }, [source, focus, drillLabel, hasDetails, t]);
   // The string, not an object: `InjectedHtml` replaces the DOM exactly when it
@@ -267,15 +266,16 @@ export function FocusCanvas({
   const name = (id: string) => source.cards.get(id)?.name ?? id;
   const title = focus.kind === "edge" ? `${name(focus.from)} → ${name(focus.to)}` : name(focus.id);
 
-  /** What a press on `target` does: open the details or the level of its button's card, or move to its card's node or its lane's pair. */
+  /** What a press on `target` does: open the details of its card or line, or the level of its card, or move to its card's node or its lane's pair. */
   const activate = (target: Element, byKey: boolean) => {
     const info = target.closest("[data-focus-info]");
     if (info) {
+      const edge = source.edges[Number(info.getAttribute("data-focus-edge") ?? -1)];
       const card = source.cards.get(info.getAttribute("data-focus-info") ?? "")?.info?.card;
-      if (!card) return;
       // The press leaves focus where it was: in the editor, Esc would not reach the panel.
       if (!panelRef.current?.contains(document.activeElement)) focusPanel();
-      details.open(card, info, byKey);
+      if (edge) details.openEdge(edge, info, byKey);
+      else if (card) details.open(card, info, byKey);
       return;
     }
     const drill = target.closest("[data-focus-drill]")?.getAttribute("data-focus-drill");
@@ -313,7 +313,7 @@ export function FocusCanvas({
     activate(e.target as Element, false);
   };
 
-  // A card, its ⓘ, its drill-down button or a lane is a button (`role="button"`, `tabindex="0"`): Enter and
+  // A card, its drill-down button, a lane or an ⓘ is a button (`role="button"`, `tabindex="0"`): Enter and
   // Space press it, as a click does (#3057).
   const onBodyKeyDown = (e: ReactKeyboardEvent) => {
     if (e.key !== "Enter" && e.key !== " ") return;
