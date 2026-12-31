@@ -21,6 +21,11 @@ import { importsEn, importsJa, type ImportTranslations } from "./diagnostics/imp
 import { appErrorsEn, appErrorsJa, type AppErrorTranslations } from "./diagnostics/app-errors.js";
 import { fileTreeEn, fileTreeJa, type FileTreeTranslations } from "./file-tree.js";
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
+import {
+  outsideChangeEn,
+  outsideChangeJa,
+  type OutsideChangeTranslations,
+} from "./outside-change.js";
 import { permalinkEn, permalinkJa, type PermalinkTranslations } from "./permalink.js";
 import { previewEn, previewJa, type PreviewTranslations } from "./preview.js";
 import {
@@ -61,6 +66,7 @@ export type PartTranslations = SyntaxTranslations &
   VscodeTranslations &
   PermalinkTranslations &
   FileTreeTranslations &
+  OutsideChangeTranslations &
   PreviewTranslations &
   RelatedLocationTranslations &
   TranslateWarningTranslations;
@@ -83,6 +89,7 @@ export const partsEn: PartTranslations = {
   ...vscodeEn,
   ...permalinkEn,
   ...fileTreeEn,
+  ...outsideChangeEn,
   ...previewEn,
   ...relatedLocationEn,
   ...translateWarningEn,
@@ -106,6 +113,7 @@ export const partsJa: Partial<PartTranslations> = {
   ...vscodeJa,
   ...permalinkJa,
   ...fileTreeJa,
+  ...outsideChangeJa,
   ...previewJa,
   ...relatedLocationJa,
   ...translateWarningJa,

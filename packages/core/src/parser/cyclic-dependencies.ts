@@ -1,11 +1,13 @@
-import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
+import type { KrsEdge, KrsFile, KrsNode, NodeIdPath, SystemNode } from "../types/ast.js";
 import { ORIGIN_SCOPED_KINDS } from "../resolver/edge-endpoint.js";
 import { childEnd } from "../resolver/edge-target.js";
 import type { Warning } from "../types/warnings.js";
+import { synthesizeUnassignedSystem } from "../view/unassigned-system.js";
 
 /**
- * Sync dependency cycles between the children of one block, a system or any node
- * below it. An edge between two children is the same edge whether it is written
+ * Sync dependency cycles between the children of one block: a system, the
+ * "Unassigned" frame of the nodes outside every system (#4446), or any node below
+ * them. An edge between two children is the same edge whether it is written
  * beside them or inside the one it starts from, so a block's own edges and those
  * its children hold are searched together (#4404). A cycle that runs through
  * several blocks is not looked for. Async edges are left out, since an async
@@ -17,10 +19,9 @@ import type { Warning } from "../types/warnings.js";
  * such edge is found, whatever order the lines are in (#4389). Each component
  * gets one warning, and so does each edge from a node to itself.
  *
- * Every cycle gets its warning, and only one between the children of a system is
- * drawn as a cycle. Domains of one service can be so entangled that nearly every
+ * Every cycle gets its warning, and only one between the nodes of a frame, the
+ * children of a system or of "Unassigned", is drawn as a cycle. Domains of one service can be so entangled that nearly every
  * line between them is on a cycle, and red would then point at nothing (#4404).
- * Nodes outside every system are not searched.
  *
  * Pure: it reads the model and returns what it found (#2791). The flag the
  * renderers read is written by `markCyclicEdges`, which only the two places
@@ -108,18 +109,27 @@ export function findCyclicDependencies(
     for (const child of block.children) walk(child, [...path, child.id]);
   }
 
-  for (const system of file.systems) {
-    const path = [system.id];
-    const ends = edgesBetweenChildren(system, path);
+  for (const { frame, path } of framesOf(file)) {
+    const ends = edgesBetweenChildren(frame, path);
     if (!withWarnings) {
       detect(ends, true);
       continue;
     }
     detect(inWrittenOrder(ends), true);
-    for (const child of system.children) walk(child, [...path, child.id]);
+    for (const child of frame.children) walk(child, [...path, child.id]);
   }
 
   return { cyclicEdges, warnings };
+}
+
+/**
+ * The frames of the system view, with the path their children's paths start with:
+ * each system, then the nodes outside all of them, whose paths start at the node.
+ */
+function framesOf(file: KrsFile): { frame: SystemNode; path: NodeIdPath }[] {
+  const frames = file.systems.map((system) => ({ frame: system, path: [system.id] }));
+  const unassigned = synthesizeUnassignedSystem(file);
+  return unassigned ? [...frames, { frame: unassigned, path: [] }] : frames;
 }
 
 /** A sync edge with the ids of the two children it connects. */
@@ -314,8 +324,8 @@ export function markCyclicEdges(file: KrsFile): void {
       walk(node.children);
     }
   };
-  for (const system of file.systems) {
-    visit(system.edges);
-    walk(system.children);
+  for (const { frame } of framesOf(file)) {
+    visit(frame.edges);
+    walk(frame.children);
   }
 }

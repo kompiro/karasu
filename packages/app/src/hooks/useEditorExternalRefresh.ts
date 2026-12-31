@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
+import { isEditorStore } from "../fs/editor-store.js";
 import type { AppAction } from "../state/app-reducer.js";
 
 interface UseEditorExternalRefreshArgs {
@@ -22,6 +24,17 @@ interface UseEditorExternalRefreshArgs {
    * without editor auto-save can omit it.
    */
   editCountsRef?: RefObject<ReadonlyMap<string, number>>;
+  /**
+   * What the editor needs on top to follow writes from other tabs (#4075).
+   * Without it they are not looked for.
+   */
+  outside?: {
+    composingRef: RefObject<boolean>;
+    /** A question about `path`, or about any file, is open. The buffer stays until the answer. */
+    isAsking: (path?: string) => boolean;
+    /** Another tab wrote `disk`, and `mine` in the editor is not saved. */
+    onConflict: (path: string, mine: string, disk: string) => void;
+  };
 }
 
 /**
@@ -48,6 +61,11 @@ interface UseEditorExternalRefreshArgs {
  * surfacing the disk content into the buffer is the correct behaviour
  * even when the user has been typing — the disk already reflects the
  * merged state.
+ *
+ * No event comes for a write from another tab. For those the returned function
+ * compares the disk with the buffer, and it runs by itself when the window gets
+ * the focus or the tab is shown (#4075). It resolves once the comparison is done,
+ * and does not wait for the answer to a question it leads to.
  */
 export function useEditorExternalRefresh({
   fs,
@@ -56,7 +74,8 @@ export function useEditorExternalRefresh({
   dispatch,
   onRefresh,
   editCountsRef,
-}: UseEditorExternalRefreshArgs): void {
+  outside,
+}: UseEditorExternalRefreshArgs): () => Promise<void> {
   // Read through a ref, so that a render does not drop a read in flight: after
   // the last outside write no event comes to read again.
   //
@@ -79,6 +98,70 @@ export function useEditorExternalRefresh({
     latestRef.current = { path: currentFilePath, fileContent, editCount, dispatch, onRefresh };
   }, [currentFilePath, fileContent, editCountsRef, dispatch, onRefresh]);
 
+  const store = outside && isEditorStore(fs) ? fs : null;
+  const outsideRef = useRef(outside);
+  useLayoutEffect(() => {
+    outsideRef.current = outside;
+  });
+
+  /** Puts what the disk has in the editor. */
+  const show = useCallback(
+    (path: string, fresh: string, editCount: number | undefined) => {
+      const latest = latestRef.current;
+      latestRef.current = { ...latest, fileContent: fresh, editCount };
+      store?.setInStep(path, fresh);
+      // Committed at once: a rename that waited for this saves the buffer next.
+      flushSync(() =>
+        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh }),
+      );
+      latest.onRefresh?.();
+    },
+    [store],
+  );
+
+  // The opening of the file under way: a read asked for in an earlier one is dropped.
+  const openingRef = useRef<{ path: string } | null>(null);
+  useLayoutEffect(() => {
+    openingRef.current = currentFilePath ? { path: currentFilePath } : null;
+  }, [currentFilePath]);
+
+  const checkOutside = useCallback(async () => {
+    const opening = openingRef.current;
+    if (!store || !opening) return;
+    const { path } = opening;
+    const held = () => outsideRef.current?.composingRef.current || outsideRef.current?.isAsking();
+    if (held()) return;
+    const editCount = editCountsRef?.current.get(path);
+    let fresh: string;
+    try {
+      fresh = await fs.readFile(path);
+    } catch {
+      return;
+    }
+    if (openingRef.current !== opening || held()) return;
+    // The save of an edit made meanwhile does its own comparison.
+    if (editCountsRef?.current.get(path) !== editCount) return;
+    const latest = latestRef.current;
+    const buffer = latest.fileContent;
+    const known = store.contentInStep(path) ?? buffer;
+    if (fresh === known) return;
+    if (fresh === buffer) store.setInStep(path, fresh);
+    else if (buffer === known) show(path, fresh, editCount);
+    else outsideRef.current?.onConflict(path, buffer, fresh);
+  }, [fs, store, editCountsRef, show]);
+
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === "visible") void checkOutside();
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [checkOutside]);
+
   useLayoutEffect(() => {
     if (!currentFilePath || !fs.watch) return;
     const watchedPath = normalizePath(currentFilePath);
@@ -100,16 +183,20 @@ export function useEditorExternalRefresh({
           return;
         }
         if (cancelled || editCountsRef?.current.get(currentFilePath) !== editCount) return;
+        if (outsideRef.current?.isAsking(currentFilePath)) return;
         const latest = latestRef.current;
-        if (fresh === latest.fileContent && latest.editCount === editCount) return;
-        latestRef.current = { ...latest, fileContent: fresh, editCount };
-        latest.dispatch({ type: "UPDATE_FILE_CONTENT", path: latest.path, content: fresh });
-        latest.onRefresh?.();
+        if (fresh === latest.fileContent && latest.editCount === editCount) {
+          store?.setInStep(currentFilePath, fresh);
+          return;
+        }
+        show(currentFilePath, fresh, editCount);
       })();
     });
     return () => {
       cancelled = true;
       disposable?.dispose();
     };
-  }, [fs, currentFilePath, editCountsRef]);
+  }, [fs, store, currentFilePath, editCountsRef, show]);
+
+  return checkOutside;
 }

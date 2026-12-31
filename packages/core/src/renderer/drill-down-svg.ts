@@ -14,7 +14,7 @@ import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import type { ViewPath } from "../view/view-slice.js";
 import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
-import { extractModelDeployView } from "../view/deploy-view-extract.js";
+import { deployStyleSystems, extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
 import { systemAnchorOwners, type AnchorOwner, type SystemAnchorOwners } from "./anchor-owner.js";
 import { planDrillDown, type AnchoredDrillCallbacks } from "./drill-down-plan.js";
@@ -435,7 +435,7 @@ function collectDeployLevel(
     ...deployView.unclassifiedUnits,
   ];
   const styles = resolveStyles(
-    krsFile.systems,
+    deployStyleSystems(krsFile),
     sheets,
     deployUnits,
     undefined,

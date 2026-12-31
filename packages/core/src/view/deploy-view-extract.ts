@@ -15,8 +15,12 @@ import {
   physicalTargetsOf,
   type PhysicalTargetIndex,
 } from "../spec/infra-index.js";
-import { modelPathIn, withUnassignedSystem } from "./unassigned-system.js";
-import { isAnchoredAt } from "./anchored-edges.js";
+import {
+  modelPathIn,
+  synthesizeUnassignedSystem,
+  withUnassignedSystem,
+} from "./unassigned-system.js";
+import { anchoredEdgesOf, isAnchoredAt } from "./anchored-edges.js";
 import { deriveInfraEdges } from "./derived-edges.js";
 import {
   nodePathIdentityKey,
@@ -79,7 +83,7 @@ export interface DeployGhostEdge {
   /**
    * Set only on the union slice of a compare (`diffDeployViewSlices`): the
    * line's own diff state, since two lines of one container pair share their
-   * endpoints and the drawn line carries no kind to tell them apart (#4175).
+   * endpoints (#4175).
    */
   diffState?: string;
 }
@@ -107,6 +111,24 @@ export function extractModelDeployView(krsFile: KrsFile, selectedId?: string): D
     selectedId,
     physicalTargetsOf(krsFile),
   );
+}
+
+/**
+ * The systems to resolve the styles of the deploy view from: those of the file, and
+ * a stand-in for "Unassigned" that holds the edges between its nodes, as a line may
+ * stand for one of them (#4446). It leaves the nodes out, so that they do not answer
+ * for the frame of a system's node that has their id.
+ *
+ * It comes first. Edge styles are held by the ids of the two ends and the last
+ * system to have the pair wins, so an edge written in a system keeps its own style.
+ * A line derived from a `resource` has none, and takes that of an edge outside with
+ * the same two ids.
+ */
+export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
+  const unassigned = synthesizeUnassignedSystem(krsFile);
+  if (!unassigned) return krsFile.systems;
+  const edges = unassigned.children.flatMap(anchoredEdgesOf);
+  return [{ ...unassigned, children: [], edges }, ...krsFile.systems];
 }
 
 /**
