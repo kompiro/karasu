@@ -311,11 +311,14 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
 
   // So does a menu that the keyboard opens.
   const docs = page.getByRole("menu").and(page.locator(":not(.context-menu)"));
-  await page.getByRole("button", { name: "Documentation links" }).press("Enter");
+  const docsButton = page.getByRole("button", { name: "Documentation links" });
+  await docsButton.press("Enter");
   await expect(docs).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(docs).toHaveCount(0);
   await expect(menu).toBeVisible();
+  // The closed menu gives focus back a moment later, which would take it from the next button.
+  await expect(docsButton).toBeFocused();
 
   // And a tooltip.
   await page.getByRole("button", { name: /Format/ }).focus();
