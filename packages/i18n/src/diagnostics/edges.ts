@@ -12,6 +12,12 @@ type EdgePlacement = { hostKind: string; host: string; edge: string };
 /** How many nodes off the shown path a cycle warning names. */
 const NAMED_IN_CYCLE = 5;
 
+function englishList(items: readonly string[]): string {
+  return items.length === 1
+    ? items[0]
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 export type EdgeTranslations = {
   "warning.crossSystemRefUnresolved.message": (params: { ref: string }) => string;
   "warning.crossSystemRefImplicitExternal.message": (params: {
@@ -25,6 +31,8 @@ export type EdgeTranslations = {
   }) => string;
   "warning.cyclicDependency.message": (params: {
     path: string;
+    /** The edges that make the steps written nowhere between their two nodes. */
+    via: { from: string; to: string }[];
     /** Other nodes of the group, already cut to the ones to name. */
     also: string[];
     /** How many more there are. */
@@ -89,15 +97,13 @@ export const edgesEn: EdgeTranslations = {
     `"${ref}" is referenced from ${sourceSystemId}.${sourceNodeId} but is not explicitly annotated as @external`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
     `Add 'service ${targetSystemId} [external]' to system ${sourceSystemId} to suppress this warning`,
-  "warning.cyclicDependency.message": ({ path, also, more }) => {
-    const message = `Circular dependency detected: ${path}`;
+  "warning.cyclicDependency.message": ({ path, via, also, more }) => {
+    const through = via.map(({ from, to }) => `${from} → ${to}`);
+    const cycle = `Circular dependency detected: ${path}`;
+    const message = through.length === 0 ? cycle : `${cycle} (through ${englishList(through)})`;
     if (also.length === 0) return message;
     const names = more > 0 ? [...also, `${more} more`] : also;
-    const list =
-      names.length === 1
-        ? names[0]
-        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-    return `${message} (${list} ${names.length === 1 ? "is" : "are"} in the same group of cycles)`;
+    return `${message} (${englishList(names)} ${names.length === 1 ? "is" : "are"} in the same group of cycles)`;
   },
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
     `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
@@ -155,8 +161,10 @@ export const edgesJa: EdgeTranslations = {
     `"${ref}" は ${sourceSystemId}.${sourceNodeId} から参照されていますが、@external として明示されていません`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
     `system ${sourceSystemId} に 'service ${targetSystemId} [external]' を追加するとこの警告を抑制できます`,
-  "warning.cyclicDependency.message": ({ path, also, more }) => {
-    const message = `循環依存を検出しました: ${path}`;
+  "warning.cyclicDependency.message": ({ path, via, also, more }) => {
+    const through = via.map(({ from, to }) => `${from} → ${to}`).join("、");
+    const cycle = `循環依存を検出しました: ${path}`;
+    const message = through === "" ? cycle : `${cycle}（${through} による）`;
     if (also.length === 0) return message;
     const list = also.join("、") + (more > 0 ? `、ほか ${more} 個` : " ");
     return `${message}（${list}も同じ循環のかたまりに入っています）`;
@@ -268,9 +276,10 @@ export const edgesWarnings = {
   }),
   // The rest of the group is in the message and not in `details`, which VS Code
   // and the text output of `karasu check` do not show.
-  "cyclic-dependency": ({ cyclePath, alsoInCycle }, t) => ({
+  "cyclic-dependency": ({ cyclePath, alsoInCycle, via }, t) => ({
     message: t("warning.cyclicDependency.message", {
       path: cyclePath.join(" → "),
+      via,
       also: alsoInCycle.slice(0, NAMED_IN_CYCLE),
       more: Math.max(0, alsoInCycle.length - NAMED_IN_CYCLE),
     }),
