@@ -85,7 +85,7 @@ system Shop {
 - [x] service の中の domain の間の循環は、警告は出るが `cyclic` マークされない（自分自身へのエッジも同じ）
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies.test.ts` › `domains are warned about and not marked, an edge to itself too`
 
-次の 2 項目は、どの `system` にも入らない node だけのモデルを使う:
+次の 2 項目は、service がどの `system` にも入らないモデルを使う:
 
 ```krs
 service Cart {
@@ -94,12 +94,18 @@ service Cart {
 service Payment {
   -> Cart "confirm"
 }
+deploy Production {
+  oci cart { realizes Cart }
+  oci payment { realizes Payment }
+}
 ```
 
 - [x] どの `system` にも入らない node の間の循環も、`cyclic` マークされ、警告が 1 件出る。system の図、deploy の図、すべての図をまとめた書き出しで赤く描かれる（[#4446](https://github.com/kompiro/karasu/issues/4446)）
-> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `a cycle outside every system is drawn in red`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `is marked and gives one warning, at the edge that closes it`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `in the system view and in the deploy view`
+> ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `in both of them in the export of every view`
 
-- [x] 同じモデルを `system` で囲んでも、マークと警告は変わらない
+- [x] 2 つの service を `system` で囲んでも、マークと警告は変わらない
 > ✅ Automated — `packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts` › `a random model gives the same marks and groups as it does inside a system`
 
 次の 3 項目は、service が domain の呼び出しだけで呼び合うモデルを使う:
