@@ -155,10 +155,11 @@ export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {
 }
 
 /**
- * The edges written between the children of `system`, spelled and deduplicated as the
- * system view draws them: its own, and those a service block declares from the service
- * itself (#2223), of which one that repeats an edge already drawn adds no line. A
- * block's edge from another source is the parser's `edge-source-mismatch`.
+ * The edges written from a child of `system` to another one or to a node of another
+ * system, spelled and deduplicated as the canvas of a system draws its own: the edges of
+ * the system, and those a service block declares from the service itself (#2223), of
+ * which one that repeats an edge already drawn adds no line. A block's edge from another
+ * source is the parser's `edge-source-mismatch`.
  *
  * Without the marks of the cycles, two edges that only a mark tells apart are one line
  * (`pushGhost`): a cycle that opens elsewhere then adds no line to a compare.
@@ -192,6 +193,50 @@ function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
   });
   const written = [...scopeEdges, ...anchored];
   return marksCycles ? written : written.map(({ cyclic: _cyclic, ...edge }) => edge);
+}
+
+interface ContainerIndex {
+  /** The paths of the children of every system. */
+  declaredPaths: ReadonlySet<string>;
+  containerIdByPath: ReadonlyMap<string, string>;
+  unpathedContainerIdByBareId: ReadonlyMap<string, string>;
+  uniqueIdByBareId: (id: string) => string | undefined;
+}
+
+/** Which container answers for the end of an edge that a system holds. */
+function containerLookup(index: ContainerIndex) {
+  const { declaredPaths, containerIdByPath, unpathedContainerIdByBareId, uniqueIdByBareId } = index;
+
+  // An endpoint is a bare id in its system's scope, so it addresses a
+  // container by path first: the id alone cannot tell two systems' same-named
+  // services apart.
+  //
+  // When the path misses, what may answer depends on whether the system
+  // declares the id itself. If it does, the endpoint IS that node, so only a
+  // container realizing it without a path (a broadcast) is a match; another
+  // system's same-named container is not, and would draw `B.Api` depending on
+  // `A.Db` when only `A.Db` is deployed. If it does not, the endpoint lives
+  // outside the system (shared infra declared at the top level, or a store
+  // another system declares), and the id is the only handle left. That handle
+  // answers only while one container holds the id: with `B.Db` and `C.Db` both
+  // deployed, a service in A that declares no `Db` names neither, and picking
+  // the first would draw a dependency the model never states.
+  const containerIdFor = (endpointId: string, systemId: string): string | undefined => {
+    const pathKey = nodePathIdentityKey([systemId, endpointId]);
+    const byPath = containerIdByPath.get(pathKey);
+    if (byPath !== undefined) return byPath;
+    if (declaredPaths.has(pathKey)) return unpathedContainerIdByBareId.get(endpointId);
+    return uniqueIdByBareId(endpointId);
+  };
+  // An edge into another system settled on the node it names there, so no container
+  // but one that realizes that node may answer (#4512).
+  const targetContainerIdFor = (edge: KrsEdge, systemId: string): string | undefined => {
+    const { target } = edge;
+    if (target?.length !== 2 || target[0] === systemId) return containerIdFor(edge.to, systemId);
+    if (!declaredPaths.has(nodePathIdentityKey(target))) return undefined;
+    return containerIdFor(target[1], target[0]);
+  };
+  return { containerIdFor, targetContainerIdFor };
 }
 
 /**
@@ -324,32 +369,19 @@ export function extractDeployView(
   // says the same in two of them is one line: which system it was drawn for, by line.
   const systemOfLine = new Map<string, SystemNode>();
 
-  // An endpoint is a bare id in its system's scope, so it addresses a
-  // container by path first: the id alone cannot tell two systems' same-named
-  // services apart.
-  //
-  // When the path misses, what may answer depends on whether the system
-  // declares the id itself. If it does, the endpoint IS that node, so only a
-  // container realizing it without a path (a broadcast) is a match; another
-  // system's same-named container is not, and would draw `B.Api` depending on
-  // `A.Db` when only `A.Db` is deployed. If it does not, the endpoint lives
-  // outside the system (shared infra declared at the top level, or a store
-  // another system declares), and the id is the only handle left. That handle
-  // answers only while one container holds the id: with `B.Db` and `C.Db` both
-  // deployed, a service in A that declares no `Db` names neither, and picking
-  // the first would draw a dependency the model never states.
   const declaredPaths = new Set(systemChildren.map((c) => nodePathIdentityKey(c.path)));
-  const containerIdFor = (endpointId: string, systemId: string): string | undefined => {
-    const pathKey = nodePathIdentityKey([systemId, endpointId]);
-    const byPath = containerIdByPath.get(pathKey);
-    if (byPath !== undefined) return byPath;
-    if (declaredPaths.has(pathKey)) return unpathedContainerIdByBareId.get(endpointId);
-    return groupsByBareId.get(endpointId) === 1 ? containerIdByBareId.get(endpointId) : undefined;
-  };
+  const { containerIdFor, targetContainerIdFor } = containerLookup({
+    declaredPaths,
+    containerIdByPath,
+    unpathedContainerIdByBareId,
+    // Only while one container holds the id does the id alone name it.
+    uniqueIdByBareId: (id) =>
+      groupsByBareId.get(id) === 1 ? containerIdByBareId.get(id) : undefined,
+  });
 
   const pushGhost = (edge: KrsEdge, system: SystemNode, derived = false): void => {
     const from = containerIdFor(edge.from, system.id);
-    const to = containerIdFor(edge.to, system.id);
+    const to = targetContainerIdFor(edge, system.id);
     if (from === undefined || to === undefined) return;
     const pair = edgeKey({ from, to });
     if (derived && joinedPairs.has(pair)) return;
