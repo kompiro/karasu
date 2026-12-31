@@ -1306,7 +1306,9 @@ literal in that id: `"a b" -> c` is `"a b"->c`, so its selector is
 [Endpoints that are not one identifier](style.md#endpoints-that-are-not-one-identifier).
 If two edges share the same computed base and neither has an
 `#<id>`, an `ambiguous-edge-base` warning is raised and per-edge style
-selectors do not match either of them.
+selectors do not match either of them (an edge that leaves the view does not take
+the base from one inside it:
+[Edge ID selector](style.md#edge-id-selector-edgeid)).
 
 The same suffix is accepted on a `usecase` block's `resource` row to
 identify the synthesized usecase→resource edge:

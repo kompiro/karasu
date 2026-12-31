@@ -69,12 +69,15 @@ export interface GhostSystem {
 /**
  * An edge with an end that a view renamed: it is a ghost there, or a domain of an
  * expanded service (#4383), named by the card's key (`Portal.Web`). `written` is the edge before that, as the page of
- * its source spells it or, for an edge to another
- * system or domain, as the model does. A
+ * its source spells it or, for an edge to another system or to an entity, as the
+ * model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
+ * `idTo` is the target in the id of the edge, where the model may write it in more
+ * than one way (#4502).
  */
 export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
+  idTo?: string;
 }
 
 export interface GhostUser {
@@ -415,9 +418,12 @@ export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   const onlyInFrame = [...(slice.systemEdges?.values() ?? [])].flatMap(({ edges }) =>
     edges.filter((edge) => !child.has(edge)),
   );
+  return [...onlyInFrame, ...slice.childEdges, ...foreignEdges(slice)];
+}
+
+/** The edges of a slice that `childEdges` does not hold: one end is no card of the canvas. */
+export function foreignEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   return [
-    ...onlyInFrame,
-    ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
     ...slice.ghostSystemEdges,
