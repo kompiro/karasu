@@ -3,12 +3,11 @@ import type {
   Diagnostic,
   EdgeDirection,
   NodeMetadata,
-  DomainEdgeDetail,
   NodeDiffMeta,
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { readEdgeDetail } from "../utils/edge-detail.js";
+import { lineAt, readDomainEdges, readEdgeDetail } from "../utils/edge-detail.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { readerFocus } from "../keyboard/palette-origin.js";
@@ -244,7 +243,7 @@ export function PreviewPane({
     canvas: focusOpen ? focusTrail.step : null,
     uncover: closeFocus,
   });
-  const { setDetailPanel, openDetailPanel, openCardButton, calcAnchor } = details;
+  const { setDetailPanel, openDetailPanel, openCardButton, openEdgePanel } = details;
   const closeDetails = details.isShown ? details.closeDetailPanel : null;
   usePaneEscape(closeDetails ?? (focusOpen ? closeFocus : null));
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
@@ -388,18 +387,8 @@ export function PreviewPane({
       // Check for domain-edge detail click (implicit aggregated edges)
       const edgeGroup = target.closest("[data-domain-edges]");
       if (edgeGroup) {
-        const raw = edgeGroup.getAttribute("data-domain-edges");
-        if (raw) {
-          try {
-            const domainEdges = JSON.parse(raw) as DomainEdgeDetail[];
-            const anchor = calcAnchor(edgeGroup);
-            if (anchor) {
-              setDetailPanel({ kind: "edge", domainEdges, ...anchor });
-            }
-          } catch {
-            // malformed JSON — ignore
-          }
-        }
+        const domainEdges = readDomainEdges(edgeGroup);
+        if (domainEdges) openEdgePanel({ domainEdges }, lineAt(edgeGroup), edgeGroup);
         return;
       }
 
@@ -411,14 +400,7 @@ export function PreviewPane({
       // Right-click still opens EdgeContextMenu (see handleContextMenu).
       const detailEdge = target.closest("[data-edge-description], [data-edge-links]");
       if (detailEdge) {
-        const anchor = calcAnchor(detailEdge);
-        if (anchor) {
-          setDetailPanel({
-            kind: "single-edge",
-            edge: readEdgeDetail(detailEdge),
-            ...anchor,
-          });
-        }
+        openEdgePanel({ edge: readEdgeDetail(detailEdge) }, lineAt(detailEdge), detailEdge);
         return;
       }
 
@@ -583,7 +565,7 @@ export function PreviewPane({
       viewPath,
       onDrillDown,
       drillTo,
-      calcAnchor,
+      openEdgePanel,
       openDetailPanel,
       openCardButton,
       setDetailPanel,
@@ -664,6 +646,7 @@ export function PreviewPane({
             details={{
               has: details.hasDetails,
               open: details.openOverCanvas,
+              openEdge: details.openEdgeOverCanvas,
               close: closeDetails,
             }}
             from={focusFrom}

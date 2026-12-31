@@ -174,13 +174,15 @@ The three dimensions behind System / Deploy / Org are explained in
 - **Edge in focus** — click an edge to open a second canvas over the preview with
   its two nodes and every edge between them, labels in full. A dense diagram
   shortens long labels and leaves off the ones that would overlap; this is where
-  they are read.
+  they are read. An edge with a description or links, or the label of an aggregated
+  one, opens a detail panel instead, and **⇄ Relations** in that panel opens this canvas.
+  On the canvas, such an edge has an **ⓘ** in front of its label that opens the same details.
 - **Node in focus** — hover a node to fade the edges it does not touch, then press
   **⇄ Relations** on its corner (zoom in first if the node is drawn too small for
   it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
-  **Esc** closes. The **ⓘ** on a node there opens its details over the canvas, which
+  **Esc** closes. The **ⓘ** on a node or an edge there opens its details over the canvas, which
   stays as it is: **Esc**, or a click on the drawing or beside it, closes the details first,
   and the next one acts on the canvas. This canvas, like an edge's, opens as large as the panel's width
   allows, down to three quarters of full size, and scrolls to the rest. **− Smaller**,
@@ -191,7 +193,7 @@ The three dimensions behind System / Deploy / Org are explained in
   **⇄ Relations** in its panel; from the keyboard, select the node in the
   **Outline** and run **Show Relations of Highlighted Node** from the command
   palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes, their
-  ⓘ and **↓ Drill down**, and the edges, and **Enter** or **Space** presses the one in focus.
+  ⓘ and **↓ Drill down**, and the edges and their ⓘ, and **Enter** or **Space** presses the one in focus.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

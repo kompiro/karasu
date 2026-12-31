@@ -266,6 +266,8 @@ export interface WarningParamsByKind {
     cyclePath: string[];
     /** the other nodes that can reach `cyclePath` and be reached from it; always empty for an edge from a node to itself */
     alsoInCycle: string[];
+    /** for each step of `cyclePath` that no edge is written for between its two nodes, the first-written edge that makes the one depend on the other; the ends are paths below the system, and it is empty when every step is written */
+    via: Array<{ from: string; to: string }>;
   };
   "delivers-target-not-client": { serviceId: string; targetId: string };
   /**

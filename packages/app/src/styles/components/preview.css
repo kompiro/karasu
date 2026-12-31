@@ -277,21 +277,7 @@
 .preview-container .canvas-panel-layer > .node-detail-panel {
   flex: none;
   max-height: min(400px, 100%);
-  overflow-y: auto;
-  /* What Tab reaches stops below the header, which stays on top (three lines of title). */
-  scroll-padding-top: 90px;
   pointer-events: auto;
-}
-
-/* In a pane lower than the panel, the panel scrolls to all of its parts, with × in
-   reach, and does not press them together. */
-.preview-container .canvas-panel-layer > .node-detail-panel > * {
-  flex-shrink: 0;
-}
-
-.preview-container .canvas-panel-layer .node-detail-header {
-  position: sticky;
-  top: 0;
 }
 
 /* The control over the ⓘ a card's copy draws (#3932). The hover rule also makes a

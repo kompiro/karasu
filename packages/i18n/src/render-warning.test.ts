@@ -116,7 +116,7 @@ const SAMPLES: Record<WarningKind, Warning> = {
   },
   "cyclic-dependency": {
     kind: "cyclic-dependency",
-    params: { cyclePath: ["A", "B", "A"], alsoInCycle: [] },
+    params: { cyclePath: ["A", "B", "A"], alsoInCycle: [], via: [] },
   },
   "delivers-target-not-client": {
     kind: "delivers-target-not-client",
@@ -315,9 +315,13 @@ describe("renderWarning — i18n coverage for every WarningKind", () => {
 });
 
 describe("cyclic-dependency names the rest of its group (#4389)", () => {
-  const render = (alsoInCycle: string[], locale: "en" | "ja") =>
+  const render = (
+    alsoInCycle: string[],
+    locale: "en" | "ja",
+    via: { from: string; to: string }[] = [],
+  ) =>
     renderWarning(
-      { kind: "cyclic-dependency", params: { cyclePath: ["A", "C", "A"], alsoInCycle } },
+      { kind: "cyclic-dependency", params: { cyclePath: ["A", "C", "A"], alsoInCycle, via } },
       bindTranslate(locale),
     ).message;
 
@@ -341,6 +345,19 @@ describe("cyclic-dependency names the rest of its group (#4389)", () => {
   ])("names up to five other nodes and counts the rest: %j", (alsoInCycle, en, ja) => {
     expect(render(alsoInCycle, "en")).toBe(en);
     expect(render(alsoInCycle, "ja")).toBe(ja);
+  });
+
+  it("names the edges behind the steps that are written nowhere (#4417)", () => {
+    const via = [
+      { from: "A.x", to: "C.y" },
+      { from: "C.z", to: "A.w" },
+    ];
+    expect(render([], "en", via)).toBe(
+      "Circular dependency detected: A → C → A (through A.x → C.y and C.z → A.w)",
+    );
+    expect(render(["B"], "ja", via)).toBe(
+      "循環依存を検出しました: A → C → A（A.x → C.y、C.z → A.w による）（B も同じ循環のかたまりに入っています）",
+    );
   });
 });
 

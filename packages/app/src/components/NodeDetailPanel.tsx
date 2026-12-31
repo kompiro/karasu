@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef } from "react";
+import { useId, useMemo } from "react";
 import {
   renderPictogram,
   NODE_DETAIL_PROPERTY_FIELDS,
@@ -8,23 +8,20 @@ import {
   NODE_DETAIL_KIND_ICON_NAMES,
 } from "@karasu-tools/core";
 import type { NodeMetadata } from "@karasu-tools/core";
-import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
-import { usePanelFocus, type PanelFocus } from "../hooks/usePanelFocus.js";
+import {
+  DetailPanelFrame,
+  RelationsSection,
+  type DetailPanelPlace,
+  type Relations,
+} from "./DetailPanelFrame.js";
 import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { LinkList } from "./LinkList.js";
 
-interface NodeDetailPanelProps {
+interface NodeDetailPanelProps extends DetailPanelPlace {
   nodeId: string;
   metadata: NodeMetadata;
-  anchorX: number;
-  anchorY: number;
-  onClose: () => void;
-  /** Opened from the focus canvas: `CanvasPanelLayer` has its height in the pane and its layer. */
-  isOverCanvas?: boolean;
-  /** Opened from the keyboard: focus moves in, and back on close (#3083). */
-  focus?: PanelFocus;
   /** Called when user navigates to deploy view from this panel */
   onNavigateToDeploy?: (serviceId: string) => void;
   /** Called when user navigates to org view from this panel */
@@ -43,7 +40,7 @@ interface NodeDetailPanelProps {
    * (#3057). The panel is the entry that a tap reaches, where the card's hover
    * `Relations` pill never appears. Absent, or a count of 0, hides the button.
    */
-  relations?: { count: number; onOpen: () => void };
+  relations?: Relations;
 }
 
 // Maps node kind to the registered icon name (mirrors ICON_THEME_STYLE_SOURCE
@@ -79,8 +76,6 @@ export function NodeDetailPanel({
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  usePanelFocus(panelRef, focus);
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
     return renderMarkdown(metadata.description);
@@ -93,35 +88,12 @@ export function NodeDetailPanel({
   const fallbackIcon = KIND_FALLBACK_ICONS[metadata.kind] ?? "■";
 
   return (
-    <div
-      ref={panelRef}
-      className="node-detail-panel"
-      tabIndex={-1}
-      // A named landmark, the same contract as EdgeDetailPanel (TPL-1399). Not
-      // `dialog`: an inline side panel that leaves the diagram usable, and a second
-      // `dialog` role would collide with any shadcn Dialog open at the time.
-      role="region"
-      aria-labelledby={titleId}
-      // Opts this subtree out of the diagram's wheel zoom, so that the panel's own
-      // overflow scrolls. That listener is native, on the ancestor container: React's
-      // stopPropagation can't stop it, so it reads this attribute instead (#1537).
-      data-wheel-zoom-ignore
-      style={{
-        maxWidth: 360,
-        ...(isOverCanvas
-          ? // The pane may be narrower than when it opened, and the layer cuts off what leaves it.
-            { marginLeft: `max(8px, min(${anchorX}px, 100% - 368px))` }
-          : {
-              position: "absolute",
-              left: anchorX,
-              top: anchorY,
-              maxHeight: 400,
-              zIndex: "var(--z-floating-panel)",
-            }),
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-      onMouseUp={(e) => e.stopPropagation()}
+    <DetailPanelFrame
+      titleId={titleId}
+      anchorX={anchorX}
+      anchorY={anchorY}
+      isOverCanvas={isOverCanvas}
+      focus={focus}
     >
       <div className="node-detail-header">
         {pictogramSvg ? (
@@ -302,16 +274,7 @@ export function NodeDetailPanel({
         </div>
       )}
 
-      {relations && relations.count > 0 && (
-        <div className="node-detail-section">
-          {/* The panel's older nav buttons predate the shadcn Button
-              (`.claude/rules/app-ui.md`); this one uses it, laid out like
-              them: full width, label at the start. */}
-          <Button className="w-full justify-start" onClick={relations.onOpen}>
-            {t("focusCanvas.relations", { count: relations.count })}
-          </Button>
-        </div>
-      )}
+      <RelationsSection relations={relations} />
 
       {metadata.hasDeployContainer && onNavigateToDeploy && (
         <div className="node-detail-section">
@@ -334,6 +297,6 @@ export function NodeDetailPanel({
           </button>
         </div>
       )}
-    </div>
+    </DetailPanelFrame>
   );
 }

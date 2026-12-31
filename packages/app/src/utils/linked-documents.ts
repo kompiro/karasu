@@ -1,4 +1,4 @@
-import type { LinkEntry } from "@karasu-tools/core";
+import { isSafeLinkUrl, type LinkEntry } from "@karasu-tools/core";
 
 export interface ReadableDocument {
   path: string;
@@ -8,6 +8,11 @@ export interface ReadableDocument {
 
 /** The path a reader knows the file by: two folders can write one `link` text for two files. */
 const pathInProject = (path: string) => path.replace(/^\/projects\/[^/]+\//, "");
+
+/** Whether a `LinkList` has a row for the link: a disallowed scheme has none (#1525). */
+export function isShownLink({ url, document }: Pick<LinkEntry, "url" | "document">): boolean {
+  return document !== undefined || isSafeLinkUrl(url);
+}
 
 /** The documents among `links` that the host said it can open, in the order written. */
 export function readableDocumentsOf(
