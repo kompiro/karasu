@@ -66,11 +66,11 @@ function DocumentPane({ document: open, splitRef }: DocumentPaneProps) {
     bodyRef.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [open]);
-  // Once for each step. A changed file keeps the place the reader is at.
+  // Once for each step, when its text is there. A changed file keeps the reader's place.
   const placed = useRef<OpenDocument | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    if (!body || !loaded || placed.current === open) return;
+    if (!body || typeof loaded?.source !== "string" || placed.current === open) return;
     placed.current = open;
     const slug = headingSlug(open.heading);
     const heading = slug && body.querySelector(`[data-heading="${CSS.escape(slug)}"]`);

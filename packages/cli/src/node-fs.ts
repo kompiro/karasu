@@ -1,5 +1,5 @@
-import { readFile, writeFile, readdir, realpath, stat } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
+import { readFile, readlink, writeFile, readdir, realpath, stat } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { FileSystemProvider, DirEntry, DocumentStatus } from "@karasu-tools/core";
 
 /**
@@ -59,13 +59,20 @@ export class NodeFileSystemProvider implements FileSystemProvider {
   }
 }
 
+/** How many symlinks to nothing are followed: they can lead in a circle. */
+const MAX_LINKS = 40;
+
 /** `path` after symlinks, of which the part that exists is followed when the file does not. */
-async function realpathOfExisting(path: string): Promise<string> {
+async function realpathOfExisting(path: string, links = 0): Promise<string> {
   try {
     return await realpath(path);
   } catch {
     const parent = dirname(path);
-    return parent === path ? path : join(await realpathOfExisting(parent), basename(path));
+    if (parent === path) return path;
+    const real = join(await realpathOfExisting(parent, links), basename(path));
+    const target = links < MAX_LINKS ? await readlink(real).catch(() => null) : null;
+    if (target === null) return real;
+    return realpathOfExisting(resolve(dirname(real), target), links + 1);
   }
 }
 

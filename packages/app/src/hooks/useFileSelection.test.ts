@@ -7,7 +7,7 @@ import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 import { useFileSelection, type FileSelectionStatus } from "./useFileSelection.js";
-import { closeDocument } from "../state/open-document.js";
+import { closeDocument, closeDocumentFor, useDocumentTrail } from "../state/open-document.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
@@ -39,6 +39,26 @@ describe("useFileSelection", () => {
     await act(async () => finishRead("system B {}"));
     expect(dispatch).not.toHaveBeenCalled();
     act(closeDocument);
+  });
+
+  it("keeps a document clicked while the first file is still being read (#4479)", async () => {
+    const dispatch = vi.fn<(action: { path: string }) => void>();
+    const { result } = renderHook(() => ({
+      files: useFileSelection(makeFs(), dispatch as never),
+      trail: useDocumentTrail(),
+    }));
+    let landed: Promise<unknown> = Promise.resolve();
+    act(() => {
+      landed = result.current.files.selectFile("/projects/p/index.krs");
+      result.current.files.clickFile("/projects/p/notes/A.md", null);
+    });
+    await act(async () => void (await landed));
+    // The editor gets its file, and that does not close the document.
+    expect(dispatch).toHaveBeenCalledOnce();
+    act(() => closeDocumentFor("/projects/p/index.krs"));
+    expect(result.current.trail).toHaveLength(1);
+    act(() => closeDocumentFor("/projects/p/b.krs"));
+    expect(result.current.trail).toHaveLength(0);
   });
 
   describe("keepOpenFile (TPL-1535)", () => {

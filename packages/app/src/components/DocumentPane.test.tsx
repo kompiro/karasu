@@ -232,6 +232,46 @@ describe("DocumentPane (#4479)", () => {
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
   });
 
+  it("stays when the file the editor was reading before it lands, and closes for the next", async () => {
+    show();
+    act(() => openDocument(A, ["/projects/p/index.krs"]));
+    await pane();
+    act(() => app.dispatch({ type: "SELECT_FILE", path: "/projects/p/index.krs", content: "" }));
+    await pane();
+    act(() => app.dispatch({ type: "SELECT_FILE", path: "/projects/p/other.krs", content: "" }));
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+  });
+
+  it("goes to the heading of a link when its file appears later", async () => {
+    const user = userEvent.setup();
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.textContent);
+    };
+    await fs.delete("/projects/p/notes/B.md");
+    show();
+    act(() => openDocument(A));
+    await user.click(await screen.findByRole("link", { name: "to B" }));
+    await screen.findByRole("status");
+    await act(() => fs.writeFile("/projects/p/notes/B.md", "# B\n\n## End"));
+    await screen.findByRole("heading", { name: "End" });
+    expect(scrolled).toEqual(["End"]);
+  });
+
+  it("does not read a document the reader left while the host was asked", async () => {
+    let answer = (_status: "found"): void => {};
+    vi.spyOn(fs, "documentStatus").mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const read = vi.spyOn(fs, "readFile");
+    show();
+    act(() => openDocument(A));
+    act(() => openDocument("/projects/p/notes/B.md"));
+    await screen.findByRole("heading", { name: "B" });
+    await act(async () => answer("found"));
+    expect(read).not.toHaveBeenCalledWith(A);
+  });
+
   it("is resized from the keyboard: left is wider", async () => {
     const user = userEvent.setup();
     show();

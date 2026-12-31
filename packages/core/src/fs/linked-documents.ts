@@ -1,5 +1,5 @@
 import type { Diagnostic, KrsFile, KrsNode, LinkEntry } from "../types/ast.js";
-import type { DocumentStatus, LinkedDocument } from "../types/common.js";
+import type { LinkedDocument } from "../types/common.js";
 import { topLevelHomes } from "./merge-identity.js";
 import type { FileSystemProvider } from "./types.js";
 
@@ -32,17 +32,16 @@ export async function checkLinkedDocuments(
   entryPath: string,
   fs: FileSystemProvider,
 ): Promise<Diagnostic[]> {
-  if (!fs.documentStatus) return [];
+  const { documentStatus } = fs;
+  if (!documentStatus) return [];
   const links = documentLinksOf(file);
-  const answers = new Map<string, Promise<DocumentStatus | undefined>>();
-  for (const { document } of links) {
-    if (!answers.has(document.path)) {
-      answers.set(document.path, fs.documentStatus(document.path, entryPath));
-    }
-  }
+  const paths = [...new Set(links.map(({ document }) => document.path))];
+  // Together, so that a host that fails for all of them is one error.
+  const statuses = await Promise.all(paths.map((path) => documentStatus.call(fs, path, entryPath)));
+  const answers = new Map(paths.map((path, i) => [path, statuses[i]]));
   const diagnostics: Diagnostic[] = [];
   for (const link of links) {
-    const status = await answers.get(link.document.path);
+    const status = answers.get(link.document.path);
     if (status === undefined) continue;
     link.document.status = status;
     if (status === "found") continue;

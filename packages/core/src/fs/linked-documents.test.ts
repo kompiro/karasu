@@ -151,6 +151,20 @@ describe("a link to a document of the project (#4479)", () => {
     expect(fs.asked).toEqual(["/p/none.md", "/q/other.md"]);
   });
 
+  it("fails once when the host fails for every document", async () => {
+    const fs = await project({ "/p/index.krs": `system S { link "./a.md" link "./b.md" }` });
+    fs.documentStatus = async () => Promise.reject(new Error("the entry is gone"));
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    await expect(new ImportResolver(fs).resolve("/p/index.krs")).rejects.toThrow(
+      "the entry is gone",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off("unhandledRejection", onUnhandled);
+    expect(unhandled).toEqual([]);
+  });
+
   it("says nothing where the host cannot tell", async () => {
     const fs = await project({ "/elsewhere/index.krs": `system S { link "./none.md" }` });
     const { krsFile, diagnostics } = await new ImportResolver(fs).resolve("/elsewhere/index.krs");

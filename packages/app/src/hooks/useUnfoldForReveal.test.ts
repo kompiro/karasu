@@ -16,8 +16,10 @@ function mountPane(svg: string, svgViewPath: string[] | null = []) {
   const onGroupToggle = vi.fn<(id: string) => void>();
   const onCategoryToggle = vi.fn<(id: string) => void>();
   const svgRef = { current: root };
-  const hook = renderHook(() =>
-    useUnfoldForReveal({ svgRef, svg, svgViewPath, onCategoryToggle, onGroupToggle }),
+  const hook = renderHook(
+    (drawn: string) =>
+      useUnfoldForReveal({ svgRef, svg: drawn, svgViewPath, onCategoryToggle, onGroupToggle }),
+    { initialProps: svg },
   );
   return { ...hook, onGroupToggle, onCategoryToggle };
 }
@@ -51,6 +53,19 @@ describe("useUnfoldForReveal (#4479)", () => {
     first.unmount();
     // The reader folded the group again and came back from another view.
     expect(mountPane(FOLDED).onGroupToggle).not.toHaveBeenCalled();
+  });
+
+  it("opens them once for each drawing: a double click does not fold them again", () => {
+    const pane = mountPane(FOLDED);
+    act(() => requestReveal("Admin", "Shop.Admin"));
+    act(() => requestReveal("Admin", "Shop.Admin"));
+    expect(pane.onGroupToggle).toHaveBeenCalledOnce();
+    expect(pane.onCategoryToggle).toHaveBeenCalledOnce();
+    // Drawn unfolded, and folded by the reader into the drawing of before.
+    pane.rerender(CARD);
+    pane.rerender(FOLDED);
+    act(() => requestReveal("Admin", "Shop.Admin"));
+    expect(pane.onGroupToggle).toHaveBeenCalledTimes(2);
   });
 
   it("opens nothing for a node that no group can hold", () => {

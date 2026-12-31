@@ -150,9 +150,15 @@ export function useFileSelection(
   const clickFile = useCallback(
     (path: string, openFilePath: string | null) => {
       if (path.endsWith(".md")) {
-        // The editor keeps its file, once it has one.
+        const pending = inFlightRef.current;
+        // The editor keeps its file. Without one, it still gets the one being read.
         if (openFilePath) dropPending();
-        openDocument(path);
+        openDocument(
+          path,
+          openFilePath || !pending
+            ? []
+            : [pending.path, pending.fallback].filter((p) => p !== undefined),
+        );
       } else if (path === openFilePath) keepOpenFile();
       else void selectFile(path);
     },

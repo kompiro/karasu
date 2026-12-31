@@ -18,6 +18,8 @@ export interface OpenDocument {
  */
 let trail: readonly OpenDocument[] = [];
 let origin: { control: Element | null; place: Element | null } | null = null;
+/** The files the editor was still reading for its first one when the document was opened. */
+let awaited: readonly string[] = [];
 const listeners = new Set<() => void>();
 
 function set(next: readonly OpenDocument[]): void {
@@ -25,11 +27,15 @@ function set(next: readonly OpenDocument[]): void {
   for (const listener of listeners) listener();
 }
 
-/** Opens a document from outside the pane, and starts a new trail. */
-export function openDocument(path: string): void {
+/**
+ * Opens a document from outside the pane, and starts a new trail. It stays when one of
+ * `awaiting` lands in the editor, which the reader asked for before it.
+ */
+export function openDocument(path: string, awaiting: readonly string[] = []): void {
   const control = document.activeElement;
   // Opened from outside again while the pane is up: the latest control is the way back.
   origin = { control, place: returnPlaceOf(control) };
+  awaited = awaiting;
   set([{ path, heading: "" }]);
 }
 
@@ -47,6 +53,13 @@ export function backToDocument(): void {
 export function closeDocument(): void {
   if (trail.length > 0) set([]);
   origin = null;
+  awaited = [];
+}
+
+/** Closes the document for the editor's new file; `documentKey` is empty when it has none. */
+export function closeDocumentFor(documentKey: string): void {
+  if (awaited.includes(documentKey)) awaited = [];
+  else closeDocument();
 }
 
 /** Closes the pane for a reader who is in it, and hands focus back to where they opened it. */

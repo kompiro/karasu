@@ -27,15 +27,17 @@ export function useDocumentSource(
     let closed = false;
     const read = async () => {
       const turn = ++latest;
+      const isStale = () => closed || turn !== latest;
       let source: string | null = null;
       try {
         const status =
           projectRoot && (await fs.documentStatus?.(target, `${projectRoot}/index.krs`));
+        if (isStale()) return;
         if (status === "found") source = await fs.readFile(target);
       } catch {
         // Gone between the two.
       }
-      if (closed || turn !== latest) return;
+      if (isStale()) return;
       setLoaded((prev) =>
         prev?.path === path && prev.source === source ? prev : { path, source },
       );

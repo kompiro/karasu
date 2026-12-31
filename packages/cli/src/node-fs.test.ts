@@ -77,6 +77,18 @@ describe("NodeFileSystemProvider", () => {
       expect(await status("up/project/none.md")).toBe("missing");
     });
 
+    it("judges a symlink to nothing by where it leads, and stops in a circle", async () => {
+      vi.spyOn(process, "cwd").mockReturnValue(project);
+      await symlink("../../gone.md", join(project, "notes/away.md"));
+      await symlink("./gone.md", join(project, "notes/here.md"));
+      await symlink("./round.md", join(project, "notes/round.md"));
+      await symlink("./deep/x", join(project, "notes/deep"));
+      expect(await status("notes/away.md")).toBe("outside");
+      expect(await status("notes/here.md")).toBe("missing");
+      expect(await status("notes/round.md")).toBe("missing");
+      expect(await status("notes/deep/a.md")).toBe("missing");
+    });
+
     it("takes the folder of an entry outside the working directory", async () => {
       vi.spyOn(process, "cwd").mockReturnValue(join(project, "notes"));
       expect(await status("notes/a.md")).toBe("outside");
