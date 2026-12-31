@@ -32,7 +32,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md files they link to...
 ```
 
 表示された URL（既定は **http://localhost:3000**）を開きます。どのファイルを
@@ -165,7 +165,9 @@ System / Deploy / Org が表す 3 つの次元については
   画面に無ければそのカードがある階層へ移る。幅はペインの左端のドラッグか、左端に focus を
   移して ← / → で変える。× か、文書に focus があるときの **Esc** で閉じる。階層を移っても開いたままで、別のファイルか
   プロジェクトを開くと閉じる。文書を開いても外部からは何も読み込まず、画像は代替テキストに
-  なる。`karasu serve` と VS Code のプレビューでは、今は名前とパスだけを出す。
+  なる。`karasu serve` はモデルが `link` する文書だけを配信するので、文書の中のリンクが
+  それ以外の文書を指すと、見つからないと出る。VS Code のプレビューでは、今は名前とパスだけを
+  出す。
 - **edge を焦点に** — edge をクリックすると、両端のノードとその 2 つの間の edge
   全部を、ラベルを省略せずに描いた 2 枚目の canvas がプレビューの上に開く。密な図
   では長いラベルが短く描かれ、重なるラベルは描かれないので、全文はここで読む。

@@ -10,7 +10,7 @@ import { closedDocumentText, readableDocumentsOf } from "../utils/linked-documen
  * has no detail panel either, so what cannot be opened is named here too.
  */
 export function LevelDocuments() {
-  const { systemView } = usePreview();
+  const { systemView, displayRoot } = usePreview();
   const { systems, viewPath } = systemView;
   const level =
     viewPath.length === 0
@@ -18,7 +18,7 @@ export function LevelDocuments() {
       : (resolveContainerChain(systems, viewPath)?.ancestorChain.slice(-1) ?? []);
   const documents = new Map(
     level
-      .flatMap((node) => readableDocumentsOf(node.properties.links))
+      .flatMap((node) => readableDocumentsOf(node.properties.links, displayRoot))
       .map((document) => [document.path, document]),
   );
   const closed = new Set(

@@ -174,6 +174,7 @@ export {
 } from "./share/synthesize.js";
 export { Parser } from "./parser/parser.js";
 export { isDocumentUrl, isSafeLinkUrl } from "./parser/link-url.js";
+export { documentLinksOf } from "./fs/linked-documents.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
 export {
   modelPathAmong,
