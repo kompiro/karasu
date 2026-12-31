@@ -395,6 +395,7 @@ export type ViewSpelledEdges = Pick<
   | "callerGhostSystemEdges"
   | "ghostDomainEdges"
   | "ghostEntityEdges"
+  | "systemEdges"
 >;
 
 /**
@@ -404,9 +405,18 @@ export type ViewSpelledEdges = Pick<
  * whole path to the service is its id, and
  * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
+ *
+ * An edge that only a system frame has comes first. A compare makes one: it pairs the
+ * edges of `childEdges` across the frames, so a removed line may be in its own frame
+ * alone (#4493).
  */
 export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
+  const child = new Set(slice.childEdges);
+  const onlyInFrame = [...(slice.systemEdges?.values() ?? [])].flatMap(({ edges }) =>
+    edges.filter((edge) => !child.has(edge)),
+  );
   return [
+    ...onlyInFrame,
     ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
