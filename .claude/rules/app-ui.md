@@ -54,18 +54,26 @@ enforce it.
 <Button variant="actionable">↗</Button>
 ```
 
-The one exception a caller may use without asking is the `×` in the corner of
-a panel that closes it (kompiro's decision,
-[#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
-It still needs an `aria-label`. The app tests fail on any other icon-only
-button they render. They do not see a button no test renders, a `<button>`
-with another role (`tab`, `option`), or a label that CSS hides (only
-`aria-hidden`, `hidden` and `sr-only` count as hidden). The exceptions they let
-through, the split button's caret half (a menu trigger) included, are the
-selectors in
+A caller may use these two exceptions without asking. Both still need an
+`aria-label`.
+
+- **The `×` in the corner of a panel** that closes it (kompiro's decision,
+  [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
+- **An icon on a card of the diagram that leaves the reader on the same
+  diagram**, such as the ⊕/⊖ that expand and collapse a card and the ⓘ that opens
+  its details: the space on a card is for the node's own text
+  ([ADR-4495](../../docs/adr/4495-card-assist-icon-without-label.md)). A control
+  that takes the reader to another diagram keeps its text label, such as
+  **↓ Drill down** on the focus canvas.
+
+The app tests fail on any other icon-only button they render. They do not see a
+button no test renders, a `<button>` with another role (`tab`, `option`), or a
+label that CSS hides (only `aria-hidden`, `hidden` and `sr-only` count as
+hidden). The exceptions they let through, the split button's caret half (a menu
+trigger) included, are the selectors in
 `packages/app/src/test-guards/button-label.ts` (`BUTTON_LABEL_EXEMPTIONS`).
-A new panel's corner `×` reuses one of the close classes listed there or adds
-its own selector with the reason.
+A new button of either kind reuses one of the classes listed there or adds its
+own selector with the reason.
 
 ## Toggle buttons use `aria-pressed`
 
