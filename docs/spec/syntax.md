@@ -434,12 +434,41 @@ Properties are written inside the body block `{ }`. Properties come before child
 All properties are optional. `link` may appear multiple times within the same node.
 Using a property on a kind that does not support it produces an error.
 
-A `link` URL should be an absolute `http:` / `https:` / `mailto:` URL. Any other
-scheme (e.g. `javascript:`) or a relative path emits a
+A `link` URL should be an absolute `http:` / `https:` / `mailto:` URL, or the
+path of a [document of the project](#documents-of-the-project). Any other
+scheme (e.g. `javascript:`) or path emits a
 `link-url-scheme-not-allowed` warning. The link is kept in the model (so
 formatting does not delete it from your source), but preview panels — which
 render link URLs as clickable `<a href>` — only show `http:` / `https:` /
 `mailto:` links, since a `javascript:` href would execute in the app origin.
+
+#### Documents of the project
+
+A `link` can name a Markdown file that belongs to the project, such as the
+notes on why a boundary is where it is:
+
+```krs
+domain Gallery {
+  link "./notes/Gallery.md" "Architecture notes"
+}
+```
+
+- The URL is a relative path that ends in `.md`, without `?`, `#`, `%` or `\`.
+  Write spaces and other characters of the file name as they are. The path is
+  relative to the `.krs` file that contains the line, as an `import` path is,
+  and may use `..`.
+- It works on every node except `entity`, on an edge and in a `facet` block. On
+  an `entity` or a relation written in one, an `organization`, `team`, `member`
+  or `boundary`, whose links no panel shows, the path gets `link-url-scheme-not-allowed`.
+- The app opens the file beside the diagram, from a button on the card, the
+  detail panel, the breadcrumb or the file tree. The file must be inside the
+  project: a path that leads out of it, or to a file that is not there, gets a
+  `link-file-not-found` warning and no button. The 🔗 count of a card does not
+  include documents.
+- For the CLI, the project is the working directory, or the folder of the entry
+  file when that is outside it.
+- Where the files of the project are not at hand, as in a share link, the detail
+  panel shows the name and the path only.
 
 > Related TPLs: TPL-168 — `外部から来る input は trust boundary を越える前に validate / canonicalize する`
 
@@ -2380,7 +2409,7 @@ When the same `system` id appears in more than one file (the importer's own file
 - **System body properties** (`label` / `description`): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
   - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for every import that brings the block: a whole-file or directory import, a named import of a whole `system` (`import { S }`), a path import through it (`import { S.A }`), and a named import of a deploy unit. A bare-id import of a child of a `system` (`import { A }`) brings the child only, not the block's properties.
   - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost and naming the place of the one that won.
-- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, with no diagnostic. The entries of the file closer to the root come first, by the same distance and tie-break as above, and one declared twice is kept once (a `link` with the same URL and label). An annotation's parameters (`@deprecated(until: "…")`) come from the closest declaration that gives them. This holds for every import above that brings a `system` block, a path import through it included (#3809).
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, with no diagnostic. The entries of the file closer to the root come first, by the same distance and tie-break as above, and one declared twice is kept once (a `link` with the same URL and label, or, for a document, with the same resolved path and label). An annotation's parameters (`@deprecated(until: "…")`) come from the closest declaration that gives them. This holds for every import above that brings a `system` block, a path import through it included (#3809).
 - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
   - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's. Where the declaration is a `service` without content, `label` and `description` follow the rule below.

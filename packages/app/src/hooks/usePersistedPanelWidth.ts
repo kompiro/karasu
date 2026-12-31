@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 
 function readPersistedWidth(storageKey: string): number | null {
   if (typeof window === "undefined") return null;
@@ -7,6 +14,9 @@ function readPersistedWidth(storageKey: string): number | null {
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : null;
 }
+
+const KEY_STEP = 16;
+const KEY_STEP_LARGE = 64;
 
 interface PersistedPanelWidthOptions {
   /** localStorage key the width is persisted under. */
@@ -37,6 +47,8 @@ interface PersistedPanelWidthOptions {
    * defers its viewport clamp to its resize listener). Default false.
    */
   clampInitial?: boolean;
+  /** The side of the panel its handle is on; a panel on the right has it on its left. */
+  handle?: "left" | "right";
 }
 
 interface PersistedPanelWidthResult {
@@ -44,6 +56,8 @@ interface PersistedPanelWidthResult {
   width: number | null;
   isDragging: boolean;
   onMouseDown: (e: MouseEvent) => void;
+  /** Arrow keys on a focused handle move it, by more with Shift. */
+  onKeyDown: (e: KeyboardEvent) => void;
   /** Double-click the handle to reset to `defaultWidth`. */
   onDoubleClick: () => void;
   /** Re-apply `clamp` to the current width — e.g. from a window resize listener. */
@@ -68,6 +82,7 @@ export function usePersistedPanelWidth({
   clamp,
   measureStart,
   clampInitial = false,
+  handle = "right",
 }: PersistedPanelWidthOptions): PersistedPanelWidthResult {
   const [width, setWidth] = useState<number | null>(() => {
     const persisted = readPersistedWidth(storageKey);
@@ -78,6 +93,7 @@ export function usePersistedPanelWidth({
     // re-clamps via its resize listener after the container mounts.
     return clampInitial ? clamp(persisted) : persisted;
   });
+  const toRight = handle === "right" ? 1 : -1;
   const [isDragging, setIsDragging] = useState(false);
   const dragStateRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
@@ -94,10 +110,10 @@ export function usePersistedPanelWidth({
   const onMouseDown = useCallback(
     (e: MouseEvent) => {
       e.preventDefault();
-      dragStateRef.current = { startX: e.clientX, startWidth: width ?? measureStart(e) };
+      dragStateRef.current = { startX: e.clientX, startWidth: clamp(width ?? measureStart(e)) };
       setIsDragging(true);
     },
-    [width, measureStart],
+    [width, clamp, measureStart],
   );
 
   useEffect(() => {
@@ -105,7 +121,7 @@ export function usePersistedPanelWidth({
     const onMove = (e: globalThis.MouseEvent) => {
       const drag = dragStateRef.current;
       if (!drag) return;
-      setWidth(clamp(drag.startWidth + (e.clientX - drag.startX)));
+      setWidth(clamp(drag.startWidth + toRight * (e.clientX - drag.startX)));
     };
     const onUp = () => {
       dragStateRef.current = null;
@@ -117,7 +133,18 @@ export function usePersistedPanelWidth({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [isDragging, clamp]);
+  }, [isDragging, clamp, toRight]);
+
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      const side = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (side === undefined) return;
+      e.preventDefault();
+      const step = side * toRight * (e.shiftKey ? KEY_STEP_LARGE : KEY_STEP);
+      setWidth((current) => (current == null ? current : clamp(clamp(current) + step)));
+    },
+    [clamp, toRight],
+  );
 
   const onDoubleClick = useCallback(() => {
     setWidth(defaultWidth);
@@ -127,5 +154,5 @@ export function usePersistedPanelWidth({
     setWidth((current) => (current == null ? current : clamp(current)));
   }, [clamp]);
 
-  return { width, isDragging, onMouseDown, onDoubleClick, reclamp };
+  return { width, isDragging, onMouseDown, onKeyDown, onDoubleClick, reclamp };
 }

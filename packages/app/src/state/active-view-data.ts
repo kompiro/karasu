@@ -8,6 +8,7 @@ import type {
 } from "@karasu-tools/core";
 import { usePreview, type GroupByMode, type PreviewContextValue } from "./preview-context.js";
 import type { HighlightAttribute } from "./app-reducer.js";
+import type { Folds } from "../hooks/useFolds.js";
 
 type BreadcrumbItem = { id: string; label: string };
 
@@ -52,6 +53,8 @@ export interface ActiveViewData {
   onCategoryToggle?: (category: CategoryId) => void;
   /** system: click a group ⊖/⊕ control (#1858). */
   onGroupToggle?: (groupId: string) => void;
+  /** The folds of the system view, which a document can ask to open (#4479). */
+  folds?: Folds;
   /** system: click a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** system: current Group-by axis (#1858). */
@@ -153,6 +156,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         onGhostClick: systemView.onGhostClick,
         onCategoryToggle: systemView.onCategoryToggle,
         onGroupToggle: systemView.onGroupToggle,
+        folds: systemView.folds,
         onExpandToggle: systemView.onExpandToggle,
         groupBy: systemView.groupBy,
         onGroupByChange: systemView.onGroupByChange,

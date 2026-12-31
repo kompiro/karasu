@@ -1,7 +1,14 @@
-import type { DirEntry, Disposable, FileSystemProvider, FsEvent } from "@karasu-tools/core";
+import type {
+  DirEntry,
+  Disposable,
+  DocumentStatus,
+  FileSystemProvider,
+  FsEvent,
+} from "@karasu-tools/core";
 import { normalizePath } from "@karasu-tools/core";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import type { EditorStore, SaveResult } from "./editor-store.js";
+import { PASTE_COMPARE_FILE } from "./paste-compare-file.js";
 import { SerialQueue } from "./serial-queue.js";
 
 interface Subscription {
@@ -49,7 +56,11 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   private readonly pathQueues = new Map<string, SerialQueue>();
   private readonly inStep = new Map<string, string>();
 
-  constructor(private readonly delegate: FileSystemProvider) {}
+  /** `storesProjects` is false over a host's own files, where `/projects` is any folder. */
+  constructor(
+    private readonly delegate: FileSystemProvider,
+    private readonly storesProjects = true,
+  ) {}
 
   /** The serial queue for a path, created on first use. Keyed by normalized path. */
   private queueFor(path: string): SerialQueue {
@@ -170,6 +181,25 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
       await this.write(path, content, await this.delegate.exists(path).catch(() => false));
       this.setInStep(path, content);
     });
+  }
+
+  /**
+   * Whether a project's document can be opened beside the diagram. Unanswered for
+   * an entry outside a stored project (a shared link, the VS Code webview), whose
+   * files are not here, and for text pasted to compare, whose project is unknown.
+   */
+  async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
+    if (!this.storesProjects) return undefined;
+    const root = /^\/projects\/[^/]+(?=\/)/.exec(normalizePath(entryPath))?.[0];
+    if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
+    const target = normalizePath(path);
+    if (!target.startsWith(`${root}/`)) return "outside";
+    try {
+      await this.readFile(target);
+      return "found";
+    } catch {
+      return "missing";
+    }
   }
 
   async readDir(path: string): Promise<DirEntry[]> {

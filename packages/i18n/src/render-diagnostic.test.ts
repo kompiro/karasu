@@ -483,6 +483,11 @@ const SAMPLES: SamplesByCode = {
     code: "style-file-not-found",
     params: { filePath: "missing.krs.style" },
   },
+  "link-file-not-found": {
+    severity: "warning",
+    code: "link-file-not-found",
+    params: { url: "./notes/Gallery.md", reason: "missing" },
+  },
 
   // ── App-level synthetic diagnostics ─────────────────────────────────────
   "app-project-compile-error": {
@@ -595,6 +600,7 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "import-target-not-placed": ["OrderService", "services/orders.krs", "Acme.OrderService"],
   "import-path-not-found": ["Acme.Payments.Ledger", "Ledger", "Payments"],
   "style-file-not-found": ["missing.krs.style"],
+  "link-file-not-found": ["./notes/Gallery.md"],
   "app-project-compile-error": [],
   "app-org-parse-error": [],
   "generic-text": ["Something went wrong while compiling"],

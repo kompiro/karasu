@@ -135,7 +135,7 @@ export type DeployNodeKind =
 
 // ─── 共通 ─────────────────────────────────────────
 
-export type { LinkEntry, NodeIdPath } from "./common.js";
+export type { DocumentStatus, LinkedDocument, LinkEntry, NodeIdPath } from "./common.js";
 
 export interface BaseNodeFields {
   id: string;

@@ -107,6 +107,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "import-target-not-placed": "warning",
   "import-target-ambiguous": "warning",
   "style-file-not-found": "warning",
+  "link-file-not-found": "warning",
   "boundary-membership-not-drawn": "info",
   "drill-anchor-shared": "warning",
   "app-project-compile-error": "error",

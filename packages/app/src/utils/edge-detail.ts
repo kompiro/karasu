@@ -1,5 +1,6 @@
-import { isSafeLinkUrl, type DomainEdgeDetail } from "@karasu-tools/core";
+import type { DomainEdgeDetail, LinkEntry } from "@karasu-tools/core";
 import { CARD_EDGE, edgeEndOf } from "../components/focus-canvas/edge-selectors.js";
+import { isShownLink } from "./linked-documents.js";
 
 /**
  * One authored edge, as read back from the SVG's `data-edge-*` attributes.
@@ -12,7 +13,7 @@ export interface SingleEdgeDetail {
   kind: "sync" | "async";
   label?: string;
   description?: string;
-  links: { url: string; label?: string }[];
+  links: Pick<LinkEntry, "url" | "label" | "document">[];
 }
 
 /** What a detail panel shows of an edge: what its author wrote, the domain edges folded into it, or both. */
@@ -68,7 +69,7 @@ export function readEdgeDetails(edge: Element): EdgeDetails | null {
   const own = readEdgeDetail(edge);
   const domainEdges = readDomainEdges(edge.querySelector("[data-domain-edges]"));
   // A link the panel leaves out is nothing to open it for.
-  const hasOwn = !!own.description?.trim() || own.links.some((link) => isSafeLinkUrl(link.url));
+  const hasOwn = !!own.description?.trim() || own.links.some(isShownLink);
   if (domainEdges === null) return hasOwn ? { edge: own } : null;
   return hasOwn || own.label ? { edge: own, domainEdges } : { domainEdges };
 }
