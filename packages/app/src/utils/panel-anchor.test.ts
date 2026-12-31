@@ -22,6 +22,11 @@ it.each([
     { anchorX: 668, anchorY: 100, endsAtAnchor: false },
   ],
   [
+    "left of a card that fills the pane, where it can be as narrow as its text",
+    at(210, 150, 730, 60),
+    { anchorX: 102, anchorY: 100, endsAtAnchor: true },
+  ],
+  [
     "inside, for a card above the pane",
     at(200, -400, 100, 60),
     { anchorX: 208, anchorY: 0, endsAtAnchor: false },

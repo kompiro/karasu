@@ -33,7 +33,7 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4494-narrow-panel-beside-card.spec.ts` › `a panel right of its card shrinks with the pane, on the diagram too (AC-2)`
 
-- [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る
+- [x] 左右のどちらにも最大幅の余地がないときは、余地の広いほうに出る。右の余地が 200 px に満たなければ左に出る
 
   > ✅ Automated — `packages/app/src/utils/panel-anchor.test.ts` › `puts the panel %s`
 

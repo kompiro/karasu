@@ -15,9 +15,10 @@ export interface PanelAnchor {
 }
 
 /**
- * Where a detail panel for `target` goes in `container`: right of it, or left
- * when there is no room for a wide panel on the right and more room on the left. Kept inside the pane, because a node chosen from the
- * keyboard may be zoomed or panned off screen (#3083).
+ * Where a detail panel for `target` goes in `container`: right of it, or left when the
+ * right has no room for a wide panel and less room than the left, or hardly any. Kept
+ * inside the pane, because a node chosen from the keyboard may be zoomed or panned off
+ * screen (#3083).
  */
 export function panelAnchor(target: Element, container: Element): PanelAnchor {
   const rect = target.getBoundingClientRect();
@@ -25,7 +26,8 @@ export function panelAnchor(target: Element, container: Element): PanelAnchor {
   const start = Math.max(GAP, rect.right - pane.left + GAP);
   const end = Math.min(rect.left - pane.left, pane.width) - GAP;
   const roomOnRight = pane.width - GAP - start;
-  const endsAtAnchor = roomOnRight < PANEL_MAX_WIDTH && end - GAP >= roomOnRight;
+  const endsAtAnchor =
+    roomOnRight < PANEL_MIN_WIDTH || (roomOnRight < PANEL_MAX_WIDTH && end - GAP >= roomOnRight);
   return {
     anchorX: endsAtAnchor ? end : start,
     anchorY: Math.max(0, Math.min(rect.top - pane.top, pane.height - HEADER_HEIGHT)),
