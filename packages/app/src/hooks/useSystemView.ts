@@ -16,7 +16,8 @@ import {
 } from "@karasu-tools/core";
 import { useCallback, useMemo, useState } from "react";
 import { groupByAxis, type GroupByMode } from "../state/preview-context.js";
-import { useCollapsibleSet, type ToggleItem } from "./useCollapsibleSet.js";
+import { useCollapsibleSet } from "./useCollapsibleSet.js";
+import { useFolds, type Folds } from "./useFolds.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
 import { computeViewResultFingerprint } from "./result-fingerprint.js";
@@ -30,6 +31,8 @@ interface SystemViewState {
   svg: string;
   /** The level `svg` draws. Behind `viewPath` while the next one compiles (#3083). */
   svgViewPath: readonly string[];
+  /** The folds `svg` was drawn with, as `useFolds` keys them (#4479). */
+  svgFoldsKey: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodeMetadata: Map<string, NodeMetadata>;
@@ -155,13 +158,14 @@ export function useSystemView(
 ): SystemViewState & {
   recompile: () => void;
   collapsedCategories: ReadonlySet<CategoryId>;
-  toggleCategory: ToggleItem<CategoryId>;
+  toggleCategory: (category: CategoryId) => void;
   groupBy: GroupByMode;
   setGroupBy: (mode: GroupByMode) => void;
   /** Facets selected for the overlay (#2174). Orthogonal to `groupBy`. */
   selectedFacets: readonly string[];
   toggleFacet: (facetId: string) => void;
-  toggleGroup: ToggleItem<string>;
+  toggleGroup: (groupId: string) => void;
+  folds: Folds;
   /** Service ids currently expanded in place (#1921/#1923). Several at once in Phase 2. */
   expandedContainers: ReadonlySet<string>;
   /** Expand/collapse a service in place; multiple may be open at once (#1923). */
@@ -193,16 +197,6 @@ export function useSystemView(
   const emptyStateLabels = useEmptyStateLabels();
   const annotationBadgeLabels = useAnnotationBadgeLabels();
 
-  // Collapsed external/infra categories (Issue #1821). Owned here because a
-  // toggle recompiles the system view with the core `collapsedCategories`
-  // option (the collapse is a layout transform, not a client-side re-render).
-  // The set/toggle/key idiom is shared with the group axis via
-  // `useCollapsibleSet` (Issue #1876).
-  const categories = useCollapsibleSet<CategoryId>();
-  const collapsedCategories = categories.set;
-  const toggleCategory = categories.toggle;
-  const collapsedKey = categories.key;
-
   // System-view grouping axis (Issue #1858). "team" recompiles with the core
   // `groupBy` option so the diagram re-lays-out into team bands with boundary
   // frames; "none" is the default kind-tier layout. A view-state option like
@@ -221,13 +215,11 @@ export function useSystemView(
     );
   }, []);
 
-  // Collapsed teams in Group-by mode (Issue #1858 slice B). Each folds to a
-  // `<Team> (N)` stub, toggled via the on-SVG ⊖/⊕ control (per group). View
-  // state, like `collapsedCategories` — recompiles via the core option.
-  const groups = useCollapsibleSet<string>();
+  const { categories, groups, key: foldsKey, clear: clearFolds } = useFolds(groupBy);
+  const collapsedCategories = categories.set;
+  const toggleCategory = categories.toggle;
   const collapsedGroups = groups.set;
   const toggleGroup = groups.toggle;
-  const groupsKey = groups.key;
 
   // Containers expanded in place (Issue #1921 / #1923). Each shows its domain
   // children inside a boundary frame while siblings stay collapsed; toggled via
@@ -246,7 +238,7 @@ export function useSystemView(
   // empty. Without this, switching view tabs while the initial compile is
   // pending keeps resetting the 300ms timer and never renders an SVG. See #1171.
   const viewPathKey = viewPath.join("/");
-  const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:collapsed=${collapsedKey}:groupBy=${groupBy}:groups=${groupsKey}:expanded=${expandKey}:facets=${facetsKey}`;
+  const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
 
   const compile = async (): Promise<CompileOutcome<SystemViewState> | null> => {
     if (!entryPath || !fs) return null;
@@ -324,6 +316,7 @@ export function useSystemView(
     const toState = (s: string): SystemViewState => ({
       svg: s,
       svgViewPath: viewPath,
+      svgFoldsKey: foldsKey,
       warnings: sysBase.warnings,
       diagnostics,
       nodeMetadata: sysBase.nodeMetadata,
@@ -340,16 +333,18 @@ export function useSystemView(
     return {
       // The entry is part of it: another file with the same content must still
       // publish that it is the one now open (#3179), and so must the same file
-      // opened again (ADR-4289). So must another level that draws the same.
-      fingerprint: `${entryPath}\n${opening}\n${viewPathKey}\n${computeViewResultFingerprint({
-        svg,
-        warnings: sysBase.warnings,
-        diagnostics,
-        nodeMetadata: sysBase.nodeMetadata,
-        nodeMetadataByPath: sysBase.nodeMetadataByPath,
-        physicalTargets: sysBase.physicalTargets,
-        model,
-      })}`,
+      // opened again (ADR-4289). So must another level, or other folds, that draw the same.
+      fingerprint: `${entryPath}\n${opening}\n${viewPathKey}\n${foldsKey}\n${computeViewResultFingerprint(
+        {
+          svg,
+          warnings: sysBase.warnings,
+          diagnostics,
+          nodeMetadata: sysBase.nodeMetadata,
+          nodeMetadataByPath: sysBase.nodeMetadataByPath,
+          physicalTargets: sysBase.physicalTargets,
+          model,
+        },
+      )}`,
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -363,6 +358,7 @@ export function useSystemView(
     initialState: {
       svg: "",
       svgViewPath: [],
+      svgFoldsKey: "",
       warnings: [],
       diagnostics: [],
       nodeMetadata: new Map(),
@@ -398,9 +394,7 @@ export function useSystemView(
       compareFs,
       emptyStateLabels,
       annotationBadgeLabels,
-      collapsedKey,
-      groupBy,
-      groupsKey,
+      foldsKey,
       expandKey,
       // Without this the debounce never restarts on a facet toggle, so the
       // selection changes and the diagram does not — the control looks dead.
@@ -440,6 +434,8 @@ export function useSystemView(
   const collapseGroupsAll = groups.replace;
   const collapseCategoriesAll = categories.replace;
   const replaceExpansions = expansions.replace;
+  const areDrawn = result.svgFoldsKey === foldsKey;
+  const folds = useMemo<Folds>(() => ({ areDrawn, clear: clearFolds }), [areDrawn, clearFolds]);
   const onCollapseAllToggle = useCallback(() => {
     if (allCollapsed) {
       collapseGroupsAll();
@@ -477,6 +473,7 @@ export function useSystemView(
     selectedFacets: liveSelectedFacets,
     toggleFacet,
     toggleGroup,
+    folds,
     expandedContainers,
     toggleExpand,
     // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous

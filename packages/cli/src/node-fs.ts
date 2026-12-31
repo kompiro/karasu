@@ -1,4 +1,13 @@
-import { readFile, readlink, writeFile, readdir, realpath, stat } from "node:fs/promises";
+import {
+  access,
+  constants,
+  readFile,
+  readlink,
+  writeFile,
+  readdir,
+  realpath,
+  stat,
+} from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import type { FileSystemProvider, DirEntry, DocumentStatus } from "@karasu-tools/core";
 
@@ -48,7 +57,9 @@ export class NodeFileSystemProvider implements FileSystemProvider {
       if (!isInside(root, real)) return "outside";
       if (extname(real) !== ".md") return "missing";
       // Of the path as written: `real` is a guess where it leads to nothing.
-      return (await stat(path).catch(nullIfAbsent))?.isFile() ? "found" : "missing";
+      if (!(await stat(path).catch(nullIfAbsent))?.isFile()) return "missing";
+      await access(path, constants.R_OK);
+      return "found";
     } catch {
       return undefined;
     }

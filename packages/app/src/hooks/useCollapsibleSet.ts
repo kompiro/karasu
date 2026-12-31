@@ -1,8 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 
-/** Adds or removes `item`, or leaves it as `present` says, as `classList.toggle` does. */
-export type ToggleItem<T extends string> = (item: T, present?: boolean) => void;
-
 /**
  * A collapsed-id set with the three idioms the system view's collapse axes share
  * (Issue #1876): a clone-before-mutate `toggle`, a `replace` that swaps the whole
@@ -28,11 +25,8 @@ export function useCollapsibleSet<T extends string>(
 ): {
   /** The current collapsed set. */
   set: ReadonlySet<T>;
-  /**
-   * Add `item` if absent, remove it if present (clone-before-mutate). With `present`, it
-   * ends in the set or out of it however often that is asked for (#4479).
-   */
-  toggle: ToggleItem<T>;
+  /** Add `item` if absent, remove it if present (clone-before-mutate). */
+  toggle: (item: T) => void;
   /** Replace the whole set — empty when `items` is omitted (expand-all). */
   replace: (items?: Iterable<T>) => void;
   /** Sorted, comma-joined ids — a stable string key for effect dependencies. */
@@ -40,9 +34,8 @@ export function useCollapsibleSet<T extends string>(
 } {
   const [set, setSet] = useState<ReadonlySet<T>>(new Set());
   const toggle = useCallback(
-    (item: T, present?: boolean) => {
+    (item: T) => {
       setSet((prev) => {
-        if (present === prev.has(item)) return prev;
         const next = new Set(prev);
         if (next.has(item)) next.delete(item);
         else {

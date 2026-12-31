@@ -98,9 +98,12 @@ describe("NodeFileSystemProvider", () => {
       expect(await status("notes/deep/a.md")).toBe("missing");
     });
 
-    // Root reads every folder.
-    it.skipIf(process.getuid?.() === 0)("leaves open what it may not look at", async () => {
+    // Root reads everything.
+    it.skipIf(process.getuid?.() === 0)("leaves open what it may not read", async () => {
       vi.spyOn(process, "cwd").mockReturnValue(project);
+      await chmod(join(project, "notes/a.md"), 0o000);
+      expect(await status("notes/a.md")).toBeUndefined();
+      await chmod(join(project, "notes/a.md"), 0o644);
       await chmod(join(project, "notes"), 0o000);
       try {
         expect(await status("notes/a.md")).toBeUndefined();

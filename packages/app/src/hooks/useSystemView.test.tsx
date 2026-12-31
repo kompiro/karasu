@@ -167,6 +167,20 @@ system Shop {
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
     expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
+
+    // A document asks for the card (#4479): the folds open, and are not drawn at once.
+    expect(result.current.folds.areDrawn).toBe(true);
+    act(() => result.current.folds.clear());
+    expect(result.current.folds.areDrawn).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.folds.areDrawn).toBe(true);
+    expect(result.current.svg).toContain('data-node-id="Billing"');
+
+    // A fold that changes nothing on this level is drawn too.
+    act(() => result.current.toggleCategory("infra"));
+    expect(result.current.folds.areDrawn).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.folds.areDrawn).toBe(true);
     vi.useRealTimers();
   });
 

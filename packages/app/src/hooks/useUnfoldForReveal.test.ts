@@ -2,26 +2,24 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestReveal } from "../state/preview-reveal.js";
-import { useCollapsibleSet } from "./useCollapsibleSet.js";
 import { useUnfoldForReveal } from "./useUnfoldForReveal.js";
 
-const FOLDED = `
-  <g data-collapse-group="Ops" data-collapsed=""></g>
-  <g data-collapse-group="Web"></g>
-  <g class="krs-cat-collapse" data-collapse-category="external"></g>
-  <g class="krs-category-stub" data-collapse-category="infra"></g>`;
+const FOLDED = `<g data-collapse-group="Ops" data-collapsed=""></g>`;
 const CARD = `<g data-node-id="Admin" data-node-path="Shop.Admin"></g>`;
+const ask = () => act(() => requestReveal("Admin", "Shop.Admin"));
 
-function mountPane(svg: string, svgViewPath: string[] | null = []) {
+function mountPane(first: { svg: string; areDrawn?: boolean; svgViewPath?: string[] | null }) {
   const root = document.createElement("div");
-  root.innerHTML = `<svg>${svg}</svg>`;
-  const onGroupToggle = vi.fn<(id: string, folded?: boolean) => void>();
-  const onCategoryToggle = vi.fn<(id: string, folded?: boolean) => void>();
   const svgRef = { current: root };
-  const hook = renderHook(() =>
-    useUnfoldForReveal({ svgRef, svg, svgViewPath, onCategoryToggle, onGroupToggle }),
+  const clear = vi.fn<() => void>();
+  const hook = renderHook(
+    ({ svg, areDrawn = true, svgViewPath = [] }: typeof first) => {
+      root.innerHTML = `<svg>${svg}</svg>`;
+      useUnfoldForReveal({ svgRef, svg, svgViewPath, folds: { areDrawn, clear } });
+    },
+    { initialProps: first },
   );
-  return { ...hook, onGroupToggle, onCategoryToggle };
+  return { ...hook, clear };
 }
 
 afterEach(() => {
@@ -30,62 +28,65 @@ afterEach(() => {
 });
 
 describe("useUnfoldForReveal (#4479)", () => {
-  it("opens what is folded on the level of a card that is not drawn", () => {
-    const pane = mountPane(FOLDED);
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    expect(pane.onGroupToggle.mock.calls).toEqual([["Ops", false]]);
-    expect(pane.onCategoryToggle.mock.calls).toEqual([["infra", false]]);
+  it("opens the folds of a level that is drawn without the card", () => {
+    const pane = mountPane({ svg: FOLDED });
+    ask();
+    expect(pane.clear).toHaveBeenCalledOnce();
   });
 
-  it("leaves another level and a request without a path alone", () => {
-    const other = mountPane(FOLDED, ["Shop", "Orders"]);
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    const pane = mountPane(FOLDED);
-    pane.onGroupToggle.mockClear();
+  it("leaves another level, a drawn card and a request without a path alone", () => {
+    const other = mountPane({ svg: FOLDED, svgViewPath: ["Shop", "Orders"] });
+    ask();
+    expect(other.clear).not.toHaveBeenCalled();
+    other.unmount();
+    const drawn = mountPane({ svg: FOLDED + CARD });
+    ask();
     act(() => requestReveal("Admin"));
-    expect(other.onGroupToggle).not.toHaveBeenCalled();
-    expect(pane.onGroupToggle).not.toHaveBeenCalled();
+    expect(drawn.clear).not.toHaveBeenCalled();
   });
 
-  it("takes back a fold that is not drawn yet, and leaves the drawn ones folded", () => {
-    const groups = renderHook(() => useCollapsibleSet<string>()).result;
-    act(() => groups.current.toggle("Ops"));
-    const pane = mountPane(FOLDED + CARD);
-    pane.onGroupToggle.mockImplementation((id, folded) => groups.current.toggle(id, folded));
-    // The diagram still draws the card in its open group.
-    act(() => groups.current.toggle("Web"));
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    expect([...groups.current.set]).toEqual(["Ops"]);
-    expect(pane.onCategoryToggle.mock.calls).toEqual([["external", false]]);
-    // The reader folds it after that: the request is over.
-    act(() => groups.current.toggle("Web"));
-    pane.rerender();
-    expect([...groups.current.set]).toEqual(["Ops", "Web"]);
+  it("waits for the level of the card", () => {
+    const pane = mountPane({ svg: "", svgViewPath: null });
+    ask();
+    expect(pane.clear).not.toHaveBeenCalled();
+    pane.rerender({ svg: FOLDED });
+    expect(pane.clear).toHaveBeenCalledOnce();
+  });
+
+  it("opens a fold that was made before the request and is drawn after it", () => {
+    // The group is folded, and the diagram still draws the card in it.
+    const pane = mountPane({ svg: CARD, areDrawn: false });
+    ask();
+    expect(pane.clear).not.toHaveBeenCalled();
+    pane.rerender({ svg: FOLDED });
+    expect(pane.clear).toHaveBeenCalledOnce();
+  });
+
+  it("is over once the card was drawn, whatever takes the card away later", () => {
+    const pane = mountPane({ svg: CARD });
+    ask();
+    pane.rerender({ svg: FOLDED });
+    expect(pane.clear).not.toHaveBeenCalled();
+  });
+
+  it("does not take a drawing that failed for one without the card", () => {
+    const pane = mountPane({ svg: "" });
+    ask();
+    expect(pane.clear).not.toHaveBeenCalled();
   });
 
   it("answers a request made before the pane is there, and only once", () => {
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    const first = mountPane(FOLDED);
-    expect(first.onGroupToggle).toHaveBeenCalledOnce();
+    ask();
+    const first = mountPane({ svg: FOLDED });
+    expect(first.clear).toHaveBeenCalledOnce();
     first.unmount();
     // The reader folded the group again and came back from another view.
-    expect(mountPane(FOLDED).onGroupToggle).not.toHaveBeenCalled();
-  });
-
-  it("asks for them open, so a double click does not fold them again", () => {
-    const groups = renderHook(() => useCollapsibleSet<string>()).result;
-    act(() => groups.current.toggle("Ops"));
-    const pane = mountPane(FOLDED);
-    pane.onGroupToggle.mockImplementation((id, folded) => groups.current.toggle(id, folded));
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    expect([...groups.current.set]).toEqual([]);
-    act(() => requestReveal("Admin", "Shop.Admin"));
-    expect([...groups.current.set]).toEqual([]);
+    expect(mountPane({ svg: FOLDED }).clear).not.toHaveBeenCalled();
   });
 
   it("opens nothing for a node that no group can hold", () => {
-    const pane = mountPane(FOLDED, ["Shop", "Orders", "Billing"]);
+    const pane = mountPane({ svg: FOLDED, svgViewPath: ["Shop", "Orders", "Billing"] });
     act(() => requestReveal("Invoice", "Shop.Orders.Billing.Invoice", { folds: false }));
-    expect(pane.onGroupToggle).not.toHaveBeenCalled();
+    expect(pane.clear).not.toHaveBeenCalled();
   });
 });
