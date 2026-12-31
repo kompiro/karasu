@@ -94,18 +94,11 @@ export function displayPath(file: string, displayRoot: string | null): string {
  * an import to a path in the app's own store, whose root the reader never chose.
  */
 export function withDisplayPaths(diagnostic: Diagnostic, displayRoot: string | null): Diagnostic {
-  switch (diagnostic.code) {
-    case "circular-import":
-    case "file-not-found":
-    case "style-file-not-found": {
-      const filePath = displayPath(diagnostic.params.filePath, displayRoot);
-      return { ...diagnostic, params: { filePath } };
-    }
-    case "directory-not-found": {
-      const dirPath = displayPath(diagnostic.params.dirPath, displayRoot);
-      return { ...diagnostic, params: { dirPath } };
-    }
-    default:
-      return diagnostic;
-  }
+  const { params } = diagnostic;
+  if (!params) return diagnostic;
+  const shown: { filePath?: string; dirPath?: string } = {};
+  if ("filePath" in params) shown.filePath = displayPath(params.filePath, displayRoot);
+  if ("dirPath" in params) shown.dirPath = displayPath(params.dirPath, displayRoot);
+  // The code and the names of its params stay: only the text of a path changes.
+  return { ...diagnostic, params: { ...params, ...shown } } as Diagnostic;
 }
