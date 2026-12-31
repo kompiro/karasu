@@ -195,10 +195,11 @@ system S {
       ],
       // Style rules read the edge behind the line, tags included.
       tags: [["external"], []],
-      modelEnds: ["Order->Stock", "Order->Stock"],
+      // So do its ends: the ids of the model, also where a container is spelled by path.
+      modelEnds: ["Order->Stock"],
     },
     transforms: {
-      // A line between two containers that share a bare id is spelled by path.
+      // A container that shares its bare id is spelled by path.
       containerEnds: ["Shop.Order->Stock"],
     },
     observe: () => {
@@ -217,13 +218,12 @@ deploy P {
 }`).value,
         ).ghostEdges;
       const lines = linesOf(`Order --> Stock "notifies"\n}`);
+      const qualified = linesOf(`}\nsystem Admin { service Order {} }`);
       return {
         lines: lines.map((l) => [l.from, l.to, l.kind, l.label]),
         tags: lines.map((l) => l.modelEdge?.tags),
-        modelEnds: lines.map((l) => `${l.modelEdge?.from}->${l.modelEdge?.to}`),
-        containerEnds: linesOf(`}\nsystem Admin { service Order {} }`).map(
-          (l) => `${l.from}->${l.to}`,
-        ),
+        modelEnds: qualified.map((l) => `${l.modelEdge?.from}->${l.modelEdge?.to}`),
+        containerEnds: qualified.map((l) => `${l.from}->${l.to}`),
       };
     },
   },

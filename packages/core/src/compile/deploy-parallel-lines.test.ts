@@ -102,8 +102,8 @@ system Shop {
   service D {}
   service E {}
   A -> D
-  B -> D
-  C -> E
+  C -> D
+  A -> E
   B -> E
   ${extra}
 }
@@ -120,7 +120,7 @@ deploy P {
         .map((m) => m[1]);
     const one = frames(chain(""));
     expect(one).toHaveLength(5);
-    expect(frames(chain(`C -> E "x"\n  C -> E "y"\n  A -> D "z"`))).toEqual(one);
+    expect(frames(chain(`A -> D "x"\n  A -> D "y"\n  A -> D "z"`))).toEqual(one);
   });
 });
 
