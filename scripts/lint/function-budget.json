@@ -50,7 +50,7 @@
     "packages/core/src/resolver/style-resolver.ts::resolveStyles": 218,
     "packages/core/src/style/value-validator.ts::collectMismatch": 218,
     "packages/core/src/view/crud-matrix-extract.ts::extractCrudMatrix": 152,
-    "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 190,
+    "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 184,
     "packages/mcp/src/server.ts::createKarasuMcp": 200,
     "packages/vscode/src/extension.ts::activate": 228
   }
