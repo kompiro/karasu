@@ -183,10 +183,14 @@ function writtenPeerEdges(system: SystemNode, marksCycles: boolean): KrsEdge[] {
       const to = endOf(edge);
       return to === undefined ? [] : [withTarget(edge, to)];
     });
-  const scopeEdges = spelled(system.edges);
-  const drawn = new Set(scopeEdges.map(drawnEdgeKey));
+  // An edge from no child of the system is `edge-endpoint-not-at-scope`: no view draws it.
+  const childIds = new Set(system.children.map((c) => c.id));
+  const scopeEdges = spelled(system.edges.filter((edge) => childIds.has(edge.from)));
+  // `"X.Stock"` and `X.Stock` read the same, and are two nodes.
+  const keyOf = (edge: KrsEdge) => JSON.stringify([drawnEdgeKey(edge), edge.target ?? null]);
+  const drawn = new Set(scopeEdges.map(keyOf));
   const anchored = spelled(system.children.flatMap(anchoredEdgesOf)).filter((edge) => {
-    const key = drawnEdgeKey(edge);
+    const key = keyOf(edge);
     if (drawn.has(key)) return false;
     drawn.add(key);
     return true;
@@ -232,8 +236,11 @@ function containerLookup(index: ContainerIndex) {
   // but one that realizes that node may answer (#4512).
   const targetContainerIdFor = (edge: KrsEdge, systemId: string): string | undefined => {
     const { target } = edge;
-    if (target?.length !== 2 || target[0] === systemId) return containerIdFor(edge.to, systemId);
-    if (!declaredPaths.has(nodePathIdentityKey(target))) return undefined;
+    if (target === undefined || target.length === 1 || childEnd(edge, [systemId]) !== undefined) {
+      return containerIdFor(edge.to, systemId);
+    }
+    // A path that ends below a service, or on a node that no unit can realize.
+    if (target.length > 2 || !declaredPaths.has(nodePathIdentityKey(target))) return undefined;
     return containerIdFor(target[1], target[0]);
   };
   return { containerIdFor, targetContainerIdFor };

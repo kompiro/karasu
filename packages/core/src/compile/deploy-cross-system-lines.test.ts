@@ -113,6 +113,38 @@ system X { service Stock { domain Count {} } }${deploy("Shop.Order", "X.Stock")}
   });
 });
 
+describe("an edge that no other view draws, or that only reads like another (#4512)", () => {
+  it.each(["Stock -> X.Pay", "Stock -> Order"])(
+    "draws no line for `%s`, whose source is in another system",
+    (edge) => {
+      const model = `
+system Shop { service Order {} ${edge} "q" }
+system X { service Stock {} service Pay {} }${deploy("Shop.Order", "X.Stock", "X.Pay")}`;
+      expect(linesOf(compiled(model))).toEqual([]);
+      expect(linesOf(compiled(model, undefined, "system"))).toEqual([]);
+    },
+  );
+
+  it("draws the edge to an id that holds a dot beside the one to the path", () => {
+    const model = `
+system Shop {
+  service Order { -> "X.Stock" "q"
+    -> X.Stock "q" }
+  service "X.Stock" {}
+}
+system X { service Stock {} }${deploy("Shop.Order", `Shop."X.Stock"`, "X.Stock")}`;
+    expect(linesOf(compiled(model))).toHaveLength(2);
+  });
+
+  it("does not end on a node whose id spells the path below a service", () => {
+    const model = `
+system Shop { service Order { -> X.Stock.Count "q" } }
+system X { service Stock { domain Count {} } }
+system Y { service "X.Stock.Count" {} }${deploy("Shop.Order", `Y."X.Stock.Count"`)}`;
+    expect(linesOf(compiled(model))).toEqual([]);
+  });
+});
+
 it("compares a line between two systems as a line of its own (#4512)", async () => {
   const fs = new InMemoryFileSystemProvider();
   const units = deploy("Shop.Order", "X.Stock");

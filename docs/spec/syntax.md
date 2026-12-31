@@ -1563,8 +1563,9 @@ service's container to the realized store's container ([ADR-1658](../adr/1658-de
 
 The deploy diagram draws each edge written between two realized children of a system, of the same one
 or of two, as a line of its own, with its label and its style, as the system diagram does. So it does
-for an edge that starts or ends at a realized node outside every system. An edge that ends below a
-service (`-> Shop.Order.Cart`) has no line there. Where one container stands for nodes of several
+for an edge that starts or ends at a realized node outside every system. The same edge written in
+the block of a service and in the one of its system is one line. An edge that ends below a service
+(`-> Shop.Order.Cart`) has no line there. Where one container stands for nodes of several
 systems, edges with the same label that no style rule can tell apart are one line. A line derived from a `resource` is
 drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
 
