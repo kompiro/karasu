@@ -42,7 +42,7 @@ describe("documentStatus (#4479)", () => {
   );
 
   it("does not answer over a host's files, wherever they are on its disk", async () => {
-    const host = new ObservableFileSystemProvider(fs, false);
+    const host = new ObservableFileSystemProvider(fs, undefined, false);
     expect(await host.documentStatus(`${ROOT}/notes/B.md`, `${ROOT}/index.krs`)).toBeUndefined();
   });
 

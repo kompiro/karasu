@@ -44,6 +44,8 @@ gallery の example を app で開く導線（#1646）。**任意 URL は受け�
 
 - [x] `?example=payment-platform&lang=en` で payment-platform の英語 example が固定 origin から fetch され、Project として復元・描画される
   > ✅ Automated — `packages/e2e/tests/at-1646-open-gallery-example.spec.ts` › `en deep-link restores payment-platform as a Project and renders its view`
+- [x] 初めての訪問では、見本のプロジェクトを作り終える前に example が届いても、example が開いたままで、一覧に見本と一緒に出る（[#4478](https://github.com/kompiro/karasu/issues/4478)）
+  > ✅ Automated — 同 spec › `stays open on a first visit, also when it arrives before the samples do (#4478)`
 - [x] `?lang=ja` は日本語の bundled variant を選ぶ（UI ロケールと独立、cf. #1670）
   > ✅ Automated — 同 spec › `lang=ja selects the Japanese bundled variant (#1670)`
 - [x] 不正 slug（`../etc`）は manifest で弾かれ **一切 fetch せず**エラーバナーを出す（信頼境界, TPL-168）

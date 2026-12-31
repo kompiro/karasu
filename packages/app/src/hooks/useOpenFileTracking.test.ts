@@ -5,7 +5,8 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
-import { useEditorDocument, type EditorSaves } from "./useEditorDocument.js";
+import { useEditorDocument } from "./useEditorDocument.js";
+import type { EditorSaves } from "./useEditorSaves.js";
 import { useFileSelection } from "./useFileSelection.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { useOpenFileTracking } from "./useOpenFileTracking.js";
@@ -194,13 +195,14 @@ describe("useOpenFileTracking with a file being read (#4082)", () => {
     const selection = result.current.selectFile("/p/src/a.krs");
     await read.asked;
 
-    await act(async () => {
-      copy.release();
-      await rename;
-    });
+    copy.release();
+    await settle();
+    // The rename looks at the old files once more before it removes them, in turn
+    // with this read.
     await act(async () => {
       read.release();
       expect(await selection).toBe("superseded");
+      await rename;
     });
 
     expect(state().currentFilePath).toBe("/p/lib/a.krs");
@@ -436,8 +438,8 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
     await copy.asked;
     // The editor's own save, not the copy: it has moved by then.
-    vi.spyOn(fs, "saveUnchecked").mockRejectedValue(new Error("store failed"));
     await type("last keys");
+    vi.spyOn(fs, "save").mockRejectedValue(new Error("store failed"));
     await act(async () => {
       copy.release();
       await expect(rename).rejects.toThrow("store failed");

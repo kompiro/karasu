@@ -1,7 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
-import { copyForRename, loadDir, loadTree, copyDirRecursive } from "./file-tree-fs.js";
+import {
+  copyDirRecursive,
+  copyForRename,
+  loadDir,
+  loadTree,
+  RenameConflictError,
+} from "./file-tree-fs.js";
 
 async function setupFs() {
   const fs = new InMemoryFileSystemProvider();
@@ -121,10 +127,137 @@ describe("copyForRename", () => {
       await fs.writeFile("/project/sub/b.krs", "saved late");
       await fs.writeFile("/project/sub/open.krs", "saved late");
       await fs.writeFile("/project/lib/open.krs", "saved by the editor");
-      return "/project/lib/open.krs";
+      return { path: "/project/lib/open.krs", inStep: "saved late" };
     });
 
     expect(await fs.readFile("/project/lib/b.krs")).toBe("saved late");
     expect(await fs.readFile("/project/lib/open.krs")).toBe("saved by the editor");
+  });
+});
+
+// #4478: another tab may write to either name while the rename waits. The plain
+// store stands for that: nothing is told of the writes.
+describe("copyForRename, right before the old name is removed", () => {
+  const OLD = "/project/sub";
+  const NEW = "/project/lib";
+  type Write = string | null | undefined;
+
+  /** Renames `sub` to `lib`, and meanwhile writes (`null`: deletes) `b.krs` under both names. */
+  async function renameWhile(atOld: Write, atNew: Write) {
+    const fs = await setupFs();
+    const put = async (path: string, content: Write) => {
+      if (content === null) await fs.delete(path);
+      else if (content !== undefined) await fs.writeFile(path, content);
+    };
+    const renamed = copyForRename(fs, OLD, NEW, "directory", async () => {
+      await put(`${OLD}/b.krs`, atOld);
+      await put(`${NEW}/b.krs`, atNew);
+      return null;
+    });
+    const at = async (path: string) => ((await fs.exists(path)) ? fs.readFile(path) : null);
+    return { renamed, now: async () => [await at(`${OLD}/b.krs`), await at(`${NEW}/b.krs`)] };
+  }
+
+  it.each([
+    ["changed at the old name", "late", undefined, "late"],
+    ["deleted at the old name", null, undefined, null],
+    ["changed at the new name", undefined, "late", "late"],
+    ["deleted at the new name", undefined, null, null],
+    ["deleted at the old, changed at the new", null, "late", "late"],
+    ["changed alike at both", "late", "late", "late"],
+    ["deleted at both", null, null, null],
+  ] as const)("a file %s", async (_what, atOld, atNew, result) => {
+    const { renamed, now } = await renameWhile(atOld, atNew);
+    await renamed;
+    expect((await now())[1]).toBe(result);
+  });
+
+  it.each([
+    ["changed", "theirs"],
+    ["deleted", null],
+  ] as const)("fails for a file changed at the old name and %s at the new", async (_w, atNew) => {
+    const { renamed, now } = await renameWhile("late", atNew);
+    await expect(renamed).rejects.toEqual(new RenameConflictError("b.krs"));
+    expect(await now()).toEqual(["late", atNew]);
+  });
+
+  it("writes nothing when one of the files is in conflict", async () => {
+    const fs = await setupFs();
+    await fs.writeFile(`${OLD}/a.krs`, "old");
+    const renamed = copyForRename(fs, OLD, NEW, "directory", async () => {
+      await fs.writeFile(`${OLD}/a.krs`, "late");
+      await fs.writeFile(`${OLD}/b.krs`, "mine");
+      await fs.writeFile(`${NEW}/b.krs`, "theirs");
+      return null;
+    });
+    await expect(renamed).rejects.toThrow(RenameConflictError);
+    expect(await fs.readFile(`${NEW}/a.krs`)).toBe("old");
+  });
+
+  it.each([
+    ["has another edit", "theirs", "saved by the editor"],
+    ["is back at what was copied", "system B {}", "saved by the editor"],
+    ["has another edit, and the editor's was taken back", "theirs", "system B {}"],
+  ])("fails for the open file when the old one %s", async (_what, theirs, editors) => {
+    const fs = await setupFs();
+    const renamed = copyForRename(fs, OLD, NEW, "directory", async () => {
+      await fs.writeFile(`${OLD}/b.krs`, theirs);
+      await fs.writeFile(`${NEW}/b.krs`, editors);
+      return { path: `${NEW}/b.krs`, inStep: "typed during the copy" };
+    });
+    await expect(renamed).rejects.toThrow(RenameConflictError);
+    expect(await fs.readFile(`${OLD}/b.krs`)).toBe(theirs);
+    expect(await fs.readFile(`${NEW}/b.krs`)).toBe(editors);
+  });
+
+  it("fails, with both names kept, when the old file cannot be read", async () => {
+    const fs = await setupFs();
+    const renamed = copyForRename(fs, OLD, NEW, "directory", async () => {
+      const read = fs.readFile.bind(fs);
+      vi.spyOn(fs, "readFile").mockImplementation(async (path) => {
+        if (path === `${OLD}/b.krs`) throw new Error("locked");
+        return read(path);
+      });
+      return null;
+    });
+    await expect(renamed).rejects.toThrow("locked");
+    expect(await fs.exists(`${OLD}/b.krs`)).toBe(true);
+    expect(await fs.readFile(`${NEW}/b.krs`)).toBe("system B {}");
+  });
+
+  it("brings over files and folders made meanwhile, and removes folders deleted", async () => {
+    const fs = await setupFs();
+    await fs.mkdir(`${OLD}/gone/inner`);
+    await fs.mkdir(`${OLD}/kept`);
+    await copyForRename(fs, OLD, NEW, "directory", async () => {
+      await fs.delete(`${OLD}/gone`);
+      await fs.delete(`${OLD}/kept`);
+      await fs.writeFile(`${NEW}/kept/used.krs`, "used");
+      await fs.mkdir(`${OLD}/empty`);
+      await fs.mkdir(`${NEW}/made-there`);
+      await fs.writeFile(`${OLD}/made/new.krs`, "new");
+      return null;
+    });
+    expect(await fs.exists(`${NEW}/gone`)).toBe(false);
+    expect(await fs.readFile(`${NEW}/kept/used.krs`)).toBe("used");
+    expect(await fs.exists(`${NEW}/empty`)).toBe(true);
+    expect(await fs.exists(`${NEW}/made-there`)).toBe(true);
+    expect(await fs.readFile(`${NEW}/made/new.krs`)).toBe("new");
+  });
+
+  it("leaves no empty folder for one deleted under either name", async () => {
+    const fs = await setupFs();
+    await fs.writeFile(`${OLD}/inner/c.krs`, "");
+    await copyForRename(fs, OLD, NEW, "directory", async () => {
+      await fs.delete(`${NEW}/inner`);
+      return null;
+    });
+    expect(await fs.exists(`${NEW}/inner`)).toBe(false);
+
+    await copyForRename(fs, OLD, "/project/all", "directory", async () => {
+      await fs.delete(OLD);
+      return null;
+    });
+    expect(await fs.exists("/project/all")).toBe(false);
   });
 });

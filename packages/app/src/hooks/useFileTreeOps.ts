@@ -2,13 +2,16 @@ import { useCallback, useRef } from "react";
 import { normalizePath, type FileSystemProvider } from "@karasu-tools/core";
 import type { NameRefusal, NameTaken } from "../components/file-tree/types.js";
 import { SerialQueue } from "../fs/serial-queue.js";
-import { copyForRename } from "../utils/file-tree-fs.js";
+import { isTabStore } from "../fs/tab-store.js";
+import { copyForRename, type SavedByEditor } from "../utils/file-tree-fs.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
 
 export type FileRenamedHandler = (
   oldPath: string,
   newPath: string,
-) => void | Promise<string | null>;
+  /** What was copied to each new path. */
+  copied?: ReadonlyMap<string, string>,
+) => void | Promise<SavedByEditor | null>;
 
 interface UseFileTreeOpsArgs {
   fs: FileSystemProvider;
@@ -23,7 +26,7 @@ interface UseFileTreeOpsArgs {
   onFileDeleted?: (path: string) => void;
   /**
    * Called when the copy at `newPath` is complete and the item is still at
-   * `oldPath` as well, which is removed later. Resolves to the path at or below
+   * `oldPath` as well, which is removed later. Resolves to the file at or below
    * `newPath` that the caller has saved itself, if any (#4082).
    */
   onFileRenamed?: FileRenamedHandler;
@@ -155,8 +158,8 @@ export function useFileTreeOps({
       const taken = await writeIfFree(newPath, itemName, async () => {
         const copy = async () => {
           await settleSaves?.();
-          await copyForRename(fs, oldPath, newPath, kind, async () => {
-            const savedByEditor = await onFileRenamed?.(oldPath, newPath);
+          await copyForRename(fs, oldPath, newPath, kind, async (contents) => {
+            const savedByEditor = await onFileRenamed?.(oldPath, newPath, contents);
             await settleSaves?.();
             return savedByEditor ?? null;
           });
@@ -164,7 +167,9 @@ export function useFileTreeOps({
         const copied = copy();
         onFileRenameStart?.(newPath, copied);
         await copied;
-        await fs.delete(oldPath);
+        // Another tab may have deleted it meanwhile.
+        if (!(await fs.exists(oldPath))) return;
+        await (isTabStore(fs) ? fs.deleteMoved(oldPath, newPath) : fs.delete(oldPath));
       });
       if (taken) return taken;
       await reload();

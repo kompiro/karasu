@@ -270,6 +270,7 @@ function ExternalLinkBoundary({
 export function mountViewer(container: HTMLElement, options: ViewerOptions): ViewerHandle {
   const fs = new ObservableFileSystemProvider(
     options.fs ?? new SingleFileFileSystemProvider(),
+    undefined,
     false,
   );
   const seeded =

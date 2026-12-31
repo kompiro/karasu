@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type RefObject } from "r
 import { flushSync } from "react-dom";
 import type { AppAction } from "../state/app-reducer.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
-import type { EditorSaves } from "./useEditorDocument.js";
+import type { EditorSaves } from "./useEditorSaves.js";
 import type { FileRenamedHandler } from "./useFileTreeOps.js";
 import { useLatestRef } from "./useLatestRef.js";
 
@@ -17,7 +17,7 @@ interface UseOpenFileTrackingArgs {
 
 interface OpenFileTracking {
   handleFileRenameStart: (newPath: string, copied: Promise<void>) => void;
-  /** Resolves to the open file's new path when its buffer was saved there. */
+  /** Resolves to the open file at its new path when its buffer was saved there. */
   handleFileRenamed: FileRenamedHandler;
   handleFileDeleted: (path: string) => void;
 }
@@ -63,19 +63,22 @@ export function useOpenFileTracking({
   );
 
   const handleFileRenamed = useCallback(
-    async (oldPath: string, newPath: string) => {
+    async (oldPath: string, newPath: string, copied?: ReadonlyMap<string, string>) => {
       await editorSavesRef.current?.settleBeforeMove(oldPath);
       // A key pressed just before may not be committed yet.
       flushSync(() => {});
       const { touched } = sinceStartRef.current;
+      const oldOpenPath = openRef.current.path ?? "";
+      const inStep = editorSavesRef.current?.contentInStep(oldOpenPath);
       // Committed at once: a key pressed from here on saves to the new path.
       flushSync(() => dispatch({ type: "FILE_OR_FOLDER_MOVED", from: oldPath, to: newPath }));
       editorSavesRef.current?.moved(oldPath, newPath);
       followFileChange(oldPath, newPath);
       const { path } = openRef.current;
       if (!touched || !path || !isAtOrBelow(path, newPath)) return null;
-      await editorSavesRef.current?.saveBuffer();
-      return path;
+      await editorSavesRef.current?.saveBuffer(copied?.get(path));
+      // A save that was still on its way to the old path has moved it on.
+      return { path, inStep: editorSavesRef.current?.contentInStep(oldOpenPath) ?? inStep };
     },
     [openRef, dispatch, followFileChange, editorSavesRef],
   );
