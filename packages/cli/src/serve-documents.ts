@@ -12,11 +12,20 @@ export function linkedDocuments(files: readonly { path: string; content: string 
   const linked = new Set<string>();
   for (const { path, content } of files) {
     if (!path.endsWith(".krs")) continue;
-    for (const { document } of documentLinksOf(Parser.parse(content, MIRROR_ROOT + path).value)) {
+    for (const { document } of linksOf(path, content)) {
       if (document.path.startsWith(MIRROR_ROOT)) {
         linked.add(document.path.slice(MIRROR_ROOT.length));
       }
     }
   }
   return linked;
+}
+
+/** One model the parser gives up on (blocks nested thousands deep) costs only its own links. */
+function linksOf(path: string, content: string): ReturnType<typeof documentLinksOf> {
+  try {
+    return documentLinksOf(Parser.parse(content, MIRROR_ROOT + path).value);
+  } catch {
+    return [];
+  }
 }
