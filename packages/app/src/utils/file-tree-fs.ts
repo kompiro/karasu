@@ -145,7 +145,10 @@ async function catchUp(
     const there = await readOrGone(fs, path);
     if (there === now) continue;
     if (there === before) writes.push({ path, content: now });
-    else if (now !== undefined) throw new RenameConflictError(path.slice(to.lastIndexOf("/") + 1));
+    else if (now !== undefined) {
+      const root = kind === "file" ? to.slice(0, to.lastIndexOf("/")) : to;
+      throw new RenameConflictError(path.slice(root.length + 1));
+    }
   }
 
   for (const { path, content } of writes) {
