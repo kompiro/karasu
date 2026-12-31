@@ -44,3 +44,7 @@ type: product
 - [x] AT-E: loopback でないアドレスで待ち受けると、`.krs`・`.krs.style` と、`link` された `.md` を読めることを警告する
 
   > ✅ Automated — `packages/cli/src/serve.test.ts` › `warns that the directory is readable when listening on 0.0.0.0`
+
+## 手動確認
+
+N/A — 自動テストですべて覆っている。
