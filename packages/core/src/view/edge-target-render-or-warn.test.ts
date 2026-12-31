@@ -208,8 +208,8 @@ function judge(
 }
 
 /**
- * Not drawn on the system view and not reported either: the exception in
- * docs/spec/syntax.md "Endpoint scope" (#4051).
+ * Not drawn on the system view and, when the other end is a peer too, not
+ * reported either: the exception in docs/spec/syntax.md "Endpoint scope" (#4051).
  */
 const UNREPORTED = (place: string, end: string) => place === "system" && end === "Orphan";
 

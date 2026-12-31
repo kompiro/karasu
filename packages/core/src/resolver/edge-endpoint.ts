@@ -167,10 +167,11 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
 
   // Only top-level *domains* count as peers in a real system, although neither
   // the SVG nor the drawio export draws them in its frame (the exception in
-  // docs/spec/syntax.md "Endpoint scope", #4051). Every orphan is wrapped into the `__unassigned__` pseudo-system whose children are
-  // peers of one another (ADR-681 / #2223). Both sets are read from their own
-  // builders so the two definitions of "orphan peer" cannot drift — the same
-  // reason ADR-2075 gave for reading the wrap set rather than re-deriving it.
+  // docs/spec/syntax.md "Endpoint scope", #4051). Every orphan but a `client` is
+  // wrapped into the `__unassigned__` pseudo-system whose children are peers of
+  // one another (ADR-681 / #2223). Both sets are read from their own builders so
+  // the two definitions of "orphan peer" cannot drift — the same reason ADR-2075
+  // gave for reading the wrap set rather than re-deriving it.
   const orphanDomainKeys = file.domains.map((n) => slotOf(n.kind, [n.id]));
   const unassignedChildren = synthesizeUnassignedSystem(file)?.children ?? [];
   const kindAndId = (node: KrsNode) => kindAndKey(node.kind, node.id);
