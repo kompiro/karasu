@@ -268,7 +268,11 @@ function ExternalLinkBoundary({
  * network, over the gallery's one `.krs` or over a host's project (#3311).
  */
 export function mountViewer(container: HTMLElement, options: ViewerOptions): ViewerHandle {
-  const fs = new ObservableFileSystemProvider(options.fs ?? new SingleFileFileSystemProvider());
+  const fs = new ObservableFileSystemProvider(
+    options.fs ?? new SingleFileFileSystemProvider(),
+    undefined,
+    false,
+  );
   const seeded =
     options.source !== undefined ? fs.writeFile(VIEW_PATH, options.source) : Promise.resolve();
   const controller = new ViewerController(options.entryPath ?? VIEW_PATH);

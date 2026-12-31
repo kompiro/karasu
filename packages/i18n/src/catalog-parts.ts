@@ -19,6 +19,7 @@ import { boundariesEn, boundariesJa, type BoundaryTranslations } from "./diagnos
 import { styleEn, styleJa, type StyleTranslations } from "./diagnostics/style.js";
 import { importsEn, importsJa, type ImportTranslations } from "./diagnostics/imports.js";
 import { appErrorsEn, appErrorsJa, type AppErrorTranslations } from "./diagnostics/app-errors.js";
+import { documentPaneEn, documentPaneJa, type DocumentPaneTranslations } from "./document-pane.js";
 import { fileTreeEn, fileTreeJa, type FileTreeTranslations } from "./file-tree.js";
 import { firstRunEn, firstRunJa, type FirstRunTranslations } from "./first-run.js";
 import {
@@ -65,6 +66,7 @@ export type PartTranslations = SyntaxTranslations &
   FirstRunTranslations &
   VscodeTranslations &
   PermalinkTranslations &
+  DocumentPaneTranslations &
   FileTreeTranslations &
   OutsideChangeTranslations &
   PreviewTranslations &
@@ -88,6 +90,7 @@ export const partsEn: PartTranslations = {
   ...appErrorsEn,
   ...vscodeEn,
   ...permalinkEn,
+  ...documentPaneEn,
   ...fileTreeEn,
   ...outsideChangeEn,
   ...previewEn,
@@ -112,6 +115,7 @@ export const partsJa: Partial<PartTranslations> = {
   ...appErrorsJa,
   ...vscodeJa,
   ...permalinkJa,
+  ...documentPaneJa,
   ...fileTreeJa,
   ...outsideChangeJa,
   ...previewJa,

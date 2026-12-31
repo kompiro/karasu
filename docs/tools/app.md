@@ -67,12 +67,14 @@ same app with the editor enabled:
 - A **Monaco** editor with `.krs` syntax highlighting (light and dark themes).
 - A **file tree** for creating, renaming, and deleting `.krs` and `.krs.style`
   files — all stored locally in your browser (OPFS), so your work persists
-  between visits and never touches a server.
+  between visits and never touches a server. A Markdown file of an imported ZIP is
+  listed too, and opens beside the diagram.
 - The same live **preview pane** described below, updating as you type.
 
 You can open the playground in two browser tabs, for example to edit in one window
 and watch the whole diagram in another. Each tab follows what the other does: the
-file tree, the diagram, the project list and the open file change without a reload.
+file tree, the diagram, the project list, the open file and the document beside the
+diagram change without a reload.
 A file renamed in the other tab stays open under its new name, and one deleted there
 is closed. When both tabs changed the same file, karasu shows the difference and asks
 which content to keep.
@@ -166,6 +168,17 @@ The three dimensions behind System / Deploy / Org are explained in
   line that defines it, opening the file it is defined in if that is another
   one. Drillable nodes jump too instead of drilling. The detail panel's
   **↗ Jump to editor** does the same.
+- **Documents** — a node, an edge or a facet whose `link` names a Markdown file of the
+  project ([syntax](../spec/syntax.md#documents-of-the-project)) opens it beside the
+  diagram: press 📖 on the card, or its button in the detail panel, where several are
+  listed. In the document, a link to another `.md` file opens in the same place, with
+  **← Back**, and an id written as code (`` `Orders` ``) that names one node of the model
+  highlights its card, moving to the level that has it when it is not on screen. Drag
+  the pane's left edge, or focus it and press ← / →, to change its width. ×, or **Esc**
+  while the focus is in the document, closes it. It stays open while you move between levels, and closes when you open another
+  file or project. Opening a document loads nothing from the web: an image reads as its
+  alternative text. `karasu serve` and the VS Code preview show the name and the path
+  only, for now.
 - **Edge in focus** — click an edge to open a second canvas over the preview with
   its two nodes and every edge between them, labels in full. A dense diagram
   shortens long labels and leaves off the ones that would overlap; this is where
@@ -283,6 +296,10 @@ the toolbar made it wrap to a second row at ordinary window widths.
   overload hint; Collapse all is the one-click way back to the overview.
 - **Entities** (System view, while drilled into a domain that has entities) —
   swap the usecase view for the domain's entity view.
+- **📖 documents** (System view, while the level's node has documents to open) — opens
+  one beside the diagram. Inside a node its own card is not drawn, so its documents are here;
+  at the top level, those of the systems. A document of a system that cannot be opened is
+  a name and a path.
 - **Tree View** (Org view) — swap the org grid for its tree rendering.
 - **Dependencies** (Org view, when the model declares an `organization`) — swap
   the org grid for the **derived** team-dependency graph: which teams depend on

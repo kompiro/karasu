@@ -1,7 +1,9 @@
 import { unzipSync, strFromU8, type UnzipFileInfo } from "fflate";
 import { isSafeRelativePath } from "@karasu-tools/core";
 
-const ALLOWED_EXTENSIONS = [".krs", ".krs.style"];
+const MODEL_EXTENSIONS = [".krs", ".krs.style"];
+/** The model's files, and the documents its `link` can name. */
+const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ".md"];
 
 /**
  * Caps that guard a malicious ZIP from exhausting the tab's memory
@@ -29,9 +31,9 @@ const DEFAULT_LIMITS: ImportLimits = {
   maxTotalSize: 200 * 1024 * 1024,
 };
 
-function isAllowed(path: string): boolean {
-  return ALLOWED_EXTENSIONS.some((ext) => path.endsWith(ext));
-}
+const hasExtension = (path: string, extensions: readonly string[]): boolean =>
+  extensions.some((ext) => path.endsWith(ext));
+const isAllowed = (path: string): boolean => hasExtension(path, ALLOWED_EXTENSIONS);
 
 // Zip-slip (#1526): entry paths are vetted with core's isSafeRelativePath
 // before they can become write targets — in the in-memory storage provider
@@ -39,12 +41,13 @@ function isAllowed(path: string): boolean {
 // would write outside the project root.
 
 /**
- * Detect a single common top-level directory shared by all file entries.
- * Returns the directory name, or null if files span multiple top-level dirs
- * or there are no files.
+ * Detect a single common top-level directory shared by all model files.
+ * Returns the directory name, or null if they span multiple top-level dirs
+ * or there are none. Documents do not count: a README beside the project's
+ * directory must not turn that directory into a part of the project.
  */
 function detectTopLevelDir(unzipped: Record<string, Uint8Array>): string | null {
-  const filePaths = Object.keys(unzipped).filter((p) => !p.endsWith("/"));
+  const filePaths = Object.keys(unzipped).filter((p) => hasExtension(p, MODEL_EXTENSIONS));
   if (filePaths.length === 0) return null;
 
   // All files must be nested (contain at least one "/") to have a common top-level dir.
@@ -56,7 +59,7 @@ function detectTopLevelDir(unzipped: Record<string, Uint8Array>): string | null 
 }
 
 interface ParsedZip {
-  /** Extracted .krs / .krs.style files relative to the project root. */
+  /** Extracted .krs / .krs.style / .md files relative to the project root. */
   files: { path: string; content: string }[];
   /**
    * Project name detected from the single top-level directory inside the ZIP,
@@ -66,11 +69,11 @@ interface ParsedZip {
 }
 
 /**
- * Parse a ZIP Uint8Array and return .krs / .krs.style files with an optional
+ * Parse a ZIP Uint8Array and return .krs / .krs.style / .md files with an optional
  * detected project name.
  *
  * Hardening: entries are filtered *before* decompression — directories,
- * non-.krs files, and zip-slip paths are skipped without being inflated, and
+ * other files, and zip-slip paths are skipped without being inflated, and
  * entry-count / per-file / total-size caps throw to reject decompression bombs
  * (#1526, #1527). Surfacing these errors to the user is tracked separately
  * (#1532); here we fail closed.
@@ -108,6 +111,7 @@ export function parseZipForImport(
 
   const files: { path: string; content: string }[] = [];
   for (const [rawPath, data] of Object.entries(unzipped)) {
+    if (topDir && !rawPath.startsWith(`${topDir}/`)) continue;
     const relativePath = topDir ? rawPath.slice(topDir.length + 1) : rawPath;
     // The filter already vetted rawPath; re-check the post-strip path since
     // that is what actually gets written (defense in depth).

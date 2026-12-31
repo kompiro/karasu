@@ -237,4 +237,28 @@ describe("karasu check", () => {
     expect(checked.exitCode).toBe(rendered.exitCode);
     expect(checked.stderr).toBe(rendered.stderr);
   });
+
+  it("warns about a linked document that is missing or outside the project (#4479)", async () => {
+    await mkdir(join(tmpDir, "notes"));
+    await writeFile(join(tmpDir, "notes/a.md"), "# A");
+    const file = join(tmpDir, "index.krs");
+    await writeFile(
+      file,
+      `system S {
+  service A { link "./notes/a.md" }
+  service B { link "./notes/b.md" }
+  service C { link "../c.md" }
+}
+`,
+    );
+    const { exitCode, stderr } = await run(() => check(file));
+    expect(exitCode).toBeUndefined();
+    const lines = stderr.split("\n").filter((line) => line.includes("KRS121"));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain(":3:");
+    expect(lines[1]).toContain(":4:");
+    expect(lines[1]).toContain("outside the project");
+    const rendered = await run(() => render(file, { output: join(tmpDir, "out.svg") }));
+    expect(rendered.stderr).toContain("KRS121");
+  });
 });

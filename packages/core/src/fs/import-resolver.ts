@@ -42,6 +42,7 @@ import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identi
 import { importFormOf, namedEntryFormOf, unhandledImportForm } from "./import-form.js";
 import { firstUnmatchedSegment, importChainsOnce, type ImportChain } from "./import-chains.js";
 import { BareIdImports } from "./bare-id-imports.js";
+import { checkLinkedDocuments } from "./linked-documents.js";
 import type { StyleSheet } from "../types/style.js";
 
 export interface ResolvedProject {
@@ -228,13 +229,10 @@ export class ImportResolver {
     this.diagnostics.push(...validateFacetDeclarations(krsFile.facets));
 
     this.reconciler.reportConflicts(krsFile);
+    this.diagnostics.push(...(await checkLinkedDocuments(krsFile, entryPath, this.fs)));
     const styleSheets = await this.resolveStyles(krsFile.styleImports);
 
-    return {
-      krsFile,
-      styleSheets,
-      diagnostics: this.diagnostics,
-    };
+    return { krsFile, styleSheets, diagnostics: this.diagnostics };
   }
 
   // ─── Pass 1: ファイルロード ────────────────────────────────────────────────

@@ -4,11 +4,12 @@ import { readFocusSource, relationsCount } from "../components/focus-canvas/buil
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import type { FocusEdge } from "../components/focus-canvas/focus-types.js";
 import { detailsPathOf } from "../utils/node-card.js";
-import { panelAnchor } from "../utils/panel-anchor.js";
 import { followed, type DetailPanelState } from "./detail-panel-state.js";
+import { useCardButton } from "./useCardButton.js";
 import { useEdgePanel } from "./useEdgePanel.js";
 import { useNodeDetails } from "./useNodeDetails.js";
 import { useOverCanvas, type OpenedFocus, type PlaceOnCanvas } from "./useOverCanvas.js";
+import { usePanelAnchor } from "./usePanelAnchor.js";
 import { useAnswerDetailsRequest, type NodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 interface UseDetailPanelArgs {
@@ -67,14 +68,7 @@ export function useDetailPanel({
   }
   const closeDetailPanel = useCallback(() => setDetailPanel(null), []);
 
-  const calcAnchor = useCallback(
-    (target: Element) =>
-      containerRef.current && {
-        ...panelAnchor(target, containerRef.current),
-        overCanvas: null as number | null,
-      },
-    [containerRef],
-  );
+  const calcAnchor = usePanelAnchor(containerRef);
 
   const openDetailPanel = useCallback(
     (nodeId: string, target: Element, focus?: OpenedFocus, place?: PlaceOnCanvas) => {
@@ -98,6 +92,7 @@ export function useDetailPanel({
   );
 
   const { metadataAt, hasDetails } = useNodeDetails(nodeMetadata, nodeMetadataByPath);
+  const openCardButton = useCardButton({ metadataAt, nodeMetadataByPath, open: openDetailPanel });
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");
@@ -175,6 +170,7 @@ export function useDetailPanel({
     hasDetails,
     openOverCanvas,
     openDetailPanel,
+    openCardButton,
     openEdgePanel,
     openEdgeOverCanvas,
     edgeRelations,

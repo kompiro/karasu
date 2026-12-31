@@ -68,4 +68,5 @@ export interface ImportDiagnosticParams {
   // warning narrates, listing candidate full paths.
   "import-target-ambiguous": { path: string; candidates: Array<{ kind: string; path: string }> };
   "style-file-not-found": { filePath: string };
+  "link-file-not-found": { url: string; reason: "missing" | "outside" };
 }

@@ -56,6 +56,22 @@ describe("stripInteractiveChrome", () => {
     expect(out).toContain('data-node-id="Web"');
   });
 
+  it("leaves out where an edge's document is in the app (#4479)", () => {
+    const links = [
+      { url: "./notes/A.md", label: "A", document: { path: "/projects/p1/notes/A.md" } },
+      { url: "https://example.com" },
+    ];
+    const payload = JSON.stringify(links).replaceAll('"', "&quot;");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g data-edge-links="${payload}"></g></svg>`;
+    const out = stripInteractiveChrome(svg);
+    expect(out).not.toContain("/projects/");
+    const edge = new DOMParser().parseFromString(out, "image/svg+xml").querySelector("g");
+    expect(JSON.parse(edge?.getAttribute("data-edge-links") ?? "")).toEqual([
+      { url: "./notes/A.md", label: "A" },
+      { url: "https://example.com" },
+    ]);
+  });
+
   it("returns the svg untouched when there is no interactive chrome", () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><g class="nodes"></g></svg>';
     expect(stripInteractiveChrome(svg)).toBe(svg);

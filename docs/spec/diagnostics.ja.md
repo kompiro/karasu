@@ -262,7 +262,7 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | `import-target-not-placed` | KRS118 | warning | 素の id の `import { … }` エントリが、import 先の `system` の中のノードを名指しているが、import 元には同じ id の `system` が、自分の宣言としても、どの `import` の行からも無く、何も読み込まれない。メッセージが、`system` ごと import する path を示す。`system` の id に引用符が要り path で書けないときは、ほかの直し方を示す。 |
 | `unresolved-edge-endpoint` | KRS041 | warning | edge の端点 id が merge 後のモデルのどこにも見つからない。 |
 | `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。import 結合の診断だが、未解決の import が残るドキュメントでも判定する（ADR-2173）。LSP の単一ドキュメント文脈では import 先が宣言する対象にも警告が出るが、打ち間違いを書いたその場で示すことを優先する。App / CLI はマージ後モデルで判定する（#3726）。 |
-| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
+| `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。deploy view のコンテナには、書かれた参照がそのままラベルとして出る。末尾の id が同じだけのノードのラベル・タグ・アノテーションは付かない（#4499）。 |
 | `legend-ref-unresolved` | KRS044 | warning | `legend` の `ref` がどのスタイル規則にも node にも一致しない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `cross-system-ref-unresolved` | KRS045 | warning | qualified の edge 端点（`Sys.Svc`、`Domain.Entity`）が、merge 後のモデルのどのノードも指していない。どのブロックで宣言したエッジも対象になる。そのエッジはどのビューにも描画されない。 |
 | `cross-system-ref-implicit-external` | KRS046 | warning | cross-system edge が `[external]` 未付与の system に跨る。 |
@@ -341,6 +341,7 @@ annotation 語彙（`.krs language v2.0` はツール語彙のみを受理する
 | `file-not-found` | KRS080 | error | import されたファイルが存在しない。 |
 | `directory-not-found` | KRS081 | error | import されたディレクトリが存在しない。 |
 | `style-file-not-found` | KRS082 | warning | import されたスタイルファイルが存在しない。 |
+| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクトと CLI）で報告する。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
 
 ### スタイル検証
 
@@ -395,7 +396,7 @@ token が妥当な構文を成さないときに上がる低レベルのパー�
 | `label-on-later-line` | KRS120 | error | エッジのラベルが接続先より後の行に、または `link` のラベルが URL より後の行に書かれている（[syntax.ja.md](syntax.ja.md#文と改行)）。文字列はラベルとして残す。その行に `->` か `-->` が続く文字列は次のエッジの起点なので、報告しない。 |
 | `invalid-node-kind` | KRS109 | error | node kind の keyword が認識されない。 |
 | `property-not-for-node-kind` | KRS110 | error | プロパティがその node kind に対して妥当でない。 |
-| `link-url-scheme-not-allowed` | KRS111 | warning | `link` URL の scheme が許可集合（http / https / mailto）に無い。 |
+| `link-url-scheme-not-allowed` | KRS111 | warning | `link` URL の scheme が許可集合（http / https / mailto）に無く、[プロジェクト内の文書](syntax.ja.md#プロジェクト内の文書)のパスでもない。 |
 
 ### アプリケーションレベルのフォールバック
 

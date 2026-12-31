@@ -252,14 +252,21 @@ export function containerStyleOf(
 ): ResolvedNodeStyle {
   // By the frame's own path first (#2934), so a system that shares its id with
   // a service elsewhere is not drawn from that service's resolved style. The
-  // painted record is read from the same place the style came from.
-  const pathKey = container.path !== undefined ? nodePathRefId(container.path) : undefined;
+  // painted record is read from the same place the style came from. A deploy frame
+  // is styled by the node its label is from, and by none where it has no such node:
+  // its id can be the bare id of another one (#4505).
+  const path = container.path ?? container.describedBy ?? undefined;
+  const pathKey = path !== undefined ? nodePathRefId(path) : undefined;
+  const id = container.describedBy === undefined ? container.id : undefined;
   const ownStyle = pathKey !== undefined ? styles.nodesByPath.get(pathKey) : undefined;
-  const style = ownStyle ?? styles.nodes.get(container.id) ?? styles.defaultNodeStyle;
+  const style =
+    ownStyle ?? (id !== undefined ? styles.nodes.get(id) : undefined) ?? styles.defaultNodeStyle;
   const painted =
     ownStyle !== undefined
       ? styles.paintedColorsByPath.get(pathKey!)
-      : styles.paintedColors.get(container.id);
+      : id !== undefined
+        ? styles.paintedColors.get(id)
+        : undefined;
   return {
     ...style,
     color: painted?.color ? style.color : palette.textPrimary,

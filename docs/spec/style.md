@@ -257,14 +257,28 @@ edge#A->B { color: #00FF00; }
 /* Async base form */
 edge#A-->B { stroke-width: 2px; }
 
+/* An edge to another system, or from a service into another one, with the target as `.krs` writes it */
+edge#Order->Bank.Pay { color: #0000FF; }
+
 /* Dot-notation node refs in the base id (e.g. usecase→resource synthesized edges) */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
 
+An edge between domains of two services of one system has the ids of the two
+domains as its base (`edge#Cart->Item`), on the page of either service and also
+when the model writes the whole path of the target. One between entities of two
+domains has the domain of the target too (`edge#Order->Billing.Invoice`), on both
+entity pages.
+
 When two edges share the same computed base id and neither has an
 author id, the parser raises an `ambiguous-edge-base` warning and the
 `edge#<base>` selector matches **none** of them. To disambiguate, give
-one of the edges an `#<id>` in `.krs`. See
+one of the edges an `#<id>` in `.krs`. An edge that has an end outside the
+view (in another system, or on a ghost card on the page of a service) never
+takes the base from an edge between two cards of the view: the selector still
+matches the one inside, and the warning is raised on the other alone. Two
+such edges with the same base both get the warning, and the selector matches
+neither, as above. See
 [`docs/spec/syntax.md`](syntax.md#edge-declaration) and
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md).
 
@@ -300,10 +314,8 @@ edge#"a-"->c   { stroke-style: dashed; } /* sync, apart from the async a-->c */
 ```
 
 `"a->b" -> c` and `a -> "b->c"` get different bases (`"a->b"->c` and
-`a->"b->c"`), so the warning no longer fires for that pair. Until
-[#3481](https://github.com/kompiro/karasu/issues/3481) is fixed, the two still
-share one resolved style when they are in the same view, so a rule for one of
-them is drawn on both.
+`a->"b->c"`), so the warning does not fire for that pair, and a rule for one of
+them styles that one only.
 
 The parser normalizes the base the same way, so a needless literal
 (`edge#"a"->c`) is the same selector as `edge#a->c`, and a spaced
@@ -828,6 +840,13 @@ karasu layered layout.
   the same source resolve **last-wins**, matching the cascade
   convention. See
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md).
+
+A hint places the two cards an edge joins, so the edges from one card to
+another share one hint: the last one whose `direction` is not `auto` applies
+to all of them. The edges written directly in the system come first, then the
+ones written inside its services, and last the ones whose target is a path to
+something inside the other card (`A -> Shop.B.Cart`). In a diagram with several
+systems, each system frame reads only its own edges.
 
 #### Cycle / forced-layer fallback
 

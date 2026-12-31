@@ -1,4 +1,5 @@
 import type { KrsNode, LinkEntry } from "../types/ast.js";
+import { linkKey } from "../parser/link-url.js";
 import type { InfraContentField, InfraMergedField } from "./infra-merge.js";
 
 /** A block with lists that S3 / S4 / S4.5 union. An `organization` has only `links`. */
@@ -55,7 +56,7 @@ const LISTS = {
   ),
   links: list(
     (b) => b.properties.links,
-    (link) => JSON.stringify([link.url, link.label ?? null]),
+    linkKey,
     (b, links) => {
       b.properties.links = links;
     },

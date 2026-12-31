@@ -83,6 +83,8 @@ scope:
   組み込み名近傍の名前を拒否する距離規則（言語 v1.x では info ヒント、#1499）
 - `packages/core/src/builtins/reference-spec-sync.test.ts`（`style.md: every PROPERTY_SCHEMAS entry is documented in the spec (#1492)`）—
   `PROPERTY_SCHEMAS` の全エントリが `docs/spec/style.md` に記載されていることを固定する（チェックリスト項目 2。consumer の有無までは見ない）
+- `packages/core/src/fs/linked-documents.test.ts`（`is accepted where a panel shows the link, and nowhere else`）—
+  文書を指す `link` を、それを出すパネルがあるブロックでだけ受理し、ほかでは警告する（#4479）
 
 ## 派生元 spec
 

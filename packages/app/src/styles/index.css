@@ -34,6 +34,7 @@
 @import "./components/preview.css";
 @import "./components/edge-hover.css";
 @import "./components/panels.css";
+@import "./components/document.css";
 @import "./components/dialogs.css";
 @import "./components/diff.css";
 @import "./components/crud-matrix.css";

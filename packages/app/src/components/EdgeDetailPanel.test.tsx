@@ -162,6 +162,33 @@ describe("EdgeDetailPanel", () => {
       expect(anchors[0].getAttribute("href")).toBe("https://runbook.example.com/x");
     });
 
+    it("opens a document that is there, and names the others with their paths (#4479)", () => {
+      const link = (name: string, status?: "found" | "missing") => ({
+        url: `./${name}.md`,
+        document: { path: `/projects/p/${name}.md`, status },
+      });
+      const { container } = render(
+        <EdgeDetailPanel
+          edge={{
+            from: "A",
+            to: "B",
+            kind: "sync",
+            links: [link("there", "found"), link("gone", "missing"), link("unknown")],
+          }}
+          anchorX={0}
+          anchorY={0}
+          onClose={() => {}}
+        />,
+      );
+      const rows = [...container.querySelectorAll(".node-detail-links li")];
+      expect(rows.map((row) => [row.textContent, row.querySelector("button") !== null])).toEqual([
+        ["📖 there.md", true],
+        ["📖 ./gone.md", false],
+        ["📖 ./unknown.md", false],
+      ]);
+      expect(container.querySelector(".node-detail-links a")).toBeNull();
+    });
+
     it("names a service on both sides of the view as the model does (#4347)", () => {
       const { svg } = compile(
         `system Shop { service Sales { domain Order {} Sales -> Pay.Gateway "charge" } }

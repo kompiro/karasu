@@ -7,6 +7,21 @@ export interface LinkEntry {
   url: string;
   label?: string;
   loc: SourceRange;
+  /** Set where `url` names a Markdown file of the project, read beside the diagram (#4447). */
+  document?: LinkedDocument;
+}
+
+/**
+ * What a host answers about a document a model links to: whether opening it there
+ * would work. `outside` is a path that leaves the project.
+ */
+export type DocumentStatus = "found" | "missing" | "outside";
+
+export interface LinkedDocument {
+  /** `url` against the `.krs` that declares the link. */
+  path: string;
+  /** Absent where the host cannot tell, as for a share link, which carries no documents. */
+  status?: DocumentStatus;
 }
 
 /**

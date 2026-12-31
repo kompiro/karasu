@@ -58,6 +58,10 @@ export type ImportTranslations = {
     lastResolvedId: string;
   }) => string;
   "diagnostic.styleFileNotFound.message": (params: { filePath: string }) => string;
+  "diagnostic.linkFileNotFound.message": (params: {
+    url: string;
+    reason: "missing" | "outside";
+  }) => string;
 };
 
 export const importsEn: ImportTranslations = {
@@ -106,6 +110,10 @@ export const importsEn: ImportTranslations = {
       ? `Import path "${path}" failed at segment "${failedSegment}" (#${failedAt}): no ancestor with that id above "${lastResolvedId}"`
       : `Import path "${path}" failed at segment "${failedSegment}" (#${failedAt}): no node with that id in ${importPath}`,
   "diagnostic.styleFileNotFound.message": ({ filePath }) => `Style file not found: ${filePath}`,
+  "diagnostic.linkFileNotFound.message": ({ url, reason }) =>
+    reason === "outside"
+      ? `link "${url}" leads outside the project, so the document cannot be opened`
+      : `link "${url}": no such document (the path is relative to the file that declares the link)`,
 };
 
 export const importsJa: ImportTranslations = {
@@ -158,6 +166,10 @@ export const importsJa: ImportTranslations = {
       : `import path "${path}" のセグメント "${failedSegment}" (#${failedAt}) を解決できません: ${importPath} に該当 id を持つノードはありません`,
   "diagnostic.styleFileNotFound.message": ({ filePath }) =>
     `スタイルファイルが見つかりません: ${filePath}`,
+  "diagnostic.linkFileNotFound.message": ({ url, reason }) =>
+    reason === "outside"
+      ? `link "${url}" はプロジェクトの外を指しているため、文書を開けません`
+      : `link "${url}" の文書が見つかりません（パスは link を書いたファイルからの相対パスです）`,
 };
 
 export const importsDiagnostics = {
@@ -186,4 +198,5 @@ export const importsDiagnostics = {
       lastResolvedId: params.lastResolvedId ?? "",
     }),
   "style-file-not-found": (params, t) => t("diagnostic.styleFileNotFound.message", params),
+  "link-file-not-found": (params, t) => t("diagnostic.linkFileNotFound.message", params),
 } satisfies DiagnosticRenderers<ImportTranslations>;
