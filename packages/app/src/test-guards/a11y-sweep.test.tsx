@@ -108,7 +108,9 @@ describe("a11y sweep: button labels (TPL-1399 item 3)", () => {
   it("asks an icon-only button that is let through for an aria-label", () => {
     const icon = (name?: string) => (
       <svg>
-        <g className="krs-node-controls" role="button" tabIndex={0} aria-label={name} />
+        <g className="krs-node-controls" role="button" tabIndex={0} aria-label={name}>
+          <title>A tooltip</title>
+        </g>
       </svg>
     );
     expect(problemsOf(icon("Details of Web"))).toEqual([]);

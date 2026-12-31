@@ -9,7 +9,7 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 export const BUTTON_SELECTOR = 'button, [role="button"]';
 
-/** The text of `el` a reader sees: aria-hidden subtrees left out. */
+/** The text of `el` a reader sees: no aria-hidden subtrees, and no tooltip (`title`) of an SVG. */
 function visibleText(el: Element): string {
   let text = "";
   for (const node of el.childNodes) {
@@ -19,6 +19,7 @@ function visibleText(el: Element): string {
       if (
         child.getAttribute("aria-hidden") === "true" ||
         child.hasAttribute("hidden") ||
+        child.localName === "title" ||
         child.classList.contains("sr-only")
       ) {
         continue;

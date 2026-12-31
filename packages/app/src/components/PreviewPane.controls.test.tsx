@@ -175,6 +175,19 @@ system Mart { service Web { label "Mart web" domain Stock {} } }`;
     expect(document.activeElement).toBe(button("Details of Api"));
   });
 
+  it("stays on that control when the redraw gives another card its card's id", () => {
+    const krs = `system Shop {
+  service A { domain X { label "AX" description "One." } }
+  service B { domain X { label "BX" description "Two." } }
+}`;
+    const { button, press, show } = open("en", krs);
+    show({ krs, expanded: ["B"] });
+    press("Expand A");
+    button("Details of BX").focus();
+    show({ krs, expanded: ["B", "A"] });
+    expect(document.activeElement).toBe(button("Details of BX"));
+  });
+
   it("goes back to the pressed one when the redraw has taken that control away", () => {
     const { button, press, show } = open();
     press("Expand Web");

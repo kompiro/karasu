@@ -27,7 +27,8 @@ const ON_CARD = [...CARD_BUTTONS, "data-deploy-button", "data-team-button"];
 function counterpartOf(control: Element, layer: Element | null): Element | undefined {
   const cardOf = (el: Element) => {
     const card = el.closest("[data-node-id]");
-    return card && cardKeyOf(card);
+    // Expanding a service can change the key of a card, not its path. A ghost has no path.
+    return card && (card.getAttribute("data-node-path") ?? cardKeyOf(card));
   };
   const toggle = TOGGLES.find((name) => control.hasAttribute(name));
   const name = toggle ?? ON_CARD.find((attribute) => control.hasAttribute(attribute));
