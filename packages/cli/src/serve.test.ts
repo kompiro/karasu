@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdtemp, writeFile, mkdir, open, readdir, realpath, rm, symlink } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  writeFile,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { connect, createServer as createNetServer, type AddressInfo } from "node:net";
@@ -209,6 +219,18 @@ describe("collectProjectFiles", () => {
       "a.md",
     ]);
   });
+
+  // Root reads everything.
+  it.skipIf(process.getuid?.() === 0)(
+    "still serves the models with a document it may not read",
+    async () => {
+      await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" link "./b.md" }');
+      await writeFile(join(tmpDir, "a.md"), "a");
+      await writeFile(join(tmpDir, "b.md"), "b");
+      await chmod(join(tmpDir, "a.md"), 0o000);
+      expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs", "b.md"]);
+    },
+  );
 
   // TPL-168
   it("does not read a linked .md that is a symlink out of the served directory", async () => {

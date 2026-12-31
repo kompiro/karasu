@@ -184,13 +184,17 @@ export interface ProjectFile {
 
 const isModelFile = (name: string): boolean => name.endsWith(".krs") || name.endsWith(".krs.style");
 
-/** The files at `paths`, less those that are gone. */
-async function readProjectFiles(root: string, paths: readonly string[]): Promise<ProjectFile[]> {
+/** The files at `paths`, less those that `read` finds gone. */
+async function readProjectFiles(
+  root: string,
+  paths: readonly string[],
+  read = readFileInside,
+): Promise<ProjectFile[]> {
   const files = await mapWithLimit(
     paths,
     PROJECT_READ_CONCURRENCY,
     async (path): Promise<ProjectFile | null> => {
-      const content = await readFileInside(root, path);
+      const content = await read(root, path);
       return content === null ? null : { path, content };
     },
   );
@@ -213,6 +217,8 @@ export async function collectProjectFiles(dir: string): Promise<ProjectFile[]> {
   const documents = await readProjectFiles(
     root,
     paths.filter((path) => linked.has(path)),
+    // The diagram can do without a document it has no permission to read.
+    (at, path) => readFileInside(at, path).catch(() => null),
   );
   return [...models, ...documents];
 }
