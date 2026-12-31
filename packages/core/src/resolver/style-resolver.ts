@@ -754,9 +754,8 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style a slice's edges under the spelling the view gave their ends (#3655). An edge that
- * kept its id decides its own entry ({@link edgeOwnStyleKey}). The last written edge decides
- * the entry of a pair; a derived one gives way, but not to one of another page (#4413).
+ * Style a slice's edges as the view spells their ends (#3655). One that kept its id decides its
+ * own entry; the last written one that of a pair, before a derived one of the page (#4413).
  */
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,

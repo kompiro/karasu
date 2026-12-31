@@ -183,7 +183,8 @@ describe("in a compare, where the state sets the color and the rule the width (#
     ["in two systems", twoSystems(line("same"), line("same")), twoSystems(line("same"), "")],
   ])("also where the removed one has the same label, %s", async (_, before, after) => {
     const widthOf = await compare("edge#Order->Stock", before, after);
-    expect(widthOf("same")).toContain("4");
+    // Nothing tells the two apart, so the removed one is drawn like the one that stayed.
+    expect(widthOf("same")).toEqual(["4", "4"]);
   });
 
   it.each([
