@@ -24,7 +24,7 @@ SVG ファイルを直接指せるようにするかを決める。主目的は�
 | 1. 安全性 | `<image href="data:image/svg+xml,…">` で埋める。要素や属性の許可リストは持たない。リモート URL は拒む |
 | 2. 読み込み | core の `ImportResolver` が、ホストの `FileSystemProvider` を通して読む。共有リンクには SVG をデータ URI にして含める |
 | 3. パスの基準 | `url()` を書いたシートからの相対 |
-| 4. 書き方 | `url()` のまま。末尾が `.svg` ならファイル、それ以外は今までどおり名前 |
+| 4. 書き方 | `url()` のまま。末尾が `.svg` ならファイル、それ以外は今までどおり名前。experimental として足す |
 | 5. 最初の範囲 | 組み込みアイコンと同じく、カードの左上に 20px で置く。inset と port の宣言は入れない |
 | 6. `registerShape()` | 使える状態のまま `@deprecated` を付け、core の次の破壊的変更で公開をやめる |
 
@@ -58,10 +58,24 @@ SVG ファイルを直接指せるようにするかを決める。主目的は�
 
 - 動いたのは `<script>`（直接開いたときだけ）、`onerror`、`onbegin`、`foreignObject` の中の HTML と iframe、`javascript:` のリンク。外部への要求は `<image href="http…">` と CSS の `@import`
 - 共有リンクは、開かせるだけで app の origin のスクリプトになる。その origin の OPFS には、利用者のプロジェクトが入っている
-- 無害な SVG は、`<image>` でもすべての面で描かれた。PNG を作る resvg でも同じ大きさで描かれた。**例外は 1 つ**で、raw.githubusercontent.com と同じ CSP（`img-src` を許さない）で SVG を直接開くと、アイコンだけが出ない。同じファイルを `<img>` で埋めた場合は出る
+- 無害な SVG は、`<image>` でもすべての面で描かれた。PNG を作る resvg も `<image>` を描けた（ただし次の節の問題がある）。**例外は 1 つ**で、raw.githubusercontent.com と同じ CSP（`img-src` を許さない）で SVG を直接開くと、アイコンだけが出ない。同じファイルを `<img>` で埋めた場合は出る
 - 閉じタグの足りない SVG を展開すると、図の XML 全体が壊れ、別のノードの文字までずれた。`<image>` では、その絵だけが欠けた
 
 VS Code と nest は、CSP だけを当てたページで測った。拡張や Worker そのものは動かしていない。
+
+### サーバーで描く PNG の計算量
+
+`<image>` はスクリプトと要求を止めるが、描くのにかかる時間は止めない。`/render?format=png` は、誰でも送れる共有ペイロードを Worker の中の resvg で描く。`/s` のページの og:image もこの URL を使う。
+
+効果の重いフィルター（`feTurbulence`）を並べた SVG を 1 つ埋め、resvg で幅 1200px に描いた時間を Node で測った。
+
+| SVG の大きさ | 時間 |
+| --- | --- |
+| 132 バイト（フィルター無し） | 53 ms |
+| 459 バイト（10 個） | 214 ms |
+| 1,389 バイト（40 個） | 746 ms |
+
+時間はフィルターの数にほぼ比例する。別の測定では、約 6 KB の SVG で 25〜38 秒かかった。バイト数の上限では防げない。
 
 ## 制約・前提
 
@@ -95,10 +109,11 @@ a を推す。最も重いと見ていた安全性の費用が、`<image>` で�
 | c. app の DOMPurify で図全体を無害化する | app にしか効かない。CLI の書き出しと `/render` が残る |
 | d. 無害化せず、各面の CSP に任せる | 書き出したファイルに CSP は付かない |
 
-a で失うものは 2 つある。
+a で失うものは 3 つある。
 
 - ノードの `color` やテーマに合わせて、アイコンの色を変えられない
 - raw.githubusercontent.com で SVG を直接開くと、アイコンが出ない
+- サーバーで描く PNG（共有リンクを貼ったときのプレビュー画像）には、アイコンを出さない（下）
 
 core が埋める前に確かめるのは、次の 4 つである。どれも、危険な要素を探すためではない。
 
@@ -108,6 +123,8 @@ core が埋める前に確かめるのは、次の 4 つである。どれも、
 - 受け取ったデータ URI は、復号して同じ検査を通し、core が符号化し直すこと。元の文字列を属性に写さない
 
 **リモート URL は拒む。** 許すと、図を開いた人の情報が他人のサーバーに届き、同じモデルの絵が後から変わる。`karasu serve` や Workers が取りに行けば、SSRF の入口にもなる。
+
+**サーバーで描く PNG では、ファイルのアイコンを省く。** 上の計算量を、誰でも起こせるからである。カードと文字は描く。重いフィルターだけを拒む案は、許可リストを持つ案 b と同じ負担になる。Workers の CPU 時間の上限に任せる案は、上限に達するまでの時間を毎回使われる。ブラウザでは、重い SVG は開いた人のタブを遅くするだけなので、制限しない。
 
 ホストが `registerIcon()` で足すアイコンは、ホスト自身が選んだものなので、今までどおり展開する。
 
@@ -119,22 +136,27 @@ core が埋める前に確かめるのは、次の 4 つである。どれも、
 | b. ホストが先に読み、`loadAndRegisterIcon` で登録する | レジストリはプロセスで共有なので、別のプロジェクトや、比較の前後の版の同じパスが混ざる。登録を忘れた面は box になる（#2802 と同じ形） |
 | c. 描画のときに読む | 描画は同期で、ファイルを知らない |
 
-読んだ SVG は**レジストリに入れず**、そのコンパイルのシートに持たせる。比較では、前と後のシートがそれぞれ自分の版を持つ。
+読んだ SVG は**レジストリに入れず**、そのコンパイルのシートに持たせる。
+
+**比較では、後の版のアイコンを描く。** 比較の図は、前と後のシートを順に重ね、後のシートを優先して 1 枚に描く。前と後の両方にあるノードは、後のアイコンだけが出る。アイコンだけの変更には印を付けない。今の比較が、色などのスタイルの変更に印を付けないのと同じである。app のスナップショットは `.krs` だけを保存するので、前の側も今の `.svg` で描く。
 
 | 面 | 読み方 |
 | --- | --- |
-| CLI `render`・`diff`・`check` | ディスクから読む。今の `NodeFileSystemProvider` のまま動く |
+| CLI `render`・`diff`・`check` | ディスクから読む。今の `NodeFileSystemProvider` のまま動く。`import` と同じく、`../` でプロジェクトの外も読める（下） |
 | `karasu serve` | `/api/project` に、どれかのシートが参照している `.svg` だけを足す。自分で walk して見つけたファイルとの共通部分に限る（#4479 の `.md` と同じ規則） |
 | app | プロジェクトから読む。ZIP の取り込みで `.svg` を残し、ファイルツリーから `.svg` を追加できるようにする |
 | app の書き出しと全階層表示 | シートを 1 本の文字列にして core に渡していて、ファイルを読めない。文字列にする前に、共有リンクと同じくデータ URI に置き換える（`useStyleSource`） |
-| VS Code のプレビュー | 拡張が `.svg` の読み取りを許す。範囲はワークスペースのフォルダの中で、symlink を解決した後の位置で判定する |
+| VS Code のプレビュー | 拡張が `.svg` の読み取りを許す。範囲は今の `allowedRoots()`（ワークスペースのフォルダ。開いた `.krs` がその外なら、そのファイルのフォルダも）で、symlink を解決した後の位置で判定する |
+| app の「サンプルを開く」 | `fetch-example.ts` は `.krs` と `.krs.style` しか写さない。シートが参照する `.svg` も写す |
 | LSP・`karasu lint-style` | ファイルは読まず、書き方だけを検査する。`.svg` のパスに `style-unknown-icon` を出さない |
 | 共有リンク（`#s=`、`/s`、`/render?s=`） | 参照を `url("data:image/svg+xml,…")` に置き換えたシートを入れる。受け取る側はファイルを要らず、形式も変わらない |
 | リポジトリの固定リンク（`/<owner>/<repo>`） | GitHub から読み、共有リンクと同じ形にする |
 | nest のギャラリー、ホスト型の MCP | `.krs` 1 本だけを受け取り、シートを持たない。変更なし |
 | draw.io への書き出し | `shape` を使っていない。変更なし |
 
-共有の URL は長くなる。`/s?s=` には、符号化した後で 8,000 文字の上限がある。組み込みの `database.svg`（520 バイト）は、単独で圧縮すると 378 文字になる。上限を超えたとき、app は今でも `#s=` のリンクに切り替える。固定リンクは 413 で開けなくなるので、**アイコンを省いて作り直し、それで収まれば開く**。省いたノードは box になり、下の警告が出る。
+**CLI は読む範囲を絞らない。** 今の `import` と `@import` も絞っていない。他人のモデルを `karasu render` すると、プロジェクトの外の `.svg` が図に入りうる。写るのは SVG として読めるファイルだけで、ほかのファイルは上の検査で落ちる。CLI だけを絞ると、同じシートの `@import` とアイコンで規則が食い違う。
+
+共有の URL は長くなる。`/s?s=` には、符号化した後で 8,000 文字の上限がある。組み込みの `database.svg`（520 バイト）は、データ URI にして単独で圧縮すると約 430 文字になる。上限を超えたとき、app は今でも `#s=` のリンクに切り替える。固定リンクは 413 で開けなくなるので、**アイコンを省いて作り直し、それで収まれば開く**。省いたノードは box になり、下の警告が出る。
 
 共有の別案は、`SharePayload` に `icons` の欄を足すことである。`compile()` に新しい引数が要り、`/render` や OGP などの呼び出し口すべてに通す必要があるので、採らない。
 
@@ -163,6 +185,8 @@ core が埋める前に確かめるのは、次の 4 つである。どれも、
 | b. `./` か `../` で始まるときだけファイル | `url("./icons/pay.svg")` | `@import "theme.krs.style"` は `./` 無しで書けるので、揃わない。付け忘れは名前の間違いとして報告される |
 | c. 登録済みの名前を先に探し、無ければファイル | `url("pay")` | ホストが何を登録したかで、同じ行の意味が変わる（TPL-2802） |
 | d. 名前を `icon("…")` に移し、`url()` は住所だけにする | `icon("database")` | 言葉としては最も素直。ただし `url("<name>")` の非推奨期間が要る。#2816 は、次の破壊的な言語変更で見直すと決めている |
+
+**言語での扱いは experimental を推す。** 使われた実績がまだ無く、ロードマップの昇格の基準でも、実績の無い記法は experimental のまま置くのが既定である。言語の版は v2.0 のままで、ロードマップの watch の表に 1 行足す。stable として出すなら、言語は v2.1 になる。
 
 判定は上から順に、データ URI、スキーム付きか `//` で始まるもの（拒否）、末尾が `.svg`（大文字と小文字を区別しない）、名前とする。a を採っても、後で d に進める。そのとき移すのは名前だけである。
 
@@ -201,12 +225,12 @@ GitHub の公開コードを検索したが、karasu の外での利用は見つ
 
 - [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)、[TPL-2993](../test-perspectives/TPL-2993-third-party-content-runs-outside-session-origin.md): 他人の SVG を DOM に展開しない。パスは解決した後の位置で判定する
 - [TPL-2802](../test-perspectives/TPL-2802-core-registry-contents-do-not-depend-on-host.md)、[TPL-2879](../test-perspectives/TPL-2879-stateful-instance-not-shared-across-concurrent-calls.md): 読んだ SVG を共有のレジストリに入れない
-- [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md): 2 つの表示モードと、すべてのビュー、書き出し、比較で同じアイコンが出る
+- [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md): 2 つの表示モードと、すべてのビュー、SVG の書き出し、比較の後の側で同じアイコンが出る
 - [TPL-3258](../test-perspectives/TPL-3258-host-supplies-whole-import-graph.md)、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md): `.svg` を実際の相対パスで渡し、変更したら描き直す
 - [TPL-2996](../test-perspectives/TPL-2996-preview-reads-editor-buffers.md): VS Code では、`.svg` の未保存の編集も読む
 - [TPL-2715](../test-perspectives/TPL-2715-source-position-carries-its-document.md): 診断の位置は、`.krs` でなくシートを指す
 - [TPL-2259](../test-perspectives/TPL-2259-shared-budget-enforced-at-every-producer.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md): 共有の上限をどの経路でも守り、アイコンを省いたら知らせる
-- [TPL-1799](../test-perspectives/TPL-1799-raster-pipeline-glyph-coverage.md): PNG でもアイコンが出る
+- [TPL-1799](../test-perspectives/TPL-1799-raster-pipeline-glyph-coverage.md): PNG では、アイコンを省いてもカードと文字が出る
 - [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md): 受け付けた書き方は、描くか警告する
 
 ## 現時点の方針
@@ -215,12 +239,12 @@ GitHub の公開コードを検索したが、karasu の外での利用は見つ
 
 ### スライス（実装ステップ）
 
-| スライス | 前提 | 独立に出荷できる理由 |
+| スライス | 前提 | 別の PR でマージできる理由 |
 | --- | --- | --- |
-| **A** core、CLI、app、共有と固定リンク | #4479 のマージ（ZIP の取り込みとファイルの渡し方が重なる） | 他人のモデルを開く入口が、最初から `<image>` だけになる |
-| **B** `karasu serve` と VS Code | A | A だけの間、この 2 つの面は「見つからない」という警告と box になる |
+| **A** core、CLI、app、共有と固定リンク | #4479 のマージ（ZIP の取り込みとファイルの渡し方が重なる） | 新しい書き方を使わないモデルの図も診断も変わらない。他人の SVG は、最初から `<image>` でしか入らない |
+| **B** `karasu serve` と VS Code | A | ホストが渡すファイルと監視だけを変え、core に触れない |
 
-B の前にリリースすると、正しいパスに誤った警告が出る。**A と B は同じリリースに載せる。** `registerShape()` の `@deprecated` は A に入れる。
+**マージは別々にし、リリースは A と B を一緒にする。** A だけを出すと、正しいパスに誤った警告が出る面が残るためである。 `registerShape()` の `@deprecated` は A に入れる。
 
 ### 実装の指針
 
@@ -228,17 +252,18 @@ B の前にリリースすると、正しいパスに誤った警告が出る。
 2. `ImportResolver` で SVG を読んで検査し、シートに持たせる。シートを文字列で受け取る `compile()` でも、データ URI は同じ検査を通す
 3. 解決後の `shape` に「画像」の形を足し、カードの左上に `<image>` で描く。データ URI は `encodeURIComponent` で作り、環境に依存しない
 4. 同じアイコンを多くのノードで使うモデルの、出力の大きさを測る。問題になれば、定義を 1 つにして参照する
-5. `useStyleSource` で、参照をデータ URI に置き換えてから連結する。app は ZIP の取り込み、ファイルの追加、描き直しの契機に `.svg` を足す。`serve` と VS Code は、渡す範囲と監視に足す
+5. `useStyleSource` で、参照をデータ URI に置き換えてから連結する。app は ZIP の取り込み、ファイルの追加、描き直しの契機に `.svg` を足し、`fetch-example.ts` でも写す。`sharePngSource` はアイコンを省いて描く。`serve` と VS Code は、渡す範囲と監視に足す
 6. 上の脅威の確認で使った 10 種類の SVG を、E2E のテストにする。描いた図の中に作者の SVG の要素が 1 つも現れないことは、core のテストで確かめる
 7. proactive TPL を 1 本起こす: 「作者が持ち込む画像は、図の要素に展開せず画像として埋める」
-8. AT: ファイルの指定、画面と書き出し 3 種で同じアイコンが出ること、シートからの相対、無いファイル、壊れた SVG、共有リンクを開いた側での表示、`serve` と VS Code での描き直し、比較で前後の絵が違うこと
-9. `docs/spec/style.md` と `docs/spec/diagnostics.md` を、日英とも更新する。Reference の `shape` の説明も直す
+8. AT: ファイルの指定、画面と書き出し 3 種で同じアイコンが出ること、シートからの相対、無いファイル、壊れた SVG、共有リンクを開いた側での表示、`serve` と VS Code での描き直し、比較で後の版の絵が出ること、サーバーの PNG でアイコンが省かれること
+9. `docs/spec/style.md` と `docs/spec/diagnostics.md` を、日英とも更新する。Reference の `shape` の説明と、`docs/roadmap.md` の watch の表も直す
 10. すべてのスライスを終えたら `docs/adr/4501-svg-file-as-shape.md` に昇格し、本ファイルを同じ PR で消す
 
 ### 影響範囲・マイグレーション
 
 - 既存のモデル: `url("<name>")` の描画は変わらない。今 `url("x.svg")` と書いて box になっているノードは、ファイルがあればアイコンが出る
 - npm の利用者: `registerShape()` に `@deprecated` が付く。動作は変わらない
+- 言語: experimental の記法を 1 つ足す（言語 v2.0 のまま）
 - 公開: `@karasu-tools/core`、`karasu`、`karasu-vscode` の minor
 
 ## 決めないこと
