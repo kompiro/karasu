@@ -39,6 +39,7 @@ interface UsePreviewContextValueArgs {
     | "physicalTargets"
     | "toggleCategory"
     | "toggleGroup"
+    | "folds"
     | "toggleExpand"
     | "groupBy"
     | "setGroupBy"
@@ -118,6 +119,19 @@ interface UsePreviewContextValueArgs {
   displayRoot: string | null;
 }
 
+/** The highlight of the views whose cards have a path: the system and the org view. */
+function useNodeHighlightProps({
+  highlightedNodeId,
+  highlightAttribute,
+  highlightedNodePath,
+  nav: { clearHighlight: onClearHighlight },
+}: UsePreviewContextValueArgs) {
+  return useMemo(
+    () => ({ highlightedNodeId, highlightAttribute, highlightedNodePath, onClearHighlight }),
+    [highlightedNodeId, highlightAttribute, highlightedNodePath, onClearHighlight],
+  );
+}
+
 /**
  * Assembles the {@link PreviewContextValue} consumed by `PreviewColumn`. This
  * is the 35-property object with the wide dependency array that previously
@@ -130,7 +144,6 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
-    highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
     detailsRequest,
@@ -173,6 +186,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     displayRoot,
   } = args;
 
+  const highlight = useNodeHighlightProps(args);
   return useMemo<PreviewContextValue>(
     () => ({
       activeView,
@@ -192,6 +206,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         onGhostClick: nav.handleGhostClick,
         onCategoryToggle: system.toggleCategory,
         onGroupToggle: system.toggleGroup,
+        folds: system.folds,
         onExpandToggle: system.toggleExpand,
         groupBy: system.groupBy,
         onGroupByChange: system.setGroupBy,
@@ -205,10 +220,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         allCollapsed: system.allCollapsed,
         expansionOverload: system.expansionOverload,
         onCollapseAllToggle: system.onCollapseAllToggle,
-        highlightedNodeId,
-        highlightAttribute,
-        highlightedNodePath,
-        onClearHighlight: nav.clearHighlight,
+        ...highlight,
         nodeDiff: system.nodeDiff,
         nodeDiffByPath: system.nodeDiffByPath,
         systems: system.resolvedSystems,
@@ -232,10 +244,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         warnings: org.warnings,
         settledEntryPath: org.settledEntryPath,
         onBreadcrumbNavigate: navigateViewPath,
-        highlightedNodeId,
-        highlightAttribute,
-        highlightedNodePath,
-        onClearHighlight: nav.clearHighlight,
+        ...highlight,
         onOwnedServiceClick: nav.handleOwnedServiceClick,
       },
       nodeMetadata,
@@ -306,6 +315,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       org.toggleTeamExpand,
       system.toggleCategory,
       system.toggleGroup,
+      system.folds,
       system.toggleExpand,
       system.groupBy,
       system.setGroupBy,
@@ -329,7 +339,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       orgBreadcrumbItems,
       highlightedNodeId,
       highlightAttribute,
-      highlightedNodePath,
+      highlight,
       nodeMetadata,
       nodeMetadataByPath,
       detailsRequest,

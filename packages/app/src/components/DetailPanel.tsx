@@ -35,9 +35,16 @@ export function DetailPanel({
   const { detailPanel, nodePanel, nodePanelMetadata, panelCard, edgeRelations, closeDetailPanel } =
     details;
   if (detailPanel === null) return null;
-  const { anchorX, anchorY, focus } = detailPanel;
+  const { anchorX, anchorY, endsAtAnchor, focus } = detailPanel;
   const isOverCanvas = detailPanel.overCanvas !== null;
-  const place = { anchorX, anchorY, onClose: closeDetailPanel, isOverCanvas, focus };
+  const place = {
+    anchorX,
+    anchorY,
+    endsAtAnchor,
+    onClose: closeDetailPanel,
+    isOverCanvas,
+    focus,
+  };
   const layered = (panel: ReactElement) =>
     isOverCanvas ? <CanvasPanelLayer anchorY={anchorY}>{panel}</CanvasPanelLayer> : panel;
   // The touch route to the focus canvas (#3057). Counted the way the canvas draws, so

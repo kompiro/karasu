@@ -462,6 +462,7 @@ export function PreviewColumn() {
             onGhostClick={view.onGhostClick}
             onCategoryToggle={view.onCategoryToggle}
             onGroupToggle={view.onGroupToggle}
+            folds={view.folds}
             onExpandToggle={view.onExpandToggle}
             onOwnedServiceClick={view.onOwnedServiceClick}
             highlightedNodeId={view.highlightedNodeId}

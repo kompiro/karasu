@@ -342,11 +342,41 @@ organization Org { team Ops { owns Admin } }
   await admin.click();
   await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
 
+  // Folded, and asked for before the diagram has drawn that.
+  await fold.click();
+  await admin.click();
+  await page.waitForTimeout(1000);
+  await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
+
   // Folded again, and asked for from another level.
   await fold.click();
   await expect(card(page, "Shop.Admin")).toHaveCount(0);
   await pane(page).getByRole("link", { name: "Pay" }).click();
   await expect(card(page, "Shop.Orders.Billing.Pay")).toHaveClass(/karasu-highlighted/);
   await admin.click();
+  await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
+});
+
+test("an id opens a group folded in a folded category (AT-M)", async ({ page }) => {
+  await replaceEditorContent(
+    page,
+    `system Shop {
+  service Orders { link "./notes/Orders.md" }
+  service Admin [external] {}
+  service Mail [external] {}
+}
+organization Org { team Ops { owns Admin } }
+`,
+  );
+  await page.getByLabel("Group by").selectOption("team");
+  await expect(page.locator(".krs-group-collapse")).toHaveCount(1);
+  await page.getByRole("button", { name: /Collapse all/ }).click();
+  // The stub of the category holds the card, and the group has no control of its own.
+  await expect(card(page, "Shop.Admin")).toHaveCount(0);
+  await expect(page.locator(".krs-category-stub")).toHaveCount(1);
+  await card(page, "Shop.Orders").locator("[data-document-button]").click();
+  await pane(page)
+    .locator("a", { has: page.locator("code", { hasText: "Admin" }) })
+    .click();
   await expect(card(page, "Shop.Admin")).toHaveClass(/karasu-highlighted/);
 });

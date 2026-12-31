@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdir, mkdtemp, realpath, writeFile, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, writeFile, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { NodeFileSystemProvider } from "./node-fs.js";
@@ -96,6 +96,22 @@ describe("NodeFileSystemProvider", () => {
       expect(await status("notes/round.md")).toBe("missing");
       expect(await status("notes/twice.md")).toBe("missing");
       expect(await status("notes/deep/a.md")).toBe("missing");
+    });
+
+    // Root reads everything.
+    it.skipIf(process.getuid?.() === 0)("leaves open what it may not read", async () => {
+      vi.spyOn(process, "cwd").mockReturnValue(project);
+      await chmod(join(project, "notes/a.md"), 0o000);
+      expect(await status("notes/a.md")).toBeUndefined();
+      await chmod(join(project, "notes/a.md"), 0o644);
+      await chmod(join(project, "notes"), 0o000);
+      try {
+        expect(await status("notes/a.md")).toBeUndefined();
+        expect(await status("notes/none.md")).toBeUndefined();
+      } finally {
+        await chmod(join(project, "notes"), 0o755);
+      }
+      expect(await status("notes/a.md")).toBe("found");
     });
 
     it("takes the folder of an entry outside the working directory", async () => {

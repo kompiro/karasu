@@ -19,6 +19,7 @@ import type {
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
+import type { Folds } from "./useFolds.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
@@ -35,7 +36,6 @@ import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
 import type { SnapshotManager } from "../fs/snapshot-manager.js";
 import type { FileSelectionStatus } from "./useFileSelection.js";
-import type { ToggleItem } from "./useCollapsibleSet.js";
 
 interface UseAppViewsArgs {
   entryPath: string | null;
@@ -114,8 +114,9 @@ export interface SystemViewBundle {
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
   /** Collapsed external/infra categories on the system view (Issue #1821). */
   collapsedCategories: ReadonlySet<CategoryId>;
-  toggleCategory: ToggleItem<CategoryId>;
-  toggleGroup: ToggleItem<string>;
+  toggleCategory: (category: CategoryId) => void;
+  toggleGroup: (groupId: string) => void;
+  folds: Folds;
   /** In-place expanded service ids and their toggle (Issue #1921). */
   expandedContainers: ReadonlySet<string>;
   toggleExpand: (serviceId: string) => void;
@@ -276,6 +277,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     facets,
     facetOverview,
     toggleGroup,
+    folds,
     expandedContainers,
     toggleExpand,
     anyCollapsible,
@@ -470,6 +472,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamAxis: hasOrgDiagram,
       hasBoundaryAxis: hasBoundaries,
       toggleGroup,
+      folds,
       expandedContainers,
       toggleExpand,
       anyCollapsible,
