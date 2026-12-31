@@ -369,7 +369,7 @@ Resolving `import` declarations and style imports against the filesystem.
 | `file-not-found`        | KRS080 | error    | An imported file does not exist.       |
 | `directory-not-found`   | KRS081 | error    | An imported directory does not exist.  |
 | `style-file-not-found`  | KRS082 | warning  | An imported style file does not exist. |
-| `link-file-not-found` | KRS121 | warning | A `link` names a Markdown file of the project ([syntax.md](syntax.md#documents-of-the-project)) that is not there, or a path that leads outside the project. The message says which. Reported where the files of the project are at hand: the project mode of the app, and the CLI. A model without its files (a share link, a snapshot or pasted text in a compare) gets none. |
+| `link-file-not-found` | KRS121 | warning | A `link` names a Markdown file of the project ([syntax.md](syntax.md#documents-of-the-project)) that is not there, or a path that leads outside the project. The message says which. Reported where the files of the project are at hand: the project mode of the app, the preview of `karasu serve`, and the CLI. A model without its files (a share link, a snapshot or pasted text in a compare) gets none. |
 
 ### Style validation
 

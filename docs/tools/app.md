@@ -32,7 +32,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md files they link to...
 ```
 
 Open the printed URL (default **http://localhost:3000**). The page resolves which
@@ -169,8 +169,9 @@ The three dimensions behind System / Deploy / Org are explained in
   the pane's left edge, or focus it and press ← / →, to change its width. ×, or **Esc**
   while the focus is in the document, closes it. It stays open while you move between levels, and closes when you open another
   file or project. Opening a document loads nothing from the web: an image reads as its
-  alternative text. `karasu serve` and the VS Code preview show the name and the path
-  only, for now.
+  alternative text. `karasu serve` serves only the documents that a model links to, so a
+  link from one document to another that no model names is not found there. The VS Code
+  preview shows the name and the path only, for now.
 - **Edge in focus** — click an edge to open a second canvas over the preview with
   its two nodes and every edge between them, labels in full. A dense diagram
   shortens long labels and leaves off the ones that would overlap; this is where

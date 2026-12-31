@@ -26,7 +26,14 @@ function isWatched(filePath: string): boolean {
 export class FileWatcher {
   private clients: Set<SseClient> = new Set();
 
-  constructor(private dir: string) {}
+  /** The running scan of the models, which document events share until a model changes. */
+  private scan: Promise<ReadonlySet<string>> | null = null;
+
+  /** `linkedDocuments` reads the documents that the models link to now, relative to `dir`. */
+  constructor(
+    private dir: string,
+    private linkedDocuments: () => Promise<ReadonlySet<string>>,
+  ) {}
 
   start(): void {
     const watcher = watch(this.dir, {
@@ -36,10 +43,28 @@ export class FileWatcher {
 
     for (const event of ["change", "add", "unlink"] as const) {
       watcher.on(event, (filePath: string) => {
-        if (!isWatched(filePath)) return;
-        this.broadcast(event, this.payload(filePath, event));
+        if (isWatched(filePath)) {
+          this.scan = null;
+          this.broadcast(event, this.payload(filePath, event));
+        } else if (filePath.endsWith(".md")) {
+          void this.documentEvent(filePath, event);
+        }
       });
     }
+  }
+
+  /**
+   * Tells the clients of a document only when a model links to it: its name goes to all
+   * of them (#4480).
+   */
+  private async documentEvent(filePath: string, event: WatchEvent): Promise<void> {
+    if (this.clients.size === 0) return;
+    const scan = (this.scan ??= this.linkedDocuments());
+    // Models that cannot be read link to nothing the preview could show.
+    const linked = await scan.catch(() => null);
+    if (this.scan === scan) this.scan = null;
+    const payload = this.payload(filePath, event);
+    if (linked?.has(payload.path)) this.broadcast(event, payload);
   }
 
   addClient(client: SseClient): void {

@@ -111,6 +111,21 @@ describe("AT-0032 karasu serve — integration (real watcher)", () => {
       expect(files.find((f) => f.path === file)?.content).toBe(after);
     },
   );
+
+  it("emits an SSE event for a linked .md, and none for another (#4480)", async () => {
+    writeFileSync(join(tmpDir, "index.krs"), 'system A { link "./note.md" }');
+    writeFileSync(join(tmpDir, "note.md"), "before");
+    writeFileSync(join(tmpDir, "private.md"), "before");
+    const event = await waitForEvent(port, () => {
+      writeFileSync(join(tmpDir, "private.md"), "after");
+      setTimeout(() => writeFileSync(join(tmpDir, "note.md"), "after"), 300);
+    });
+    expect(JSON.parse(event)).toEqual({ path: "note.md" });
+
+    const { body } = await get(port, "/api/project");
+    expect(body).toContain('{"path":"note.md","content":"after"}');
+    expect(body).not.toContain("private");
+  });
 });
 
 /**

@@ -50,7 +50,7 @@ async function fetchDefaultFileName(): Promise<string> {
   return "index";
 }
 
-/** Every `.krs` and `.krs.style` the server serves, or null when it could not be read. */
+/** Every file the server serves (`collectProjectFiles`), or null when it could not be read. */
 async function fetchProject(): Promise<ProjectFile[] | null> {
   try {
     const res = await fetch("/api/project");

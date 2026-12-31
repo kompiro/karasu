@@ -466,7 +466,7 @@ domain Gallery {
   `link-file-not-found` warning and no button. The 🔗 count of a card does not
   include documents.
 - For the CLI, the project is the working directory, or the folder of the entry
-  file when that is outside it.
+  file when that is outside it. For `karasu serve`, it is the served directory.
 - Where the files of the project are not at hand, as in a share link, the detail
   panel shows the name and the path only.
 

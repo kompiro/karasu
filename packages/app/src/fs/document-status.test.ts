@@ -26,6 +26,14 @@ describe("documentStatus (#4479)", () => {
     expect(await fs.documentStatus(path, `${ROOT}/sub/index.krs`)).toBe(status);
   });
 
+  it("answers for the directory karasu serve was given (#4480)", async () => {
+    await fs.writeFile("/serve/notes/A.md", "a");
+    const status = (path: string) => fs.documentStatus(path, "/serve/sub/index.krs");
+    expect(await status("/serve/notes/A.md")).toBe("found");
+    expect(await status("/serve/notes/B.md")).toBe("missing");
+    expect(await status(`${ROOT}/notes/A.md`)).toBe("outside");
+  });
+
   it.each(["/index.krs", "/shared/index.krs", `${ROOT}/${PASTE_COMPARE_FILE}`])(
     "does not answer for the entry %s, whose documents are not known",
     async (entry) => {

@@ -9,7 +9,7 @@ type: product
 - **Related TPLs**: [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)（文書は外から来る入力）、[TPL-3258](../test-perspectives/TPL-3258-host-supplies-whole-import-graph.md)（文書を読む判定と `link` の判定が一致する）、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（文書の有無が変わったら図とパネルに届く）
 - **対象ファイル**: `packages/core/src/fs/linked-documents.ts`、`packages/core/src/renderer/corner-buttons.ts`、`packages/cli/src/node-fs.ts`、`packages/app/src/`（`components/DocumentPane.tsx`・`components/LinkList.tsx`・`components/LevelDocuments.tsx`・`utils/document-html.ts`・`state/open-document.ts`・`utils/import-project-zip.ts`）
 
-> `link` に `.md` の相対パスを書くと、その文書を図の横で読める。`karasu serve`、VS Code での表示は別の Issue で扱い、ここでは名前とパスだけを出す。
+> `link` に `.md` の相対パスを書くと、その文書を図の横で読める。`karasu serve` での表示は [AT-4480](4480-serve-documents.md) に書く。VS Code では、今は名前とパスだけを出す。
 
 ## 入力
 
