@@ -93,7 +93,7 @@ export function edgeDiffKey(edge: {
  *
  * Several edges may share this key, and one entry then answers for all of them.
  * An edge the resolver saw has an entry of its own under {@link edgeOwnStyleKey};
- * this one is for a line that stands for others (a collapse stub).
+ * the deploy view reads this one, as its lines stand for every edge of a pair.
  */
 export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
   return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });
@@ -106,16 +106,19 @@ export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefine
  *
  * `canonicalId`, which `edge#<id>` reads, is not in the key: a static bundle settles
  * it on copies of a page's edges. What it is made from is (`authorId`, the ends and
- * the kind); two edges that agree on those have the same id, or have both lost it.
+ * the kind); two edges of one revision that agree on those have the same id, or have
+ * both lost it. A compare settles the ids of each revision apart, so the key holds the
+ * label too, which tells a removed edge from the one that stayed.
  *
  * It is a JSON array, so it starts with `["` and no {@link edgeStyleKey} does: one
  * map holds both forms. Never parsed back.
  */
 export function edgeOwnStyleKey(edge: KrsEdge & { written?: KrsEdge }): string {
-  const { kind, authorId, tags, facets, cyclic, toPath, written } = edge;
+  const { kind, label, authorId, tags, facets, cyclic, toPath, written } = edge;
   return JSON.stringify([
     edgeKey(edge),
     kind,
+    label ?? null,
     authorId ?? null,
     tags ?? [],
     facets ?? [],

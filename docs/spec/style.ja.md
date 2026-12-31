@@ -783,7 +783,8 @@ edge#criticalWrite { direction: down; }
 
 ヒントは edge が結ぶ 2 枚のカードの置き方を決めるので、同じノードから同じノードへの
 edge が複数あるとき、ヒントは 1 つを共有する。`direction` が `auto` でない edge のうち、
-最後に書いたもののヒントが効く。system が複数ある図では、system の枠ごとに、その枠の
+最後のもののヒントが効く。system の直下に書いた edge は、service の中に書いた edge より
+先に書いたものとして数える。system が複数ある図では、system の枠ごとに、その枠の
 edge だけを読む。
 
 #### サイクル / forced-layer フォールバック

@@ -56,6 +56,16 @@ edge#main { color: #FF0000; }
   >
   > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `does so on the page of a service too, written %s`
 
+- [x] AT-F: 比較の図で、残った線は消えた線の隣でも `edge#<id>` のスタイルを保ち、消えた線も自分のスタイルで描かれる
+
+  > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `a line keeps the style of its id beside a removed one`
+  >
+  > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `a line removed from the %s of two systems keeps its own style`
+
+- [x] AT-G: service の中の図で、畳んだ team に届く線も自分の規則の色で描かれる
+
+  > ✅ Automated — `packages/core/src/compile/edge-own-style.test.ts` › `a line of a service page keeps its rule when it ends on a collapsed team (#4493)`
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている

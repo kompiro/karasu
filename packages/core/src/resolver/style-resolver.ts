@@ -236,7 +236,7 @@ export function resolveStyles(
     processNodes([system], [], []);
     for (const edge of collectEdges(system, withoutUnassignedSegment([system.id]))) {
       const style = resolveEdgeStyle(edge, allRules, cyclicTag);
-      // The edge's own entry, and the ones of its pair for a line that stands for several.
+      // The edge's own entry, and the ones of its pair, which the deploy view reads.
       edgeStyles.set(edgeOwnStyleKey(edge), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, edge.kind), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);

@@ -35,6 +35,7 @@ discovered_from:
   - issue: "#4347"
   - issue: "#4355"
   - issue: "#4370"
+  - issue: "#4493"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-2167

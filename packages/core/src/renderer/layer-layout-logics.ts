@@ -177,12 +177,13 @@ export function applyEdgeDirectionWithinLayer(
   if (!edgeDirections || edgeDirections.size === 0) return ordered;
 
   const inLayer = new Set(ordered);
-  const directionOf = edgeDirectionsIn(edges, edgeDirections);
   // Pre-flight: are any edges in scope?
   const applicable: Array<{ from: string; to: string; direction: "left" | "right" }> = [];
-  for (const edge of edges) {
-    if (!inLayer.has(edge.from) || !inLayer.has(edge.to)) continue;
-    if (layerOf.get(edge.from) !== layerOf.get(edge.to)) continue;
+  const inScope = edges.filter(
+    ({ from, to }) => inLayer.has(from) && inLayer.has(to) && layerOf.get(from) === layerOf.get(to),
+  );
+  const directionOf = edgeDirectionsIn(inScope, edgeDirections);
+  for (const edge of inScope) {
     const dir = directionOf(edge);
     if (dir === "left" || dir === "right") {
       applicable.push({ from: edge.from, to: edge.to, direction: dir });
