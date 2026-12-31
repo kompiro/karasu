@@ -93,7 +93,7 @@ export function edgeDiffKey(edge: {
  *
  * Several edges may share this key, and one entry then answers for all of them.
  * An edge the resolver saw has an entry of its own under {@link edgeOwnStyleKey};
- * the deploy view reads this one, as its lines stand for every edge of a pair.
+ * a collapse stub reads this one, as it stands for several edges.
  */
 export function edgeStyleKey(from: string, to: string, kind: EdgeKind | undefined): string {
   return kind === undefined ? edgeKey({ from, to }) : edgeKindKey({ from, to, kind });

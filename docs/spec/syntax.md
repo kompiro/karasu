@@ -1594,6 +1594,13 @@ When a service depends on a realized infra node (a usecase references it via `re
 and both the service and the store are realized, the deploy diagram draws a dependency edge from the
 service's container to the realized store's container ([ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)).
 
+The deploy diagram draws each edge written between two realized children of one system, or
+between two realized nodes outside every system, as a line of its own, with its
+label and its style, as the system diagram does. Where one container stands for nodes of several
+systems, edges with the same label that no style rule can tell apart are one line
+(or as many as the system that repeats the edge most). A line derived from a `resource` is
+drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
+
 > Scope: this stays within `deploy`'s **runtime-contract** layer (which concrete form backs the store).
 > Infrastructure topology — regions, AZs, clusters, nodes — remains out of scope (see [concepts.md](../concepts.md)).
 > Decided in [ADR-1632](../adr/1632-infra-physical-realize.md).

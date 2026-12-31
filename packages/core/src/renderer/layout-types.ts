@@ -111,7 +111,7 @@ export interface LayoutEdge {
   label?: string;
   /** `KrsEdge.to`, when it is a path into the card at `to`; what style and diff state key on. */
   writtenTo?: string;
-  /** `edgeOwnStyleKey` of the edge. A collapse stub finds no entry under it; a deploy line has none. */
+  /** `edgeOwnStyleKey` of the edge. A collapse stub finds no entry under it. */
   styleKey?: string;
   fromPoint: { x: number; y: number };
   toPoint: { x: number; y: number };
@@ -130,6 +130,8 @@ export interface LayoutEdge {
    */
   canonicalId?: string;
   ghost?: boolean;
+  /** A routed loop of the deploy view, whose edges are all `ghost` (`routeDeployLoops`). */
+  loop?: boolean;
   /** Set where one end is the service this page is of: its frame, not a card. */
   frameEnd?: FrameEnd;
   /**

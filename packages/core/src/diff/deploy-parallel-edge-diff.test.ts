@@ -4,11 +4,10 @@ import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { edgeKey } from "../view/edge-key.js";
 
 // #4175: the deploy compare view paired its ghost lines by their two containers,
-// so a relabel or a change of arrow kind of the one line a pair draws, or
-// losing that pair's first edge, read as unchanged with the new label. Lines are
-// now paired one by one, as the system view (#4102): a changed one reads as
-// removed and added (kompiro's decision on #4175). A ghost line is drawn
-// without its kind, so each line carries its own state to the renderer.
+// so a relabel or a change of arrow kind read as unchanged with the new label.
+// Lines are now paired one by one, as the system view (#4102): a changed one reads
+// as removed and added (kompiro's decision on #4175). Each edge is a line of its
+// own (#4497), so an edge that stayed is unchanged beside one that came or went.
 
 const model = (edges: string) => `
 system Shop {
@@ -57,10 +56,9 @@ describe("the deploy compare view pairs its ghost lines one by one (#4175)", () 
     expect(drawn(r.svg)).toEqual(["reads:added", "reads:removed"]);
   });
 
-  it("draws the old line removed when the first of two edges goes", async () => {
-    // The pair drew `reads`, its first edge; now it draws `writes`.
+  it("leaves the other line unchanged when the first of two edges goes", async () => {
     const r = await compare(`  Api -> Db "reads"\n  Api -> Db "writes"`, `  Api -> Db "writes"`);
-    expect(drawn(r.svg)).toEqual(["reads:removed", "writes:added"]);
+    expect(drawn(r.svg)).toEqual(["reads:removed", "writes:unchanged"]);
   });
 
   it("keeps an untouched line unchanged", async () => {
@@ -69,10 +67,8 @@ describe("the deploy compare view pairs its ghost lines one by one (#4175)", () 
     expect(r.edgeDiff.get(pair)?.state).toBe("unchanged");
   });
 
-  it("leaves a pair's line unchanged when only an edge it does not draw is added", async () => {
-    // The deploy view draws one line per pair, its first edge; a second edge
-    // between the same two services is not drawn on either side.
+  it("draws a second edge of a pair added, and the first unchanged", async () => {
     const r = await compare(`  Api -> Db "reads"`, `  Api -> Db "reads"\n  Api -> Db "writes"`);
-    expect(drawn(r.svg)).toEqual(["reads:unchanged"]);
+    expect(drawn(r.svg)).toEqual(["reads:unchanged", "writes:added"]);
   });
 });
