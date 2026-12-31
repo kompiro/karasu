@@ -147,6 +147,42 @@ system S {
   });
 });
 
+describe("a line without a hint beside one that has it (#4493)", () => {
+  const spot = (svg: string, path: string, axis: "x" | "y"): number => {
+    const start = svg.indexOf(`data-node-path="${path}"`);
+    expect(start).toBeGreaterThan(-1);
+    return Number(svg.slice(start).match(new RegExp(` ${axis}="([\\d.]+)"`))?.[1]);
+  };
+  const model = (last: string) => `
+system S {
+  service A {}
+  service B {}
+  service C {}
+  A -> B "one" #first
+  A -> C "two" #second
+  ${last}
+}`;
+  const PLAIN = `A -> B "plain"`;
+
+  it.each([
+    ["right", "left"],
+    ["down", "right"],
+  ])("does not repeat it over a later hint, %s then %s", (first, second) => {
+    const styleSource = `edge#first { direction: ${first}; } edge#second { direction: ${second}; }`;
+    const spots = (source: string) => {
+      const svg = svgOf(source, { styleSource });
+      return ["A", "B", "C"].map((id) => ({
+        x: spot(svg, `S.${id}`, "x"),
+        y: spot(svg, `S.${id}`, "y"),
+      }));
+    };
+    const [a, , c] = spots(model(PLAIN));
+    expect(a.y).toBe(c.y);
+    expect(a.x > c.x).toBe(second === "left");
+    expect(spots(model(PLAIN))).toEqual(spots(model("")));
+  });
+});
+
 describe("in a compare, where the state sets the color and the rule the width (#4493)", () => {
   const compare = async (rule: string, before: string, after: string) => {
     const fs = new InMemoryFileSystemProvider();
@@ -175,7 +211,7 @@ describe("in a compare, where the state sets the color and the rule the width (#
       oneSystem(line("kept"), ""),
     );
     expect(widthOf("kept")).toEqual(["4"]);
-    expect(widthOf("gone")).not.toEqual(["4"]);
+    expect(widthOf("gone")).toEqual(["1.5"]);
   });
 
   it.each([

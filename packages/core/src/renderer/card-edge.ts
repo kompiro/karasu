@@ -38,20 +38,29 @@ export function cardEdgeStyleKey(edge: CardEdge): string {
  * like the style map. A hint places two cards, so the edges between the same two share
  * one: the last hint among them. Read edge by edge, an `up` beside an edge without a
  * hint would ask for both orders, and the cycle guard would drop every hint (#4493).
+ *
+ * `hinted` is the edges with a hint of their own, in order. A pass that moves cards one
+ * hint at a time walks those: an edge without one would repeat the hint of its pair over
+ * a later hint of another pair.
  */
 export function edgeDirectionsIn(
   edges: readonly CardEdge[],
   directions: ReadonlyMap<string, EdgeDirection> | undefined,
-): (edge: CardEdge) => EdgeDirection | undefined {
+): { directionOf: (edge: CardEdge) => EdgeDirection | undefined; hinted: CardEdge[] } {
   const byPair = new Map<string, EdgeDirection>();
-  if (directions === undefined || directions.size === 0) return () => undefined;
+  const hinted: CardEdge[] = [];
+  if (directions === undefined || directions.size === 0) {
+    return { directionOf: () => undefined, hinted };
+  }
   for (const edge of edges) {
     const hint =
       directions.get(cardEdgeStyleKey(edge)) ??
       directions.get(edgeStyleKey(edge.from, edge.writtenTo ?? edge.to, undefined));
-    if (hint !== undefined && hint !== "auto") byPair.set(edgeKey(edge), hint);
+    if (hint === undefined || hint === "auto") continue;
+    byPair.set(edgeKey(edge), hint);
+    hinted.push(edge);
   }
-  return (edge) => byPair.get(edgeKey(edge));
+  return { directionOf: (edge) => byPair.get(edgeKey(edge)), hinted };
 }
 
 /**
