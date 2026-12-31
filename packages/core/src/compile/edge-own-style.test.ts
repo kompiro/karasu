@@ -166,7 +166,7 @@ system S {
 
   it.each([
     ["right", "left"],
-    ["up", "right"],
+    ["down", "right"],
   ])("does not repeat it over a later hint, %s then %s", (first, second) => {
     const styleSource = `edge#first { direction: ${first}; } edge#second { direction: ${second}; }`;
     const spots = (source: string) => {
@@ -179,6 +179,7 @@ system S {
     const [a, , c] = spots(model(PLAIN));
     expect(a.y).toBe(c.y);
     expect(a.x > c.x).toBe(second === "left");
+    expect(spots(model(PLAIN))).toEqual(spots(model("")));
   });
 });
 
