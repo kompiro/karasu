@@ -6,12 +6,11 @@ import {
   type Visit,
 } from "../components/focus-canvas/use-focus-trail.js";
 import type { EdgeDetails, EdgeLine } from "../utils/edge-detail.js";
+import type { PanelAnchor } from "../utils/panel-anchor.js";
 import type { OpenedFocus } from "./useOverCanvas.js";
 
 /** What every detail panel has; `overCanvas` when it was opened from the focus canvas. */
-export interface PanelPlace {
-  anchorX: number;
-  anchorY: number;
+export interface PanelPlace extends PanelAnchor {
   /**
    * The canvas it stands over (`step` of `useFocusTrail`), which it closes with; null
    * for a panel opened from the diagram.

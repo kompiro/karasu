@@ -272,6 +272,8 @@
   align-items: flex-start;
   overflow: hidden;
   pointer-events: none;
+  /* `panelPosition` reads the width of the pane from it. */
+  container-type: inline-size;
 }
 
 .preview-container .canvas-panel-layer > .node-detail-panel {

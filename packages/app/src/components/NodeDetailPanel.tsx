@@ -66,6 +66,7 @@ export function NodeDetailPanel({
   metadata,
   anchorX,
   anchorY,
+  endsAtAnchor,
   onClose,
   isOverCanvas,
   focus,
@@ -94,6 +95,7 @@ export function NodeDetailPanel({
       titleId={titleId}
       anchorX={anchorX}
       anchorY={anchorY}
+      endsAtAnchor={endsAtAnchor}
       isOverCanvas={isOverCanvas}
       focus={focus}
     >
