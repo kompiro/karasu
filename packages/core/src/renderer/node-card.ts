@@ -18,6 +18,7 @@ import { DY_CENTER, el, escapeXml, levelLink } from "./svg-builder.js";
 import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
+import type { NameCardControl } from "./card-control.js";
 import { cornerButtonPlaces, cornerButtonsOf, renderCornerButtons } from "./corner-buttons.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
@@ -64,10 +65,10 @@ export function renderNode(
    */
   applyShapeInsets = false,
   /**
-   * True when the viewer wires up the per-node buttons (`RenderOptions.nodeControls`).
+   * Set when the viewer wires up the per-node buttons (`RenderOptions.nodeControls`).
    * A static SVG carries no button it cannot honour (#2420).
    */
-  nodeControls = false,
+  nameControl?: NameCardControl,
 ): string {
   const children: string[] = [];
 
@@ -106,7 +107,7 @@ export function renderNode(
   // Corner lane (#2420): the annotation chip and the icon buttons share one
   // right-packed row, so the chip is measured against the buttons that will be
   // drawn beside it and the two can never collide.
-  const buttons = nodeControls
+  const buttons = nameControl
     ? cornerButtonsOf(node, canShowDeploy(node, nodeId, serviceIdsWithDeploy))
     : [];
   const buttonCount = buttons.length;
@@ -139,7 +140,6 @@ export function renderNode(
   const textColor = style.color;
   const fontSize = style.fontSize;
   const displayDesc = node.descriptionSummary ?? node.properties.description;
-  const hasMetaRow = node.linkCount > 0 || !!node.properties.team;
 
   // Slots are the icon card's own text layout, so they are read only where the
   // node is drawn on that card: icon mode. Everywhere else the card was
@@ -169,10 +169,10 @@ export function renderNode(
         textColor,
         fontSize,
         displayDesc,
-        hasMetaRow,
         applyShapeInsets,
         displayMode,
         fitTitle,
+        nameControl,
       ),
     );
   }
@@ -195,7 +195,7 @@ export function renderNode(
   const subLabel = renderSubLabel(node, style, textColor, fontSize);
   if (subLabel) children.push(subLabel);
 
-  children.push(...renderCornerButtons(buttons, lane.buttons, nodeId, palette));
+  children.push(...renderCornerButtons(buttons, lane.buttons, node, nodeId, palette, nameControl));
 
   // 縮退 tabs paint last so they sit on top of the card body (#2179).
   children.push(...renderDegradedTabs(node, style, palette, boundaryFrames));

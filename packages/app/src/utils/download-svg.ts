@@ -18,7 +18,8 @@ const EDGE_WITH_DOCUMENT = /data-edge-links="[^"]*&quot;document&quot;/;
  * `/render` / CLI) never contain it; only the live system view does, and the
  * plain "Export SVG" reuses that live SVG — so without this the exported file
  * would carry controls nothing can click (TPL-1001). So does the place in the app of a
- * document that an edge links to: a file opens none (#4479).
+ * document that an edge links to: a file opens none (#4479). The link and team chips of a
+ * card stay, as they are text, and are no buttons there (#4495).
  *
  * The ⊕ stub of an already-collapsed category is content, not chrome, so it is
  * kept. SVGs with no chrome at all are returned untouched (no re-serialize).
@@ -32,6 +33,9 @@ export function stripInteractiveChrome(svg: string): string {
     doc
       .querySelectorAll(INTERACTIVE_CHROME_CLASSES.map((cls) => `.${cls}`).join(", "))
       .forEach((node) => node.remove());
+    for (const chip of doc.querySelectorAll("[data-link-button], [data-team-button]")) {
+      for (const name of ["role", "tabindex", "aria-label"]) chip.removeAttribute(name);
+    }
     for (const edge of doc.querySelectorAll("[data-edge-links]")) {
       const links: LinkEntry[] = JSON.parse(edge.getAttribute("data-edge-links") ?? "[]");
       const written = links.map(({ url, label }) => ({ url, label }));

@@ -32,8 +32,9 @@ function visibleText(el: Element): string {
 /**
  * The buttons allowed to stay icon-only, each with why. A button matching none
  * of these selectors needs a text label. Two kinds may be added here without
- * asking: the × in the corner of a panel, and an icon that assists an operation
- * on a card or is the ⓘ of a line (.claude/rules/app-ui.md, Label rule; ADR-4495).
+ * asking: the × in the corner of a panel, and an icon on a card or a line where a
+ * label would take the room of the node's or the line's own text. The reason says
+ * which text (.claude/rules/app-ui.md, Label rule; ADR-4495).
  * The guard's own test checks that every class in a selector is still written
  * in the app or the renderer; an attribute part is not checked.
  */
@@ -47,6 +48,11 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
     selector: ".krs-expand-control, .krs-cat-collapse, .krs-group-collapse",
     reason:
       "The ⊕/⊖ controls the core renderer draws inside the diagram SVG, on a service card, the infra / external band and a team frame: no room for text on a card corner or a frame border. Named by aria-label (#4027).",
+  },
+  {
+    selector: ".krs-node-controls",
+    reason:
+      "The ⓘ, D and 📖 in the top-right corner of a card on the main canvas: text there would take the row of the node's title and badge. Named by aria-label (#4495).",
   },
   {
     selector: ".focus-canvas__info",
