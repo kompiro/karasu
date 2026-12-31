@@ -15,13 +15,14 @@ related_to:
   - ADR-4385
   - ADR-4389
   - ADR-4404
+  - ADR-4497
 scope:
   packages: [core, i18n, lsp]
 assumptions:
   - "symbol: packages/core/src/parser/cyclic-dependencies.ts :: findCyclicDependencies"
   - "symbol: packages/core/src/parser/cyclic-dependencies.ts :: markCyclicEdges"
   - "symbol: packages/core/src/view/derived-edges.ts :: gatheredDomainEdges"
-  - "symbol: packages/core/src/view/deploy-view-extract.ts :: deployStyleSystems"
+  - "symbol: packages/core/src/renderer/deploy-styles.ts :: resolveDeployStyles"
   - "file: packages/core/src/parser/cyclic-dependencies-outside-systems.test.ts"
   - "file: packages/core/src/parser/cyclic-dependencies-through-domains.test.ts"
 ---

@@ -589,8 +589,8 @@ export async function compileDeployDiff(
 
   // Orphan-wrap so `realizes` targets that point at top-level (unassigned)
   // services/domains resolve to their declared labels (see extractDeployView).
-  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId);
-  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId);
+  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId, false);
+  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId, false);
 
   const diffed = diffDeployViewSlices(beforeSlice, afterSlice);
 
@@ -601,15 +601,11 @@ export async function compileDeployDiff(
     options.annotationBadgeLabels,
     displayMode,
   );
-  const deployUnits = [
-    ...diffed.slice.containers.flatMap((c) => c.units),
-    ...diffed.slice.unclassifiedUnits,
-  ];
   const styles = resolveDeployDiffStyles(
     beforeResolved.krsFile,
     afterResolved.krsFile,
     resolveSheets,
-    deployUnits,
+    diffed.slice,
   );
 
   // Per card, not per unit: one unit is a card in each container it realizes.
@@ -627,7 +623,7 @@ export async function compileDeployDiff(
   return {
     diagramType: "deploy",
     svg: injectDiffStyle(svg),
-    diagnostics,
+    diagnostics: [...diagnostics, ...(diffed.slice.edgeDiagnostics ?? [])],
     warnings: collectAfterWarnings(afterResolved, theme, options.annotationBadgeLabels),
     nodeDiff: diffed.nodes,
     edgeDiff: diffed.edges,

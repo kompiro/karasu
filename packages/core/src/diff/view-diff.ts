@@ -1,5 +1,7 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
+import type { DiffState, EdgeDiffMeta, NodeDiffMeta } from "./diff-meta.js";
+import { pairEdgesOneByOne } from "./pair-edges.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { cardPathIn, modelPathIn } from "../view/unassigned-system.js";
 import {
@@ -14,30 +16,7 @@ import {
   type ViewSlice,
 } from "../view/view-slice.js";
 
-export type DiffState = "unchanged" | "added" | "removed" | "changed";
-
-export interface NodeDiffMeta {
-  state: DiffState;
-  changes?: {
-    label?: { before?: string; after?: string };
-    annotations?: { added: string[]; removed: string[] };
-    description?: { before?: string; after?: string };
-  };
-}
-
-export interface EdgeDiffMeta {
-  state: DiffState;
-  changes?: {
-    /**
-     * Set when both sides had an aggregated implicit edge between the same
-     * service pair but the underlying constituent domain edges differ.
-     */
-    domainEdges?: {
-      added: DomainEdgeDetail[];
-      removed: DomainEdgeDetail[];
-    };
-  };
-}
+export type { DiffState, EdgeDiffMeta, NodeDiffMeta };
 
 export interface DiffedView {
   /** Union ViewSlice — passed to the existing layout/render pipeline. */
@@ -214,69 +193,7 @@ function diffEdgeArray(
   after: readonly KrsEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): KrsEdge[] {
-  return pairEdgesOneByOne(before, after, diff).map(({ edge }) => withoutCyclic(edge));
-}
-
-/**
- * Pair the edges of two sides one by one, write each edge's state under its
- * `edgeDiffKey` and each endpoint pair's folded state under its `edgeKey`, and
- * return the union: the after side's edges, then the before side's leftovers.
- *
- * Each edge is paired by its own identity, not by its endpoints alone (#4102):
- * two edges between the same two nodes are ordinary input, and pairing by the
- * pair gave all of them one state. An edge whose label or kind changed has no
- * partner and reads as removed and added (kompiro's decision on #4102, and on
- * #4175 for the deploy view). Counted, so a second copy of an identical edge
- * pairs with a second copy.
- */
-export function pairEdgesOneByOne<E extends Parameters<typeof edgeDiffKey>[0]>(
-  before: readonly E[],
-  after: readonly E[],
-  diff: Map<string, EdgeDiffMeta>,
-): Array<{ edge: E; state: DiffState }> {
-  const unpaired = new Map<string, number>();
-  for (const edge of before) {
-    const key = edgeDiffKey(edge);
-    unpaired.set(key, (unpaired.get(key) ?? 0) + 1);
-  }
-  const union: Array<{ edge: E; state: DiffState }> = [];
-  const own = new Map<string, EdgeDiffMeta>();
-  const byPair = new Map<string, DiffState[]>();
-  const record = (edge: E, state: DiffState) => {
-    // Copies of one identical edge share a key; one that is still there keeps it
-    // `unchanged` rather than the last copy deciding.
-    const key = edgeDiffKey(edge);
-    if (own.get(key)?.state !== "unchanged") own.set(key, { state });
-    const pair = edgeKey(edge);
-    byPair.set(pair, [...(byPair.get(pair) ?? []), state]);
-    union.push({ edge, state });
-  };
-
-  for (const edge of after) {
-    const key = edgeDiffKey(edge);
-    const left = unpaired.get(key) ?? 0;
-    if (left > 0) unpaired.set(key, left - 1);
-    record(edge, left > 0 ? "unchanged" : "added");
-  }
-  for (const edge of before) {
-    const key = edgeDiffKey(edge);
-    const left = unpaired.get(key) ?? 0;
-    if (left === 0) continue;
-    unpaired.set(key, left - 1);
-    record(edge, "removed");
-  }
-  for (const [key, meta] of own) diff.set(key, meta);
-  for (const [pair, states] of byPair) diff.set(pair, { state: foldPairStates(states) });
-  return union;
-}
-
-/**
- * The state of a pair as a whole, for readers that know only the pair: one state
- * when every edge of it has that state, `changed` when they differ.
- */
-function foldPairStates(states: readonly DiffState[]): DiffState {
-  const distinct = new Set(states);
-  return distinct.size === 1 ? states[0] : "changed";
+  return pairEdgesOneByOne(before, after, diff, (e) => e).map(({ edge }) => withoutCyclic(edge));
 }
 
 /**

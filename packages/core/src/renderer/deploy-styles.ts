@@ -1,41 +1,43 @@
 import { resolveStyles } from "../resolver/style-resolver.js";
-import type { DeployNode, KrsFile } from "../types/ast.js";
+import type { KrsFile } from "../types/ast.js";
 import type { ResolvedStyles, StyleSheet } from "../types/style.js";
-import { deployStyleNodes, deployStyleSystems } from "../view/deploy-view-extract.js";
+import { deployStyleNodes, type DeployViewSlice } from "../view/deploy-view-extract.js";
 
-/** The styles of the deploy view of `krsFile`, whose cards are `units`. */
+/** The styles of `slice`, the deploy view of `krsFile`: of its frames, units and lines. */
 export function resolveDeployStyles(
   krsFile: KrsFile,
   sheets: StyleSheet[],
-  units: DeployNode[],
+  slice: DeployViewSlice,
   options?: { cyclicTag?: boolean },
 ): ResolvedStyles {
   return resolveStyles(
-    deployStyleSystems(krsFile),
+    krsFile.systems,
     sheets,
-    units,
+    [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits],
     undefined,
     deployStyleNodes(krsFile),
-    undefined,
+    // Each line is styled by the edge it stands for (#4497). The slice holds the edges
+    // outside every system, those derived from a `resource`, and those only the before
+    // side of a compare has, which the systems of the file do not.
+    slice.ghostEdges.flatMap((line) => line.modelEdge ?? []),
     krsFile.nodePathRanking,
     options,
   );
 }
 
-/** The styles of the deploy compare canvas: those of the after side, and of the nodes only the before side has. */
+/** The styles of the deploy compare canvas `slice`: those of the after side, and of the nodes only the before side has. */
 export function resolveDeployDiffStyles(
   before: KrsFile,
   after: KrsFile,
   sheets: StyleSheet[],
-  units: DeployNode[],
+  slice: DeployViewSlice,
 ): ResolvedStyles {
-  // The deploy canvas draws its unit-to-unit edges with the style of the
-  // service edge they stand for, looked up by from / to / kind (#2791).
+  // A line has the style of the edge it stands for, and a diff draws no cycle (#2791).
   const noCyclicTag = { cyclicTag: false };
-  const styles = resolveDeployStyles(after, sheets, units, noCyclicTag);
+  const styles = resolveDeployStyles(after, sheets, slice, noCyclicTag);
   // The frame of a removed container is styled by its node, which only the before
   // side can have (#4505).
-  const beforeStyles = resolveDeployStyles(before, sheets, units, noCyclicTag);
+  const beforeStyles = resolveDeployStyles(before, sheets, slice, noCyclicTag);
   for (const [path, style] of beforeStyles.nodesByPath) {
     if (styles.nodesByPath.has(path)) continue;
     styles.nodesByPath.set(path, style);

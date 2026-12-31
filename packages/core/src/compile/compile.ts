@@ -203,7 +203,7 @@ function _compileFromPreparedInput(
   const teamLabels = buildTeamLabelIndex(krsFile);
 
   if (diagramType === "deploy") {
-    const styles = resolveDeployStyles(krsFile, resolveSheets, deployUnits);
+    const styles = resolveDeployStyles(krsFile, resolveSheets, deploySliceForStyle);
     mergeResolvedStyleWarnings(styles);
     const svg = renderDeploy(deploySliceForStyle, styles, displayMode, {
       emptyLabels: emptyStateLabels,
@@ -221,7 +221,7 @@ function _compileFromPreparedInput(
       diagramType: "deploy",
       svg,
       warnings,
-      diagnostics,
+      diagnostics: [...diagnostics, ...(deploySliceForStyle.edgeDiagnostics ?? [])],
       nodeMetadata,
       deployBlocks,
       deployTree: krsFile.deploys,

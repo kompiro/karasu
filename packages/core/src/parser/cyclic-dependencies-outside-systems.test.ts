@@ -243,7 +243,7 @@ describe("the deploy view styles the edges outside every system (#4446, TPL-219)
     expect(lines(diff.svg)).toEqual(dashed);
   });
 
-  it("gives a line the style of its own kind where the pair also has an async edge", () => {
+  it("marks the sync line red and leaves the async one of the same pair", () => {
     const src = `service Cart {
   -> Payment
   --> Payment
@@ -251,7 +251,7 @@ describe("the deploy view styles the edges outside every system (#4446, TPL-219)
 service Payment { -> Cart }
 ${DEPLOYED}`;
     expect(lines(compile(src, { diagramType: "deploy" }).svg)).toEqual({
-      "Cart->Payment": [RED],
+      "Cart->Payment": [RED, expect.stringMatching(new RegExp(`^(?!${RED}).* dashed$`))],
       "Payment->Cart": [RED],
     });
   });
