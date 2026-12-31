@@ -3,16 +3,16 @@
  * category collapse (#1821), the grouping axis (#1858, #1822), the per-group
  * collapse (#1858 slice B) and the in-place expansion band (#1921), run in that
  * order before the layers are computed. `layoutInner` reads what they leave
- * through {@link CanvasGrouping}. The multi-system root runs the first three
- * per system frame in `layout-multi-system.ts`, and has no expansion band.
+ * through {@link CanvasGrouping}. The multi-system root runs them
+ * per system frame in `layout-multi-system.ts`.
  */
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { canvasEdgesOf } from "./card-edge.js";
 import { collapseCategories } from "./category-collapse.js";
 import { withFolded } from "./collapse-stub.js";
-import { assignGroupedLayers, type GroupedNode, type GroupBand } from "./group-layout.js";
-import { systemTier } from "./layer-assignment.js";
+import { assignExpansionLayers, expandedServiceOf } from "./expansion-band.js";
+import type { GroupBand } from "./group-layout.js";
 import { collapseAndAssignGroupLayers, resolveCanvasAxis } from "./layout-grouping.js";
 import type { LayoutOptions } from "./layout-types.js";
 
@@ -130,44 +130,23 @@ export function prepareCanvasGrouping(
   // members to their container id so the group-band machinery frames them.
   // Orthogonal to Group by: team (Phase 1 targets the ungrouped system view),
   // so it only ever engages when not grouping by team.
-  const expandMembership = new Map<string, string>();
-  if (!groupBy) {
-    for (const frame of viewSlice.expandedFrames) {
-      for (const memberId of frame.memberIds) expandMembership.set(memberId, frame.containerId);
-    }
-  }
-  const isExpanding = expandMembership.size > 0;
+  const expandedFrames = groupBy ? [] : viewSlice.expandedFrames;
+  const isExpanding = expandedFrames.some((frame) => frame.memberIds.length > 0);
+
+  // Expansion groups *only* by the expanded container, never by team owner (#1921). A
+  // model with `owns` populates `ownerIndex`, and the shared `groupIdOf` prefers it,
+  // which would bucket the expanded domains into their team and leave the expansion
+  // band empty (no frame).
+  const expandGroupIdOf = expandedServiceOf(expandedFrames);
 
   const groupIdOf = (id: string): string | null =>
-    survivorGroup.get(id) ??
-    groupIndex?.get(id) ??
-    stubGroup.get(id) ??
-    expandMembership.get(id) ??
-    null;
-
-  // Expansion groups *only* by the expanded container — never by team owner
-  // (#1921). A model with `owns` populates `ownerIndex`, and the shared
-  // `groupIdOf` prefers it, which would bucket the expanded domains into their
-  // team and leave the expansion band empty (no frame). In ungrouped mode
-  // (the only mode expansion runs in) teams do not form bands, so expansion
-  // must use its own membership exclusively.
-  const expandGroupIdOf = (id: string): string | null => expandMembership.get(id) ?? null;
+    survivorGroup.get(id) ?? groupIndex?.get(id) ?? stubGroup.get(id) ?? expandGroupIdOf(id);
 
   // In-place expansion band (#1921): reuse the two-level group layout so an
   // expanded container's domain children occupy a contiguous, framed band among
   // the collapsed sibling boxes. Runs only when not already grouping by team.
   if (isExpanding && !groupedLayers) {
-    const groupedNodes: GroupedNode[] = allNodes.map((n) => ({
-      id: n.id,
-      groupId: expandGroupIdOf(n.id),
-      ungroupedRank: systemTier(n),
-    }));
-    const expansionGroupOrder = viewSlice.expandedFrames.map((f) => f.containerId);
-    const grouped = assignGroupedLayers(
-      groupedNodes,
-      allEdges.map((e) => ({ from: e.from, to: e.to })),
-      expansionGroupOrder,
-    );
+    const grouped = assignExpansionLayers(expandedFrames, allNodes, allEdges);
     if (grouped) {
       groupedLayers = grouped.layers;
       groupBands = grouped.groupBands;

@@ -322,6 +322,8 @@ export interface ContainerRect extends RealizedNode {
   nodeId?: string;
   /** Full path of `nodeId`: a card on the canvas may share its id (#4383). */
   nodePath?: readonly string[];
+  /** On the root of several systems, the key `nodeId`'s card would have (`LayoutEdge.fromKey`). */
+  nodeKey?: string;
   /**
    * Full path of the logical node this frame stands for: a root-view system
    * frame, a drilled view's focused container, or one of its ancestors. The

@@ -22,6 +22,7 @@ import { useSystemView } from "./useSystemView.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
+import { pathIndexStateOf } from "./history-navigation-args.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
 import { useSharedIdPaths } from "./useSharedIdPaths.js";
 import {
@@ -400,12 +401,12 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     highlightedNodeId,
     onFileChange,
     fileRoot: projectRoot,
-    pathIndexState:
-      compiledEntryPath === effEntryPath
-        ? "current"
-        : settledEntryPath === effEntryPath
-          ? "failed"
-          : "compiling",
+    pathIndexState: pathIndexStateOf({
+      currentFilePath,
+      entryPath: effEntryPath,
+      compiledEntryPath,
+      settledEntryPath,
+    }),
   });
 
   useSharedIdPaths({

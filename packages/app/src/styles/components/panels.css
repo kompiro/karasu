@@ -162,6 +162,9 @@
   font-size: 13.5px;
   color: var(--text-primary);
   flex: 1;
+  /* A long name without spaces wraps too, and leaves × in the panel. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   letter-spacing: -0.01em;
 }
 

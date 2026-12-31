@@ -9,14 +9,14 @@ import type {
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { readEdgeDetail } from "../utils/edge-detail.js";
-import { jumpTargetOf, levelInsideCard, ownIdOf } from "../utils/node-card.js";
+import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
-import { keyFocus, readerFocus } from "../keyboard/palette-origin.js";
+import { readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
-import { NodeDetailPanel } from "./NodeDetailPanel.js";
+import { usePaneEscape } from "../hooks/usePaneEscape.js";
+import { DetailPanel } from "./DetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
-import { EdgeDetailPanel } from "./EdgeDetailPanel.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
 import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
@@ -229,16 +229,7 @@ export function PreviewPane({
   const { isOpen: focusOpen, shown: focusShown, open: openTrail, close: closeFocus } = focusTrail;
   /** Where the reader was when the palette's command opened it; `null` for the pointer. */
   const [focusFrom, setFocusFrom] = useState<Element | null>(null);
-  const {
-    detailPanel,
-    setDetailPanel,
-    openDetailPanel,
-    openCardButton,
-    calcAnchor,
-    nodePanel,
-    nodePanelMetadata,
-    panelCard,
-  } = useDetailPanel({
+  const details = useDetailPanel({
     containerRef,
     svgRef,
     svg,
@@ -250,8 +241,12 @@ export function PreviewPane({
     request: detailsRequest,
     highlightedNodeId,
     highlightedNodePath,
+    canvas: focusOpen ? focusTrail.step : null,
     uncover: closeFocus,
   });
+  const { setDetailPanel, openDetailPanel, openCardButton, calcAnchor } = details;
+  const closeDetails = details.isShown ? details.closeDetailPanel : null;
+  usePaneEscape(closeDetails ?? (focusOpen ? closeFocus : null));
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
   useShowingSignal("focus-canvas", focusOpen);
 
@@ -265,6 +260,11 @@ export function PreviewPane({
     },
     [openTrail, setDetailPanel],
   );
+  /** From a detail panel: over the canvas it is a move of that canvas, which Back undoes. */
+  const showRelations = (focus: Focus, from: Element | null) => {
+    if (focusOpen) focusTrail.move(focus);
+    else openFocus(focus, from);
+  };
   /** Opens the level at `path`, from a card of the diagram or of the focus canvas. */
   const drillTo = useCallback(
     (path: string[]) => {
@@ -608,13 +608,6 @@ export function PreviewPane({
 
   useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
-  const panelPath = nodePanel?.nodePath ?? null;
-  // Of a card with a path, only what is under that path: the bare id may be another node's.
-  const panelNodeDiff =
-    panelPath === null
-      ? nodePanel && nodeDiff?.get(nodePanel.nodeId)
-      : nodeDiffByPath?.get(panelPath);
-
   return (
     <div
       className={`preview-pane${hasErrors ? " preview-pane--has-errors" : ""}${
@@ -658,44 +651,6 @@ export function PreviewPane({
             onClose={() => setEdgeMenu(null)}
           />
         )}
-        {nodePanel && nodePanelMetadata && (
-          <NodeDetailPanel
-            // Focus moves when the panel mounts, so each request mounts another one.
-            key={nodePanel.focus?.id ?? 0}
-            focus={nodePanel.focus}
-            nodeId={nodePanel.nodeId}
-            metadata={nodePanelMetadata}
-            anchorX={nodePanel.anchorX}
-            anchorY={nodePanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-            onNavigateToDeploy={
-              onDeployButtonClick && ((id) => onDeployButtonClick(ownIdOf(id, panelPath)))
-            }
-            onNavigateToOrg={onTeamButtonClick}
-            onJumpToEditor={
-              onJumpToEditor ? () => onJumpToEditor(nodePanel.nodeId, panelPath) : undefined
-            }
-            annotationDiff={panelNodeDiff?.changes?.annotations}
-            // The touch route to the focus canvas (#3057). Counted the way the pill
-            // counts, so the number equals the lanes.
-            relations={
-              panelCard
-                ? {
-                    count: panelCard.relations,
-                    onOpen: () => void openFocus({ kind: "node", id: panelCard.key }, keyFocus()),
-                  }
-                : undefined
-            }
-          />
-        )}
-        {detailPanel?.kind === "edge" && (
-          <EdgeDetailPanel
-            domainEdges={detailPanel.domainEdges}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-          />
-        )}
         {focusShown && (
           <FocusCanvas
             source={focusShown.source}
@@ -706,17 +661,24 @@ export function PreviewPane({
             onBack={focusTrail.back}
             onClose={closeFocus}
             onDrillDown={onDrillDown && drillTo}
+            details={{
+              has: details.hasDetails,
+              open: details.openOverCanvas,
+              close: closeDetails,
+            }}
             from={focusFrom}
           />
         )}
-        {detailPanel?.kind === "single-edge" && (
-          <EdgeDetailPanel
-            edge={detailPanel.edge}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-          />
-        )}
+        <DetailPanel
+          details={details}
+          canvasFocus={focusShown?.focus ?? null}
+          onShowRelations={showRelations}
+          onDeployButtonClick={onDeployButtonClick}
+          onTeamButtonClick={onTeamButtonClick}
+          onJumpToEditor={onJumpToEditor}
+          nodeDiff={nodeDiff}
+          nodeDiffByPath={nodeDiffByPath}
+        />
       </div>
       {hasErrors && svg && (
         <div className="error-state-overlay" aria-hidden="true">

@@ -21,6 +21,8 @@ interface NodeDetailPanelProps {
   anchorX: number;
   anchorY: number;
   onClose: () => void;
+  /** Opened from the focus canvas: `CanvasPanelLayer` has its height in the pane and its layer. */
+  isOverCanvas?: boolean;
   /** Opened from the keyboard: focus moves in, and back on close (#3083). */
   focus?: PanelFocus;
   /** Called when user navigates to deploy view from this panel */
@@ -67,6 +69,7 @@ export function NodeDetailPanel({
   anchorX,
   anchorY,
   onClose,
+  isOverCanvas,
   focus,
   onNavigateToDeploy,
   onNavigateToOrg,
@@ -99,23 +102,22 @@ export function NodeDetailPanel({
       // `dialog` role would collide with any shadcn Dialog open at the time.
       role="region"
       aria-labelledby={titleId}
-      // Opt this subtree out of the diagram's native wheel-zoom listener so the
-      // panel's own overflow region scrolls instead of zooming the diagram. A
-      // React synthetic stopPropagation can't stop a native listener on the
-      // ancestor container, so the container reads this attribute instead (#1537).
+      // Opts this subtree out of the diagram's wheel zoom, so that the panel's own
+      // overflow scrolls. That listener is native, on the ancestor container: React's
+      // stopPropagation can't stop it, so it reads this attribute instead (#1537).
       data-wheel-zoom-ignore
       style={{
-        position: "absolute",
-        left: anchorX,
-        top: anchorY,
         maxWidth: 360,
-        maxHeight: 400,
-        zIndex: "var(--z-floating-panel)",
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        onClose();
+        ...(isOverCanvas
+          ? // The pane may be narrower than when it opened, and the layer cuts off what leaves it.
+            { marginLeft: `max(8px, min(${anchorX}px, 100% - 368px))` }
+          : {
+              position: "absolute",
+              left: anchorX,
+              top: anchorY,
+              maxHeight: 400,
+              zIndex: "var(--z-floating-panel)",
+            }),
       }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}

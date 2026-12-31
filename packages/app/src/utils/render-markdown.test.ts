@@ -50,6 +50,11 @@ describe("renderMarkdown", () => {
     expect(marks.textContent!.trim()).toBe("AT&T b &lt;c> * <img src=x>");
     expect(marks.querySelector("img")).toBeNull();
 
+    const literal = dom(
+      String.raw`![\&copy; **\&lt;** <https://example.com/?a=1&copy;> &copy; [&copy;](x)](https://example.com/a.png)`,
+    );
+    expect(literal.textContent!.trim()).toBe("&copy; &lt; https://example.com/?a=1&copy; © ©");
+
     const tasks = dom("- [x] done\n- [ ] open");
     expect([...tasks.querySelectorAll("li")].map((li) => li.textContent!.trim())).toEqual([
       "☑ done",
