@@ -9,6 +9,7 @@ applicable_to:
   - "usecase→resource など合成エッジを含むビューで端点 id を比較するとき"
 discovered_from:
   - issue: "#1755"
+  - issue: "#4502"
   - root_cause_file: "packages/core/src/resolver/style-resolver.ts"
 related_to:
   - TPL-1666
