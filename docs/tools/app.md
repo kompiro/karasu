@@ -166,8 +166,8 @@ The three dimensions behind System / Deploy / Org are explained in
   listed. In the document, a link to another `.md` file opens in the same place, with
   **← Back**, and an id written as code (`` `Orders` ``) that names one node of the model
   highlights its card, moving to the level that has it when it is not on screen. Drag
-  the pane's left edge, or focus it and press ← / →, to change its width; **Esc** or ×
-  closes it. It stays open while you move between levels, and closes when you open another
+  the pane's left edge, or focus it and press ← / →, to change its width. ×, or **Esc**
+  while the focus is in the document, closes it. It stays open while you move between levels, and closes when you open another
   file or project. Opening a document loads nothing from the web: an image reads as its
   alternative text. `karasu serve` and the VS Code preview show the name and the path
   only, for now.

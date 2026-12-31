@@ -157,8 +157,10 @@ describe("readFocusSource", () => {
 <g data-edge-from="Api" data-edge-to="Store" data-edge-links="${JSON.stringify([link]).replaceAll('"', "&quot;")}" class="krs-edge">
 <line x1="0" y1="0" x2="10" y2="0" stroke="#94A3B8"/></g></svg>`;
     const detailsOf = (link: object) => readFocusSource(edge(link)).edges[0].details;
-    const document = { path: "/projects/p/notes/a.md", status: "found" };
-    expect(detailsOf({ url: "./notes/a.md", document })?.edge?.links).toHaveLength(1);
+    for (const status of ["found", "missing", undefined]) {
+      const document = { path: "/projects/p/notes/a.md", status };
+      expect(detailsOf({ url: "./notes/a.md", document })?.edge?.links).toHaveLength(1);
+    }
     expect(detailsOf({ url: "javascript:alert(1)" })).toBeNull();
   });
 
