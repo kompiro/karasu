@@ -5,7 +5,7 @@ type: product
 # AT: `edge#<id>` は、別の system や別の service の中へ届く線にも効く（#4502）
 
 - **日付**: 2026-12-31
-- **関連 Issue**: [#4502](https://github.com/kompiro/karasu/issues/4502)
+- **関連 Issue**: [#4502](https://github.com/kompiro/karasu/issues/4502)、[#4513](https://github.com/kompiro/karasu/issues/4513)
 - **関連 ADR**: [ADR-1096](../adr/1096-edge-id-selector.md)、[ADR-4493](../adr/4493-edge-style-per-edge.md)
 - **Related TPLs**: [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（1 枚の図・全ビューの書き出し・比較）
 
@@ -39,6 +39,8 @@ edge#pays { color: #FF0000; }
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ends as the model writes them, where the line has no id of its own`
   >
+  > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `written inside its service, by %s (#4513)`
+  >
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ids of the two domains on %s, for a line between them`
   >
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `by the ids of the entities on the page of %s, written %s`
@@ -52,6 +54,8 @@ edge#pays { color: #FF0000; }
 - [x] AT-D: id の無い同じ両端の線が 2 本あれば、警告が出て、規則はどちらにも効かない
 
   > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `warns, and the rule reaches neither, as between two cards of one system`
+  >
+  > ✅ Automated — `packages/core/src/compile/edge-id-past-peers.test.ts` › `does so for lines written inside their service (#4513)`
 
 - [x] AT-E: 別の service の線が同じ両端で書いてあっても、この service の中の線への規則は効いたままである。警告は別の service の線にだけ出る
 

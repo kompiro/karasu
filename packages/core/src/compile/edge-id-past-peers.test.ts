@@ -73,6 +73,19 @@ describe("a rule for the id of a line reaches it (#4502)", () => {
   });
 
   it.each([
+    ["its written id", "#main", "edge#main"],
+    ["the id made from its ends", "", "edge#Order->X.Stock"],
+  ])("written inside its service, by %s (#4513)", (_, id, rule) => {
+    const source = `
+system Shop { service Order { -> X.Stock "q" ${id} } }
+system X { service Stock {} }`;
+    for (const viewPath of [undefined, ["Shop", "Order"]]) {
+      const { svg } = compiled(source, { viewPath, styleSource: red(rule) });
+      expect(lineOf(svg, "q").color).toBe(RED);
+    }
+  });
+
+  it.each([
     ["the page of its source", "Order", ""],
     ["that page, where a card has the id of its target", "Order", "domain Item {}"],
     ["the page of its target", "Stock", ""],
@@ -157,6 +170,17 @@ describe("two lines of the same ends without an id (#4502)", () => {
     expect(diagnostics.map((d) => d.code)).toEqual(["ambiguous-edge-base", "ambiguous-edge-base"]);
     expect(lineOf(svg, "pays").color).not.toBe(RED);
     expect(lineOf(svg, "refunds").color).not.toBe(RED);
+  });
+
+  it("does so for lines written inside their service (#4513)", () => {
+    const inside = `
+system Shop { service Order { -> X.Stock "q"
+  -> X.Stock "r" } }
+system X { service Stock {} }`;
+    const { svg, diagnostics } = compiled(inside, { styleSource: red("edge#Order->X.Stock") });
+    expect(diagnostics.map((d) => d.code)).toEqual(["ambiguous-edge-base", "ambiguous-edge-base"]);
+    expect(diagnostics.map((d) => d.loc?.start.line)).toEqual([2, 3]);
+    for (const label of ["q", "r"]) expect(lineOf(svg, label).color).not.toBe(RED);
   });
 });
 
