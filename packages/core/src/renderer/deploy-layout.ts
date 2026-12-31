@@ -277,8 +277,8 @@ function groupOfContainer(c: DeployContainer): Group {
     realizedNodeId: c.nodeId,
     realizedNodePath: c.nodePath,
     // Domains that share a frame have one bare id. It answers for the style while no
-    // other node has it, which is what a set `nodeId` says.
-    describedBy: c.describedBy ?? (c.nodeId === undefined ? null : undefined),
+    // other node has it: no container-level one, as a set `nodeId` says, and no domain.
+    describedBy: c.describedBy ?? (c.nodeId === undefined || c.leavesOutDomain ? null : undefined),
   };
 }
 

@@ -24,6 +24,7 @@ import {
   collectRealizesTargets,
   countOf,
   groupByRealizes,
+  leavesOutDomain,
   type RealizesGroup,
   type RealizesTarget,
 } from "./realizes-groups.js";
@@ -77,6 +78,11 @@ export interface DeployContainer {
    * label are the ref (#4499).
    */
   unresolvedRef?: NodeIdPath;
+  /**
+   * Set where refs that name several domains of one id share the container and another
+   * domain has the id too: the style of the bare id can then be that one's (#4505).
+   */
+  leavesOutDomain?: true;
   /** The refs that put a unit here, as written, in the form of `nodePathRefId`. */
   refs?: ReadonlySet<string>;
   /** Human-readable label resolved from the system hierarchy */
@@ -158,6 +164,15 @@ export function deployStyleSystems(krsFile: KrsFile): SystemNode[] {
 export function deployStyleNodes(krsFile: KrsFile): KrsNode[] {
   const { services, domains, databases, queues, storages } = krsFile;
   return [...services, ...domains, ...databases, ...queues, ...storages];
+}
+
+/**
+ * A container is a job band member only when *every* unit is a `job`. A mixed container
+ * (job + other kinds) stays on the dependency DAG so its `realizes`-labelled cluster is
+ * not split (#1738).
+ */
+function isJobOnly({ units }: RealizesGroup): boolean {
+  return units.length > 0 && units.every((u) => u.kind === "job");
 }
 
 /**
@@ -255,20 +270,17 @@ export function extractDeployView(
     }
     const nested = group.hasMixedDomains ? [] : group.nestedMatches;
     const node = rankedFirst(group.matches.length > 0 ? group.matches : nested);
-    // A container is a job band member only when *every* unit is a `job`. A
-    // mixed container (job + other kinds) stays on the dependency DAG so its
-    // `realizes`-labelled cluster is not split (#1738).
-    const isJobOnly = group.units.length > 0 && group.units.every((u) => u.kind === "job");
     containers.push({
       serviceId,
       ...(matchableNodeIdOf(group) === undefined ? {} : { nodeId: group.bareId }),
       ...(group.path && node ? { nodePath: node.modelPath } : {}),
       ...(node ? { describedBy: node.modelPath } : {}),
       ...(group.unresolvedRef ? { unresolvedRef: group.unresolvedRef } : {}),
+      ...(leavesOutDomain(group, targets) ? { leavesOutDomain: true as const } : {}),
       refs: group.refs,
       serviceLabel: node?.label ?? (hasBareId(group) ? group.bareId : serviceId),
       units: group.units,
-      ...(isJobOnly ? { kindBand: "job" as const } : {}),
+      ...(isJobOnly(group) ? { kindBand: "job" as const } : {}),
     });
   }
 

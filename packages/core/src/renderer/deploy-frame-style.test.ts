@@ -60,6 +60,12 @@ describe("a deploy frame has the style of the node it realizes (#4505)", () => {
       { Foo: "red" },
     ],
     [
+      "the styled one of three domains is not among those that share it",
+      "system S { service C { domain Foo [external] {} } service A { domain Foo {} } service B { domain Foo {} } }",
+      "realizes A.Foo } oci e { realizes B.Foo",
+      { Foo: none },
+    ],
+    [
       "it is a top-level database",
       "system S {} database Foo [external] {}",
       "realizes Foo",

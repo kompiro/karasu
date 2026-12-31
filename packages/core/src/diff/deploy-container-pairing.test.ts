@@ -207,4 +207,24 @@ deploy P { oci "b" { realizes B.Pay } oci "c" { realizes B.Pay } oci "a" { reali
     expect((await compare(one, two)).cards).toEqual(["Api::w unchanged"]);
     expect((await compare(two, one)).cards).toEqual(["S.Api::w unchanged"]);
   });
+
+  it("pairs such a ref with neither of two nodes it would name, in any order of the units", async () => {
+    const web = `system S { service Web {} }`;
+    const units = [`oci "v" { realizes S.Api }`, `oci "w" { realizes T.Api }`];
+    const both = (order: string[]) => `${S}\n${T}\ndeploy P { ${order.join("\n")} }`;
+    const one = `${web}\ndeploy P { oci "w" { realizes Api } }`;
+    const expected = ["Api::w removed", "S.Api::v added", "T.Api::w added"];
+    expect((await compare(one, both(units))).cards).toEqual(expected);
+    expect((await compare(one, both([...units].reverse()))).cards).toEqual(expected);
+  });
+
+  it("compares two refs that start to name one node alike in any order of the units", async () => {
+    const refs = [`oci "v" { realizes Api }`, `oci "w" { realizes S.Api }`];
+    const none = (order: string[]) =>
+      `system S { service Web {} }\ndeploy P { ${order.join("\n")} }`;
+    const drawn = await Promise.all(
+      [refs, [...refs].reverse()].map((order) => compare(none(order), model("S.Api", S))),
+    );
+    expect(drawn[0].cards).toEqual(drawn[1].cards);
+  });
 });

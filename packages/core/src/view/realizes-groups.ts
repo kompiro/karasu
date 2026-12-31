@@ -79,7 +79,7 @@ export interface RealizesGroup {
   path?: NodeIdPath;
   /** The container-level nodes its refs name. */
   matches: RealizesTarget[];
-  /** The nodes below that level its refs name. */
+  /** The nodes below that level its refs name, of all the refs. */
   nestedMatches: RealizesTarget[];
   /** Whether two of its refs name different nodes below that level. */
   hasMixedDomains: boolean;
@@ -88,6 +88,17 @@ export interface RealizesGroup {
   /** The ref, when it names no node. */
   unresolvedRef?: NodeIdPath;
   units: DeployNode[];
+}
+
+/** Whether refs to different domains of one id share `group`, and another domain has the id too. */
+export function leavesOutDomain(
+  { hasMixedDomains, bareId, nestedMatches }: RealizesGroup,
+  { nestedCandidates }: RealizesTargets,
+): boolean {
+  return (
+    hasMixedDomains &&
+    nestedCandidates.some((n) => n.path.at(-1) === bareId && !nestedMatches.includes(n))
+  );
 }
 
 /** Group `units` by what they realize, and set apart those that realize nothing. */
@@ -145,7 +156,7 @@ export function groupByRealizes(
           const isSame =
             known.size === nestedMatches.length && nestedMatches.every((n) => known.has(n));
           group.hasMixedDomains ||= known.size > 0 && !isSame;
-          group.nestedMatches = nestedMatches;
+          group.nestedMatches = [...new Set([...group.nestedMatches, ...nestedMatches])];
         }
         // One unit joins one container once (#2552). The parser already drops
         // a target spelled identically twice, but the key here is the node a
