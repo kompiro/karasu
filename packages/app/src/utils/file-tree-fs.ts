@@ -139,12 +139,13 @@ async function catchUp(
   for (const path of files) {
     const before = copied.get(path);
     const now = await readOrGone(fs, pathAfterMove(path, to, from));
-    const isEditors = savedByEditor?.path === path;
     // The editor's save has what was at the old path when both last agreed.
-    if (now === before || (isEditors && now === savedByEditor.inStep)) continue;
+    const isEditors = savedByEditor?.path === path;
+    if (now === (isEditors ? (savedByEditor.inStep ?? before) : before)) continue;
     const there = await readOrGone(fs, path);
     if (there === now) continue;
-    if (there === before) writes.push({ path, content: now });
+    // It is an edit at the new path also when it took back what was typed.
+    if (there === before && !isEditors) writes.push({ path, content: now });
     else if (now !== undefined) {
       const root = kind === "file" ? to.slice(0, to.lastIndexOf("/")) : to;
       throw new RenameConflictError(path.slice(root.length + 1));

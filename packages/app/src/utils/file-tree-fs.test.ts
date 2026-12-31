@@ -194,14 +194,20 @@ describe("copyForRename, right before the old name is removed", () => {
     expect(await fs.readFile(`${NEW}/a.krs`)).toBe("old");
   });
 
-  it("fails for the open file when the old name has what the editor never saw", async () => {
+  it.each([
+    ["has another edit", "theirs", "saved by the editor"],
+    ["is back at what was copied", "system B {}", "saved by the editor"],
+    ["has another edit, and the editor's was taken back", "theirs", "system B {}"],
+  ])("fails for the open file when the old one %s", async (_what, theirs, editors) => {
     const fs = await setupFs();
     const renamed = copyForRename(fs, OLD, NEW, "directory", async () => {
-      await fs.writeFile(`${OLD}/b.krs`, "theirs");
-      await fs.writeFile(`${NEW}/b.krs`, "saved by the editor");
-      return { path: `${NEW}/b.krs`, inStep: "system B {}" };
+      await fs.writeFile(`${OLD}/b.krs`, theirs);
+      await fs.writeFile(`${NEW}/b.krs`, editors);
+      return { path: `${NEW}/b.krs`, inStep: "typed during the copy" };
     });
     await expect(renamed).rejects.toThrow(RenameConflictError);
+    expect(await fs.readFile(`${OLD}/b.krs`)).toBe(theirs);
+    expect(await fs.readFile(`${NEW}/b.krs`)).toBe(editors);
   });
 
   it("fails, with both names kept, when the old file cannot be read", async () => {

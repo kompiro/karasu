@@ -20,7 +20,7 @@ system Shop {
 }
 `;
 const CART = "system Cart {\n  service Basket {}\n}\n";
-const FILES = {
+const FILES: Record<string, string> = {
   "index.krs": INDEX,
   "index.krs.style": "",
   "old.krs": "system Shop {\n  service Web {}\n  service Gone {}\n}\n",
@@ -28,6 +28,7 @@ const FILES = {
   "extra/solo.krs": "system Solo {}\n",
   "parts/cart.krs": CART,
   "parts/pay.krs": "system Pay {}\n",
+  "parts/tea.krs": "system Tea {}\n",
 };
 const SHOP = { id: "shop", name: "Shop", files: FILES };
 const BLOG = { id: "blog", name: "Blog", files: { "index.krs": "system Blog {}\n" } };
@@ -193,9 +194,11 @@ const answer = async (page: Page, name: string) => {
 test("an open question goes along with a rename (AT-E)", async ({ page, opfs }) => {
   const { other } = await collide(page, opfs);
   await treeItem(other, "parts").click();
+  await inStore(other, `${ROOT}/parts/cart.krs`, `${CART}// newer`);
   await rename(other, "cart.krs", "basket.krs");
 
   await expect(dialog(page)).toContainText('"basket.krs" was changed outside this tab');
+  await expect(dialog(page)).toContainText("// newer");
   await answer(page, "Overwrite with mine");
 
   await expect.poll(() => opfs.read(`${ROOT}/parts/basket.krs`)).toBe(`${CART}// mine`);
@@ -234,6 +237,57 @@ test("a file changed under both names stays under both (AT-G)", async ({ page, o
   await expect(other.getByText('"cart.krs" was changed under both names')).toBeVisible();
   expect(await opfs.read(`${ROOT}/parts/cart.krs`)).toBe(`${CART}// old name`);
   expect(await opfs.read(`${ROOT}/lib/cart.krs`)).toBe(`${CART}// new name`);
+});
+
+/**
+ * `other` renames `parts` to `lib`, and has a question about its open file, cart.krs,
+ * open before it can remove the old folder.
+ */
+async function renameHeldByQuestion(page: Page, opfs: OpfsFixture) {
+  const { other } = await openTwice(page, opfs);
+  await openFile(page, "pay.krs", "Pay", "parts");
+  await openFile(other, "cart.krs", "Basket", "parts");
+  const goOn = await holdRename(other, "lib");
+  await inStore(page, `${ROOT}/parts/cart.krs`, `${CART}// outside`);
+  await pasteAtEditorEnd(other, "// mine");
+  await expect(dialog(other)).toContainText('"cart.krs" was changed outside this tab');
+  await goOn();
+  // The copy is done: what is written from here on is not in it.
+  await expect.poll(() => opfs.read(`${ROOT}/lib/tea.krs`)).toBe("system Tea {}\n");
+  return other;
+}
+
+test("edits and deletions here while the rename waits for an answer (AT-F, AT-K)", async ({
+  page,
+  opfs,
+}) => {
+  const other = await renameHeldByQuestion(page, opfs);
+  page.on("dialog", (confirm) => void confirm.accept());
+  await treeContextMenuAction(page, "tea.krs", "Delete");
+  await pasteAtEditorEnd(page, "// late");
+  await expect.poll(() => opfs.read(`${ROOT}/parts/pay.krs`)).toBe("system Pay {}\n// late");
+  expect(await opfs.read(`${ROOT}/parts/cart.krs`)).toBe(`${CART}// outside`);
+  await answer(other, "Overwrite with mine");
+
+  await expect.poll(() => opfs.read(`${ROOT}/parts/pay.krs`)).toBeNull();
+  expect(await opfs.read(`${ROOT}/lib/pay.krs`)).toBe("system Pay {}\n// late");
+  expect(await opfs.read(`${ROOT}/lib/cart.krs`)).toBe(`${CART}// mine`);
+  expect(await opfs.read(`${ROOT}/lib/tea.krs`)).toBeNull();
+  await expect(lines(page)).toContainText("// late");
+});
+
+test("a file changed under both names while the rename waits for an answer (AT-G)", async ({
+  page,
+  opfs,
+}) => {
+  const other = await renameHeldByQuestion(page, opfs);
+  await inStore(page, `${ROOT}/parts/pay.krs`, "// old name");
+  await inStore(page, `${ROOT}/lib/pay.krs`, "// new name");
+  await answer(other, "Overwrite with mine");
+
+  await expect(other.getByText('"pay.krs" was changed under both names')).toBeVisible();
+  expect(await opfs.read(`${ROOT}/parts/pay.krs`)).toBe("// old name");
+  expect(await opfs.read(`${ROOT}/lib/pay.krs`)).toBe("// new name");
 });
 
 for (const [what, target] of [

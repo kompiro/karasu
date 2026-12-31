@@ -27,7 +27,9 @@ assumptions:
 - **関連**:
   - Issue [#4478](https://github.com/kompiro/karasu/issues/4478)（設計 #4504）
   - [ADR-1148](./1148-observable-fs-provider.md): 「スコープ外」とした OPFS の外部変更の検知は、ADR-4075 とこの ADR で全部が対象に入る。ほかの決定は有効
-  - [ADR-4075](./4075-ask-about-file-changed-in-another-tab.md): 開いているファイルの内容を守る仕組みを、そのまま使う。対象を開いているファイルに限った決定 7 の残りを、この ADR が引き取る
+  - [ADR-4075](./4075-ask-about-file-changed-in-another-tab.md): 開いているファイルの内容を守る仕組みを、そのまま使う。対象を開いているファイルに限った決定 7 の残りを、この ADR が引き取る。
+    「残る限界」にある、別のタブで削除・名前の変更をしたファイルが作り直されることは、知らせが届けば起きなくなる。決定 5 は名前を
+    変えるときに答えを待つが、外での変更に付いていくときは待たずに質問を移す
   - [ADR-1150](./1150-editor-external-refresh.md): 同じタブの中の書き込みの扱いは変えない
   - [TPL-1535](../test-perspectives/TPL-1535-edit-and-watch-same-store.md)
   - AT [4478](../acceptance/4478-follow-other-tabs.md)

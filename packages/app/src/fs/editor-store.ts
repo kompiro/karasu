@@ -19,7 +19,7 @@ export interface EditorStore {
   moveInStep(from: string, to: string): void;
   /**
    * As `moveInStep`, after another tab renamed it: the saves asked for below `from`
-   * that have not begun to write go to `to`, before any asked for from here on (#4478).
+   * that have not ended go to `to`, before any asked for from here on (#4478).
    */
   followMove(from: string, to: string): void;
   /**

@@ -59,6 +59,9 @@ export function useFollowOtherTabs({
   const recompileRef = useRef<(() => void) | null>(null);
   const [sourceRevision, setSourceRevision] = useState(0);
   const latestRef = useLatestRef({ state, navigateToProject, followFileChange });
+  const handleRef = useRef<((event: OutsideEvent) => void) | null>(null);
+  /** What came while the app was starting, which opens files that it is about. */
+  const heldRef = useRef<OutsideEvent[]>([]);
 
   useEffect(() => {
     if (!isTabStore(fs)) return;
@@ -66,6 +69,8 @@ export function useFollowOtherTabs({
     // the editor must not stop at `b`. A new one when the open project goes.
     let turn = new SerialQueue();
     let pause: ReturnType<typeof setTimeout> | undefined;
+    // A list read before the other tab has written it still names them.
+    const deletedRoots = new Set<string>();
 
     const refreshDiagram = () => {
       setSourceRevision((revision) => revision + 1);
@@ -116,7 +121,8 @@ export function useFollowOtherTabs({
       editorSavesRef.current?.drop(project.rootPath);
     };
 
-    const showProjects = (projects: Project[]) => {
+    const showProjects = (listed: Project[]) => {
+      const projects = listed.filter(({ rootPath }) => !deletedRoots.has(rootPath));
       const { currentProject, projects: shown } = latestRef.current.state;
       const stays = projects.some(({ id }) => id === currentProject?.id);
       if (currentProject && !stays) leave(currentProject);
@@ -135,16 +141,16 @@ export function useFollowOtherTabs({
       if (projects) showProjects(projects);
     };
 
-    const listening = fs.watchOutside("/", ({ type, path, movedTo }: OutsideEvent) => {
-      const { currentProject, projects, currentFilePath, loading } = latestRef.current.state;
-      if (loading) return;
+    const handle = ({ type, path, movedTo }: OutsideEvent) => {
+      const { currentProject, projects, currentFilePath } = latestRef.current.state;
       if (path === META_PATH) {
         void readProjects();
         return;
       }
       if (type === "delete" && projects.some(({ rootPath }) => rootPath === path)) {
         // The files go first, and the list is written after them.
-        showProjects(projects.filter(({ rootPath }) => rootPath !== path));
+        deletedRoots.add(path);
+        showProjects(projects);
         return;
       }
       if (currentProject && isAtOrBelow(path, currentProject.rootPath)) refreshDiagram();
@@ -161,6 +167,11 @@ export function useFollowOtherTabs({
         clearTimeout(pause);
         pause = setTimeout(() => void editorSavesRef.current?.checkOutside(), PAUSE_MS);
       }
+    };
+    handleRef.current = handle;
+    const listening = fs.watchOutside("/", (event) => {
+      if (latestRef.current.state.loading) heldRef.current.push(event);
+      else handle(event);
     });
 
     const endShown = onTabShown(() => {
@@ -169,11 +180,17 @@ export function useFollowOtherTabs({
     });
     return () => {
       listening.dispose();
+      handleRef.current = null;
       endShown();
       clearTimeout(pause);
       turn = new SerialQueue();
     };
   }, [fs, pm, dispatch, editorSavesRef, latestRef]);
+
+  useEffect(() => {
+    if (state.loading) return;
+    for (const event of heldRef.current.splice(0)) handleRef.current?.(event);
+  }, [state.loading]);
 
   return { recompileRef, sourceRevision };
 }

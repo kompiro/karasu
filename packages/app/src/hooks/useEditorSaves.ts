@@ -104,12 +104,17 @@ export function useEditorSaves({
       },
       follow: (from, to) => {
         moveSaves(from, to);
-        moveKeys(editCountsRef.current, from, to);
-        moveKeys(lastEditsRef.current, from, to);
         // The old file here may be gone, and `from` in its place, before we hear of
-        // either. The editor has not seen what is there now.
+        // either. What is kept of the open file is not what is there now.
         const open = openPathRef.current ?? "";
         const isReplaced = isAtOrBelow(open, to) && !isAtOrBelow(open, from);
+        const moveKept = <T>(kept: Map<string, T>) => {
+          const own = kept.get(open);
+          moveKeys(kept, from, to);
+          if (isReplaced && own !== undefined) kept.set(open, own);
+        };
+        moveKept(editCountsRef.current);
+        moveKept(lastEditsRef.current);
         const inStep = isReplaced ? store?.contentInStep(open) : undefined;
         store?.followMove(from, to);
         if (inStep !== undefined) store?.setInStep(open, inStep);

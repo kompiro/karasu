@@ -43,7 +43,7 @@ function editorSaves() {
   };
 }
 
-async function setup(projects = [SHOP, BLOG]) {
+async function setup(projects = [SHOP, BLOG], loading = false) {
   const store = new InMemoryFileSystemProvider();
   await store.writeFile(META_PATH, JSON.stringify(projects));
   await store.writeFile(OPEN, "system A {}");
@@ -63,7 +63,7 @@ async function setup(projects = [SHOP, BLOG]) {
   const { result } = renderHook(() => {
     const [state, dispatch] = useReducer(appReducer, {
       ...initialState,
-      loading: false,
+      loading,
       projects,
       currentProject: projects[0] ?? null,
       currentFilePath: OPEN,
@@ -80,7 +80,7 @@ async function setup(projects = [SHOP, BLOG]) {
       editorSavesRef,
     });
     followed.recompileRef.current = recompile;
-    return { state, revision: followed.sourceRevision };
+    return { state, dispatch, revision: followed.sourceRevision };
   });
   const outside = (...events: OutsideEvent[]) =>
     act(async () => {
@@ -213,6 +213,23 @@ describe("useFollowOtherTabs", () => {
     await store.writeFile(META_PATH, JSON.stringify([BLOG]));
     await outside({ type: "change", path: META_PATH });
     await waitFor(() => expect(navigateToProject.mock.calls).toEqual([[BLOG]]));
+  });
+
+  it("does not list a deleted project again from a list written before", async () => {
+    const { navigateToProject, result, outside } = await setup([SHOP]);
+    // The store still has the old list: the other tab writes it after the deletion.
+    await outside({ type: "delete", path: SHOP.rootPath }, { type: "change", path: META_PATH });
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(result.current.state.projects).toEqual([]);
+    expect(navigateToProject).not.toHaveBeenCalled();
+  });
+
+  it("follows what happened while the app was starting once it has", async () => {
+    const { result, outside, openPath } = await setup([SHOP], true);
+    await outside({ type: "delete", path: OPEN, movedTo: "/projects/shop/b.krs" });
+    expect(openPath()).toBe(OPEN);
+    await act(async () => result.current.dispatch({ type: "SET_LOADING", loading: false }));
+    expect(openPath()).toBe("/projects/shop/b.krs");
   });
 
   it("reads the diagram and the list on coming back, for what nobody told of", async () => {

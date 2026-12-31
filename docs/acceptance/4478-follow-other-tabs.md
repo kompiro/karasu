@@ -49,23 +49,23 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `an edit right before the rename is loaded, not written over (AT-D)` ／ `packages/app/src/fs/observable-provider.tabs.test.ts` › `reports what the file has under the new name instead of writing over it`
 
-- [x] AT-E: 質問が出ているあいだに外で名前が変わると、新しい名前のファイルについて聞き直される。答えても、元の名前のファイルはできない
+- [x] AT-E: 質問が出ているあいだに外で名前が変わると、新しい名前のファイルとの差分で聞き直される。答えても、元の名前のファイルはできない
 
   > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `an open question goes along with a rename (AT-E)`
 
 ### AC-3: 名前の変更の途中にされた編集を失わない
 
-- [x] AT-F: 外で名前の変更が終わる前に、ここで同じフォルダのファイルに打った内容が、新しい名前の側に残る。知らせを出さずに書かれた内容でも同じである
+- [x] AT-F: 外で名前の変更が終わる前（写している途中と、質問の答えを待っているあいだ）に、ここで同じフォルダのファイルに打った内容が、新しい名前の側に残る。知らせを出さずに書かれた内容でも同じである
 
-  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `what is ${how} while the other tab renames the folder is kept (AT-F)`
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `what is ${how} while the other tab renames the folder is kept (AT-F)` ／ `edits and deletions here while the rename waits for an answer (AT-F, AT-K)`
 
 - [x] AT-G: 名前の変更が終わる前に、元のファイルと写した先のファイルが別々に編集されると、両方が残り、名前の変更の失敗が知らされる。元のファイルを読めないときも、両方が残る
 
-  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a file changed under both names stays under both (AT-G)` ／ `packages/app/src/utils/file-tree-fs.test.ts` › `fails for a file changed at the old name and %s at the new` ／ `writes nothing when one of the files is in conflict` ／ `fails, with both names kept, when the old file cannot be read`
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a file changed under both names stays under both (AT-G)` ／ `a file changed under both names while the rename waits for an answer (AT-G)` ／ `packages/app/src/utils/file-tree-fs.test.ts` › `fails for a file changed at the old name and %s at the new` ／ `writes nothing when one of the files is in conflict` ／ `fails, with both names kept, when the old file cannot be read`
 
 - [x] AT-K: 外で名前の変更が終わる前に、ここで同じフォルダのファイルを消すと、新しい名前の側にも残らない
 
-  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a file deleted here during the rename is gone under the new name too (AT-K)`
+  > ✅ Automated — `packages/e2e/tests/at-4478-follow-other-tabs.spec.ts` › `a file deleted here during the rename is gone under the new name too (AT-K)` ／ `edits and deletions here while the rename waits for an answer (AT-F, AT-K)`
 
 ### AC-4: 外で消えたファイルを作り直さない
 
