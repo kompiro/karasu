@@ -1,6 +1,7 @@
 import type {
   DeployBlock,
   DeployNode,
+  Diagnostic,
   KrsEdge,
   KrsFile,
   KrsNode,
@@ -128,6 +129,25 @@ export interface DeployViewSlice {
   unclassifiedUnits: DeployNode[];
   /** Edges from the system diagram, between realized services */
   ghostEdges: DeployGhostEdge[];
+  /** `ambiguous-edge-base` of the lines whose `edge#<id>` names several of them. */
+  edgeDiagnostics?: Diagnostic[];
+}
+
+/**
+ * Whether a system before this one drew `line` already; counts it where none did.
+ *
+ * A broadcast container stands for a node in each of several systems. An edge that says
+ * the same in two of them is one line, and a system that writes it twice has two: as many
+ * lines as the system that writes it most, whatever the order of the systems (#4497).
+ *
+ * @param copies - the equal edges of this system so far
+ */
+function isDrawnFor(line: string, drawn: Map<string, number>, copies = new Map<string, number>()) {
+  const nth = countOf(copies, line) + 1;
+  copies.set(line, nth);
+  if (nth <= countOf(drawn, line)) return true;
+  drawn.set(line, nth);
+  return false;
 }
 
 /**
@@ -333,9 +353,7 @@ export function extractDeployView(
   // containers that have no line yet.
   const ghostEdges: DeployGhostEdge[] = [];
   const joinedPairs = new Set<string>();
-  // A broadcast container stands for a node in each of several systems. An edge that
-  // says the same in two of them is one line: which system it was drawn for, by line.
-  const systemOfLine = new Map<string, SystemNode>();
+  const drawnOfLine = new Map<string, number>();
 
   // An endpoint is a bare id in its system's scope, so it addresses a
   // container by path first: the id alone cannot tell two systems' same-named
@@ -360,21 +378,22 @@ export function extractDeployView(
     return groupsByBareId.get(endpointId) === 1 ? containerIdByBareId.get(endpointId) : undefined;
   };
 
-  const pushGhost = (edge: KrsEdge, system: SystemNode, derived = false): void => {
+  /** `copies` counts the equal edges of one system; a derived edge has none. */
+  const pushGhost = (edge: KrsEdge, system: SystemNode, copies?: Map<string, number>): void => {
     const from = containerIdFor(edge.from, system.id);
     const to = containerIdFor(edge.to, system.id);
     if (from === undefined || to === undefined) return;
     const pair = edgeKey({ from, to });
-    if (derived && joinedPairs.has(pair)) return;
+    if (!copies && joinedPairs.has(pair)) return;
     const line = JSON.stringify([pair, edgeOwnStyleKey(edge)]);
-    if ((systemOfLine.get(line) ?? system) !== system) return;
-    systemOfLine.set(line, system);
+    if (isDrawnFor(line, drawnOfLine, copies)) return;
     joinedPairs.add(pair);
     ghostEdges.push({ from, to, label: edge.label, kind: edge.kind, modelEdge: { ...edge } });
   };
 
   for (const system of systems) {
-    for (const edge of writtenPeerEdges(system, marksCycles)) pushGhost(edge, system);
+    const copies = new Map<string, number>();
+    for (const edge of writtenPeerEdges(system, marksCycles)) pushGhost(edge, system, copies);
   }
 
   // Derive service→infra dependencies one system's services at a time, against
@@ -393,17 +412,18 @@ export function extractDeployView(
   for (const system of systems) {
     const services = system.children.filter((n) => n.kind === "service");
     for (const edge of deriveInfraEdges([...services, ...allInfra], entityResolver)) {
-      pushGhost(edge, system, true);
+      pushGhost(edge, system);
     }
   }
 
-  // For `edge#<id>` rules. The system view reports an ambiguous id, so it is not repeated here.
-  assignEdgeCanonicalIds(ghostEdges.flatMap((line) => line.modelEdge ?? []));
+  // For `edge#<id>` rules.
+  const edgeDiagnostics = assignEdgeCanonicalIds(ghostEdges.flatMap((l) => l.modelEdge ?? []));
 
   return {
     deployLabel: deployBlock.label ?? deployBlock.id,
     containers,
     unclassifiedUnits,
     ghostEdges,
+    edgeDiagnostics,
   };
 }

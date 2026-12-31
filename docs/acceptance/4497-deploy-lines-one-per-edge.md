@@ -49,6 +49,8 @@ deploy "prod" {
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws the same edge of both systems once`
   >
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws two that differ, each in its own style`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws as many lines whichever system comes first`
 
 - [x] AT-E: `resource` から導いた線は、書いた edge の隣には出ない。両端の id が同じ別の edge のスタイルにもならない
 
@@ -67,6 +69,8 @@ deploy "prod" {
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `reads the id of a line in its own revision`
   >
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `adds no line where a cycle opens elsewhere`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `draws the edge that went as removed, where only a tag differs: %s`
 
 - [x] AT-H: service から自分自身への 2 本の edge は、コンテナの外の別々の輪で描かれる。ラベルは図の中に収まり、輪の線と重ならない
 
@@ -75,6 +79,12 @@ deploy "prod" {
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `fits on the canvas, on %s`
   >
   > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `is below a loop around a bottom corner`
+
+- [x] AT-I: 1 つの id を 2 本の線が共有すれば、deploy の図のコンパイルも比較も `ambiguous-edge-base` を出す
+
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `is reported by a compile of the deploy view, as by one of the system view`
+  >
+  > ✅ Automated — `packages/core/src/compile/deploy-parallel-lines.test.ts` › `is reported by a compare, for each side that has it`
 
 ## 手動確認
 

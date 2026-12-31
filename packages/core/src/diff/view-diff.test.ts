@@ -82,6 +82,21 @@ describe("diffSystemViewSlices", () => {
     expect(diff.slice.childNodes.find((n) => n.id === "Orders")).toBeDefined();
   });
 
+  it("keeps the edge that went as the removed one, where only a tag differs (#4497)", () => {
+    const shop = (edges: string) =>
+      viewOf(`system Shop { service A {} service B {} ${edges} }`, ["Shop"]);
+    const plain = `A -> B "x"`;
+    const tagged = `A -> B "x" [external]`;
+    for (const [kept, isTagged] of [
+      [plain, true],
+      [tagged, false],
+    ] as const) {
+      const diff = diffSystemViewSlices(shop(`${plain}\n${tagged}`), shop(kept));
+      const drawn = diff.slice.childEdges.map((e) => e.tags?.includes("external") === true);
+      expect(drawn).toEqual([!isTagged, isTagged]);
+    }
+  });
+
   it("marks a label-only change as `changed` with before/after captured", () => {
     const before = viewOf(BEFORE, ["Shop"]);
     const after = viewOf(AFTER_LABEL_CHANGED, ["Shop"]);

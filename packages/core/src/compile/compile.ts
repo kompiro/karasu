@@ -220,7 +220,7 @@ function _compileFromPreparedInput(
       diagramType: "deploy",
       svg,
       warnings,
-      diagnostics,
+      diagnostics: [...diagnostics, ...(deploySliceForStyle.edgeDiagnostics ?? [])],
       nodeMetadata,
       deployBlocks,
       deployTree: krsFile.deploys,

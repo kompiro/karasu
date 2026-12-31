@@ -623,7 +623,7 @@ export async function compileDeployDiff(
   return {
     diagramType: "deploy",
     svg: injectDiffStyle(svg),
-    diagnostics,
+    diagnostics: [...diagnostics, ...(diffed.slice.edgeDiagnostics ?? [])],
     warnings: collectAfterWarnings(afterResolved, theme, options.annotationBadgeLabels),
     nodeDiff: diffed.nodes,
     edgeDiff: diffed.edges,
