@@ -57,7 +57,7 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
   Node.js か、第三者の CDN が要る
 - **案1-C: app のサイトに静的ファイルとして置く。** リンクは短い。ただし `main` への push で変わるので、どのリリースにも
   当たらない版が配られ、利用者は古さを判断できない
-- **案1-D: スキル専用の Release を別に作る。** 承認のときに kompiro の手元で作った ZIP を、`karasu-reverse-sandbox@<版>` として出す。
+- **案1-D: スキル専用の Release を別に作る。** 承認の後に kompiro の手元で作った ZIP を、`karasu-reverse-sandbox@<版>` として出す。
   月次の Release に触らない。`latest` は 1 つしか無いので、固定のリンクは Releases のページの検索になり、1 回多く押す
 
 ### 論点2: 手順書をどう重複させないか
@@ -85,7 +85,7 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 | 固定のリンク | ○ | △ CDN | ○ | △ 検索のページ |
 | CLI の版とそろう | ○ | ○ | × | ○ |
 | 承認の前に届かない | 順番を変えれば ○ | ○ | × | ○ |
-| 今のリリースへの変更 | 照合、Release を作る順番、トレインを閉じる条件 | パッケージの追加 | deploy | 承認のスクリプトの最後に 1 段 |
+| 今のリリースへの変更 | 照合、Release を作る順番、トレインを閉じる条件 | パッケージの追加 | deploy | 承認の後に打つコマンドが 1 つ |
 
 ## Related TPLs
 
@@ -117,7 +117,7 @@ ZIP の中身は次のとおり。
 
 | パス | 内容 |
 | --- | --- |
-| `SKILL.md` | 生成した手順書。CLI の版を書き込む |
+| `SKILL.md` | 生成した手順書。CLI の版は ZIP を組み立てるときに書き込む。コミットする生成物には目印だけを置く（版を書くと、版を上げるリリースの PR で、ずれのテストが落ちる） |
 | `vendor/karasu/package.json` | CLI の版。CLI は `../package.json` を読むので、この位置を変えない |
 | `vendor/karasu/dist/index.js` | 1 ファイルにまとめた CLI |
 | `vendor/karasu/dist/reference/` | `karasu reference` が出す文書 |
@@ -130,24 +130,30 @@ spike のスキルにあった接続先の記録は入れない。確かめる�
 
 ### D2. 配布
 
-**ZIP も npm と同じく、kompiro が承認した版だけを公開する。** CI で作ったものは配らない。ADR-3240 は、npm の版を手元の pack と
-照合してから公開すると決めた。ZIP は、その照合の基準になる手元のビルドから直接作るので、照合が要らない。
+**ZIP も npm と同じく、kompiro が承認した版だけを公開する。** ADR-3240 は、npm の版を手元の pack と照合してから公開すると決めた。
+ZIP も CI で作ったものは配らず、同じ信頼の起点である kompiro の手元で、リリースのコミットを取り出して作る。
 
-- `pnpm release:approve` が `karasu` を承認し、npm に載ったのを確かめた後、同じ worktree で ZIP を作り、リリースのコミットに
-  `karasu-reverse-sandbox@<karasu の版>` の Release を作って付ける。続けるかは、そこで kompiro に聞く
-- 単独でも動かせるようにする（`pnpm release:sandbox-skill --commit <sha>`）。npmjs.com の画面で承認したとき、途中で失敗したとき、
-  後から出すときに使う。**`karasu@<版>` が npm に無いか、npm の中身が手元の pack と違えば、止まる**
+- `pnpm release:sandbox-skill --commit <sha>` が、ZIP を作り、そのコミットに `karasu-reverse-sandbox@<karasu の版>` の Release を
+  作って付ける。作る前に、中身の一覧を示して確認を求める
+- 次のどれかなら止まる
+  - `<sha>` が、`karasu` の版を上げたリリースのコミットではない。版が同じでもスキルの中身は変わるので、後の `main` から作らせない
+  - `karasu@<版>` が npm に無いか、npm の中身が手元の pack と違う
+- `pnpm release:approve` は、`release-confirm.yml` を起動した後に、このコマンドを 1 行で案内するだけにする。承認のスクリプトの中で
+  作ると、ZIP の失敗や返事待ちが、月次の Release とトレインを止める。npmjs.com の画面で承認したときも、同じコマンドを打つ
 - この Release は必ず `--latest=false` で作る。月次の Release が latest のまま変わらない
 - prerelease の版では作らない
 - 月次のトレインを閉じる条件には入れない。ZIP を出せなくても、次のリリースは止まらない
-- Release は不変なので、ファイルを付けて 1 回で作る。同じ版の Release がすでにあれば、何もしない。中身を直すときは、次の版で出す
+- Release は不変なので、ファイルを付けて 1 回で作る。同じ版の公開済みの Release があれば、何もしない。途中で
+  止まった draft なら、消して作り直す。中身を直すときは、次の版で出す
 - 版を取り下げるときは、この Release を消す。利用者の手元の ZIP は消せない。手順を `docs/release.md` の取り下げの節に足す
 - **固定のリンク**は `https://github.com/kompiro/karasu/releases?q=karasu-reverse-sandbox` にする。案内と、D3 の知らせの両方で使う。
   検索は本文も見るので、CHANGELOG にこの名前を書くと月次の Release も並ぶ。changeset では「sandbox skill」と書く
-- ZIP は、CI でリリースの PR も含めて毎回作って確かめる。リリースのコミットで作れないと、後から `main` を直しても、その版の ZIP は
+- ZIP は、中身を変える PR とリリースの PR の CI で作って確かめる。リリースのコミットで作れないと、後から `main` を直しても、その版の ZIP は
   出せない。そのときは次の版で出す
 - スキルの内容を変える PR は、`karasu` の changeset を付ける。版を CLI と 1 つにし、D3 の比較だけで古さが分かるようにする。
   規則を `.claude/rules/changesets.md` に足し、断片、枠、`scripts/`、ビューアーの入口を変えて changeset の無い PR を CI で落とす
+- **これらの検査は、Markdown だけの PR でも動かす。** 断片も `SKILL.md` も changeset も `.md` で、`ci.yml` は `.md` だけの PR を飛ばす。
+  専用の workflow を作り、`paths` に断片、`packages/sandbox-skill/**`、ビューアーの入口、CLI の版を並べる
 
 ### D3. 古いことを伝える
 
@@ -186,7 +192,7 @@ spike のスキルにあった接続先の記録は入れない。確かめる�
   拒む。ビューアーのビルドとモデルの埋め込みの両方で `\uXXXX` に置き換え、ビルドの検査で 0 件を確かめる
 - CSP を付ける。`default-src 'none'` を土台に、スクリプトはビルドしたもののハッシュだけを許す。スタイルは図が属性で使うので
   `'unsafe-inline'`、画像は `data:` と `blob:`、フォントは `data:` を許す。ページは何も読み込めず、差し込まれたスクリプトも動かない。
-  CSP はリンクを押したときの移動を止めないので、ノートの外部リンクは、押せば開く
+  CSP はリンクを押したときの移動を止めない。ノートの外部リンクが Claude の枠で開くかは、D7 の 2 で見る
 - SVG は既定では渡さない。HTML と役割が重なり、Web で開けるかも確かめていない。頼まれれば `karasu render` で作れる
 - アーティファクトにするのは、頼まれたときだけにする。会話の外に残るページになるためである
 
@@ -209,7 +215,8 @@ ZIP を app で開いても、ファイルはブラウザの中に保存され�
 
 ### D7. 公開の条件
 
-案内を出す前に、次を Claude の Web 版で確かめ、結果を #4525 に書く。1 と 2 がだめなら公開しない。
+手元で作った ZIP を使い、次を Claude の Web 版で確かめて、結果を #4525 に書く。**1 と 2 が通るまで、ZIP の Release を作らない。**
+残りは案内を出す前に済ませる。
 
 | # | 確かめること | 通ったといえる状態 |
 | --- | --- | --- |
@@ -237,8 +244,8 @@ ZIP を app で開いても、ファイルはブラウザの中に保存され�
 | スライス | 前提 | 独立に出荷できる理由 |
 | --- | --- | --- |
 | **A** スキルの ZIP を作る。断片への分割、ビューアー、`handover.mjs`、CI でのビルドとテスト | — | 公開しないので、利用者には影響しない。ホスト型の `SKILL.md` は、分割の前後で同じ内容のままにする |
-| **B** ZIP を Release として出す | A | 案内が無いあいだは、誰にも知らせない。次のリリースで、出す手順を確かめられる |
-| **C** 案内を出す | B の後に ZIP の Release が 1 つあること、D7 の 1〜6 | 固定のリンクが開くことを確かめてから出す |
+| **B** ZIP を Release として出す | A、D7 の 1 と 2 | 案内が無いあいだは、誰にも知らせない。次のリリースで、出す手順を確かめられる |
+| **C** 案内を出す | B で作った ZIP の Release が 1 つあること、D7 の 3〜6 | 固定のリンクが開くことを確かめてから出す |
 | **D** ノートを書く（#4483） | A、#4482 | ノートの無いモデルは A のまま動く。HTML と ZIP は、A の時点でノートを運べる |
 
 D は C の前提にしない。#4482 は文書を扱える CLI の公開を待っていて、C を待たせると公開が 1 回以上のリリースぶん遅れる。
@@ -247,27 +254,28 @@ D は C の前提にしない。#4482 は文書を扱える CLI の公開を待�
 ### 実装の指針
 
 1. **A**: `packages/mcp/skill/` を断片と枠に分け、2 つの生成スクリプトが同じ断片を読む。分割の前後でホスト型の生成物が同じことを
-   確かめる。生成物はコミットし、ずれをテストで見つける。コマンド名の検査（`scripts/lint/skill-cli-refs.ts`）の対象に、
+   確かめる。生成物はコミットし、ずれをテストで見つける。検査は D2 の専用の workflow で動かす。コマンド名の検査（`scripts/lint/skill-cli-refs.ts`）の対象に、
    新しい `SKILL.md` を足す。`.changeset/config.json` の `ignore` に新しいパッケージを足す
 2. **A**: ビューアーの新しい入口とビルド設定を `packages/app` に置く。CLI は esbuild で依存ごとまとめ、D1 の配置にする
 3. **A のテスト**: できあがった ZIP を展開し、ネットワークを切って `check`、`translate`、`apply`、`fmt`、`reference` と `handover.mjs` を
    動かす。HTML は不透明な origin の iframe で開き、掘り下げと 📖、外への通信が 0 件、問題の文字が 0 件を確かめる
-4. **B**: `scripts/release/` に ZIP の Release を作るスクリプトを足し、`approve.mts` の最後から呼ぶ。npm との比較は今の照合を使う。
-   `docs/release.md` に、単独での動かし方と取り下げを足す。changeset の規則と CI の検査も足す
+4. **B**: `scripts/release/` に `release:sandbox-skill` を足す。リリースのコミットかの判定は `release-state.mts` のものを使う。公開済みの
+   tarball との比較は `confirm.mts` の `verify()` の中にあるので、パッケージ 1 つ分を関数に取り出し、両方から呼ぶ。`approve.mts` は
+   案内の 1 行だけを足す。`docs/release.md` に、手順と取り下げを足す。changeset の規則と検査も足す
 5. **D**: #4482 のテンプレートを断片として読み、手順に足す
 6. AT: `docs/acceptance/` に新規ファイル。中心は次のとおり
    - `link` されていない `.md` が、HTML にも ZIP にも入らない。シンボリックリンクとフォルダの外のファイルを使うモデルは、名前を出して失敗する
    - 本文、ノート、ファイル名に `</script>`、`<!--`、`$&` があっても、そのまま表示され、スクリプトは動かない
    - 渡した ZIP を app で取り込むと、`import` 先とスタイルも含めて同じ図とノートが開く
    - npm に新しい版があると報告に 1 行出る。応答が無ければ 5 秒で打ち切り、何も出さずに図を作る
-   - `karasu@<版>` が npm に無いか、中身が手元の pack と違えば、ZIP の Release はできない。作った Release は latest にならない
+   - `karasu` の版を上げていないコミット、npm に無い版、中身が手元の pack と違う版からは、ZIP の Release を作れない。作った Release は latest にならない
    - ZIP の Release を作れなくても、トレインの Issue は閉じ、次のリリースを準備できる
 7. ADR 昇格: C と D のマージ後に `docs/adr/4525-sandbox-reverse-skill.md` とし、本 Design Doc は同じ PR で削除する
 
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: なし。CLI のコマンドも文法も変わらない
-- リリース: `pnpm release:approve` の最後に、ZIP を出すかの確認が 1 つ増える。npm、Marketplace、月次の Release の流れは変わらない
+- リリース: 承認の後に kompiro が打つコマンドが 1 つ増える。npm、Marketplace、月次の Release の流れは変わらない
 - 保守: 手順書を変えるときは、断片か枠のどちらかを直して生成し直す
 
 ## 未解決の問い / 決めないこと
