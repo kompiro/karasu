@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2027-01-01
 - **関連 Issue**: [#4533](https://github.com/kompiro/karasu/issues/4533)、親は [#4447](https://github.com/kompiro/karasu/issues/4447)
-- **関連 ADR**: [ADR-1870](../adr/1870-domain-entity-modeling.md)、[ADR-1911](../adr/1911-cross-domain-ghost-entities.md)
+- **関連 ADR**: [ADR-1870](../adr/1870-domain-entity-modeling.md)、[ADR-1911](../adr/1911-cross-domain-ghost-entities.md)、[ADR-4532](../adr/4532-entity-detail-panel.md)
 - **Related TPLs**: [TPL-3258](../test-perspectives/TPL-3258-host-supplies-whole-import-graph.md)、[TPL-2818](../test-perspectives/TPL-2818-cross-view-handover-carries-receiver-id-space.md)、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)、[TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)
 
 > エンティティビューは、開いているファイル 1 本の文字列だけから描いていた。別のファイルのドメインには切り替えボタンが出ず、別のファイルの entity への関連は警告もなく消えた。
