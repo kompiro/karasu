@@ -37,8 +37,8 @@ function standsAtScope(
  * child block — the view that draws that child as a node (`anchored-edges.ts`,
  * `collectAnchoredPeerEdges`; ADR-2223). Either way extraction keeps the edges
  * whose two endpoints are peers at that scope, so an endpoint resolving to a
- * node *outside* the peer set drops the edge from every view. Before #2075 the
- * drop was silent; this surfaces it.
+ * node *outside* the peer set drops the edge from every logical view. Before
+ * #2075 the drop was silent; this surfaces it.
  *
  * Which targets a view reaches from which block is `drawsEdgeTarget`'s answer
  * (`edge-endpoint.ts`), the rule the views follow. The other condition

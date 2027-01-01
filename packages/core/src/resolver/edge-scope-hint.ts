@@ -14,7 +14,7 @@ import { readEdgeTarget } from "./edge-target.js";
 type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
 
 /**
- * Which change gets an edge drawn that no view draws, for the hint of
+ * Which change gets an edge drawn that no logical view draws, for the hint of
  * `edge-endpoint-not-at-scope`. Every suggestion is put back through
  * {@link drawsEdgeTarget}, so a hint never sends the author to a spelling or a
  * block that loses the edge again, and it is spelled as the `.krs` takes it.

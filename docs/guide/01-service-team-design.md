@@ -371,7 +371,7 @@ Key merge rules (S3):
 
 When you open a team file by itself in the App, how are **edges pointing at other teams' domains** handled? `fulfillment.krs`'s `Ordering -> Catalog` has no `Catalog` in the same file, so the endpoint is unresolved when rendering standalone.
 
-In that case karasu drops the edge and emits an `unresolved-edge-endpoint` warning, but **does not drop the node that did resolve (`Ordering`)** (S6). So the diagram doesn't break even standalone; all that's missing is one outbound arrow. Merge via `index.krs` and that arrow comes back.
+In that case karasu leaves the edge out of the logical views and emits an `unresolved-edge-endpoint` warning, but **does not drop the node that did resolve (`Ordering`)** (S6). So the diagram doesn't break even standalone; all that's missing is one outbound arrow. Merge via `index.krs` and that arrow comes back.
 
 To resolve the external reference standalone, import the referenced slice. To named-import a nested node (a domain inside a service), use a **dotted path**:
 

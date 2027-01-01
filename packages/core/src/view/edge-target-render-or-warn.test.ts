@@ -161,7 +161,7 @@ const TARGETS = [
   ]),
 ];
 
-/** The kinds that say "this edge is on no view". */
+/** The kinds that say "no logical view draws this edge". */
 const UNDRAWN = new Set<Warning["kind"]>([
   "unresolved-edge-endpoint",
   "cross-system-ref-unresolved",

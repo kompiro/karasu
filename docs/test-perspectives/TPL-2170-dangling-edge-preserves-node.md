@@ -26,7 +26,7 @@ scope:
 
 `A -> B` の B が未解決のとき、resolver は:
 
-- **edge を drop して `unresolved-edge-endpoint` warning を発する** — endpoint id と source location を含める
+- **edge をどの論理ビューにも描かず、`unresolved-edge-endpoint` warning を発する** — endpoint id と source location を含める
 - **A 自身は drop しない** — A は宣言された場所に存在するという原則を守る
 
 `realizes` / `owns` / `handles` などの cross-reference も同じ — source node は残り、relation だけが warning と共に消える。

@@ -42,9 +42,10 @@ export interface KrsEdge {
    */
   toPath?: NodeIdPath;
   /**
-   * The full path of the node this edge ends on, or absent when no view draws
-   * the edge. Written by `settleEdgeTargets` where a model is built, next to
-   * `cyclic`; a reader compares this and never reads `to` as a reference.
+   * The full path of the node this edge ends on, or absent when no logical
+   * view draws the edge; the deploy view can draw one without it. Written by
+   * `settleEdgeTargets` where a model is built, next to `cyclic`; a reader
+   * compares this and never reads `to` as a reference.
    */
   target?: NodeIdPath;
   label?: string;

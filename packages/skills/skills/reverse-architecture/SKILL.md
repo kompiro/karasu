@@ -360,7 +360,7 @@ subagent:
     (`two-way-edge`), so two domains that call each other each declare their
     own edge. A call to an *external*
     `service` does **not** go here: an edge from a domain to a service warns
-    `edge-endpoint-not-at-scope` and renders on no view — report it in your
+    `edge-endpoint-not-at-scope` and renders on no logical view — report it in your
     return value and let synthesis write it at `service` scope
     (`Checkout -> PaymentGateway "charge"`, Phase 3 step 8).
   - **an edge's label is a verb phrase of a few words; its evidence goes in
@@ -613,7 +613,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    external-service call into the calling `service`'s block. That is the edge
    origin scope rule; declared under any other id it is `edge-source-mismatch`,
    an error that fails `render`, and a service edge written inside a domain is
-   `edge-endpoint-not-at-scope` and renders on no view. Make it part of the
+   `edge-endpoint-not-at-scope` and renders on no logical view. Make it part of the
    merge script, because both inputs move every time Phase 4 repairs a
    relation. A cross-service
    pair is derived up to an `[implicit]` service edge on the system view by
@@ -778,9 +778,9 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:owns-target-not-found` | warning, exit 0 | a team `owns` an id that names no node, usually a Phase 1 id respelled; that ownership is missing (Phase 3 step 9) |
    | `code:owns-target-ambiguous`, `code:contains-target-ambiguous`, `code:realizes-target-ambiguous` | warning, exit 0 | the id also names a node of another kind or depth (`params.candidates` lists them): usually an infra block or leaf that shares a `domain` or `service` id. Rename the infra side (Phase 1 step 5). If the other node is not infra (an `entity`, a `usecase`), rename that node, not the domain. If a `system` and a `service` share the id, name the service by its path (`Shop.Shop`) instead |
    | `code:unresolved-realizes` | warning, exit 0 | a deploy node `realizes` an id (`params.target`) that names nothing it can realize, usually a service, domain or infra block id renamed or respelled after `translate` wrote it (Phase 1 step 2) |
-   | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; the edge is dropped (Phase 3 steps 7-8) |
-   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id; at `system` or `service` scope spell the whole path. Or a domain edge to a domain in another `system`: write a `service`-scope edge to that service's full path instead. Or a relation to something that is not an entity, such as a `usecase`: name an entity, or drop the relation. The message's `fix` names one of these changes. Each renders on no view |
-   | `code:cross-system-ref-unresolved` | warning, exit 0 | a dotted target (`params.ref`) that names nothing, on an edge or an entity relation in any block: usually one agent guessing another domain's entity id (Phase 3 step 7). The edge is dropped. Correct the path, or declare the target |
+   | `code:unresolved-edge-endpoint` | warning, exit 0 | a domain edge naming a domain nothing declares — usually a Phase 1 id an agent respelled — or an entity relation whose bare target names nothing; no logical view draws the edge (Phase 3 steps 7-8) |
+   | `code:edge-endpoint-not-at-scope` | warning, exit 0 | an edge from a `domain` to a `service`: move it to `service` scope (Phase 3 step 8). Or an entity relation whose bare target lives in another domain: qualify it as `DomainId.EntityId` (Phase 3 step 7). Or a qualified edge endpoint that does not start at a `system`: on a domain edge write the bare domain id; at `system` or `service` scope spell the whole path. Or a domain edge to a domain in another `system`: write a `service`-scope edge to that service's full path instead. Or a relation to something that is not an entity, such as a `usecase`: name an entity, or drop the relation. The message's `fix` names one of these changes. Each renders on no logical view |
+   | `code:cross-system-ref-unresolved` | warning, exit 0 | a dotted target (`params.ref`) that names nothing, on an edge or an entity relation in any block: usually one agent guessing another domain's entity id (Phase 3 step 7). No logical view draws the edge. Correct the path, or declare the target |
    | `code:ambiguous-edge-base` | warning, exit 0 | two edges with the same two ids and the same arrow (`params.base`), such as two foreign keys between two entities of one domain. Both are drawn. Merge them if they say the same thing (the dedup of Phase 3 step 8). If they are two relations, give one of them an `#<id>` after its label |
    | `code:two-way-edge` | error, non-zero | an edge written `<->` or `<-->`. Write one edge from each end, or one from the side that holds the reference between two entities |
    | `code:edge-source-mismatch` | error, non-zero | a relation inside `entity X` that does not start at `X` — the usual cause is a rename that missed one of its sites |
@@ -791,7 +791,7 @@ footprint and makes the `coverage` numbers incomparable across domains.
    | `code:cyclic-dependency` | warning, exit 0 | may be a real fact (two services, by their own edges or by those of their domains, or two domains of one service, that genuinely call each other). Verify in source before "fixing" it |
 
    A warning leaves the exit code at 0, and most of these name a reference the
-   merge dropped or an edge no view can draw, so reading them is the only way to
+   merge dropped or an edge no logical view can draw, so reading them is the only way to
    see it. A diagnostic whose `code` is not in the table is still read: look it
    up in the catalog and repair it or record why not.
 
@@ -919,7 +919,7 @@ unaffected, and the model looks finished.
 2. **A declaration or membership the merge dropped, when nothing references it.**
    An unreferenced `table` or a `facets` line simply vanishes.
 
-An edge or a relation that no view draws is not on this list: it warns
+An edge or a relation that no logical view draws is not on this list: it warns
 `edge-endpoint-not-at-scope` when its target exists, and `unresolved-edge-endpoint`
 (bare) or `cross-system-ref-unresolved` (dotted) when nothing declares it (Phase 4
 step 2). The exception is an edge written in a `system` block that starts or ends
