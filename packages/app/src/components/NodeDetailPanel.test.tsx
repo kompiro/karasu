@@ -708,7 +708,7 @@ describe("NodeDetailPanel: the table of an entity (#4532)", () => {
   it.each([
     ["queue-item", "🗄 Queue item", "🗄 対応するキューの項目"],
     ["bucket", "🗄 Bucket", "🗄 対応するバケット"],
-  ])("is headed by the kind: %s", (kind, en, ja) => {
+  ] as const)("is headed by the kind: %s", (kind, en, ja) => {
     const table = { ref: "Files.in", status: "found", kind, links: [] } as const;
     const title = ".node-detail-section-title";
     expect(sectionOf(table)?.querySelector(title)?.textContent).toBe(en);

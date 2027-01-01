@@ -315,7 +315,7 @@ export function AppShell({
   useHighlightedNodeCommands({
     activeView,
     viewPath,
-    showsEntities: isEntityViewOpen && views.system.hasEntityView,
+    showsEntities: isEntityViewOpen && views.system.entityView !== undefined,
     nodes: outline.nodes,
     highlightedNodeId,
     highlightedNodePath,

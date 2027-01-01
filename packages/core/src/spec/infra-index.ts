@@ -105,8 +105,11 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
 /** `links` and those of `more` that lead elsewhere: one import may arrive by several routes. */
 function withLinks(links: readonly LinkEntry[], more: readonly LinkEntry[]): readonly LinkEntry[] {
   const target = ({ document, url }: LinkEntry) => document?.path ?? url;
-  const known = new Set(links.map(target));
-  return [...links, ...more.filter((link) => !known.has(target(link)))];
+  const byTarget = new Map<string, LinkEntry>();
+  for (const link of [...links, ...more]) {
+    if (!byTarget.has(target(link))) byTarget.set(target(link), link);
+  }
+  return [...byTarget.values()];
 }
 
 /** Fully-qualified leaf key (`<infraId>.<leafId>`) — the table-granular identity. */
