@@ -320,6 +320,8 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が
   `main` でなければ、`/branch-review <作業ブランチ名> base=origin/<base>` とし、`/code-review` の範囲の `origin/main` も替える。
   `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
+- **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
+  origin より遅れていると、origin のコミットを読む。違えば、ブランチを揃えてから当て直す
 - **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
   指摘は同じに扱い、`Reviewers:` に `/branch-review (inline)`・`/code-review high (inline)` と書く
 - **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は
