@@ -162,6 +162,11 @@ function isAbsent(error: unknown): boolean {
   return error instanceof Error && ABSENT.has((error as NodeJS.ErrnoException).code ?? "");
 }
 
+const NOT_A_SOURCE: FileReadDecision = {
+  kind: "refused",
+  reason: "Only .krs and .krs.style files are read.",
+};
+
 /** Whether the file a checked path names may be read, and from where. */
 export async function decideFileRead(path: string, deps: HostFileDeps): Promise<FileReadDecision> {
   const real = await deps.realpath(path).catch(() => null);
@@ -171,11 +176,10 @@ export async function decideFileRead(path: string, deps: HostFileDeps): Promise<
     if (deps.hasBuffer(path) && isKarasuSourcePath(path, deps.platform)) {
       return { kind: "read", path, diskPath: path };
     }
-    return { kind: "notFound" };
+    // As for one that is there, so that the answer does not tell which it is.
+    return isKarasuSourcePath(path, deps.platform) ? { kind: "notFound" } : NOT_A_SOURCE;
   }
-  if (!isKarasuSourcePath(real, deps.platform)) {
-    return { kind: "refused", reason: "Only .krs and .krs.style files are read." };
-  }
+  if (!isKarasuSourcePath(real, deps.platform)) return NOT_A_SOURCE;
   return { kind: "read", path, diskPath: real };
 }
 

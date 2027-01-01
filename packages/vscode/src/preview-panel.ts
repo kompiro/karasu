@@ -174,20 +174,23 @@ export class PreviewPanel {
 
   /** Whether the document at a checked path may be read, and from where (#4481). */
   private async _judgeDocument(path: string) {
-    const root = documentRoot(workspaceFolderPaths(), this._entryPath);
+    const entry = this._entryPath;
+    const root = documentRoot(workspaceFolderPaths(), entry);
     const judged = await this._files.judgeDocument(path, root);
-    if (judged.decision.kind === "read") this._watchOutside(judged.names);
+    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
     return judged;
   }
 
   private async _judgeSource(path: string) {
+    const entry = this._entryPath;
     const judged = await this._files.judgeSource(path, this.listableRoots());
-    if (judged.decision.kind === "read") this._watchOutside(judged.names);
+    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
     return judged;
   }
 
-  private _watchOutside(names: readonly string[]): void {
-    if (this._disposed) return;
+  /** `entry` is the one that the names were asked for. */
+  private _watchOutside(names: readonly string[], entry: string): void {
+    if (this._disposed || entry !== this._entryPath) return;
     for (const folder of foldersOutside(names, workspaceFolderPaths())) {
       if (this._outside.has(folder)) continue;
       const watcher = watchFolder(folder, (path) => this.filesChanged([path]));

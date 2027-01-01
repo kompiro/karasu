@@ -181,6 +181,13 @@ describe("decideFileRead / decideExists (#3312, TPL-168)", () => {
     expect((await decideFileRead(`${ROOT}/notes.krs`, deps())).kind).toBe("refused");
   });
 
+  it("answers the same for another kind of file whether or not it is there", async () => {
+    const there = await decideFileRead("/etc", deps());
+    expect(there.kind).toBe("refused");
+    expect(await decideFileRead("/absent", deps())).toEqual(there);
+    expect((await decideFileRead("/absent.krs", deps())).kind).toBe("notFound");
+  });
+
   it("follows a link whose real file is a model file", async () => {
     expect(await decideFileRead(`${ROOT}/alias`, deps())).toMatchObject({
       kind: "read",

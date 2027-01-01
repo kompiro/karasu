@@ -43,18 +43,25 @@ export class PreviewFiles {
 
   /** Judges a model or style file. */
   async judgeSource(path: string, roots: readonly string[]): Promise<JudgedFile<FileReadDecision>> {
-    const followed = await this.follow(path, roots);
+    // Outside `roots` only what may be read is followed: a change tells that a file is there.
+    const isOurs = isWithinRoots(path, roots);
+    const keep = this.expect(path, isOurs);
+    const found = await namesOf(path, roots, this.deps);
     // A symlink named `.krs` to a file that is not on disk may lead to an editor's other file.
-    const names = followed.filter((name) => isKarasuSourcePath(name, this.platform));
-    return { decision: await decideFileRead(path, this.depsFor(names)), names };
+    let names = found.names.filter((name) => isKarasuSourcePath(name, this.platform));
+    const decision = await decideFileRead(path, this.depsFor(names));
+    if (decision.kind === "read" && ![path, found.real].includes(decision.diskPath)) {
+      // The symlink changed in the meantime.
+      names = [path, decision.diskPath];
+    }
+    if (decision.kind === "read" || (isOurs && decision.kind === "notFound")) keep(names);
+    return { decision, names };
   }
 
-  /** Follows a file or a folder, of which nothing is judged. Returns its names. */
-  async follow(path: string, roots: readonly string[]): Promise<string[]> {
+  /** Follows a folder that is listed. */
+  async follow(path: string, roots: readonly string[]): Promise<void> {
     const keep = this.expect(path);
-    const { names } = await namesOf(path, roots, this.deps);
-    keep(names);
-    return names;
+    keep((await namesOf(path, roots, this.deps)).names);
   }
 
   /** Judges a document of the project at `root`. */
