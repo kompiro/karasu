@@ -156,7 +156,7 @@ export function parseRepoPermalink(rawPath: string): ParseResult {
 /**
  * After this many files, no SVG file is fetched: its node is drawn as a box. A Worker may
  * make 50 requests for one answer, and one over that would fail the whole model for the
- * sake of an icon. The rest is for the sheets still to come (#4501).
+ * sake of an icon. Core reads the SVG files last, so what is left is a margin (#4501).
  */
 const MAX_READS_BEFORE_SVG = 40;
 

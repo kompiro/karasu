@@ -57,16 +57,15 @@ export function parseStyleFile(source: string, path: string): ReturnType<typeof 
 }
 
 /**
- * `sheet` with the SVG files its `shape`s name in place of their paths, as data URIs. From
+ * `sheet`, from {@link parseStyleFile}, with the SVG files its `shape`s name in place of their paths, as data URIs. From
  * here on it needs no file, wherever its rules go. A file that cannot be drawn keeps its
  * path, and the reason is on the sheet.
  */
 export async function withShapePictures(
   sheet: StyleSheet,
-  sheetPath: string,
   fs: Pick<FileSystemProvider, "readFile">,
 ): Promise<StyleSheet> {
-  const pictures = await readPictures(sheet, sheetPath, fs);
+  const pictures = await readPictures(sheet, sheet.sheetId ?? "", fs);
   if (pictures.size === 0) return sheet;
   const unusableShapeFiles = new Map<string, PictureProblem>();
   const rules = sheet.rules.map((rule) => {

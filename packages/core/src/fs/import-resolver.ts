@@ -692,13 +692,13 @@ export class ImportResolver {
    */
   private async resolveStyles(styleImports: string[]): Promise<StyleSheet[]> {
     const sheets: StyleSheet[] = [];
-
     for (const filePath of styleImports) {
       const sheet = await this.resolveStyleFile(filePath);
       if (sheet) sheets.push(sheet);
     }
-
-    return sheets;
+    if (!this.readShapeFiles) return sheets;
+    // After every sheet: a host that can read only so many files needs those first.
+    return Promise.all(sheets.map((sheet) => withShapePictures(sheet, this.fs)));
   }
 
   private async resolveStyleFile(filePath: string): Promise<StyleSheet | null> {
@@ -716,6 +716,6 @@ export class ImportResolver {
 
     const { value, diagnostics } = parseStyleFile(source, filePath);
     this.diagnostics.push(...diagnostics);
-    return this.readShapeFiles ? withShapePictures(value, filePath, this.fs) : value;
+    return value;
   }
 }

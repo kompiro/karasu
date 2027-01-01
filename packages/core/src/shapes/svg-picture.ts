@@ -5,7 +5,7 @@
  * and nothing has to.
  */
 
-/** Largest SVG drawn, in UTF-8 bytes. Each card that shows it repeats it in the output. */
+/** Largest SVG drawn, in UTF-8 bytes. The output and a shared link carry it whole. */
 export const MAX_PICTURE_BYTES = 64 * 1024;
 
 export type PictureProblem = "not-svg" | "too-large" | "other-data";
@@ -82,7 +82,10 @@ function hasSvgRoot(xml: string): boolean {
 
 /** The text a doctype gives `name`, as Adobe Illustrator writes the namespaces. */
 function entityOf(prolog: string, name: string): string | undefined {
-  for (const [, declared, double, single] of prolog.matchAll(
+  // Cut at each comment's start: a pattern for whole comments is not linear.
+  const [first, ...rest] = prolog.split("<!--");
+  const live = [first, ...rest.map((part) => part.split("-->")[1] ?? "")].join(" ");
+  for (const [, declared, double, single] of live.matchAll(
     /<!ENTITY\s+([^\s"'<>]+)\s+(?:"([^"]*)"|'([^']*)')/g,
   )) {
     if (declared === name) return double ?? single;
@@ -102,8 +105,9 @@ function prologPartEnd(xml: string): number {
   let depth = 0;
   for (let i = 0; i < xml.length; i++) {
     const c = xml[i];
-    if (c === "<" && xml.startsWith("<!--", i)) {
-      const end = closed("-->", i + 4);
+    const aside = ["<!--", "<?"].find((open) => c === "<" && xml.startsWith(open, i));
+    if (aside) {
+      const end = aside === "<?" ? closed("?>", i + 2) : closed("-->", i + 4);
       if (end === -1) return -1;
       i = end - 1;
     } else if (c === '"' || c === "'") {

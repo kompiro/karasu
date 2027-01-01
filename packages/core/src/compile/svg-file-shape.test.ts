@@ -144,6 +144,15 @@ describe("an SVG file as a shape (#4501)", () => {
     }
   });
 
+  it("embeds a file whose XML is broken below its root, and draws the card whole", async () => {
+    const broken = BLUE.replace("</svg>", "<g></svg>");
+    const fs = shop(PAYMENT, { "/theme/icons/pay.svg": broken });
+    const { svg, warnings } = await compileProject("/index.krs", fs);
+    expect(picturesIn(svg)[0]).toContain(uriOf(broken));
+    expect(svg).toContain(">Payment<");
+    expect(warnings.filter((w) => w.kind.startsWith("style-"))).toEqual([]);
+  });
+
   it("keeps two projects with one path apart, drawn at the same time", async () => {
     const [a, b] = await Promise.all(
       [BLUE, RED].map((svg) =>

@@ -47,6 +47,10 @@ type: product
   >
   > ✅ Automated — `packages/cli/src/check.test.ts` › `warns of %s at the line of the sheet, and still draws the node`
 
+- [x] AT-N: ルートは `<svg>` だが中の XML が壊れているファイルは、警告なしで絵が空になり、カードと文字はそのまま出る
+
+  > ✅ Automated — `packages/core/src/compile/svg-file-shape.test.ts` › `embeds a file whose XML is broken below its root, and draws the card whole`
+
 - [x] AT-E: app で `.svg` を足す、書き換える、消すと、再読み込みなしで図が変わる
 
   > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `adding, editing and deleting the file redraws the node (AT-D, AT-E)`
@@ -75,9 +79,9 @@ type: product
   >
   > ✅ Automated — `packages/vscode/src/preview-panel.test.ts` › `reads an SVG file, its unsaved edit first, and reports a change of it (#4501)`
 
-- [x] AT-H: スクリプト、外への要求、CSS を含む SVG が、画面、全ビューの書き出し、共有リンクのどれでも何もしない
+- [x] AT-H: スクリプト、外への要求、CSS を含む SVG が、画面、全ビューの書き出し、全階層の表示、共有リンクのどれでも何もしない
 
-  > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `does nothing in the preview, in all views and behind a shared link`
+  > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `does nothing in the preview, in all views, in all layers and behind a shared link`
   >
   > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `${name} acts when it is opened as a page`
 

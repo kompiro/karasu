@@ -59,6 +59,8 @@ describe("pictureOfSvg", () => {
       `<!DOCTYPE svg [${"<!--".repeat(15_000)}`,
       `<!DOCTYPE svg [${"<!ENTITY a '' ".repeat(4_000)}]><svg xmlns="&b;">`,
       `<!DOCTYPE ${"[".repeat(60_000)}`,
+      `<!DOCTYPE svg [${"<?".repeat(30_000)}`,
+      `<!DOCTYPE svg "${"<!--".repeat(15_000)}"><svg xmlns="&b;">`,
     ];
     const start = performance.now();
     for (const svg of slow) expect(pictureOfSvg(svg)).toEqual({ problem: "not-svg" });
@@ -68,7 +70,7 @@ describe("pictureOfSvg", () => {
 
   it("knows the namespace that a doctype names, and its comments", () => {
     const entity = '<!ENTITY ns_svg "http://www.w3.org/2000/svg">';
-    const svg = `<!DOCTYPE svg [<!-- don't --> ${entity}]><svg xmlns="&ns_svg;"><g/></svg>`;
+    const svg = `<!DOCTYPE svg [<!-- don't --> <?x don't?> <!-- <!ENTITY ns_svg "old"> --> ${entity}]><svg xmlns="&ns_svg;"><g/></svg>`;
     expect(pictureOfSvg(svg)).toEqual(drawn(svg));
     expect(pictureOfSvg(svg.replace("&ns_svg;", "&other;"))).toEqual({ problem: "not-svg" });
   });

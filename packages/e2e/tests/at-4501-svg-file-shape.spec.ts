@@ -163,7 +163,7 @@ test.describe("an SVG that acts on the page it is in (AT-H)", () => {
     });
   }
 
-  test("does nothing in the preview, in all views and behind a shared link", async ({
+  test("does nothing in the preview, in all views, in all layers and behind a shared link", async ({
     page,
     opfs,
   }) => {
@@ -200,6 +200,14 @@ test.describe("an SVG that acts on the page it is in (AT-H)", () => {
     const popup = await openAllViews(page);
     await isHarmless(popup);
     await popup.close();
+
+    await page.getByRole("button", { name: "Toggle all layers" }).click();
+    const layers = page.frameLocator('iframe[title="Full diagram view"]');
+    await expect(layers.locator('[data-node-id="S0"] use').first()).toBeVisible();
+    await expect(layers.locator("foreignObject, animate, use script")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(requests).toEqual([]);
+    await page.getByRole("button", { name: "Toggle all layers" }).click();
 
     const url = await readPrivateUrl(await openShareDialog(page));
     await leaveApp(page);

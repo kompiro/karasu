@@ -376,6 +376,22 @@ describe("resolveRepoPermalink — SVG files of a shape (#4501)", () => {
     expect(res.status).toBe(200);
     expect(fetched).toBe(40);
   });
+
+  it("reads every sheet before the first picture", async () => {
+    const files = project('#Web { shape: url("../icons/a.svg"); }', {
+      "icons/a.svg": svgOf(""),
+      "theme/b.krs.style": "#Web { color: #123456; }",
+    });
+    // `a`, which names the picture, comes first.
+    files["index.krs"] = files["index.krs"].replace("\n", '\n@import "theme/b.krs.style"\n');
+    const fetchFiles = stubFetch(files);
+    const fetched: string[] = [];
+    await resolveRepoPermalink("o/r@sha", ((url: string) => {
+      fetched.push(url.replace(/.*\./, "."));
+      return fetchFiles(url);
+    }) as typeof fetch);
+    expect(fetched.slice(-3)).toEqual([".style", ".style", ".svg"]);
+  });
 });
 
 describe("resolveRepoPermalink — unfurl payload cap", () => {
