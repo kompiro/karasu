@@ -108,23 +108,24 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 ### D1. スキルの名前と置き場所
 
 - 名前は `karasu-reverse-sandbox`。ホスト型の `karasu-reverse` と両方を入れた人が見分けられる
+<!-- absent-path-next-line: a package this design creates (#4525) -->
 - 非公開のパッケージ `packages/sandbox-skill` を作る。ここで ZIP を組み立てる
 - `packages/skills` には入れない。入れると、CLI がすでにある Claude Code の利用者にも CLI の写しが届く
 - 共通の断片は `packages/mcp/skill/` に置く。ホスト型の `SKILL.md` は今の `gen:skill` が、このスキルの `SKILL.md` は
-  `packages/sandbox-skill` の生成スクリプトが作る。断片を逆の側に置くと、ホスト型の deploy の条件が増える
+  新しいパッケージの生成スクリプトが作る。断片を逆の側に置くと、ホスト型の deploy の条件が増える
 
-ZIP の中身は次のとおり。
+ZIP の中身は次のとおり。`<skill>/` は、ZIP の中の最上位のフォルダ `karasu-reverse-sandbox/` を指す。
 
 | パス | 内容 |
 | --- | --- |
-| `SKILL.md` | 生成した手順書。CLI の版は ZIP を組み立てるときに書き込む。コミットする生成物には目印だけを置く（版を書くと、版を上げるリリースの PR で、ずれのテストが落ちる） |
-| `vendor/karasu/package.json` | CLI の版。CLI は `../package.json` を読むので、この位置を変えない |
-| `vendor/karasu/dist/index.js` | 1 ファイルにまとめた CLI |
-| `vendor/karasu/dist/reference/` | `karasu reference` が出す文書 |
-| `scripts/setup.mjs` | Node.js の版と、スキルが古くないか（D3）を確かめる |
-| `scripts/handover.mjs` | HTML と ZIP を作る（D4） |
-| `assets/view.html` | ビューアー |
-| `THIRD_PARTY_NOTICES.md` | 同梱した他者のコードのライセンス |
+| `<skill>/SKILL.md` | 生成した手順書。CLI の版は ZIP を組み立てるときに書き込む。コミットする生成物には目印だけを置く（版を書くと、版を上げるリリースの PR で、ずれのテストが落ちる） |
+| `<skill>/vendor/karasu/package.json` | CLI の版。CLI は `../package.json` を読むので、この位置を変えない |
+| `<skill>/vendor/karasu/dist/index.js` | 1 ファイルにまとめた CLI |
+| `<skill>/vendor/karasu/dist/reference/` | `karasu reference` が出す文書 |
+| `<skill>/scripts/setup.mjs` | Node.js の版と、スキルが古くないか（D3）を確かめる |
+| `<skill>/scripts/handover.mjs` | HTML と ZIP を作る（D4） |
+| `<skill>/assets/view.html` | ビューアー |
+| `<skill>/THIRD_PARTY_NOTICES.md` | 同梱した他者のコードのライセンス |
 
 spike のスキルにあった接続先の記録は入れない。確かめるための道具で、利用者には要らない。
 
