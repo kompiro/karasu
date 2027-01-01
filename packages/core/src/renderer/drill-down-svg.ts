@@ -13,7 +13,6 @@ import {
 } from "./tabbed-bundle.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
-import type { ViewPath } from "../view/view-slice.js";
 import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { render, anchorId, legendScopeForLogicalSlice } from "./svg-renderer.js";
@@ -184,77 +183,6 @@ export function buildDrillDownSvg(
     svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
     diagnostics,
   };
-}
-
-/**
- * Result of {@link renderEntityView}. Extends {@link SvgResult} with an explicit
- * `hasContent` flag so callers gate UI (e.g. the app's usecase/entity toggle) on
- * a structured signal rather than scanning the rendered SVG text — `false` means
- * the path did not resolve to a domain that owns entities and `svg` is the
- * empty-diagram placeholder.
- */
-export interface EntityViewResult extends SvgResult {
-  hasContent: boolean;
-}
-
-/**
- * Render the **live, single-level entity view** of the domain addressed by
- * `viewPath` — the interactive counterpart to the static `#krs-entity-<id>`
- * bundle level. Unlike {@link buildDrillDownSvg} it emits one plain `<svg>` (no
- * CSS `:target` levels, no back button); the app drives view state itself and
- * swaps this SVG in when the entity sub-mode is toggled on for a drilled
- * domain. Returns the empty-diagram placeholder (with `hasContent: false`) when
- * the path does not resolve to a domain that owns entities. Mirrors
- * {@link renderOrgTreeView}'s role for the org view.
- */
-export function renderEntityView(
-  krsFile: KrsFile,
-  viewPath: ViewPath,
-  styleSource?: string,
-  displayMode?: DisplayMode,
-  emptyStateLabels?: EmptyStateLabels,
-  theme?: DiagramTheme,
-  badgeLabels?: AnnotationBadgeLabels,
-  groupBy?: "team" | "boundary",
-  /**
-   * Facet ids selected for the overlay (#2174). Same shape as `groupBy`: viewer
-   * state threaded to every render surface so a static bundle shows what the app
-   * shows (TPL-219).
-   */
-  selectedFacets?: readonly string[],
-): EntityViewResult {
-  const effectiveSystems = withUnassignedSystem(krsFile);
-  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
-  const slice = extractEntityView(effectiveSystems, viewPath);
-  if (slice.childNodes.length === 0) {
-    return {
-      svg: buildNoDiagramSvg(emptyStateLabels, true, theme),
-      diagnostics,
-      hasContent: false,
-    };
-  }
-  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
-  const legendOptions = buildLegendRenderOptions(krsFile, sheets);
-  // Grouping resolves per view: entity members frame here, like any other
-  // level (#1983). No `interactive` / `collapsedGroups` — frames only, the
-  // collapse ⊖ control stays a system-view affordance (ADR-1821).
-  const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
-    theme,
-    ...legendOptions,
-    viewScope: legendScopeForLogicalSlice(slice),
-    groupBy,
-    facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
-    boundaryMembership: krsFile.boundaryMembership,
-    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-    declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
-    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
-    teamLabels: buildTeamLabelIndex(krsFile),
-    // This view frames boundaries too, so it reports a membership it could not
-    // draw rather than showing the `◇` tab with nothing to explain it (#2179).
-    diagnosticSink: diagnostics,
-  });
-  return { svg, diagnostics, hasContent: true };
 }
 
 // ─── Org Drill-down SVG (CSS :target navigation) ─────────────────────────────

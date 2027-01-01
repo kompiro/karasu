@@ -4,8 +4,8 @@ import {
   buildDrillDownSvgOrg,
   buildAllViewsSvg,
   bundleSingleLevelViews,
-  renderEntityView,
 } from "./drill-down-svg.js";
+import { renderEntityView } from "./entity-view-svg.js";
 import { buildAllLayersSvg, buildAllLayersSvgOrg } from "./all-layers-svg.js";
 import { anchorId } from "./svg-renderer.js";
 import { Parser } from "../parser/parser.js";

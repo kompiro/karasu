@@ -132,6 +132,28 @@ describe("mountViewer — host file system", () => {
     expect(node(el, "Web")).toBeNull();
   });
 
+  it("draws the entity view of a domain that an imported file declares (#4533)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import "./crm.krs"
+system Shop { service Web { domain Local { entity Cart { -> Customers.Customer } } } }`,
+    );
+    await fs.writeFile(
+      "/p/crm.krs",
+      "system Shop { service Crm { domain Customers { usecase Register {} entity Customer {} } } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Crm");
+    click(el, node(el, "Crm")!);
+    await shows(el, "Customers");
+    click(el, card(el, "Shop.Crm.Customers")!);
+    await shows(el, "Register");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    expect(card(el, "Shop.Crm.Customers.Customer")).not.toBeNull();
+    expect(el.querySelector("[data-source-node-path='Shop.Web.Local.Cart']")).not.toBeNull();
+  });
+
   it("redraws on a style-only edit", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });

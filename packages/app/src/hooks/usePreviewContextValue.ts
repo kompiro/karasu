@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
-import type { Diagnostic, EdgeDirection, NodeMetadata } from "@karasu-tools/core";
+import type { EdgeDirection, NodeMetadata } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import type { PreviewContextValue } from "../state/preview-context.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -33,6 +33,8 @@ interface UsePreviewContextValueArgs {
     | "warnings"
     | "settledEntryPath"
     | "hasDeployDiagram"
+    | "entityView"
+    | "hasEntityView"
     | "nodeDiff"
     | "nodeDiffByPath"
     | "resolvedSystems"
@@ -99,9 +101,6 @@ interface UsePreviewContextValueArgs {
 
   isEntityViewOpen: boolean;
   toggleEntityView: () => void;
-  entityViewSvg?: string;
-  entityViewDiagnostics: Diagnostic[];
-  hasEntityView: boolean;
 
   styleTargetPath?: string;
   onPickEdgeDirection?: (canonicalId: string, direction: EdgeDirection) => void;
@@ -172,9 +171,6 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     toggleTeamDependencies,
     isEntityViewOpen,
     toggleEntityView,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
     styleTargetPath,
     onPickEdgeDirection,
     readOnly,
@@ -277,9 +273,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       hasTeamDependencyView: org.hasTeamDependencyView,
       isEntityViewOpen,
       onEntityViewToggle: toggleEntityView,
-      entityViewSvg,
-      entityViewDiagnostics,
-      hasEntityView,
+      entityView: system.entityView,
+      hasEntityView: system.hasEntityView,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,
@@ -360,9 +355,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       toggleOrgTreeView,
       isEntityViewOpen,
       toggleEntityView,
-      entityViewSvg,
-      entityViewDiagnostics,
-      hasEntityView,
+      system.entityView,
+      system.hasEntityView,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,

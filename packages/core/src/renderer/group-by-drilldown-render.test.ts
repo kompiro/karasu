@@ -10,7 +10,8 @@ import type { LogicalNodeKind } from "../types/ast.js";
 import { extractView } from "../view/view-extract.js";
 import { layout } from "./layout.js";
 import { buildAllLayersSvg } from "./all-layers-svg.js";
-import { buildDrillDownSvg, buildAllViewsSvg, renderEntityView } from "./drill-down-svg.js";
+import { buildDrillDownSvg, buildAllViewsSvg } from "./drill-down-svg.js";
+import { renderEntityView } from "./entity-view-svg.js";
 import { countPolylinePenetrations, type Rect, type Point } from "./edge-geometry.js";
 import type { LayoutNode, LayoutResult } from "./layout-types.js";
 

@@ -11,7 +11,7 @@ type: product
 - **対象ファイル**:
   - `packages/app/src/components/PreviewColumn.tsx`（entity サブモードの描画分岐）
   - `packages/app/src/components/PreviewPane.tsx`（ペイン修飾クラスを受ける `className`）
-  - `packages/app/src/hooks/useViewSvg.ts`（`entityViewDiagnostics` の返却）
+  - `packages/app/src/hooks/useSystemView.ts`（`entityView` の返却）
   - `packages/app/src/hooks/usePreviewContextValue.ts` / `packages/app/src/state/preview-context.tsx`（配線）
 
 > entity サブモードだけが `.preview-container` の外に素の `<div>` で描かれており、フィットもズームもパンも効かなかった。Dify モデルの `IdentityAccess` の ER 図は 36,053px 幅で、スクロールだけのペインでは全体を一度も見られない。他の図と同じ `PreviewPane` を通す。
@@ -40,7 +40,7 @@ type: product
 
 ### AC-2: entity ビュー自身の診断が出る
 
-- [x] TC-5: `renderEntityView` が返した診断（#2179 の `boundary-membership-not-drawn`）が、図の下の診断パネルに出る
+- [x] TC-5: エンティティビューのコンパイルが返した診断（#2179 の `boundary-membership-not-drawn`）が、図の下の診断パネルに出る
 
   > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)` › `lists the entity view's own diagnostics under the diagram`
 

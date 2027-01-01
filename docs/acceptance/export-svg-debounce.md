@@ -14,7 +14,7 @@ type: product
   - `packages/app/src/state/preview-context.tsx` / `packages/app/src/hooks/usePreviewContextValue.ts` / `packages/app/src/state/active-view-data.ts`（context は SVG 文字列でなく getter と `exportBundlesAvailable` を運ぶ）
   - `packages/app/src/components/PreviewColumn.tsx` / `PreviewViewControls.tsx`（消費側: Export アクションはクリック時に getter を呼ぶ。有効/無効は「組み立てられるか」で決める）
 
-> `useViewSvg` は `buildDrillDownSvg` / `buildAllLayersSvg` / `buildAllLayersSvgOrg` / `buildDrillDownSvgOrg` / `buildAllViewsSvg` を `fileContent` で key した `useMemo` の中で走らせていた。`handleEditorChange` は編集のたびに `UPDATE_FILE_CONTENT` を dispatch するので、1 打鍵ごとにモデル全体が main thread 上で 3 回描かれていた。最初の版は builder に渡す content を 300 ms の debounce で落ち着かせたが、ブラウザ実測（Dify モデル、dev build）では 1 bundle が数秒かかるため、入力が 300 ms 途切れるたびに数秒止まった（#2776 のレビュー指摘）。そこで bundle は **要求時に組み立てる**: hook は getter を返し、export のクリックが自分の bundle を 1 回だけ組み立てる。画面に出ている All layers パネルの SVG だけは、パネルが開いている間、落ち着いた content から組み立て直す。content の debounce は残し、All layers と live entity view が可視ビューの compile と同じ編集を指すようにする。
+> `useViewSvg` は `buildDrillDownSvg` / `buildAllLayersSvg` / `buildAllLayersSvgOrg` / `buildDrillDownSvgOrg` / `buildAllViewsSvg` を `fileContent` で key した `useMemo` の中で走らせていた。`handleEditorChange` は編集のたびに `UPDATE_FILE_CONTENT` を dispatch するので、1 打鍵ごとにモデル全体が main thread 上で 3 回描かれていた。最初の版は builder に渡す content を 300 ms の debounce で落ち着かせたが、ブラウザ実測（Dify モデル、dev build）では 1 bundle が数秒かかるため、入力が 300 ms 途切れるたびに数秒止まった（#2776 のレビュー指摘）。そこで bundle は **要求時に組み立てる**: hook は getter を返し、export のクリックが自分の bundle を 1 回だけ組み立てる。画面に出ている All layers パネルの SVG だけは、パネルが開いている間、落ち着いた content から組み立て直す。content の debounce は残し、All layers が可視ビューの compile と同じ編集を指すようにする。
 
 ## 受け入れ条件
 
@@ -38,9 +38,9 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds the All-layers SVG only while the panel is open, from the settled content (TC-E)
 
-- [x] TC-F: live entity view も同じ落ち着いた content を消費する。`renderEntityView` は窓の内側で呼ばれず、明けた後に 1 回走って新しい entity が現れる
+- [x] TC-F: live entity view は usecase ビューと同じコンパイルの結果なので（[#4533](https://github.com/kompiro/karasu/issues/4533)）、同じ窓が明けた後に新しい entity が現れる
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › feeds the live entity view the settled content, so the screen and the exports stay in step (TC-F)
+  > ✅ Automated — `packages/app/src/hooks/useEntityView.test.tsx` › `publishes an edit that changes the entity view alone`
 
 - [x] TC-G: 同じ facet の選択が新しい配列で渡されて再描画されても、All layers の SVG は組み立て直されず、getter も前の結果を保つ（`useSystemView` は描画のたびに選択の配列を作り直す。[#3974](https://github.com/kompiro/karasu/issues/3974)）。別の facet を選ぶと、3 つとも新しい選択で組み立て直される
 
@@ -54,7 +54,7 @@ type: product
 
 - [x] groupBy（team / boundary）と facet の切り替えが従来どおり export と entity view に届く（既存テストが getter 経由で通る）
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > groupBy threading to export SVGs (#1879) › reactively re-renders the export SVGs when groupBy flips ／ reactively re-renders the live entity view when groupBy flips (#1983)
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > groupBy threading to export SVGs (#1879) › reactively re-renders the export SVGs when groupBy flips。entity view は `packages/app/src/hooks/useEntityView.test.tsx` › `follows the Group-by axis and the facets picked`
 
 ### AC-4: export の UI はクリック時に組み立てる
 

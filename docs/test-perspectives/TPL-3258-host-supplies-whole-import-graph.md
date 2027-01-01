@@ -68,6 +68,7 @@ fs を組み立てる画面ごとに、3 つを確かめる必要がある: 何�
 
 - `packages/app/src/ServeModeApp.test.tsx`（#3258 で import 先・サブディレクトリ・更新契機のケースを足す）
 - `packages/cli/src/watcher.test.ts`（`.krs.style` の通知）
+- `packages/e2e/tests/at-4533-serve-entity-view.spec.ts`（`import` 先のドメインのエンティティビュー、#4533）
 
 ## 派生元 spec
 

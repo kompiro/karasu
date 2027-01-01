@@ -175,7 +175,7 @@ export function AppShell({
   // Intentionally sticky across drills (like Org Tree View), except to a level
   // that a details request opens (below): the flag is a
   // display mode, and `PreviewColumn` gates the actual entity view on
-  // `hasEntityView`, so it is inert on domains/levels without an entity view.
+  // there being an entity view to draw, so it is inert on domains/levels without an entity view.
   // A sticky flag is also what lets the deep-permalink restore (`#krs-entity-…`)
   // set it independently of the drill path without a reset racing the restore.
   const [isEntityViewOpen, setIsEntityViewOpen] = useState(false);
@@ -358,22 +358,17 @@ export function AppShell({
     getOrgDrillDownSvg,
     getAllViewsSvg,
     exportAvailable,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
   } = useViewSvg(
     fileContent,
     displayMode,
     styleSource,
     effectiveTheme,
     // Carry the system view's Group-by axis into the export / all-layers SVGs
-    // and the live entity view, so group frames reach every surface for both
-    // axes (#1879, #2033). Exports keep the full structure (no collapse) by
+    // so that group frames reach every surface for both axes (#1879, #2033). Exports keep the full structure (no collapse) by
     // design. `groupByAxis` is the shared conversion, so a new axis value
     // passes through without editing this site (TPL-219 — the old
     // `=== "team"` hardcode here silently dropped the boundary axis).
     groupByAxis(views.system.groupBy),
-    viewPath,
     // Same reason, same trap: an export that silently drops the overlay shows a
     // different diagram than the one the reader is looking at (#2174).
     views.system.selectedFacets,
@@ -384,7 +379,8 @@ export function AppShell({
   // Left on from another level, the entity view would cover the diagram that a
   // details request has just opened (#3083). Set during render, so that the view
   // neither shows nor reaches the history.
-  if (details.openedLevel && hasEntityView && isEntityViewOpen) setIsEntityViewOpen(false);
+  if (details.openedLevel && views.system.hasEntityView && isEntityViewOpen)
+    setIsEntityViewOpen(false);
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -487,9 +483,6 @@ export function AppShell({
     toggleTeamDependencies,
     isEntityViewOpen,
     toggleEntityView,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
     styleTargetPath: readOnly ? undefined : styleTargetPath,
     onPickEdgeDirection: readOnly ? undefined : onPickEdgeDirection,
     readOnly,

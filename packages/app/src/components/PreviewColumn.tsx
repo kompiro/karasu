@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
+import { useIsEntityViewDrawn } from "../hooks/useEntityView.js";
 import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
@@ -68,8 +69,7 @@ export function PreviewColumn() {
     teamDependencySvg,
     hasTeamDependencyView,
     isEntityViewOpen,
-    entityViewSvg,
-    entityViewDiagnostics,
+    entityView,
     hasEntityView,
     onExportDrawio,
     hasKrsSource,
@@ -114,9 +114,7 @@ export function PreviewColumn() {
     return () => window.clearTimeout(id);
   }, [exportError]);
 
-  const svg = view.svg;
-  const diagnostics = view.diagnostics;
-  const viewPath = view.viewPath;
+  const { svg, diagnostics, viewPath } = view;
   // One diagram per project, view, drill path and deploy block: moving to
   // another one starts at the initial zoom and pan (#3178). Switching projects
   // keeps this pane mounted, so the project root is part of the key. An edit
@@ -155,10 +153,11 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
-  // Entity sub-mode: only while drilled into a domain that actually has an
-  // entity view (mirrors org Tree View, but scoped to the system view).
-  const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
-  const listedDiagnostics = showEntityView ? entityViewDiagnostics : view.diagnostics;
+  // Entity sub-mode. It follows the drawing on screen, not `hasEntityView` (#4533).
+  const isEntityViewDrawn = useIsEntityViewDrawn(isEntityViewOpen, systemView);
+  const shownEntityView = activeView === "system" && isEntityViewDrawn ? entityView : undefined;
+  const showEntityView = shownEntityView !== undefined;
+  const listedDiagnostics = shownEntityView?.diagnostics ?? view.diagnostics;
   const diagnosticsList = useDiagnosticsOpen(
     view.settledEntryPath,
     listedDiagnostics,
@@ -171,7 +170,9 @@ export function PreviewColumn() {
   // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
-  useEndUnanswerable(detailsRequest, !showSubMode && !showAllLayersIframe);
+  // An entity view left from the level before covers nothing of the one on its way (#3083).
+  const staysCovered = showEntityView ? isEntityViewOpen && hasEntityView : showSubMode;
+  useEndUnanswerable(detailsRequest, !staysCovered && !showAllLayersIframe);
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
@@ -194,8 +195,8 @@ export function PreviewColumn() {
   // `handleExport` picks the entity/tree-view SVG or the all-layers SVG over
   // `svg` when those modes are active; keep the button's disabled state aligned
   // with what the click handler would actually export.
-  const exportAvailable = showEntityView
-    ? !!entityViewSvg
+  const exportAvailable = shownEntityView
+    ? !!shownEntityView.svg
     : showOrgTreeView
       ? !!orgTreeExportSvg
       : showTeamDependencies
@@ -212,8 +213,8 @@ export function PreviewColumn() {
   }
 
   function exportCurrentSvg() {
-    if (showEntityView && entityViewSvg) {
-      onExportSvg(entityViewSvg, exportFilename.replace(/\.svg$/, "-entity.svg"));
+    if (shownEntityView) {
+      onExportSvg(shownEntityView.svg, exportFilename.replace(/\.svg$/, "-entity.svg"));
       return;
     }
     if (showOrgTreeView && orgTreeExportSvg) {
@@ -353,7 +354,7 @@ export function PreviewColumn() {
         <PreviewViewControls onOpenFacetOverview={() => setFacetOverviewOpen(true)} />
       </div>
       <DocumentSplit>
-        {showEntityView ? (
+        {shownEntityView ? (
           /* The entity sub-mode goes through `PreviewPane` like every other
            diagram (#2800). It used to inject its SVG into a bare
            `overflow: auto` div, which left it the one view with no
@@ -383,8 +384,8 @@ export function PreviewColumn() {
             diagramKey={diagramKey}
             fitRequest={fitRequest}
             className="preview-pane--entity"
-            svg={entityViewSvg ?? ""}
-            diagnostics={entityViewDiagnostics}
+            svg={shownEntityView.svg}
+            diagnostics={shownEntityView.diagnostics}
             nodeMetadata={NO_NODE_METADATA}
             onGhostClick={view.onGhostClick}
             highlightedNodeId={view.highlightedNodeId}

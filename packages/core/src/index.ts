@@ -298,7 +298,7 @@ export {
 export { analyze } from "./resolver/warnings.js";
 export type { DisplayMode } from "./renderer/layout.js";
 export type { SvgResult, AllViewsSvgResult } from "./renderer/all-layers-svg.js";
-export type { EntityViewResult } from "./renderer/drill-down-svg.js";
+export type { EntityViewResult } from "./renderer/entity-view-svg.js";
 export {
   render,
   renderFromLayout,
@@ -401,6 +401,7 @@ export type {
   DeployBlockInfo,
   CompileOptions,
   SystemCompileResult,
+  EntityViewCompileResult,
   DeployCompileResult,
   OrgCompileResult,
   CompileResult,

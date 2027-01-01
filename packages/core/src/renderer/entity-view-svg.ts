@@ -1,0 +1,120 @@
+import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
+import type { StyleSheet } from "../types/style.js";
+import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
+import { pageStyles } from "../resolver/style-resolver.js";
+import { extractEntityView } from "../view/entity-relations.js";
+import { withUnassignedSystem } from "../view/unassigned-system.js";
+import type { ViewPath, ViewSlice } from "../view/view-slice.js";
+import {
+  buildLegendRenderOptions,
+  buildNoDiagramSvg,
+  buildStyles,
+  type SvgResult,
+} from "./all-layers-svg.js";
+import type { EmptyStateLabels } from "./empty-state-labels.js";
+import { resolveFacetOverlay } from "./facet-overlay.js";
+import { buildGroupLabelIndex, buildTeamLabelIndex, declaredGroupOrderOf } from "./group-labels.js";
+import type { DisplayMode } from "./layout-types.js";
+import type { DiagramTheme } from "./palette.js";
+import { legendScopeForLogicalSlice, render } from "./svg-renderer.js";
+import "./shapes.js"; // ensure built-in shapes are registered
+
+/**
+ * Result of {@link renderEntityView}. Extends {@link SvgResult} with an explicit
+ * `hasContent` flag so callers gate UI (e.g. a usecase/entity toggle) on
+ * a structured signal rather than scanning the rendered SVG text — `false` means
+ * the path did not resolve to a domain that owns entities and `svg` is the
+ * empty-diagram placeholder.
+ */
+export interface EntityViewResult extends SvgResult {
+  hasContent: boolean;
+}
+
+/** A parsed model and its sheets, the mode's sheet last. */
+export interface EntityViewModel {
+  krsFile: KrsFile;
+  /** The model's systems, with the pseudo-system of its top-level nodes. */
+  systems: KrsNode[];
+  sheets: StyleSheet[];
+}
+
+/** What the viewer chose. Same values as the usecase view of the level (TPL-219). */
+export interface EntityViewAppearance {
+  displayMode?: DisplayMode;
+  theme?: DiagramTheme;
+  groupBy?: "team" | "boundary";
+  /** Facet ids selected for the overlay (#2174). */
+  selectedFacets?: readonly string[];
+}
+
+/**
+ * Draws the entity view of the domain at `viewPath`, and reports what it could not
+ * draw to `diagnostics`. `undefined` when the path names no domain that owns
+ * entities.
+ */
+export function drawEntityView(
+  { krsFile, systems, sheets }: EntityViewModel,
+  viewPath: ViewPath,
+  { displayMode, theme, groupBy, selectedFacets }: EntityViewAppearance,
+  diagnostics: Diagnostic[],
+): { slice: ViewSlice; svg: string } | undefined {
+  const slice = extractEntityView(systems, viewPath);
+  if (slice.childNodes.length === 0) return undefined;
+  const { stylesOf } = pageStyles(systems, sheets, krsFile.nodePathRanking, diagnostics);
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
+  // Grouping resolves per view: entity members frame here, like any other
+  // level (#1983). No `interactive` / `collapsedGroups` — frames only, the
+  // collapse ⊖ control stays a system-view affordance (ADR-1821).
+  const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
+    theme,
+    ...buildLegendRenderOptions(krsFile, sheets),
+    viewScope: legendScopeForLogicalSlice(slice),
+    groupBy,
+    facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
+    boundaryMembership: krsFile.boundaryMembership,
+    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
+    declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
+    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
+    teamLabels: buildTeamLabelIndex(krsFile),
+    // This view frames boundaries too, so it reports a membership it could not
+    // draw rather than showing the `◇` tab with nothing to explain it (#2179).
+    diagnosticSink: diagnostics,
+  });
+  return { slice, svg };
+}
+
+/**
+ * Render the **single-level entity view** of the domain addressed by `viewPath`
+ * from one parsed file — the counterpart to the static `#krs-entity-<id>` bundle
+ * level. Unlike the bundles it emits one plain `<svg>` (no CSS `:target` levels,
+ * no back button). Returns the empty-diagram placeholder (with `hasContent:
+ * false`) when the path does not resolve to a domain that owns entities.
+ *
+ * A viewer of a project reads `entityView` of `compileProject`'s result instead,
+ * which draws the model with its imports (#4533).
+ */
+export function renderEntityView(
+  krsFile: KrsFile,
+  viewPath: ViewPath,
+  styleSource?: string,
+  displayMode?: DisplayMode,
+  emptyStateLabels?: EmptyStateLabels,
+  theme?: DiagramTheme,
+  badgeLabels?: AnnotationBadgeLabels,
+  groupBy?: "team" | "boundary",
+  /** Facet ids selected for the overlay (#2174). */
+  selectedFacets?: readonly string[],
+): EntityViewResult {
+  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
+  const drawn = drawEntityView(
+    { krsFile, systems: withUnassignedSystem(krsFile), sheets },
+    viewPath,
+    { displayMode, theme, groupBy, selectedFacets },
+    diagnostics,
+  );
+  return {
+    svg: drawn?.svg ?? buildNoDiagramSvg(emptyStateLabels, true, theme),
+    diagnostics,
+    hasContent: drawn !== undefined,
+  };
+}

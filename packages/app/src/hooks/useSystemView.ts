@@ -13,11 +13,14 @@ import {
   type NodeDiffMeta,
   type CategoryId,
   type FacetOverviewEntry,
+  type EntityViewCompileResult,
+  type SystemCompileResult,
 } from "@karasu-tools/core";
 import { useCallback, useMemo, useState } from "react";
 import { groupByAxis, type GroupByMode } from "../state/preview-context.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
 import { useFolds, type Folds } from "./useFolds.js";
+import { useLastEntityView } from "./useEntityView.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
 import { computeViewResultFingerprint } from "./result-fingerprint.js";
@@ -38,6 +41,12 @@ interface SystemViewState {
   nodeMetadata: Map<string, NodeMetadata>;
   /** The same metadata keyed by `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /**
+   * The entity view of the level `svg` draws, when that is a domain that owns
+   * entities (#4533). Its `svg` is empty, as the one above, while an error leaves
+   * nothing to show.
+   */
+  entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;
   hasOrgDiagram: boolean;
   hasBoundaries: boolean;
@@ -93,6 +102,11 @@ interface SystemViewState {
  */
 const EXPANSION_OVERLOAD_THRESHOLD = 4;
 
+/** What is listed when the project could not be compiled at all. */
+const COMPILE_FAILED: Diagnostic[] = [
+  { severity: "error", code: "app-project-compile-error", params: {} },
+];
+
 /** Reverse `svg-builder`'s `escapeXml` — the only 4 entities it emits, `&amp;` last. */
 function decodeXmlEntities(s: string): string {
   return s
@@ -140,6 +154,21 @@ function extractCollapsibles(svg: string): {
   }
   return { groupIds: [...groupIds], categoryIds: [...categoryIds], serviceIds: [...serviceIds] };
 }
+
+/**
+ * What the view publishes of the model. One list for the state and its fingerprint,
+ * so a field added here cannot be published by one and missed by the other (#4314).
+ */
+const publishedModelOf = (base: SystemCompileResult) => ({
+  hasDeployDiagram: base.hasDeployDiagram,
+  hasOrgDiagram: base.hasOrgDiagram,
+  hasBoundaries: base.hasBoundaries,
+  facets: base.facets,
+  facetOverview: base.facetOverview,
+  systems: base.systems,
+  nodeFileIndex: base.nodeFileIndex,
+  nodeFileIndexByPath: base.nodeFileIndexByPath,
+});
 
 export function useSystemView(
   entryPath: string | null,
@@ -240,6 +269,8 @@ export function useSystemView(
   const viewPathKey = viewPath.join("/");
   const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
 
+  const lastEntityView = useLastEntityView();
+
   const compile = async (): Promise<CompileOutcome<SystemViewState> | null> => {
     if (!entryPath || !fs) return null;
 
@@ -301,18 +332,7 @@ export function useSystemView(
     const nodeDiff: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiff;
     const nodeDiffByPath: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiffByPath;
 
-    // One list for the state and its fingerprint, so a field added here cannot
-    // be published by one and missed by the other (#4314).
-    const model = {
-      hasDeployDiagram: sysBase.hasDeployDiagram,
-      hasOrgDiagram: sysBase.hasOrgDiagram,
-      hasBoundaries: sysBase.hasBoundaries,
-      facets: sysBase.facets,
-      facetOverview: sysBase.facetOverview,
-      systems: sysBase.systems,
-      nodeFileIndex: sysBase.nodeFileIndex,
-      nodeFileIndexByPath: sysBase.nodeFileIndexByPath,
-    };
+    const model = publishedModelOf(sysBase);
     const toState = (s: string): SystemViewState => ({
       svg: s,
       svgViewPath: viewPath,
@@ -321,6 +341,7 @@ export function useSystemView(
       diagnostics,
       nodeMetadata: sysBase.nodeMetadata,
       nodeMetadataByPath: sysBase.nodeMetadataByPath,
+      entityView: lastEntityView.shown(currentKey, sysBase),
       ...model,
       physicalTargets: sysBase.physicalTargets,
       nodeDiff,
@@ -342,9 +363,11 @@ export function useSystemView(
           nodeMetadata: sysBase.nodeMetadata,
           nodeMetadataByPath: sysBase.nodeMetadataByPath,
           physicalTargets: sysBase.physicalTargets,
+          entityView: sysBase.entityView,
           model,
         },
       )}`,
+      onAccepted: () => lastEntityView.remember(currentKey, sysBase),
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -379,7 +402,8 @@ export function useSystemView(
     compile,
     onError: (prev) => ({
       ...prev,
-      diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
+      diagnostics: COMPILE_FAILED,
+      entityView: prev.entityView && { ...prev.entityView, diagnostics: COMPILE_FAILED },
       settledEntryPath: entryPath,
       settledOpening: opening,
     }),
