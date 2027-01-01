@@ -82,11 +82,10 @@ function hasSvgRoot(xml: string): boolean {
 
 /** The text a doctype gives `name`, as Adobe Illustrator writes the namespaces. */
 function entityOf(prolog: string, name: string): string | undefined {
-  // Cut at each comment's start: a pattern for whole comments is not linear.
-  const [first, ...rest] = prolog.split("<!--");
-  const live = [first, ...rest.map((part) => part.split("-->")[1] ?? "")].join(" ");
-  for (const [, declared, double, single] of live.matchAll(
-    /<!ENTITY\s+([^\s"'<>]+)\s+(?:"([^"]*)"|'([^']*)')/g,
+  // A comment is matched too, so that no declaration is found in it; one without an end
+  // is matched whole, which keeps this linear.
+  for (const [, declared, double, single] of prolog.matchAll(
+    /<!--(?:[^-]|-(?!->))*|<!ENTITY\s+([^\s"'<>]+)\s+(?:"([^"]*)"|'([^']*)')/g,
   )) {
     if (declared === name) return double ?? single;
   }

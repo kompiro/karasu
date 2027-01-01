@@ -47,7 +47,7 @@ scope:
 ## チェックリスト
 
 - [ ] 害のある SVG の一覧を描いて、作者の要素が図に 1 つも現れないか [guard: `packages/core/src/compile/svg-file-shape.test.ts`]
-- [ ] 同じ一覧が、画面、全ビューの書き出し、共有リンクのどれでも動かないことを、ブラウザで確かめているか [guard: `packages/e2e/tests/at-4501-svg-file-shape.spec.ts`]
+- [ ] 同じ一覧が、画面、全ビューの書き出し、全階層の表示、共有リンクのどれでも動かないことを、ブラウザで確かめているか [guard: `packages/e2e/tests/at-4501-svg-file-shape.spec.ts`]
 - [ ] 一覧に足した SVG が、単独で開けば動くことも確かめているか。動かない SVG では何も守れない [guard: `packages/e2e/tests/at-4501-svg-file-shape.spec.ts`]
 - [ ] サーバーで画像にする入口を足したとき、`withoutPictures` を通しているか
 

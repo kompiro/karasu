@@ -503,8 +503,9 @@ The file is drawn as a picture of 20 by 20 px in the card's top-left corner, whe
 shape mode puts the pictogram of a built-in icon. It keeps its ratio, and the card, its text and
 its edges are the same as without it. Icon mode draws it at the same place.
 
-Only the root element of the file is checked. When the XML below it is broken, the picture
-stays empty or is drawn in part, without a warning, and the card and its text are as usual.
+Only the root element of the file is checked. When the XML below it is broken, there
+is no warning, and the program that shows the diagram decides what the corner shows: nothing,
+a part of the picture, or its broken-image icon. The card and its text are as usual.
 
 The picture is put into the diagram as an image, never as elements of the diagram:
 

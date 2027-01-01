@@ -70,7 +70,7 @@ describe("pictureOfSvg", () => {
 
   it("knows the namespace that a doctype names, and its comments", () => {
     const entity = '<!ENTITY ns_svg "http://www.w3.org/2000/svg">';
-    const svg = `<!DOCTYPE svg [<!-- don't --> <?x don't?> <!-- <!ENTITY ns_svg "old"> --> ${entity}]><svg xmlns="&ns_svg;"><g/></svg>`;
+    const svg = `<!DOCTYPE svg [<!-- don't --> <!ENTITY c "<!-- x"> <?x don't?> <!-- <!ENTITY ns_svg "old"> --> ${entity}]><svg xmlns="&ns_svg;"><g/></svg>`;
     expect(pictureOfSvg(svg)).toEqual(drawn(svg));
     expect(pictureOfSvg(svg.replace("&ns_svg;", "&other;"))).toEqual({ problem: "not-svg" });
   });

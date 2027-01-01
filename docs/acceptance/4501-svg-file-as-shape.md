@@ -47,7 +47,7 @@ type: product
   >
   > ✅ Automated — `packages/cli/src/check.test.ts` › `warns of %s at the line of the sheet, and still draws the node`
 
-- [x] AT-N: ルートは `<svg>` だが中の XML が壊れているファイルは、警告なしで絵が空になり、カードと文字はそのまま出る
+- [x] AT-N: ルートは `<svg>` だが中の XML が壊れているファイルは、警告なしでそのまま埋め込む（何が見えるかは表示側が決める）。カードと文字はそのまま出る
 
   > ✅ Automated — `packages/core/src/compile/svg-file-shape.test.ts` › `embeds a file whose XML is broken below its root, and draws the card whole`
 
@@ -73,11 +73,13 @@ type: product
   >
   > ✅ Automated — `packages/app/src/render/repo-permalink.test.ts` › `leaves requests for the rest of the model`
 
-- [x] AT-G: `karasu serve` でも絵が出て、ディスクの上のファイルの変更に追従する。VS Code のプレビューは、開いているファイルの変更を渡す
+- [x] AT-G: `karasu serve` でも絵が出て、ディスクの上のファイルの変更に追従する。VS Code のプレビューも、開いているファイルの変更で描き直す
 
   > ✅ Automated — `packages/e2e/tests/at-4501-serve-svg-file-shape.spec.ts` › `a node shows its SVG file, and follows the file on disk without a reload (AT-G)`
   >
   > ✅ Automated — `packages/vscode/src/preview-panel.test.ts` › `reads an SVG file, its unsaved edit first, and reports a change of it (#4501)`
+  >
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `redraws when the host reports a change of a shape's SVG file (#4501)`
 
 - [x] AT-H: スクリプト、外への要求、CSS を含む SVG が、画面、全ビューの書き出し、全階層の表示、共有リンクのどれでも何もしない
 
