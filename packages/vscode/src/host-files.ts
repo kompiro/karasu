@@ -23,6 +23,9 @@
 import * as nodePath from "node:path";
 import type { DocumentStatus } from "@karasu-tools/core";
 
+/** `allowedRoots` in the words of a refusal. */
+export const ALLOWED_PLACES = "the workspace, or the folder of a .krs file opened from outside it";
+
 /**
  * Where the preview may read: the workspace folders, plus the entry's own
  * directory when the entry lies in none of them (a `.krs` opened from outside
@@ -208,7 +211,11 @@ export function documentsIn(root: string): ProjectFiles {
 
 /** The SVG files a `shape` may use, inside `roots` (#4501). */
 export function shapesIn(roots: readonly string[]): ProjectFiles {
-  return { roots, isKind: isShapePath, refusal: "SVG files are read only inside the workspace." };
+  return {
+    roots,
+    isKind: isShapePath,
+    refusal: `SVG files are read only inside ${ALLOWED_PLACES}.`,
+  };
 }
 
 /**
@@ -340,14 +347,14 @@ export async function decideFileWrite(
   deps: HostFileDeps,
 ): Promise<FileWriteDecision> {
   const refused = (reason: string): FileWriteDecision => ({ kind: "refused", reason });
+  const outside = `Files are written only inside ${ALLOWED_PLACES}.`;
   const realRoots = await Promise.all(roots.map((root) => deps.realpath(root).catch(() => root)));
   const real = await deps.realpath(path).catch(() => null);
   if (real !== null) {
     if (!isKarasuSourcePath(real, deps.platform)) {
       return refused("Only .krs and .krs.style files are written.");
     }
-    if (!isWithinRoots(real, realRoots))
-      return refused("Files are written only inside the workspace.");
+    if (!isWithinRoots(real, realRoots)) return refused(outside);
     return { kind: "write", path, exists: true };
   }
   if (!isKarasuSourcePath(path, deps.platform)) {
@@ -356,7 +363,7 @@ export async function decideFileWrite(
   const realParent = await deps.realpath(nodePath.dirname(path)).catch(() => null);
   if (realParent === null) return refused("The directory to write into does not exist.");
   if (!isWithinRoots(realParent, realRoots)) {
-    return refused("Files are written only inside the workspace.");
+    return refused(outside);
   }
   return { kind: "write", path, exists: false };
 }

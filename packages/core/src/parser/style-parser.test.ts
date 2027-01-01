@@ -778,6 +778,12 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     ["'./pay (1).svg'", "./pay (1).svg"],
     ["./it's.svg", "./it's.svg"],
     ["//example.com/pay.svg", "//example.com/pay.svg"],
+    // U+0085 is a space to the lexer, though not to `\s` or `trimEnd`.
+    ...[" ", "\u0085"].flatMap((space) => [
+      [`'database'${space}`, "database"],
+      [`${space}./pay.svg${space}`, "./pay.svg"],
+      [`${space}'./pay.svg'${space}`, "./pay.svg"],
+    ]),
     ["", ""],
   ])("keeps a url() argument without double quotes as written: %j", (written, argRaw) => {
     const source = `#A { shape: url(${written}); color: #fff; }\n#B { shape: box; }`;

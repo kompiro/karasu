@@ -7,10 +7,13 @@ import {
   wordPartAt,
 } from "./lexer.js";
 
-/** What may stand before the argument of a `url(`: a `//` there starts an address. */
-const BLOCK_COMMENT_OR_SPACE = /(?:\s|\/\*[\s\S]*?\*\/)*/y;
+/**
+ * What may stand before the argument of a `url(`: a `//` there starts an address. The
+ * spaces here and below are those of `isWhitespace`, which `\s` does not all match.
+ */
+const BLOCK_COMMENT_OR_SPACE = /(?:[\p{White_Space}\uFEFF]|\/\*[\s\S]*?\*\/)*/uy;
 /** What may stand after it. */
-const COMMENT_OR_SPACE = /(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/y;
+const COMMENT_OR_SPACE = /(?:[\p{White_Space}\uFEFF]|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/uy;
 
 export class StyleLexer {
   private source: string;
@@ -319,12 +322,12 @@ export class StyleLexer {
     const start = this.skipGap(this.pos, BLOCK_COMMENT_OR_SPACE);
     const quoted = this.source[start] === "'";
     const end = quoted ? this.endOfSingleQuoted(start) : this.endOfUnquoted(start);
-    const written = this.source.slice(start, end).trimEnd();
+    const written = this.source.slice(start, this.trimmedEnd(start, end));
     if (!quoted && !/[./\\]/.test(written)) return null;
     while (this.pos < start) this.advance();
     const loc = this.loc();
     while (this.pos < start + written.length) this.advance();
-    const isClosed = !quoted || /^'.*'$/.test(written);
+    const isClosed = !quoted || (written.length > 1 && written.endsWith("'"));
     const isWhole = isClosed && this.source[this.skipGap(this.pos, COMMENT_OR_SPACE)] === ")";
     return {
       type: isWhole ? TokenType.StringLiteral : TokenType.Unknown,
@@ -338,6 +341,12 @@ export class StyleLexer {
   private skipGap(pos: number, gap: RegExp): number {
     gap.lastIndex = pos;
     return pos + (gap.exec(this.source)?.[0].length ?? 0);
+  }
+
+  /** `end` without the spaces before it. */
+  private trimmedEnd(start: number, end: number): number {
+    while (end > start && isWhitespace(this.source[end - 1])) end--;
+    return end;
   }
 
   /** Past the closing quote, or at the end of the line that has none. */

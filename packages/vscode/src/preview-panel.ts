@@ -11,6 +11,7 @@ import type {
 import { watchFolder } from "./disk-watcher.js";
 import type { ExtensionAssets } from "./extension-assets.js";
 import {
+  ALLOWED_PLACES,
   allowedRoots,
   checkRequestedPath,
   decideExists,
@@ -334,7 +335,7 @@ export class PreviewPanel {
             !isWithinRoots(path, roots) ||
             !(await isRealPathWithinRoots(path, roots, nodeFs.realpath))
           ) {
-            return fail("Directories are listed only inside the workspace.");
+            return fail(`Directories are listed only inside ${ALLOWED_PLACES}.`);
           }
           await this._files.follow(path, roots);
           return reply(await listDirectory(path));
