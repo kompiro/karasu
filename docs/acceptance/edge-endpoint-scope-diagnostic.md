@@ -135,7 +135,7 @@ type: product
 
 - [x] AT-AA: 論理ビューに描かれず、deploy ビューだけが描くエッジについて、診断の文面とヒントが en / ja とも「どのビューにも描画されない」とは言わず、論理ビューに限って言う（#4524）
 
-  > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › an edge that only the deploy view draws
+  > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › an edge that only the deploy view draws ／ edge-endpoint-not-at-scope names the fix the detector chose › speaks of the logical views only
 
 ### AC-6: 両向きの矢印を片方向に読み替えない（#3655）
 

@@ -503,6 +503,16 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
     for (const hint of hints(extra)) expect(hint).toContain(text);
   });
 
+  it.each([
+    { fix: "spell", candidates: ["Shop.Web.Catalog"] },
+    { fix: "place" },
+    { fix: "apart" },
+  ])("speaks of the logical views only: $fix (#4524)", (extra) => {
+    const [en, ja] = hints(extra);
+    expect(en).toMatch(/^No logical view draws this edge/);
+    expect(ja).toContain("描画する論理ビューはありません");
+  });
+
   it("says the source is one id, not where to declare the edge, for a path source", () => {
     const place = hints({ fix: "place" });
     const path = hints({ fix: "place", pathSource: true });

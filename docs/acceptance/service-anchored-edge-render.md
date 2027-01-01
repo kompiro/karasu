@@ -44,7 +44,7 @@ type: product
 
 ### AC-2: 描画側と診断側が同じ規則を共有する
 
-- [x] AT-E: 各配置について「どこかの view に描画される」か「`edge-endpoint-not-at-scope` で報告される」かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
+- [x] AT-E: 各配置について「どこかの論理ビューに描画される」か「`edge-endpoint-not-at-scope` で報告される」かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
 
   > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › an authored edge either renders or is reported (TPL-2075)（10 配置）
 
