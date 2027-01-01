@@ -107,9 +107,8 @@ export interface SystemViewBundle {
   /** The entity view of the level `svg` draws, when that is a domain with entities (#4533). */
   entityView?: EntityViewCompileResult;
   /**
-   * The level the view path names has an entity view. The model says so, and not
-   * the drawing, which is behind while that level compiles; or an error has taken
-   * the entities out of the model and the last drawing is still on screen.
+   * The level the view path names has an entity view: as the drawing on screen has
+   * it, or as the model says while the drawing is still of another level.
    */
   hasEntityView: boolean;
   hasDeployDiagram: boolean;

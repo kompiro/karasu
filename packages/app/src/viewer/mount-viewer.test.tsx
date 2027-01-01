@@ -149,7 +149,7 @@ system Shop { service Web { domain Local { entity Cart { -> Customers.Customer }
     await shows(el, "Customers");
     click(el, card(el, "Shop.Crm.Customers")!);
     await shows(el, "Register");
-    fireEvent.click(screen.getByRole("button", { name: "Toggle entity view" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
     expect(card(el, "Shop.Crm.Customers.Customer")).not.toBeNull();
     expect(el.querySelector("[data-source-node-path='Shop.Web.Local.Cart']")).not.toBeNull();
   });
