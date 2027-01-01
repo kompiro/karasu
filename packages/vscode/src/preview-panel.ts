@@ -209,14 +209,14 @@ export class PreviewPanel {
 
   /** Watches for changes of a file, or for one inside `roots` to come, its folder with it. */
   private async _watchJudged(
-    { decision, names }: JudgedFile<ProjectReadDecision>,
+    { decision, names, isInside }: JudgedFile<ProjectReadDecision>,
     roots: readonly string[],
     entry: string,
   ): Promise<void> {
     if (decision.kind === "read") this._watchOutside(names, entry);
-    if (decision.kind !== "notFound") return;
+    if (decision.kind !== "notFound" || !isInside) return;
     const inside = names.filter((name) => isWithinRoots(name, roots));
-    this._watchOutside(await Promise.all(inside.map(firstMissing)), entry);
+    this._watchOutside(await Promise.all(inside.map((name) => firstMissing(name, roots))), entry);
   }
 
   /** `entry` is the one that the names were asked for. */
@@ -389,15 +389,18 @@ const HOST_FILE_DEPS: ProjectFileDeps = {
   readlink: (path) => nodeFs.readlink(path),
 };
 
-/** `path`, or the topmost folder above it that is not there: what is created first. */
-async function firstMissing(path: string): Promise<string> {
+/**
+ * `path`, or the topmost folder above it that is not there: what is created first. Its
+ * parent is to be watched, so that lies inside `roots` too.
+ */
+async function firstMissing(path: string, roots: readonly string[]): Promise<string> {
   const parent = nodePath.dirname(path);
-  if (parent === path) return path;
+  if (!isWithinRoots(nodePath.dirname(parent), roots)) return path;
   const isThere = await nodeFs.stat(parent).then(
     (stats) => stats.isDirectory(),
     () => false,
   );
-  return isThere ? path : firstMissing(parent);
+  return isThere ? path : firstMissing(parent, roots);
 }
 
 async function readDisk(path: string): Promise<string> {

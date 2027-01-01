@@ -770,6 +770,14 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     ["../pay.svg /* v2 */", "../pay.svg"],
     ["database /* v1.0 */", "database"],
     ['"a.svg" /* v2 */', "a.svg"],
+    ["/* icon */ database", "database"],
+    ["database/* v1.0 */", "database"],
+    ["database // v1.0\n", "database"],
+    ["./pay.svg // note\n", "./pay.svg"],
+    ["/* v2 */ './pay.svg'/* (old) */", "./pay.svg"],
+    ["'./pay (1).svg'", "./pay (1).svg"],
+    ["./it's.svg", "./it's.svg"],
+    ["//example.com/pay.svg", "//example.com/pay.svg"],
     ["", ""],
   ])("keeps a url() argument without double quotes as written: %j", (written, argRaw) => {
     const source = `#A { shape: url(${written}); color: #fff; }\n#B { shape: box; }`;
@@ -780,6 +788,14 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     const { loc } = value.rules[0].valueNodes!.shape;
     expect(source.slice(loc.start.offset, loc.end.offset)).toBe(`url(${written})`);
   });
+
+  it.each(["./a\n.svg", "./a (1).svg", "'./a.svg' b", './a"b".svg', "'./a.svg"])(
+    "refuses a url() path it cannot read whole: %j",
+    (written) => {
+      const { diagnostics } = StyleParser.parse(`#A { shape: url(${written}); }`);
+      expect(diagnostics.map((d) => d.code)).toContain("style-token-type-mismatch");
+    },
+  );
 
   it("keeps a backslash in a url() argument without double quotes", () => {
     const { value } = StyleParser.parse(String.raw`#A { shape: url(.\icons\pay.svg); }`);

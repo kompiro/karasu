@@ -158,6 +158,19 @@ describe("PreviewPanel, for files outside the workspace (#4481)", () => {
     ]);
   });
 
+  // TPL-168: what is created outside is not the preview's to know.
+  it("watches no folder outside for a file that is missing", async () => {
+    await fs.mkdir(at("private"));
+    await fs.symlink(at("private"), at("out/link"));
+    for (const path of ["out/link/a.krs", "out/link/b/a.krs", "out/link/a.svg", "next/a.krs"]) {
+      await ask("readFile", path);
+    }
+    expect([...state.watchers.keys()]).toEqual([]);
+    await fs.rm(at("out"), { recursive: true });
+    await ask("readFile", "out/index.krs");
+    expect([...state.watchers.keys()]).toEqual([at("out")]);
+  });
+
   it("stops watching for another entry, and for what was asked before it", async () => {
     await ask("readFile", "out/index.krs");
     const late = ask("readFile", "out/index.krs");

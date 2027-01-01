@@ -10,10 +10,14 @@ import {
   type ProjectReadDecision,
 } from "./host-files.js";
 
-/** A decision, and the names an editor may hold the file under. */
+/**
+ * A decision, and the names an editor may hold the file under. `isInside` is whether it
+ * lies in the roots after symlinks, there or not.
+ */
 export interface JudgedFile<Decision> {
   decision: Decision;
   names: string[];
+  isInside: boolean;
 }
 
 /**
@@ -58,7 +62,7 @@ export class PreviewFiles {
     // One that is not there is ours by where it leads, not only as it is written.
     const isMissing = decision.kind === "notFound" && isOurs && found.isInside;
     if (decision.kind === "read" || isMissing) keep(names);
-    return { decision, names };
+    return { decision, names, isInside: found.isInside };
   }
 
   /** Follows a folder that is listed. */
@@ -80,7 +84,7 @@ export class PreviewFiles {
     const isSame = decision.kind !== "read" || decision.diskPath === found.real;
     const names = isSame ? found.names : [path, decision.diskPath];
     if (decision.kind !== "refused") keep(names);
-    return { decision, names };
+    return { decision, names, isInside: found.isInside };
   }
 
   /** The viewer's paths of what `changed` is, or is a folder above. */
