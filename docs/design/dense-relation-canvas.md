@@ -174,6 +174,8 @@ ADR-1858 の決定 4 を変えずに済む。ただし最初に見えるのは 2
 | **B** ドメインで畳む軸と、最初から畳む既定 | A | A の配置が無いと、畳んで開いても縦 1 列になる |
 | **C** エンティティビューの枠を畳む | A の内訳の部分 | Group by とは別の仕組みで、database の表示には触れない |
 
+C は [#4533](https://github.com/kompiro/karasu/issues/4533) の後に入れることを勧める。今のエンティティビューは、開いているファイル 1 本の文字列から描くので、`import` した別ファイルの entity が入らない。#4533 がコンパイルの結果に移すと、20 件の判定も `import` 先を含めて数えるので、複数ファイルのモデルでは件数が今より増える。上の測定は、どれも 1 ファイルのモデルで行った。
+
 ### 実装の指針
 
 1. **A: 配置。** `layout-grouping.ts` の `collapseAndAssignGroupLayers` で、database のキャンバスのときは畳んだカードを帯に入れず、group に入らないノードと同じに段を割り当てる。開いた group の帯は今の `assignGroupedLayers` を使う。開く操作（`data-collapse-group`）は今、group の枠だけに付くので、全部を畳んで枠が無くなると「すべて展開」も出なくなる。畳んだカードにも同じ属性を付ける（ADR-2120 は、開いていても畳んでいてもこの属性があることを前提にしている）。team や boundary で分けた system と service のビューは測っていないので、今の配置のままにする。
@@ -181,7 +183,7 @@ ADR-1858 の決定 4 を変えずに済む。ただし最初に見えるのは 2
 3. **B: 軸。** core の `groupBy` に `"domain"` を足す。テーブルとドメインの対応は、`entity-relations.ts` の投影と同じ解決を使って作る。app の `GroupByMode` と `preview-group-by.ts` の表に足し、database のキャンバスだけで出す。
 4. **B: 既定。** 60 本と 3 つの判定は、view slice を受け取る core の関数 1 つに置く。compile の結果に、使った軸と、最初から開く group を返す。group の一覧は今と同じく SVG の `data-collapse-group` から読む（ADR-2120 決定 1）。app は、database のキャンバスごとに「読み手が選んだ軸」と「開いた group」を持つ。自動で畳んだキャンバスでは畳んだ group ではなく開いた group を覚えるので、モデルに group が増えても畳んだ状態で現れる。セレクタには実際に使った軸を出す。
 5. **B: 比較モード。** `compile-diff.ts` が同じ判定を通り、変更を含む group を、最初に開く group として返す。core は開いたままに固定しない。`collapseGroups` が中だけの線を捨てる前に、その差分の状態を読む。app は比較モードの結果を、変更後だけの compile の結果より優先してセレクタに出す。
-6. **C: 枠を畳む。** `ghost-band.ts` の上下の判定を済ませた後、枠の中のカードを 1 枚に替え、線をまとめる。先に畳むと、上下の向きが元の entity ごとの判定と変わる。`renderEntityView` に開いた枠を渡し、`useViewSvg.ts` がその状態を持つ。`useShowModelNode.ts` は、entity のカードが画面に無ければ、その entity のドメインへ移る。畳んだ枠に入っている entity は、移る前に枠を開いて示すので、枠が持つ entity の id を画面側で読めるようにする。`PreviewViewControls.tsx` の「すべて展開」は今、system のビューの折り畳みだけを操作するので、表示中のビューに効くようにする。
+6. **C: 枠を畳む。** `ghost-band.ts` の上下の判定を済ませた後、枠の中のカードを 1 枚に替え、線をまとめる。先に畳むと、上下の向きが元の entity ごとの判定と変わる。開いた枠は、#4533 が先に入っていれば usecase ビューの折り畳みと同じ経路でコンパイルに渡す。C が先なら `useViewSvg.ts` が持って `renderEntityView` に渡し、#4533 がその状態も移す。`useShowModelNode.ts` は、entity のカードが画面に無ければ、その entity のドメインへ移る。畳んだ枠に入っている entity は、移る前に枠を開いて示すので、枠が持つ entity の id を画面側で読めるようにする。`PreviewViewControls.tsx` の「すべて展開」は今、system のビューの折り畳みだけを操作するので、表示中のビューに効くようにする。
 7. **書き出し。** 複数のビューをまとめる書き出しには、root で読み手が選んだ `groupBy` だけを渡す。自動で選んだ軸と、開閉の状態は渡さない。
 8. **文書。** `docs/spec/syntax.md` / `syntax.ja.md` の「Store-scoped ER view」「エンティティビュー」「システムビューのグルーピング」と、`docs/tools/app.md` / `app.ja.md` を直す。文面は実装の PR で書くので、その PR は High になる。
 9. **AT。** `docs/acceptance/` に新しいファイルを置く。どれも自動テストで判定する。
