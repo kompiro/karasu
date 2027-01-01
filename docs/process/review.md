@@ -313,19 +313,21 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - **`/code-review` を当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と
   差分で決める。後で段階や差分が変わっても判定し直さない
 - **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回ずつ当てる。実装しているセッションが、
-  `/engineering:code-review` を subagent か `review-<N>` に頼んだら、指摘が届く前に Skill ツールで呼ぶ（`review-<N>` には頼まない）。
-  fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、後から呼ぶと、ほかの
-  レビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
+  `/engineering:code-review` を subagent か `review-<N>` に頼むのと同じ応答の中で、まとめて Skill ツールで呼ぶ（`review-<N>` には
+  頼まない）。2 つは 1 つずつ動く。fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、
+  応答を分けると、ほかのレビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
   2 回目以降が見る）。PR を作ったあとに足したコミットにも当てない
-- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。
+- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が
+  `main` でなければ、`/branch-review <作業ブランチ名> base=origin/<base>` とし、`/code-review` の範囲の `origin/main` も替える。
   `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
 - **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
   指摘は同じに扱い、`Reviewers:` に `/branch-review (inline)`・`/code-review high (inline)` と書く
 - **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は
   そのまま書く。`/code-review` の重大度は、付いた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、
-  重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。`render` の既定の `Reviewers:` は
-  `/engineering:code-review`・`/branch-review`・CLI の 3 つなので、`/code-review` も当てた PR では、指摘が 0 件でも次を渡す
-  （CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に書き換える）
+  重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。記録を初めて作るときは、指摘が 0 件でも、
+  `render` に次を渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
+  書かないため）。`/code-review` を当てていなければ外し、CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に
+  書き換える。作り直すときは、渡さなければ前の行がそのまま残る
 
   ```
   --reviewers "/engineering:code-review (fresh subagent), /branch-review (forked), /code-review high, coderabbit CLI --deep"

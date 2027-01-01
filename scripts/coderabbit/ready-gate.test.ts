@@ -554,6 +554,7 @@ describe("gh wrapper: gh pr create", () => {
     expect(result.status).toBe(1);
     // Refused for the review, not because a misread base could not be found.
     expect(result.stderr).toContain("no completed local CodeRabbit CLI review");
+    expect(result.stderr).toContain("/engineering:code-review and /branch-review");
     expect(calls(gh)).toEqual([]);
   });
 

@@ -10,7 +10,7 @@ description: >
   with a commit (`123@<sha>`) to read the PR as it was at that commit, or a branch.
   Trigger when the user says: "ブランチをレビュー", "差分をレビュー", "branch-review",
   "review this branch", "review PR <n> with branch-review", or similar phrases.
-argument-hint: "[<PR number> | <PR number>@<sha> | <branch>]"
+argument-hint: "[<PR number> | <PR number>@<sha> | <branch> [base=<ref>]]"
 context: fork
 agent: general-purpose
 ---
@@ -60,7 +60,11 @@ fetch する（上の表）。
 
 ブランチ名のとき、そのブランチをチェックアウトしている worktree があれば（`git worktree list --porcelain`）、以後の
 コマンドをどれもその worktree で実行する（`cd <path> && …`。fork では `cd` が次のコマンドに残らないことがある）。呼んだセッションが
-別のフォルダにいても、対象のブランチの作業ツリーを読める。
+別のフォルダにいても、対象のブランチの作業ツリーを読める。その worktree に未コミットの変更があれば、引数が空のときと同じく
+「確認していない範囲」に書く。
+
+ブランチ名の後に `base=<ref>` があれば（base が `main` でないブランチ）、`BASE` を決めるときの `origin/main` をその ref に替え、
+先に fetch する。
 
 `BASE` と `HEAD_REV` が同じコミットなら、レビューする差分が無い。「指摘なし」とは書かず、対象を読み違えた可能性があると
 報告して止まる（`main` のチェックアウトから引数なしで呼んだときなど）。

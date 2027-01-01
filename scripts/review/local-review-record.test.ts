@@ -527,11 +527,41 @@ describe("principle ids (#3896)", () => {
       try {
         const written = render(decided);
         expect(written).toContain(renderDecisions(decided));
-        expect(written).toContain(
-          "Reviewers: /engineering:code-review (fresh subagent), /branch-review (forked), coderabbit CLI --deep",
-        );
         expect(errorsOf(written)).toEqual([]);
         expect(() => render([finding({ disposition: "declined: x (P9)" })])).toThrow(/P9 is not/);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("keeps the reviewers of the record it replaces, and claims no other run (#3684)", () => {
+      const dir = mkdtempSync(join(tmpdir(), "local-review-record-"));
+      const script = fileURLToPath(new URL("./local-review-record.ts", import.meta.url));
+      const into = join(dir, "body.md");
+      const reviewersAfter = (...args: string[]) => {
+        execFileSync(
+          "node",
+          [script, "render", "--base", "HEAD", "--findings", join(dir, "findings.json")].concat(
+            ["--into", into],
+            args,
+          ),
+          { stdio: "pipe" },
+        );
+        return /^Reviewers: (.*)$/m.exec(readFileSync(into, "utf-8"))?.[1];
+      };
+      try {
+        writeFileSync(join(dir, "findings.json"), "[]");
+        writeFileSync(into, "## Summary\n\nText.\n");
+        expect(reviewersAfter()).toBe(
+          "/engineering:code-review (fresh subagent), coderabbit CLI --deep",
+        );
+        const both =
+          "/engineering:code-review (fresh subagent), /branch-review (forked), coderabbit CLI --deep";
+        expect(reviewersAfter("--reviewers", both)).toBe(both);
+        expect(reviewersAfter()).toBe(both);
+        expect(reviewersAfter("--cli-skipped", "out of quota")).toBe(
+          "/engineering:code-review (fresh subagent), coderabbit CLI skipped: out of quota",
+        );
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

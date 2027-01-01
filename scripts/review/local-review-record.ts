@@ -564,6 +564,8 @@ const USAGE = `usage:
 <file.json> is an array of {reviewer, sev, where, finding, disposition}.
 Without --into the block is printed; with it, the file's record is replaced
 (or the block appended) in place, ready for gh pr edit --body-file.
+Without --reviewers or --cli-skipped, the Reviewers: line of the replaced record is kept;
+a new record names /engineering:code-review and the CLI only.
 A disposition that ends in a principle id, e.g. "→ #3900: <reason> (P1a)", also goes into
 the ## Decided by Claude section, which is written right before the record.
 answer changes the disposition of one row (the # column) and writes both blocks again.`;
@@ -612,12 +614,20 @@ function main(argv: string[]): number {
   }
   const head = git("rev-parse", flag(rest, "--head") ?? "HEAD");
   const base = git("merge-base", flag(rest, "--base") ?? "origin/main", head);
+  const into = flag(rest, "--into");
+  const before = into === undefined ? "" : readFileSync(into, "utf-8");
   const cliSkipped = flag(rest, "--cli-skipped");
+  // A record written again keeps saying who ran. A new one names /branch-review
+  // and /code-review only when --reviewers does, so a forgotten run stays visible.
+  const previous = parseRecord(before);
+  const kept =
+    cliSkipped === undefined && "record" in previous ? previous.record.reviewers : undefined;
   const reviewers =
     flag(rest, "--reviewers") ??
-    `/engineering:code-review (fresh subagent), /branch-review (forked), ${
-      cliSkipped === undefined ? "coderabbit CLI --deep" : `coderabbit CLI skipped: ${cliSkipped}`
-    }`;
+    (kept ||
+      `/engineering:code-review (fresh subagent), ${
+        cliSkipped === undefined ? "coderabbit CLI --deep" : `coderabbit CLI skipped: ${cliSkipped}`
+      }`);
   const block = renderRecord({
     base,
     head,
@@ -626,14 +636,10 @@ function main(argv: string[]): number {
     findings: JSON.parse(readFileSync(findingsFile, "utf-8")) as Finding[],
     verification: flag(rest, "--verification"),
   });
-  const into = flag(rest, "--into");
   // Both blocks are read back from what is written, as the check reads them.
   const parsed = parseRecord(block);
   const findings = "record" in parsed ? parsed.record.findings : [];
-  const body = upsertDecisions(
-    upsertRecord(into === undefined ? "" : readFileSync(into, "utf-8"), block),
-    findings,
-  );
+  const body = upsertDecisions(upsertRecord(before, block), findings);
   if (into === undefined) console.log(body.trim());
   else writeFileSync(into, body);
   return reportErrors(body);
