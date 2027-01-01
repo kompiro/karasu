@@ -141,15 +141,16 @@ function diffFrameCards(
 }
 
 /**
- * `slice` with the label each promoted `resource` draws on the card itself. It is the
- * label of what the resource names, which each side's model answers for itself, so a
- * union of the cards cannot look it up in the map of one side (#4551).
+ * `slice` with the text each `resource` card draws as the card's own label: the label of
+ * what it names, or its id when it names nothing. Each side's model answers that for
+ * itself, so a union of the cards cannot look it up in the map of one side (#4551).
  */
 function withDrawnLabels(slice: ViewSlice): ViewSlice {
-  const childNodes = slice.childNodes.map((node) => {
-    const label = node.kind === "resource" ? slice.resourceLabelMap.get(node.id) : undefined;
-    return label === undefined ? node : { ...node, label };
-  });
+  const childNodes = slice.childNodes.map((node) =>
+    node.kind === "resource"
+      ? { ...node, label: slice.resourceLabelMap.get(node.id) ?? node.label ?? node.id }
+      : node,
+  );
   return { ...slice, childNodes, resourceLabelMap: new Map() };
 }
 

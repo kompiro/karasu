@@ -100,6 +100,26 @@ describe("the label of a resource card in a compare (#4551)", () => {
     });
   });
 
+  it("marks a card of both sides changed when what it names is gone, and draws its id", async () => {
+    const card = await resourceCard(
+      { declares: table("Orders"), uses: readsTable },
+      { uses: readsTable },
+    );
+    expect(card).toEqual({
+      id: "Db.T",
+      meta: { state: "changed", changes: { label: { before: "Orders", after: "Db.T" } } },
+      drawn: ["Db.T"],
+    });
+  });
+
+  it("leaves a card unchanged when a label that reads like its id comes or goes", async () => {
+    const named = { declares: table("Db.T"), uses: readsTable };
+    const unnamed = { uses: readsTable };
+    const card = { id: "Db.T", meta: { state: "unchanged" }, drawn: ["Db.T"] };
+    expect(await resourceCard(unnamed, named)).toEqual(card);
+    expect(await resourceCard(named, unnamed)).toEqual(card);
+  });
+
   it("leaves a card of both sides unchanged when its label is the same", async () => {
     const side = { declares: table("Orders"), uses: readsTable };
     const card = await resourceCard(side, side);
