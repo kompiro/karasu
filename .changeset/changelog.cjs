@@ -26,10 +26,14 @@ const LEADING_HASH = /^[0-9a-f]{7,40}: /;
 
 const changelogFunctions = {
   getReleaseLine: async (changeset) => {
-    const [firstLine, ...futureLines] = changeset.summary.split("\n").map((l) => l.trimEnd());
+    const [firstLine, ...futureLines] = changeset.summary
+      .split("\n")
+      .map((l) => l.trimEnd());
 
     const prefix =
-      changeset.commit && !LEADING_HASH.test(firstLine) ? `${changeset.commit.slice(0, 7)}: ` : "";
+      changeset.commit && !LEADING_HASH.test(firstLine)
+        ? `${changeset.commit.slice(0, 7)}: `
+        : "";
 
     let line = `- ${prefix}${firstLine}`;
     if (futureLines.length > 0) {
@@ -40,7 +44,9 @@ const changelogFunctions = {
 
   getDependencyReleaseLine: async (_changesets, dependenciesUpdated) => {
     if (dependenciesUpdated.length === 0) return "";
-    const deps = dependenciesUpdated.map((dep) => `  - ${dep.name}@${dep.newVersion}`);
+    const deps = dependenciesUpdated.map(
+      (dep) => `  - ${dep.name}@${dep.newVersion}`,
+    );
     return ["- Updated dependencies:", ...deps].join("\n");
   },
 };
