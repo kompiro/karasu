@@ -755,6 +755,26 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     expect(node.loc.end.offset).toBeLessThanOrEqual(rule.declarationLocs.label.end.offset);
   });
 
+  // #4501: the lexer drops `.` and `/` between tokens, so the path named another file.
+  it.each([
+    ["../icons/pay.svg", "../icons/pay.svg"],
+    ["'./pay.svg'", "./pay.svg"],
+    ["\n  ./pay.svg\n", "./pay.svg"],
+    ["https://example.com/pay.svg", "https://example.com/pay.svg"],
+    ["icons/3d-支払い.svg", "icons/3d-支払い.svg"],
+    ["database", "database"],
+    ["'client-web'", "client-web"],
+    ["", ""],
+  ])("keeps a url() argument without double quotes as written: %j", (written, argRaw) => {
+    const source = `#A { shape: url(${written}); color: #fff; }\n#B { shape: box; }`;
+    const { value, diagnostics } = StyleParser.parse(source);
+    expect(diagnostics).toEqual([]);
+    expect(value.rules).toHaveLength(2);
+    expect(value.rules[0].properties).toEqual({ shape: `url("${argRaw}")`, color: "#fff" });
+    const { loc } = value.rules[0].valueNodes!.shape;
+    expect(source.slice(loc.start.offset, loc.end.offset)).toBe(`url(${written})`);
+  });
+
   it("ends a url() atom at its closing parenthesis", () => {
     const source = 'service { shape: url("db"); }';
     const node = StyleParser.parse(source).value.rules[0].valueNodes!.shape;

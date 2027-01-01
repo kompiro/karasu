@@ -141,6 +141,16 @@ describe("PreviewPanel, for files outside the workspace (#4481)", () => {
     expect(changes()).toEqual([[at("out/pay.svg")], [at("out/gone.svg")]]);
   });
 
+  it("reports a file that comes after it was asked for, with its folder or without", async () => {
+    await fs.mkdir(at("out/icons"));
+    await ask("readFile", "out/icons/pay.svg");
+    await ask("readFile", "out/later/deep/team.svg");
+    expect([...state.watchers.keys()].sort()).toEqual([at("out"), at("out/icons")]);
+    state.watchers.get(at("out/icons"))!(at("out/icons/pay.svg"));
+    state.watchers.get(at("out"))!(at("out/later"));
+    expect(changes()).toEqual([[at("out/icons/pay.svg")], [at("out/later/deep/team.svg")]]);
+  });
+
   it("stops watching for another entry, and for what was asked before it", async () => {
     await ask("readFile", "out/index.krs");
     const late = ask("readFile", "out/index.krs");

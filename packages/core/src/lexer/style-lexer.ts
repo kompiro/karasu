@@ -7,6 +7,12 @@ import {
   wordPartAt,
 } from "./lexer.js";
 
+/**
+ * A path written without double quotes, up to the `)` (#4501). Only one with a `.` or a
+ * `/`: those are dropped between tokens, and the rest of the path would name another file.
+ */
+const UNQUOTED_PATH = /\s*(?:'([^'\n]*[./][^'\n]*)'|([^\s"'()\\]*[./][^\s"'()\\]*))\s*(?=\))/y;
+
 export class StyleLexer {
   private source: string;
   private pos = 0;
@@ -30,6 +36,11 @@ export class StyleLexer {
       const token = this.readToken();
       if (token) {
         tokens.push({ ...token, leadingTrivia });
+        const before = tokens[tokens.length - 2];
+        if (token.type === TokenType.LeftParen && before?.value === "url") {
+          const path = this.readUnquotedPath();
+          if (path) tokens.push(path);
+        }
       }
     }
     tokens.push({ type: TokenType.EOF, value: "", loc: this.loc(), leadingTrivia: [] });
@@ -297,6 +308,19 @@ export class StyleLexer {
       ch = wordPartAt(this.source, this.pos, prev);
     }
     return value;
+  }
+
+  /** The argument of a `url(` just read, as CSS reads one without double quotes. */
+  private readUnquotedPath(): Token | null {
+    UNQUOTED_PATH.lastIndex = this.pos;
+    const match = UNQUOTED_PATH.exec(this.source);
+    if (!match) return null;
+    while (isWhitespace(this.peek())) this.advance();
+    const loc = this.loc();
+    const value = match[1] ?? match[2];
+    const length = match[1] === undefined ? value.length : value.length + 2;
+    while (this.pos < loc.offset + length) this.advance();
+    return { type: TokenType.StringLiteral, value, loc, end: this.loc(), leadingTrivia: [] };
   }
 
   private readString(loc: SourceLocation): Token {

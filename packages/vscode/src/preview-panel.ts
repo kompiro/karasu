@@ -187,7 +187,12 @@ export class PreviewPanel {
   private async _judgeProjectFile(path: string, files: ProjectFiles) {
     const entry = this._entryPath;
     const judged = await this._files.judgeProjectFile(path, files);
-    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    const { kind } = judged.decision;
+    if (kind === "read") this._watchOutside(judged.names, entry);
+    // One that is not there yet may come, and its folder with it.
+    if (kind === "notFound") {
+      this._watchOutside(await Promise.all(judged.names.map(firstMissing)), entry);
+    }
     return judged;
   }
 
@@ -374,6 +379,17 @@ const HOST_FILE_DEPS: ProjectFileDeps = {
   },
   readlink: (path) => nodeFs.readlink(path),
 };
+
+/** `path`, or the topmost folder above it that is not there: what is created first. */
+async function firstMissing(path: string): Promise<string> {
+  const parent = nodePath.dirname(path);
+  if (parent === path) return path;
+  const isThere = await nodeFs.stat(parent).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+  return isThere ? path : firstMissing(parent);
+}
 
 async function readDisk(path: string): Promise<string> {
   const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));

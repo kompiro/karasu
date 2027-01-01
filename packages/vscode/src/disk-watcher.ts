@@ -2,10 +2,25 @@ import * as vscode from "vscode";
 import { isDocumentPath, isKarasuSourcePath, isShapePath } from "./host-files.js";
 
 /** Whether a file is of a kind the preview reads: a model, a style, a document or a shape. */
-export function isPreviewedUri(uri: vscode.Uri): boolean {
+function isPreviewedUri(uri: vscode.Uri): boolean {
   if (uri.scheme !== "file") return false;
   const path = uri.fsPath;
   return isKarasuSourcePath(path) || isDocumentPath(path) || isShapePath(path);
+}
+
+/**
+ * Reports an edit in an editor, saved or not, and an editor that closed: unsaved edits are
+ * gone then, and the file on disk is in force again (TPL-2996). This is of every file the
+ * preview reads, not only the entry; the viewer debounces the compile.
+ */
+export function watchEditors(onChange: (path: string) => void): vscode.Disposable {
+  const report = ({ uri }: vscode.TextDocument) => {
+    if (isPreviewedUri(uri)) onChange(uri.fsPath);
+  };
+  return vscode.Disposable.from(
+    vscode.workspace.onDidChangeTextDocument((event) => report(event.document)),
+    vscode.workspace.onDidCloseTextDocument(report),
+  );
 }
 
 /** Reports what changes directly in a folder, which can lie outside the workspace. */
