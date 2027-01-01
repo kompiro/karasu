@@ -12,8 +12,8 @@ assumptions:
   # 決めたのは修正済みの major へ寄せることで、patch 番号ではない（ADR-2628）。
   # 親が新しい major に移って override のキーを外すときは、この ADR の frontmatter も合わせて直す。
   - "grep: pnpm-workspace.yaml :: cross-spawn: \\^7\\."
-  - "grep: pnpm-workspace.yaml :: glob@10: \\^14\\."
-  - "grep: pnpm-workspace.yaml :: glob@13: \\^14\\."
+  - "grep: pnpm-workspace.yaml :: glob@10: \\^15\\."
+  - "grep: pnpm-workspace.yaml :: glob@13: \\^15\\."
   - "grep: pnpm-workspace.yaml :: minimatch@9: \\^11\\."
   - "grep: pnpm-workspace.yaml :: minimatch@10: \\^11\\."
   - "grep: packages/vscode/package.json :: \"vscode-languageclient\": \"\\^12\\."

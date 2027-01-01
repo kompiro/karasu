@@ -41,13 +41,13 @@ overrides:
   diff: ^8.0.3
   dompurify: ^3.5.0
   esbuild: ^0.28.1
-  glob@10: ^14.0.6
-  glob@13: ^14.0.6
+  glob@10: ^15.0.14
+  glob@13: ^15.0.14
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
-  minimatch@9: ^11.0.10
-  minimatch@10: ^11.0.10
-  minimatch@11: ^11.0.10
+  minimatch@9: ^11.0.25
+  minimatch@10: ^11.0.25
+  minimatch@11: ^11.0.25
   nanoid: ^3.3.18
   postcss: ^8.5.18
   postcss-nested@6: ^7.0.2
