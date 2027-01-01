@@ -53,7 +53,8 @@ function decodeBase64(text: string): string {
 
 /** Whether the first element of `xml` is an `svg` of the SVG namespace. */
 function hasSvgRoot(xml: string): boolean {
-  let rest = xml.replace(/^\uFEFF/, "").trimStart();
+  const text = xml.replace(/^\uFEFF/, "").trimStart();
+  let rest = text;
   for (;;) {
     const end = prologPartEnd(rest);
     if (end === 0) break;
@@ -65,12 +66,28 @@ function hasSvgRoot(xml: string): boolean {
   );
   if (!root) return false;
   const declaration = root[1] === undefined ? "xmlns" : `xmlns:${root[1]}`;
+  // The space before a name keeps this linear: without it, a long name that no `=` follows
+  // is read again from each of its characters.
   for (const [, name, double, single] of root[2].matchAll(
-    /([^\s=/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+    /\s([^\s=/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
   )) {
-    if (name === declaration) return (double ?? single) === SVG_NAMESPACE;
+    if (name !== declaration) continue;
+    const value = double ?? single;
+    const entity = /^&([^\s;&]+);$/.exec(value)?.[1];
+    const prolog = text.slice(0, text.length - rest.length);
+    return (entity === undefined ? value : entityOf(prolog, entity)) === SVG_NAMESPACE;
   }
   return false;
+}
+
+/** The text a doctype gives `name`, as Adobe Illustrator writes the namespaces. */
+function entityOf(prolog: string, name: string): string | undefined {
+  for (const [, declared, double, single] of prolog.matchAll(
+    /<!ENTITY\s+([^\s"'<>]+)\s+(?:"([^"]*)"|'([^']*)')/g,
+  )) {
+    if (declared === name) return double ?? single;
+  }
+  return undefined;
 }
 
 /** Where a declaration, comment or doctype at the start of `xml` ends: 0 without one, -1 when unclosed. */
@@ -85,7 +102,11 @@ function prologPartEnd(xml: string): number {
   let depth = 0;
   for (let i = 0; i < xml.length; i++) {
     const c = xml[i];
-    if (c === '"' || c === "'") {
+    if (c === "<" && xml.startsWith("<!--", i)) {
+      const end = closed("-->", i + 4);
+      if (end === -1) return -1;
+      i = end - 1;
+    } else if (c === '"' || c === "'") {
       i = xml.indexOf(c, i + 1);
       if (i === -1) return -1;
     } else if (c === "[") depth++;

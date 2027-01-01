@@ -1,5 +1,6 @@
 import { backButtonCss } from "./back-button.js";
 import { VIEW_TYPES, type ViewType } from "./bundle-views.js";
+import { withSharedPictures } from "./corner-pictogram.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
 import { XLINK_NS_ATTR, escapeXml, levelLink } from "./svg-builder.js";
 import { anchorId } from "./svg-renderer.js";
@@ -124,5 +125,5 @@ export function assembleTabbedBundle(
     .join("");
   const palette = resolvePalette(theme);
   const css = buildAllViewsCss(palette, opensOn);
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${renderTabBar(enabledViews, palette)}${panesXml}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}"><style>${css}</style>${renderTabBar(enabledViews, palette)}${withSharedPictures(panesXml)}</svg>`;
 }

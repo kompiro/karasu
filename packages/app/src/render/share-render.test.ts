@@ -97,7 +97,7 @@ describe("sharePngSource", () => {
       const source = sharePngSource(params(query));
       const svg = "svg" in source ? String(source.svg) : "";
       expect(svg).toContain("Web");
-      expect(svg).not.toContain("<image");
+      expect(svg).not.toMatch(/<image|<use|krs-picture/);
       expect(svg).not.toContain("data:image");
     }
   });

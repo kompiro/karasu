@@ -514,15 +514,17 @@ An exported SVG and a [shared link](permalink.md) carry the picture inside them,
 they need no file. Two places do not show it: raw.githubusercontent.com, when the
 exported SVG is opened there directly (in an `<img>` it shows), and the PNG that the
 server draws of a shared link, which is also the image of its link preview. The PNG has
-the cards and their text. A link to a repository whose pictures do not fit in
-it opens without them, with the warning below.
+the cards and their text. A link to a repository
+whose pictures do not fit in it opens without them, and one to a model of more than
+40 files draws only the pictures among the first 40 that it reads. The other nodes get
+the warning below.
 
 A file that cannot be used gives a warning at the declaration, and the node is drawn as `box`:
 
 | Warning | When |
 |---------|------|
 | `style-shape-file-not-found` | There is no such file |
-| `style-shape-file-unusable` | The root element is not an `<svg>` of the SVG namespace, the file is larger than 64 KiB, or the argument is an address (`https://…`, `//…`), an absolute path, or a data URI of another type than `image/svg+xml` |
+| `style-shape-file-unusable` | The root element is not an `<svg>` of the SVG namespace, the file is larger than 64 KiB, or the argument is an address (`https://…`, `//…`), an absolute path, or a data URI of another type than `image/svg+xml`. A name that a host registered is drawn also when it looks like an address, such as `brand:logo` |
 
 The language server and `karasu lint-style` read no files. They report the second warning
 only for what the argument itself shows.

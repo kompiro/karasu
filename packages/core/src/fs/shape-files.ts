@@ -32,16 +32,20 @@ async function readPictures(
   fs: Pick<FileSystemProvider, "readFile">,
 ): Promise<Map<string, PictureResult>> {
   const paths = new Set(sheet.rules.flatMap((rule) => shapeFileOf(rule)?.path ?? []));
+  const files = new Map<string, Promise<PictureResult | undefined>>();
   const pictures = new Map<string, PictureResult>();
-  await Promise.all(
-    [...paths].map(async (path) => {
-      try {
-        pictures.set(path, pictureOfSvg(await fs.readFile(resolvePath(sheetPath, path))));
-      } catch {
-        // Reported as not found, at the declaration.
-      }
-    }),
-  );
+  for (const path of paths) {
+    const file = resolvePath(sheetPath, path);
+    const reading =
+      files.get(file) ??
+      // One that is not found is reported at the declaration.
+      fs.readFile(file).then(pictureOfSvg, () => undefined);
+    files.set(file, reading);
+  }
+  for (const path of paths) {
+    const picture = await files.get(resolvePath(sheetPath, path));
+    if (picture) pictures.set(path, picture);
+  }
   return pictures;
 }
 

@@ -53,9 +53,24 @@ describe("pictureOfSvg", () => {
       "<!---->".repeat(9_000),
       `<svg ${'"'.repeat(60_000)}`,
       `<svg ${" a".repeat(30_000)}`,
+      `<svg ${"a".repeat(60_000)}>`,
+      `<svg a${" ".repeat(60_000)}>`,
+      `<svg ${" a=".repeat(20_000)}>`,
+      `<!DOCTYPE svg [${"<!--".repeat(15_000)}`,
+      `<!DOCTYPE svg [${"<!ENTITY a '' ".repeat(4_000)}]><svg xmlns="&b;">`,
       `<!DOCTYPE ${"[".repeat(60_000)}`,
     ];
+    const start = performance.now();
     for (const svg of slow) expect(pictureOfSvg(svg)).toEqual({ problem: "not-svg" });
+    // A few milliseconds. One that reads a name again from each character takes seconds.
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
+  it("knows the namespace that a doctype names, and its comments", () => {
+    const entity = '<!ENTITY ns_svg "http://www.w3.org/2000/svg">';
+    const svg = `<!DOCTYPE svg [<!-- don't --> ${entity}]><svg xmlns="&ns_svg;"><g/></svg>`;
+    expect(pictureOfSvg(svg)).toEqual(drawn(svg));
+    expect(pictureOfSvg(svg.replace("&ns_svg;", "&other;"))).toEqual({ problem: "not-svg" });
   });
 });
 

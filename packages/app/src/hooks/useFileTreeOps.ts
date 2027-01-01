@@ -104,7 +104,7 @@ export function useFileTreeOps({
     async (parentPath: string, name: string) => {
       if (!name.trim()) return null;
       let fileName = name.trim();
-      if (!/(\.krs|\.krs\.style|\.svg)$/i.test(fileName)) {
+      if (!/\.krs(\.style)?$/.test(fileName) && !/\.svg$/i.test(fileName)) {
         fileName += ".krs";
       }
       const fullPath = `${parentPath}/${fileName}`;

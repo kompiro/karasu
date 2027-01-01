@@ -197,10 +197,14 @@ describe("karasu render output through the svgo pipeline", () => {
     const svg = await renderToString(krsPath);
     const optimized = optimize(svg, { multipass: true }).data;
 
-    const pictures = (input: string) =>
-      Array.from(input.matchAll(/<image\b[^>]*\shref="([^"]*)"/g), (m) => decodeURIComponent(m[1]));
-    expect(pictures(svg)).toContain(`data:image/svg+xml,${picture}`);
-    expect(pictures(optimized)).toEqual(pictures(svg));
+    /** What the card shows: the definition its `<use>` names, under whichever id. */
+    const shown = (input: string) =>
+      Array.from(input.matchAll(/<use\b[^>]*href="#([^"]+)"/g), ([, id]) => {
+        const image = input.match(/<image\b[^>]*>/g)?.find((tag) => tag.includes(` id="${id}"`));
+        return decodeURIComponent(/\shref="([^"]*)"/.exec(image ?? "")?.[1] ?? "");
+      });
+    expect(shown(svg)).toEqual([`data:image/svg+xml,${picture}`]);
+    expect(shown(optimized)).toEqual(shown(svg));
   });
 
   // svgo turns the boxes of the tabs into paths, which a rule for `rect` lost, and

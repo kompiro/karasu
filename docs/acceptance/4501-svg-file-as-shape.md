@@ -31,6 +31,8 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `the same file shows in the preview, in icon mode, in the exports and behind a shared link (AT-A, AT-B, AT-C, AT-F)`
   >
+  > ✅ Automated — `packages/core/src/compile/svg-file-shape.test.ts` › `is in the export of the drill-down levels, on each level that shows it`
+  >
   > ✅ Automated — `packages/cli/src/check.test.ts` › `draws the file, by its path from the sheet, in one view and in all`
   >
   > ✅ Automated — `packages/cli/src/svgo-pipe.e2e.test.ts` › `keeps the SVG file of a shape`
@@ -49,11 +51,23 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `adding, editing and deleting the file redraws the node (AT-D, AT-E)`
 
+- [x] AT-L: `.svg` を開いているあいだ、`.krs` を書き換える操作（Format と、エッジの向きのメニュー）は出ない
+
+  > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `nothing that writes .krs is offered while an SVG file is open (AT-L)`
+
+- [x] AT-M: 同じファイルを多くのカードが使っても、絵のデータは書き出した文書に 1 回だけ入る
+
+  > ✅ Automated — `packages/core/src/compile/svg-file-shape.test.ts` › `is defined once in a drawing, however many cards show it`
+  >
+  > ✅ Automated — `packages/core/src/compile/svg-file-shape.test.ts` › `is defined once in every document that holds several drawings`
+
 - [x] AT-F: 共有リンクを開いた側にも絵が出る。リポジトリの固定リンクは、絵を入れると上限を超えるとき、絵を省いて開く
 
   > ✅ Automated — `packages/e2e/tests/at-4501-svg-file-shape.spec.ts` › `the same file shows in the preview, in icon mode, in the exports and behind a shared link (AT-A, AT-B, AT-C, AT-F)`
   >
   > ✅ Automated — `packages/app/src/render/repo-permalink.test.ts` › `opens the model without its pictures when only they do not fit`
+  >
+  > ✅ Automated — `packages/app/src/render/repo-permalink.test.ts` › `leaves requests for the rest of the model`
 
 - [x] AT-G: `karasu serve` でも絵が出て、ディスクの上のファイルの変更に追従する。VS Code のプレビューは、開いているファイルの変更を渡す
 

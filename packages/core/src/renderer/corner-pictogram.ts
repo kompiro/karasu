@@ -5,7 +5,7 @@ import {
   pictogramGroup,
   type SvgIconDef,
 } from "../shapes/shape-registry.js";
-import type { ResolvedNodeStyle } from "../types/style.js";
+import type { ResolvedNodeStyle, ShapePicture } from "../types/style.js";
 import type { DisplayMode, LayoutNode } from "./layout-types.js";
 import { shapeNameOf } from "./node-style.js";
 import { el } from "./svg-builder.js";
@@ -23,7 +23,7 @@ export const PICTURE_CARD: SvgIconDef = {
   descriptionSlot: { x: 8, y: 44, textAnchor: "start" },
 };
 
-const pictureOf = (shape: ResolvedNodeStyle["shape"]): string | undefined =>
+const pictureOf = (shape: ResolvedNodeStyle["shape"]): ShapePicture | undefined =>
   typeof shape === "string" ? undefined : shape.picture;
 
 /** The icon `shape` is drawn with, or `undefined` for one that is no icon. */
@@ -52,18 +52,51 @@ export function cornerPictogramOf(
   const y = node.y + PICTOGRAM_OFFSET.y;
   const picture = pictureOf(style.shape);
   if (picture !== undefined) {
-    return el("image", {
-      x,
-      y,
-      width: PICTOGRAM_SIZE,
-      height: PICTOGRAM_SIZE,
-      preserveAspectRatio: "xMidYMid meet",
-      href: picture,
-    });
+    return el("use", { href: `#${picture.id}`, x, y });
   }
   if (typeof style.shape === "string" || displayMode === "icon") return undefined;
   const icon = iconDefOf(style.shape);
   return icon?.labelSlot ? pictogramGroup(icon, style.color, x, y) : undefined;
+}
+
+/**
+ * The pictures of `shapes`, each defined once however many cards show it: written on every
+ * card, a 64 KiB file on a hundred cards makes a drawing of megabytes.
+ */
+export function renderPictureDefs(shapes: Iterable<ResolvedNodeStyle["shape"]>): string[] {
+  const pictures = new Map<string, string>();
+  for (const shape of shapes) {
+    const picture = pictureOf(shape);
+    if (picture) pictures.set(picture.id, picture.dataUri);
+  }
+  if (pictures.size === 0) return [];
+  const images = [...pictures].map(([id, href]) =>
+    el("image", {
+      id,
+      width: PICTOGRAM_SIZE,
+      height: PICTOGRAM_SIZE,
+      preserveAspectRatio: "xMidYMid meet",
+      href,
+    }),
+  );
+  return [el("defs", {}, ...images)];
+}
+
+/**
+ * `content`, the drawings of several levels in one document, with each picture defined once
+ * and before all of them: a level can be hidden, and every level that shows a picture
+ * defines it.
+ */
+export function withSharedPictures(content: string): string {
+  const pictures = new Set<string>();
+  const levels = content.replace(
+    /<defs>\s*(?:<image id="krs-picture-[^>]*>\s*)+<\/defs>/g,
+    (defs) => {
+      for (const picture of defs.match(/<image [^>]*>/g) ?? []) pictures.add(picture);
+      return "";
+    },
+  );
+  return pictures.size === 0 ? content : el("defs", {}, ...pictures) + levels;
 }
 
 /**
@@ -73,5 +106,5 @@ export function cornerPictogramOf(
  */
 export function withoutPictures(svg: string): string {
   // Neither text nor an attribute can hold a `<`: both are escaped.
-  return svg.replace(/<image\b[^>]*>/g, "");
+  return svg.replace(/<(?:image id="|use href="#)krs-picture-[^>]*>/g, "");
 }

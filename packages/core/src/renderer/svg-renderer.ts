@@ -1,9 +1,10 @@
-import type { EdgeDirection, ResolvedStyles } from "../types/style.js";
+import type { EdgeDirection, ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
 import { renderArrowMarkers } from "./arrow-markers.js";
+import { renderPictureDefs } from "./corner-pictogram.js";
 import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
@@ -333,6 +334,7 @@ export function renderFromLayout(
   // normal group so the diff colors are not flattened by the wrapper opacity.
   const ghostNodeParts: string[] = [];
   const normalNodeParts: string[] = [];
+  const shapes = new Set<ResolvedNodeStyle["shape"]>();
   // The deploy layout encodes per-container instances as `containerId::unitId`
   // (the map `nodeId`), but resolved styles are keyed by the bare unit id —
   // `layoutNode.id`, the original AST id (Issue #735 / #1666).
@@ -400,12 +402,10 @@ export function renderFromLayout(
         );
     const isDimmedGhost =
       layoutNode.ghost && (diffState === undefined || diffState === "unchanged");
-    if (isDimmedGhost) {
-      ghostNodeParts.push(rendered);
-    } else {
-      normalNodeParts.push(rendered);
-    }
+    (isDimmedGhost ? ghostNodeParts : normalNodeParts).push(rendered);
+    shapes.add(nodeStyle.shape);
   }
+  parts.push(...renderPictureDefs(shapes));
   if (ghostNodeParts.length > 0) {
     parts.push(el("g", { class: "ghost-nodes", opacity: GHOST_OPACITY }, ...ghostNodeParts));
   }

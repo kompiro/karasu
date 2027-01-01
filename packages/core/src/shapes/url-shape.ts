@@ -21,13 +21,33 @@ export function shapeOfUrl(declared: string): ResolvedNodeStyle["shape"] {
     const kept = pictures.get(declared);
     if (kept) return kept;
     const picture = pictureOfDataUri(urlArgumentOf(declared));
-    const shape = "dataUri" in picture ? { url: "box", picture: picture.dataUri } : "box";
+    const shape =
+      "dataUri" in picture
+        ? { url: "box", picture: { id: pictureId(picture.dataUri), dataUri: picture.dataUri } }
+        : "box";
     if (pictures.size >= KEPT_PICTURES) pictures.clear();
     pictures.set(declared, shape);
     return shape;
   }
   const argument = urlArgumentOf(declared);
   return namesIcon(argument) ? { url: argument } : "box";
+}
+
+/**
+ * The id of a picture is made from what it looks like alone, as that of an arrowhead is
+ * (`arrowMarkerId`): the levels of a bundle are one document, where the first definition
+ * of an id counts.
+ */
+function pictureId(dataUri: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x1000193;
+  for (let i = 0; i < dataUri.length; i++) {
+    const c = dataUri.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995) + 1;
+  }
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+  return `krs-picture-${hex(a)}${hex(b)}`;
 }
 
 /** Whether `argument` can only be the name of an icon, registered or not. */

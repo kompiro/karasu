@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const ADDRESS = "http://svg-page.test/file.svg";
 
@@ -6,4 +6,13 @@ const ADDRESS = "http://svg-page.test/file.svg";
 export async function openAsPage(page: Page, svg: string): Promise<void> {
   await page.route(ADDRESS, (route) => route.fulfill({ contentType: "image/svg+xml", body: svg }));
   await page.goto(ADDRESS);
+}
+
+/** The picture a `<use>` on a card shows, as the data URI of its definition; "" when there is none. */
+export async function shownPicture(use: Locator): Promise<string> {
+  if ((await use.count()) === 0) return "";
+  return use.evaluate((element) => {
+    const id = element.getAttribute("href")?.slice(1) ?? "";
+    return element.ownerDocument.getElementById(id)?.getAttribute("href") ?? "";
+  });
 }

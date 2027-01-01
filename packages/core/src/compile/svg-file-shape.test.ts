@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  buildAllLayersSvg,
   buildAllViewsSvg,
   buildAllViewsSvgProject,
+  buildDrillDownSvg,
   compile,
   compileProject,
   inlineShapeFiles,
@@ -45,8 +47,13 @@ const project = (files: Record<string, string>) => new ProjectFiles(files);
 const shop = (style: string, files: Record<string, string> = {}) =>
   project({ "/index.krs": MODEL, "/theme/main.krs.style": style, ...files });
 
-/** Attributes of each picture in `svg`. */
-const picturesIn = (svg: string) => svg.match(/<image\b[^>]*>/g) ?? [];
+/** The picture on each card that has one: the attributes of its one definition. */
+const picturesIn = (svg: string) =>
+  Array.from(svg.matchAll(/<use href="#(krs-picture-[0-9a-f]{16})"[^>]*>/g), ([, id]) => {
+    const [definition, ...others] = svg.match(new RegExp(`<image id="${id}"[^>]*>`, "g")) ?? [];
+    expect(others).toEqual([]);
+    return definition;
+  });
 /** `svg` outside its attribute values: the elements and the text. */
 const markupOf = (svg: string) => svg.replace(/"[^"]*"/g, '""');
 
@@ -103,6 +110,38 @@ describe("an SVG file as a shape (#4501)", () => {
     expect(svg).toContain(uriOf(BLUE));
     expect(svg).toContain(uriOf(RED));
     expect(picturesIn(svg)).toHaveLength(2);
+  });
+
+  it("is defined once in a drawing, however many cards show it", async () => {
+    const fs = shop('service { shape: url("./icons/pay.svg"); }', { "/theme/icons/pay.svg": BLUE });
+    const { svg } = await compileProject("/index.krs", fs);
+    expect(picturesIn(svg)).toHaveLength(2);
+    expect(svg.split("data:image")).toHaveLength(2);
+  });
+
+  it("is in the export of the drill-down levels, on each level that shows it", async () => {
+    const krs = "system S { service A { domain D { usecase U {} } } }";
+    const style = `service, domain { shape: url("${uriOf(BLUE)}"); }`;
+    const { svg } = buildDrillDownSvg(krs, style);
+    for (const node of ["A", "D"]) {
+      const card = svg.slice(svg.indexOf(`data-node-id="${node}"`));
+      expect(card.slice(0, card.indexOf("<text"))).toMatch(/<use href="#krs-picture-/);
+    }
+    expect(picturesIn(svg).length).toBeGreaterThan(1);
+  });
+
+  it("is defined once in every document that holds several drawings", () => {
+    const krs = "system S { service A { domain D { usecase U {} } } }\nsystem T { service B {} }";
+    const style = `service, domain { shape: url("${uriOf(BLUE)}"); }`;
+    const layers = buildAllLayersSvg(krs, style).svg;
+    for (const svg of [
+      buildDrillDownSvg(krs, style).svg,
+      buildAllViewsSvg(krs, style).svg,
+      layers,
+    ]) {
+      expect(picturesIn(svg).length).toBeGreaterThan(1);
+      expect(svg.split("data:image")).toHaveLength(2);
+    }
   });
 
   it("keeps two projects with one path apart, drawn at the same time", async () => {

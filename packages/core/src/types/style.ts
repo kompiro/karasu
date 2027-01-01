@@ -133,6 +133,12 @@ export interface StyleSheet {
 
 export type ShapeKind = "box" | "user" | "cylinder" | "queue" | "hexagon" | "cloud";
 
+/** An author's SVG as a data URI, and the id of its one definition in a drawing. */
+export interface ShapePicture {
+  id: string;
+  dataUri: string;
+}
+
 export interface ResolvedNodeStyle {
   backgroundColor: string;
   color: string;
@@ -145,10 +151,10 @@ export interface ResolvedNodeStyle {
   fontFamily: string;
   opacity: number;
   /**
-   * A keyword, or the registered shape `url`. With `picture`, the data URI of an author's
-   * SVG (#4501), `url` is the `box` it is drawn on.
+   * A keyword, or the registered shape `url`. With `picture`, an author's SVG (#4501),
+   * `url` is the `box` it is drawn on.
    */
-  shape: ShapeKind | { url: string; picture?: string };
+  shape: ShapeKind | { url: string; picture?: ShapePicture };
   badgeColor?: string;
   badgeIcon?: string;
   badgeLabel?: string;

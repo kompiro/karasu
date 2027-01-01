@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
 import { hostileSvgs } from "../../core/src/testing/hostile-svgs.js";
 import { clickAndDownload, readDownloadText } from "../fixtures/download.js";
+import { rightClickEdge } from "../fixtures/edges.js";
 import { openDiagnostics, replaceEditorContent } from "../fixtures/editor.js";
 import { treeContextMenuAction, treeItem } from "../fixtures/file-tree.js";
 import { expect, test } from "../fixtures/opfs.js";
-import { openAsPage } from "../fixtures/svg-page.js";
+import { shownPicture, openAsPage } from "../fixtures/svg-page.js";
 import { leaveApp, openShareDialog, openSharedUrl, readPrivateUrl } from "../fixtures/share.js";
 import { setDisplayMode } from "../fixtures/tabs.js";
 
@@ -34,8 +35,8 @@ system Shop {
   "icons/pay.svg": svgOf("first"),
 };
 
-const pictureOf = (page: Page, node: string) =>
-  page.locator(`.preview-container svg [data-node-id="${node}"] image`);
+const cardOf = (page: Page, node: string) =>
+  page.locator(`.preview-container svg [data-node-id="${node}"] use`);
 
 async function openAllViews(page: Page): Promise<Page> {
   const popup = page.waitForEvent("popup");
@@ -52,9 +53,9 @@ test("the same file shows in the preview, in icon mode, in the exports and behin
 }) => {
   await opfs.seed(seedOf(SHOP));
   await opfs.gotoApp();
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", /first/);
-  await expect(pictureOf(page, "Orders")).toHaveCount(0);
-  const href = (await pictureOf(page, "Payment").getAttribute("href")) ?? "";
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toMatch(/first/);
+  await expect(cardOf(page, "Orders")).toHaveCount(0);
+  const href = await shownPicture(cardOf(page, "Payment"));
 
   const exported = await readDownloadText(
     await clickAndDownload(page.getByRole("button", { name: "Export SVG", exact: true })),
@@ -62,16 +63,17 @@ test("the same file shows in the preview, in icon mode, in the exports and behin
   expect(exported).toContain(href);
 
   const popup = await openAllViews(page);
-  await expect(popup.locator(`image[href="${href}"]`).first()).toBeVisible();
+  expect(await shownPicture(popup.locator("use").first())).toBe(href);
+  await expect(popup.locator("use").first()).toBeVisible();
   await popup.close();
 
   await setDisplayMode(page, "icon");
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", href);
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toBe(href);
 
   const url = await readPrivateUrl(await openShareDialog(page));
   await leaveApp(page);
   await openSharedUrl(page, opfs, url);
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", href);
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toBe(href);
 });
 
 test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", async ({
@@ -82,7 +84,7 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
   await opfs.seed(seedOf({ ...withoutFile, "icons/other.svg": svgOf("other") }));
   await opfs.gotoApp();
   await expect(page.locator('.preview-container [data-node-id="Payment"]')).toBeVisible();
-  await expect(pictureOf(page, "Payment")).toHaveCount(0);
+  await expect(cardOf(page, "Payment")).toHaveCount(0);
   await expect(await openDiagnostics(page)).toContainText("SVG file not found");
 
   await treeItem(page, "icons").click();
@@ -90,23 +92,47 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
   const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("pay.svg");
   await name.press("Enter");
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", /other/);
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toMatch(/other/);
   await expect(page.locator(".diagnostics-panel")).not.toContainText("SVG file not found");
 
   await treeItem(page, "pay.svg").click();
   await replaceEditorContent(page, svgOf("edited"));
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", /edited/);
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toMatch(/edited/);
 
   await replaceEditorContent(page, "not a picture");
-  await expect(pictureOf(page, "Payment")).toHaveCount(0);
+  await expect(cardOf(page, "Payment")).toHaveCount(0);
   await expect(page.locator(".diagnostics-panel")).toContainText("its root element is not");
 
   await replaceEditorContent(page, svgOf("again"));
-  await expect(pictureOf(page, "Payment")).toHaveAttribute("href", /again/);
+  await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toMatch(/again/);
   await treeItem(page, "index.krs").click();
   page.on("dialog", (dialog) => dialog.accept());
   await treeContextMenuAction(page, "pay.svg", "Delete");
-  await expect(pictureOf(page, "Payment")).toHaveCount(0);
+  await expect(cardOf(page, "Payment")).toHaveCount(0);
+});
+
+test("nothing that writes .krs is offered while an SVG file is open (AT-L)", async ({
+  page,
+  opfs,
+}) => {
+  await opfs.seed(seedOf(SHOP));
+  await opfs.gotoApp();
+  await expect(cardOf(page, "Payment")).toBeVisible();
+  const format = page.getByRole("button", { name: "⌥ Format" });
+  const menu = page.locator(".edge-context-menu");
+  await expect(format).toBeVisible();
+  await rightClickEdge(page, "Orders->Payment");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await treeItem(page, "icons").click();
+  await treeItem(page, "pay.svg").click();
+  await expect(format).toHaveCount(0);
+  await expect(cardOf(page, "Payment")).toBeVisible();
+  await rightClickEdge(page, "Orders->Payment");
+  await page.waitForTimeout(300);
+  await expect(menu).toHaveCount(0);
 });
 
 test.describe("an SVG that acts on the page it is in (AT-H)", () => {
@@ -154,20 +180,22 @@ test.describe("an SVG that acts on the page it is in (AT-H)", () => {
     const requests = await watchFor(page);
 
     const isHarmless = async (shown: Page) => {
-      await expect(shown.locator("image").first()).toBeVisible();
-      expect(await shown.locator("image").count()).toBeGreaterThanOrEqual(names.length);
+      await expect(shown.locator("use").first()).toBeVisible();
+      expect(await shown.locator("use").count()).toBeGreaterThanOrEqual(names.length);
       await expect(shown.getByText("Service 0").first()).toBeVisible();
-      await expect(shown.locator("foreignObject, animate, image + script")).toHaveCount(0);
+      await expect(shown.locator("foreignObject, animate, use script, use + script")).toHaveCount(
+        0,
+      );
       // A click where the link is, and time for an animation to begin.
       const link = names.indexOf("javascript-link");
-      await shown.locator(`[data-node-id="S${link}"] image`).first().click({ force: true });
+      await shown.locator(`[data-node-id="S${link}"] use`).first().click({ force: true });
       await shown.waitForTimeout(300);
       expect(await isMarked(shown)).toBe(false);
       expect(requests).toEqual([]);
     };
 
     await opfs.gotoApp();
-    await expect(pictureOf(page, "S0")).toBeVisible();
+    await expect(cardOf(page, "S0")).toBeVisible();
     await isHarmless(page);
     const popup = await openAllViews(page);
     await isHarmless(popup);
@@ -176,7 +204,7 @@ test.describe("an SVG that acts on the page it is in (AT-H)", () => {
     const url = await readPrivateUrl(await openShareDialog(page));
     await leaveApp(page);
     await openSharedUrl(page, opfs, url);
-    await expect(pictureOf(page, "S0")).toBeVisible();
+    await expect(cardOf(page, "S0")).toBeVisible();
     await isHarmless(page);
   });
 });

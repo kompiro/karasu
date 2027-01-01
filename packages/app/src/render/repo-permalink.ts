@@ -154,10 +154,11 @@ export function parseRepoPermalink(rawPath: string): ParseResult {
 }
 
 /**
- * How many SVG files a permalink fetches. A Worker may make 50 requests for one answer, and
- * the payload has no room for this many (#4501).
+ * After this many files, no SVG file is fetched: its node is drawn as a box. A Worker may
+ * make 50 requests for one answer, and one over that would fail the whole model for the
+ * sake of an icon. The rest is for the sheets still to come (#4501).
  */
-const MAX_SVG_READS = 24;
+const MAX_READS_BEFORE_SVG = 40;
 
 /** Thrown by the provider so `synthesizeSharePayload` propagates a missing file. */
 class FileNotFoundError extends Error {}
@@ -172,7 +173,6 @@ class FileNotFoundError extends Error {}
 export class GitHubRawFileSystemProvider implements FileSystemProvider {
   private readonly cache = new Map<string, Promise<string>>();
   private failure: unknown = null;
-  private svgReads = 0;
 
   constructor(
     private readonly owner: string,
@@ -207,8 +207,8 @@ export class GitHubRawFileSystemProvider implements FileSystemProvider {
     const normalized = this.normalizeRepoPath(path);
     let pending = this.cache.get(normalized);
     if (!pending) {
-      if (/\.svg$/i.test(normalized) && ++this.svgReads > MAX_SVG_READS) {
-        throw new FileNotFoundError(`Too many SVG files: ${normalized}`);
+      if (/\.svg$/i.test(normalized) && this.cache.size >= MAX_READS_BEFORE_SVG) {
+        throw new FileNotFoundError(`No request left for: ${normalized}`);
       }
       pending = this.fetchRaw(normalized);
       this.cache.set(normalized, pending);

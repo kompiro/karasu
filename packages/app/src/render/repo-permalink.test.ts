@@ -360,7 +360,7 @@ describe("resolveRepoPermalink — SVG files of a shape (#4501)", () => {
     expect(styleOf(res.encodedPayload)).toContain('url("../icons/big.svg")');
   });
 
-  it("fetches a bounded number of them", async () => {
+  it("leaves requests for the rest of the model", async () => {
     const names = Array.from({ length: 60 }, (_, i) => `i${i}.svg`);
     const files = stubFetch(
       project(
@@ -374,7 +374,7 @@ describe("resolveRepoPermalink — SVG files of a shape (#4501)", () => {
       return files(url);
     }) as typeof fetch);
     expect(res.status).toBe(200);
-    expect(fetched).toBeLessThan(40);
+    expect(fetched).toBe(40);
   });
 });
 
