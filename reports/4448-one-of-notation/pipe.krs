@@ -1,0 +1,23 @@
+// WordPress のメニュー項目と Twenty の共有レコードを縮めた例。
+system Sample {
+  service App {
+    domain Menu {
+      entity MenuItem {}
+      entity Role {}
+      entity WorkspaceMember {}
+      entity Note {}
+      entity Task {}
+      entity Post {}
+      entity PostType {}
+      entity Term {}
+      entity MenuItemTarget {
+        MenuItemTarget -> MenuItem "link target of"
+        MenuItemTarget -> Post "post ID" | PostType "post type name" | Term "term ID"
+      }
+      entity RecordShare {
+        RecordShare -> Note | Task "shared record"
+        RecordShare -> WorkspaceMember | Role "principal"
+      }
+    }
+  }
+}

@@ -309,6 +309,8 @@ export class Lexer {
       case ".":
         this.advance();
         return { type: TokenType.Dot, value: ".", loc };
+      case "|":
+        return (this.advance(), { type: TokenType.Unknown, value: "|", loc }); // spike #4448
       case "#":
         // Used by legend blocks for hex colors (`#2563EB`) and id-selector
         // references (`#NodeId`). Emit the `#` + the immediately following

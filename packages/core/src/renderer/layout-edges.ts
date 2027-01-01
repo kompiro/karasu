@@ -211,10 +211,14 @@ export function computeLayoutEdges(
  */
 export function edgeDetailOf(
   edge: CardEdge,
-): Pick<LayoutEdge, "kind" | "styleKey" | "description" | "links" | "facets" | "implicit"> {
+): Pick<
+  LayoutEdge,
+  "oneOf" | "kind" | "styleKey" | "description" | "links" | "facets" | "implicit"
+> {
   return {
     kind: edge.kind,
     styleKey: cardEdgeStyleKey(edge),
+    ...(edge.oneOf !== undefined ? { oneOf: edge.oneOf } : {}),
     ...(edge.tags?.includes("implicit") ? { implicit: true } : {}),
     ...(edge.description !== undefined ? { description: edge.description } : {}),
     ...(edge.links !== undefined && edge.links.length > 0 ? { links: edge.links } : {}),

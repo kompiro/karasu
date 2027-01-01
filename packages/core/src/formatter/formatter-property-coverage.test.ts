@@ -172,6 +172,8 @@ const OWNER_FIXTURES = {
       cyclic: { notWritten: "computed from the other edges" },
       canonicalId: { notWritten: "derived after view extraction (ADR-1096)" },
       syntheticLabel: { notWritten: "marks a label the view generated" },
+      oneOf: { notWritten: "spike (#4448): the formatter does not print it yet" },
+      alternatives: { notWritten: "spike (#4448): the formatter does not print it yet" },
     },
   } satisfies OwnerFixture<KrsEdge, AllKeys<KrsEdge>>,
   deploy: {

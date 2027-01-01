@@ -101,12 +101,36 @@ export function parseEdge(
   // `toEnd` is the unconsumed token on the next line.
   let label = readOptionalLabel(ctx, ctx.previous() ?? toToken, "edge")?.value;
 
+  // Spike (#4448): `A -> B | C "label"`. A candidate without a label takes the next
+  // one written to its right, so one label at the end says it for all of them.
+  const candidates: { to: string; toPath?: NodeIdPath; label?: string }[] = [
+    { to: toValue, toPath, label },
+  ];
+  while (ctx.peek().type === TokenType.Unknown && ctx.peek().value === "|") {
+    ctx.advance();
+    const token = parseIdOrString(ctx, "edge target", startLoc);
+    if (!token) break;
+    let segments: string[] = [token.value];
+    if (ctx.peek().type === TokenType.Dot) {
+      const tail = readNodeIdPathTail(token, ctx, { acceptStringSegments: true });
+      segments = [...tail.segments];
+    }
+    toEnd = (ctx.previous() ?? token).loc;
+    candidates.push({
+      to: segments.join("."),
+      ...(segments.length > 1 ? { toPath: segments } : {}),
+      label: readOptionalLabel(ctx, ctx.previous() ?? token, "edge")?.value,
+    });
+  }
+  for (let i = candidates.length - 2; i >= 0; i--) candidates[i].label ??= candidates[i + 1].label;
+  label = candidates[0].label;
+
   const tags = parseTags(ctx);
   const authorId = parseAuthorIdSuffix(ctx);
   const block = parseEdgeBlock(ctx, label, documents);
   if (block.label !== undefined) label = block.label;
 
-  return {
+  const edge: KrsEdge = {
     from: fromValue,
     to: toValue,
     ...(toPath !== undefined ? { toPath } : {}),
@@ -125,6 +149,15 @@ export function parseEdge(
     ...(block.links !== undefined ? { links: block.links } : {}),
     ...(block.facets !== undefined && block.facets.length > 0 ? { facets: block.facets } : {}),
   };
+  if (candidates.length > 1) {
+    const oneOf = `${fromValue}@${startLoc.offset}/${candidates.length}`;
+    edge.oneOf = oneOf;
+    edge.alternatives = candidates.slice(1).map(({ to, toPath: path, label: own }) => {
+      const { toPath: _first, ...rest } = edge;
+      return { ...rest, to, ...(path ? { toPath: path } : {}), label: own ?? label, oneOf };
+    });
+  }
+  return edge;
 }
 
 /**

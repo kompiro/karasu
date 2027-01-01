@@ -216,7 +216,7 @@ export function parseBlockContentsWithProperties(
     // Implicit-source edge: -> or --> (source = parent node ID)
     if ((token.type === TokenType.Arrow || token.type === TokenType.DashedArrow) && parentId) {
       const edge = parseEdge(ctx, parentId, { documents: kind !== "entity" });
-      if (edge) edges.push(edge);
+      if (edge) edges.push(edge, ...(edge.alternatives ?? []));
       continue;
     }
 
@@ -232,7 +232,7 @@ export function parseBlockContentsWithProperties(
           loc: edge.loc,
         });
       }
-      edges.push(edge);
+      edges.push(edge, ...(edge.alternatives ?? []));
       continue;
     }
 

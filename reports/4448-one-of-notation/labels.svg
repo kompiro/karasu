@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 934" width="1040" height="934"><defs><marker id="arrow-_2364748B-1_2e5" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/></marker></defs>
+<rect width="1040" height="934" fill="#FFFFFF" rx="0"/>
+<g data-container-id="Sample" opacity="0.3"><rect x="40" y="40" width="920" height="814" fill="transparent" stroke="#94A3B8" stroke-width="2" stroke-dasharray="8 4" rx="8"/>
+<text x="52" y="58" fill="#1E293B" font-size="12px" font-family="sans-serif" font-weight="bold" opacity="0.7">Sample</text></g>
+<g data-container-id="App" opacity="0.3"><rect x="70" y="70" width="860" height="754" fill="transparent" stroke="#7DD3FC" stroke-width="2" stroke-dasharray="8 4" rx="8"/>
+<text x="82" y="88" fill="#0C4A6E" font-size="12px" font-family="sans-serif" font-weight="bold" opacity="0.7">App</text></g>
+<g data-container-id="Menu"><rect x="100" y="100" width="800" height="694" fill="transparent" stroke="#BAE6FD" stroke-width="1" rx="8"/>
+<text x="112" y="118" fill="#0C4A6E" font-size="12px" font-family="sans-serif" font-weight="bold" opacity="0.7">Menu</text></g>
+<g class="edges"><g data-edge-from="MenuItemTarget" data-edge-to="MenuItem" data-edge-kind="sync" data-edge-label="link target of" class="krs-edge"><line x1="335.76000000000005" y1="276" x2="280" y2="396" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<line x1="335.76000000000005" y1="276" x2="280" y2="396" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="307.88" y="330" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">link target of</text></g>
+<g data-edge-from="MenuItemTarget" data-edge-to="Post" data-edge-kind="sync" data-edge-label="type=post_type: post ID" class="krs-edge"><line x1="408.08000000000004" y1="276" x2="500" y2="396" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<line x1="408.08000000000004" y1="276" x2="500" y2="396" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="454.04" y="330" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">type=post_type: post ID</text></g>
+<g data-edge-from="MenuItemTarget" data-edge-to="PostType" data-edge-kind="sync" data-edge-index="2" data-edge-label="type=post_type_archive: post type name" data-edge-label-withheld="deferred" class="krs-edge"><title>type=post_type_archive: post type name</title>
+<line x1="444.24" y1="276" x2="720" y2="396" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<path d="M 444.24 276 L 574.9 332.86 M 585.9 337.65 L 592.5 340.52 M 603.5 345.3 L 634.23 358.68 M 645.24 363.47 L 720 396" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/></g>
+<g data-edge-from="MenuItemTarget" data-edge-to="Term" data-edge-kind="sync" data-edge-label="type=taxonomy: term ID" class="krs-edge"><polyline points="371.92,276 371.92,492 280,492 280,522" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<polyline points="371.92,276 371.92,492 280,492 280,522" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="371.92" y="378" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">type=taxonomy: term ID</text></g>
+<g data-edge-from="RecordShare" data-edge-to="Note" data-edge-kind="sync" data-edge-label="shared record (one of)" class="krs-edge"><polyline points="580.4,276 580.4,492 500,492 500,522" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<polyline points="580.4,276 580.4,492 500,492 500,522" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="550.4" y="288" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">shared record (one of)</text></g>
+<g data-edge-from="RecordShare" data-edge-to="Task" data-edge-kind="sync" data-edge-label="shared record (one of)" class="krs-edge"><polyline points="700.4,243 828,243 828,555 800,555" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<polyline points="700.4,243 828,243 828,555 800,555" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="828" y="378" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">shared record (one of)</text></g>
+<g data-edge-from="RecordShare" data-edge-to="WorkspaceMember" data-edge-kind="sync" data-edge-label="principal (one of)" class="krs-edge"><polyline points="620.4,276 620.4,336 598,336 598,492 598,618 390,618 390,648" fill="none" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<polyline points="620.4,276 620.4,336 598,336 598,492 598,618 390,618 390,648" fill="none" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="494" y="612" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">principal (one of)</text></g>
+<g data-edge-from="RecordShare" data-edge-to="Role" data-edge-kind="sync" data-edge-label="principal (one of)" class="krs-edge"><line x1="644.4" y1="276" x2="624" y2="648" stroke="transparent" stroke-width="14" stroke-linecap="butt" class="krs-edge__hitline"/>
+<line x1="644.4" y1="276" x2="624" y2="648" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-_2364748B-1_2e5)"/>
+<text x="662.512299104668" y="487.59768534889565" text-anchor="middle" fill="#64748B" font-size="11px" font-family="sans-serif">principal (one of)</text></g></g>
+<g class="crossing-marks"><path d="M 574.9 332.86 A 6 6 23.52 0 1 585.9 337.65 M 592.5 340.52 A 6 6 23.52 0 1 603.5 345.3 M 634.23 358.68 A 6 6 23.52 0 1 645.24 363.47" fill="none" stroke="#64748B" stroke-width="1.5" data-edges="2"/></g>
+<g class="nodes"><g data-node-id="MenuItemTarget" data-node-path="Sample.App.Menu.MenuItemTarget" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="299.6" y="210" width="180.8" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="390" y="243" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">MenuItemTarget</text></g>
+<g data-node-id="RecordShare" data-node-path="Sample.App.Menu.RecordShare" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="540.4" y="210" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="620.4" y="243" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">RecordShare</text></g>
+<g data-node-id="MenuItem" data-node-path="Sample.App.Menu.MenuItem" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="200" y="396" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="280" y="429" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">MenuItem</text></g>
+<g data-node-id="Post" data-node-path="Sample.App.Menu.Post" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="420" y="396" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="500" y="429" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">Post</text></g>
+<g data-node-id="PostType" data-node-path="Sample.App.Menu.PostType" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="640" y="396" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="720" y="429" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">PostType</text></g>
+<g data-node-id="Term" data-node-path="Sample.App.Menu.Term" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="200" y="522" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="280" y="555" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">Term</text></g>
+<g data-node-id="Note" data-node-path="Sample.App.Menu.Note" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="420" y="522" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="500" y="555" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">Note</text></g>
+<g data-node-id="Task" data-node-path="Sample.App.Menu.Task" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="640" y="522" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="720" y="555" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">Task</text></g>
+<g data-node-id="WorkspaceMember" data-node-path="Sample.App.Menu.WorkspaceMember" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="296" y="648" width="188.00000000000003" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="390" y="681" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">WorkspaceMember</text></g>
+<g data-node-id="Role" data-node-path="Sample.App.Menu.Role" data-node-kind="entity" data-has-children="false" data-has-description="false"><rect x="544" y="648" width="160" height="66" rx="8" ry="8" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1"/>
+<text x="624" y="681" text-anchor="middle" dy="0.35em" fill="#4C1D95" font-size="12px" font-weight="bold" font-family="sans-serif">Role</text></g></g></svg>

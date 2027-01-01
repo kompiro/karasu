@@ -106,6 +106,8 @@ export interface LayoutNode {
 }
 
 export interface LayoutEdge {
+  /** Spike (#4448): the one-of reference this line is a candidate of. */
+  oneOf?: string;
   from: string;
   to: string;
   label?: string;

@@ -1,3 +1,4 @@
+import { oneOfMark } from "./one-of-mark.js";
 import { edgeDetailAttributes } from "./edge-detail-attributes.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
 import { arrowMarkerId } from "./arrow-markers.js";
@@ -271,8 +272,7 @@ export function renderEdge(
     parts.push(...renderFacetCasings(facets, facetColorOf, style.strokeWidth, strokedShape));
   }
 
-  parts.push(strokedShape(strokeAttrs));
-
+  parts.push(strokedShape(strokeAttrs), ...oneOfMark(edge.oneOf, points, style.color));
   // The canvas tier of edge-label disclosure (#3022). `drawn` is what the
   // canvas shows of the label; `labelWithheld` says whether that is less than
   // the author wrote, and is set only then, so an edge with nothing withheld

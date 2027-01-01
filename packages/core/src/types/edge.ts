@@ -21,6 +21,10 @@ export function edgeArrow(kind: EdgeKind): "->" | "-->" {
 }
 
 export interface KrsEdge {
+  /** Spike (#4448): the one-of reference this edge is a candidate of. */
+  oneOf?: string;
+  /** Spike (#4448): the other candidates, on the first one only. */
+  alternatives?: KrsEdge[];
   from: string;
   to: string;
   /**
