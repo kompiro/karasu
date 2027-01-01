@@ -66,6 +66,17 @@ describe("useFileTreeOps.createFile", () => {
     expect(await fs.readFile("/project/theme.krs.style")).toBe("");
   });
 
+  it("keeps the name of an SVG file, for a shape to name (#4501)", async () => {
+    const fs = await setupFs();
+    const { result } = setup({ fs });
+
+    await act(async () => {
+      await result.current.createFile("/project", "pay.svg");
+    });
+
+    expect(await fs.readFile("/project/pay.svg")).toBe("");
+  });
+
   it("does nothing when the name is blank", async () => {
     const fs = await setupFs();
     const onFileCreated = vi.fn<(p: string) => void>();

@@ -1,0 +1,96 @@
+/**
+ * An author's SVG as a picture (#4501). Its markup is never put into the diagram: it is
+ * carried whole in a data URI, which a browser draws as an image, without scripts,
+ * requests or styles that reach outside it. Nothing here looks for dangerous elements,
+ * and nothing has to.
+ */
+
+/** Largest SVG drawn, in UTF-8 bytes. Each card that shows it repeats it in the output. */
+export const MAX_PICTURE_BYTES = 64 * 1024;
+
+export type PictureProblem = "not-svg" | "too-large" | "other-data";
+export type PictureResult = { dataUri: string } | { problem: PictureProblem };
+
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+/** The data URI that draws `svg`, or why it cannot be one. The same text on every host. */
+export function pictureOfSvg(svg: string): PictureResult {
+  if (svg.length > MAX_PICTURE_BYTES || new TextEncoder().encode(svg).length > MAX_PICTURE_BYTES) {
+    return { problem: "too-large" };
+  }
+  if (!hasSvgRoot(svg)) return { problem: "not-svg" };
+  try {
+    return { dataUri: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  } catch {
+    // Half of a surrogate pair, which has no UTF-8.
+    return { problem: "not-svg" };
+  }
+}
+
+/** {@link pictureOfSvg} for a data URI an author wrote: decoded, checked and encoded again. */
+export function pictureOfDataUri(uri: string): PictureResult {
+  const comma = uri.indexOf(",");
+  const [type, ...parameters] = uri
+    .slice("data:".length, comma)
+    .split(";")
+    .map((part) => part.trim().toLowerCase());
+  if (comma === -1 || type !== "image/svg+xml") return { problem: "other-data" };
+  const payload = uri.slice(comma + 1);
+  // A byte takes three characters at most.
+  if (payload.length > MAX_PICTURE_BYTES * 3) return { problem: "too-large" };
+  try {
+    // A `%` that encodes nothing stands for itself, as in a browser.
+    const text = decodeURIComponent(payload.replace(/%(?![0-9a-f]{2})/gi, "%25"));
+    return pictureOfSvg(parameters.at(-1) === "base64" ? decodeBase64(text) : text);
+  } catch {
+    return { problem: "not-svg" };
+  }
+}
+
+function decodeBase64(text: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)));
+}
+
+/** Whether the first element of `xml` is an `svg` of the SVG namespace. */
+function hasSvgRoot(xml: string): boolean {
+  let rest = xml.replace(/^\uFEFF/, "").trimStart();
+  for (;;) {
+    const end = prologPartEnd(rest);
+    if (end === 0) break;
+    if (end === -1) return false;
+    rest = rest.slice(end).trimStart();
+  }
+  const root = /^<(?:([\p{L}_][\p{L}\p{N}_.-]*):)?svg((?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?)>/u.exec(
+    rest,
+  );
+  if (!root) return false;
+  const declaration = root[1] === undefined ? "xmlns" : `xmlns:${root[1]}`;
+  for (const [, name, double, single] of root[2].matchAll(
+    /([^\s=/"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+  )) {
+    if (name === declaration) return (double ?? single) === SVG_NAMESPACE;
+  }
+  return false;
+}
+
+/** Where a declaration, comment or doctype at the start of `xml` ends: 0 without one, -1 when unclosed. */
+function prologPartEnd(xml: string): number {
+  const closed = (close: string, from: number) => {
+    const at = xml.indexOf(close, from);
+    return at === -1 ? -1 : at + close.length;
+  };
+  if (xml.startsWith("<?")) return closed("?>", 2);
+  if (xml.startsWith("<!--")) return closed("-->", 4);
+  if (!xml.startsWith("<!DOCTYPE")) return 0;
+  let depth = 0;
+  for (let i = 0; i < xml.length; i++) {
+    const c = xml[i];
+    if (c === '"' || c === "'") {
+      i = xml.indexOf(c, i + 1);
+      if (i === -1) return -1;
+    } else if (c === "[") depth++;
+    else if (c === "]") depth--;
+    else if (c === ">" && depth <= 0) return i + 1;
+  }
+  return -1;
+}

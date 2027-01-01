@@ -197,4 +197,12 @@ export const SINGLE_DOCUMENT_CONTEXT: Record<WarningKind, SingleDocumentSide> = 
   "style-out-of-range": STYLE_VALUE,
   "style-unknown-property": STYLE_VALUE,
   "style-unknown-icon": STYLE_VALUE,
+  "style-shape-file-not-found": {
+    sheets: "not-analyzed",
+    imports: "local",
+    why:
+      "Needs the SVG files a sheet names. The LSP reads none and checks the spelling of the " +
+      "path only, so it is the app's and the CLI's to show.",
+  },
+  "style-shape-file-unusable": STYLE_VALUE,
 };

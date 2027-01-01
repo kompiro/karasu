@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Parser, resolvePath, type FileSystemProvider } from "@karasu-tools/core";
+import { inlineShapeFiles, Parser, resolvePath, type FileSystemProvider } from "@karasu-tools/core";
 
 /**
- * The combined text of the style files the open `.krs` imports.
+ * The combined text of the style files the open `.krs` imports. An SVG file that a
+ * `shape` names is in it as a data URI, because which sheet a path was relative to
+ * cannot be told from one text (#4501).
  *
  * `revision` is for a host that edits files behind the viewer's back (the
  * VS Code webview, #3311): bumping it re-reads the sheets even though the
@@ -36,6 +38,16 @@ export function useStyleSource(
   const importsKey =
     imports.length === 0 ? "" : `${currentFilePath ?? ""}\u0000${imports.join("\u0000")}`;
 
+  // An SVG file can come, change or go while the sheets stay as they are. A folder goes
+  // in one event, without its files' names.
+  const [svgRevision, setSvgRevision] = useState(0);
+  useEffect(() => {
+    const watcher = fs.watch?.("/", ({ type, path }) => {
+      if (type === "delete" || /\.svg$/i.test(path)) setSvgRevision((r) => r + 1);
+    });
+    return () => watcher?.dispose();
+  }, [fs]);
+
   const [loaded, setLoaded] = useState<{ key: string; value: string | undefined } | null>(null);
 
   useEffect(() => {
@@ -46,7 +58,10 @@ export function useStyleSource(
     Promise.all(
       imports.map((imp) => {
         const resolved = resolvePath(currentFilePath, imp);
-        return fs.readFile(resolved).catch(() => "");
+        return fs
+          .readFile(resolved)
+          .then((text) => inlineShapeFiles(text, resolved, fs))
+          .catch(() => "");
       }),
     ).then((contents) => {
       if (!cancelled) {
@@ -58,10 +73,10 @@ export function useStyleSource(
     return () => {
       cancelled = true;
     };
-    // `revision` is a trigger, not a value this body reads (TPL-1032): without it
-    // a style-only edit is never re-read.
+    // The revisions are triggers, not values this body reads (TPL-1032): without them
+    // an edit of a sheet or an SVG file alone is never re-read.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [imports, importsKey, currentFilePath, fs, revision]);
+  }, [imports, importsKey, currentFilePath, fs, revision, svgRevision]);
 
   // Only the value that belongs to the current imports is served; anything
   // else reads as "no style yet", which is what the synchronous clear did.

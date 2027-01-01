@@ -83,6 +83,25 @@ describe("sharePngSource", () => {
     expect("svg" in source && source.svg).toMatch(/^<svg[^>]* width="1200" height="4096"/);
   });
 
+  it("leaves the author's SVG files out, which the SVG answer keeps (#4501)", () => {
+    const picture = encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24z"/></svg>',
+    );
+    const s = encodeShare({
+      krs: KRS,
+      style: `#Web { shape: url("data:image/svg+xml,${picture}"); }`,
+    });
+    expect(renderSharePayload(params({ s })).body).toContain("<image");
+    const framed = { fit: "contain", width: "1200", height: "630" };
+    for (const query of [{ s }, { s, ...framed }]) {
+      const source = sharePngSource(params(query));
+      const svg = "svg" in source ? String(source.svg) : "";
+      expect(svg).toContain("Web");
+      expect(svg).not.toContain("<image");
+      expect(svg).not.toContain("data:image");
+    }
+  });
+
   it("passes an error through", () => {
     expect(sharePngSource(params({ s: "@@@not-valid@@@" })).status).toBe(400);
   });

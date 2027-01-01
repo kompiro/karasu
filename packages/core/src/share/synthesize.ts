@@ -77,12 +77,17 @@ export interface SharePayload {
  * Used by karasu-nest inline sharing — the result encodes into a URL that opens
  * as a standalone in-memory project (design:
  * ADR-1783).
+ *
+ * The SVG files that `shape`s name travel in the sheet as data URIs. `withoutShapeFiles`
+ * leaves them out, for a link that has no room for them: their nodes are then drawn as
+ * boxes, and the reader gets a `style-shape-file-not-found` for each (#4501).
  */
 export async function synthesizeSharePayload(
   entryPath: string,
   fs: FileSystemProvider,
+  options: { withoutShapeFiles?: boolean } = {},
 ): Promise<SharePayload> {
-  const resolver = new ImportResolver(fs);
+  const resolver = new ImportResolver(fs, !options.withoutShapeFiles);
   const { krsFile, styleSheets } = await resolver.resolve(entryPath);
 
   const style =

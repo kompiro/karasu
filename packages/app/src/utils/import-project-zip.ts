@@ -2,8 +2,8 @@ import { unzipSync, strFromU8, type UnzipFileInfo } from "fflate";
 import { isSafeRelativePath } from "@karasu-tools/core";
 
 const MODEL_EXTENSIONS = [".krs", ".krs.style"];
-/** The model's files, and the documents its `link` can name. */
-const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ".md"];
+/** The model's files, and what its `link` and the `shape` of a sheet can name. */
+const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ".md", ".svg"];
 
 /**
  * Caps that guard a malicious ZIP from exhausting the tab's memory
@@ -32,7 +32,7 @@ const DEFAULT_LIMITS: ImportLimits = {
 };
 
 const hasExtension = (path: string, extensions: readonly string[]): boolean =>
-  extensions.some((ext) => path.endsWith(ext));
+  extensions.some((ext) => path.endsWith(ext) || (ext === ".svg" && /\.svg$/i.test(path)));
 const isAllowed = (path: string): boolean => hasExtension(path, ALLOWED_EXTENSIONS);
 
 // Zip-slip (#1526): entry paths are vetted with core's isSafeRelativePath
@@ -43,7 +43,7 @@ const isAllowed = (path: string): boolean => hasExtension(path, ALLOWED_EXTENSIO
 /**
  * Detect a single common top-level directory shared by all model files.
  * Returns the directory name, or null if they span multiple top-level dirs
- * or there are none. Documents do not count: a README beside the project's
+ * or there are none. Documents and SVG files do not count: a README beside the project's
  * directory must not turn that directory into a part of the project.
  */
 function detectTopLevelDir(unzipped: Record<string, Uint8Array>): string | null {
@@ -59,7 +59,7 @@ function detectTopLevelDir(unzipped: Record<string, Uint8Array>): string | null 
 }
 
 interface ParsedZip {
-  /** Extracted .krs / .krs.style / .md files relative to the project root. */
+  /** Extracted .krs / .krs.style / .md / .svg files relative to the project root. */
   files: { path: string; content: string }[];
   /**
    * Project name detected from the single top-level directory inside the ZIP,
@@ -69,8 +69,8 @@ interface ParsedZip {
 }
 
 /**
- * Parse a ZIP Uint8Array and return .krs / .krs.style / .md files with an optional
- * detected project name.
+ * Parse a ZIP Uint8Array and return .krs / .krs.style / .md / .svg files with an
+ * optional detected project name.
  *
  * Hardening: entries are filtered *before* decompression — directories,
  * other files, and zip-slip paths are skipped without being inflated, and

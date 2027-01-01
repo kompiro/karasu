@@ -459,7 +459,8 @@ every view that draws them. In the system view and its drill-down views, an edge
 that arrives at or near the middle of the top ends on the medallion, any other
 one on the card's border.
 
-Custom shapes — an SVG icon, named by `url(...)`:
+Custom shapes — a registered icon, or an
+[SVG file of your own](#an-svg-file-of-your-own-experimental), named by `url(...)`:
 
 ```css
 service[external] {
@@ -467,7 +468,7 @@ service[external] {
 }
 ```
 
-The argument is the **name of a registered icon**, not a path to a file. The
+An argument that does not end in `.svg` is the **name of a registered icon**. The
 [built-in icons](#built-in-icons) — the same ones icon mode draws — are
 registered by core itself, so they resolve the same on every surface: the
 browser app, `karasu render`, the VS Code preview, the LSP.
@@ -482,6 +483,64 @@ live in that host's process only: the language server and `karasu lint-style`
 run elsewhere and report a name they registered as unknown, while the host
 draws it correctly. An embedder that adds icons registers them before it
 compiles or validates.
+
+### An SVG file of your own (experimental)
+
+> **Experimental** (#4501): listed in the roadmap's watch table of experimental notation and promoted through the [ADR-1820](../adr/1820-notation-promotion-gate.md) gate. The language version stays `2.0`.
+
+```css
+#Payment {
+  shape: url("./icons/payment.svg");
+}
+```
+
+An argument that ends in `.svg`, in upper or lower case, is a path to an SVG file. It
+is relative to the sheet that writes it, as in CSS, so a sheet and its icons can be
+moved together. `./` can be left out. A name that a host registered with `.svg` at
+its end is read as a path too, and no longer names that icon.
+
+The file is drawn as a picture of 20 by 20 px in the card's top-left corner, where
+shape mode puts the pictogram of a built-in icon. It keeps its ratio, and the card, its text and
+its edges are the same as without it. Icon mode draws it at the same place.
+
+The picture is put into the diagram as an image, never as elements of the diagram:
+
+- No script in the file runs, its links do not work, and it loads nothing from elsewhere. A
+  file that needs another file, such as a font or a photo, is drawn without it
+- It has its own colors. The node's `color` and the theme do not reach it
+- Text slots (`krs-label` and the like) are not read. Sample text in the file is drawn as it is
+
+An exported SVG and a [shared link](permalink.md) carry the picture inside them, so
+they need no file. Two places do not show it: raw.githubusercontent.com, when the
+exported SVG is opened there directly (in an `<img>` it shows), and the PNG that the
+server draws of a shared link, which is also the image of its link preview. The PNG has
+the cards and their text. A link to a repository whose pictures do not fit in
+it opens without them, with the warning below.
+
+A file that cannot be used gives a warning at the declaration, and the node is drawn as `box`:
+
+| Warning | When |
+|---------|------|
+| `style-shape-file-not-found` | There is no such file |
+| `style-shape-file-unusable` | The root element is not an `<svg>` of the SVG namespace, the file is larger than 64 KiB, or the argument is an address (`https://…`, `//…`), an absolute path, or a data URI of another type than `image/svg+xml` |
+
+The language server and `karasu lint-style` read no files. They report the second warning
+only for what the argument itself shows.
+
+`shape` has the same reach for a file as for a name. It has no effect on:
+
+- A node in icon mode, when the rule is no more specific than the built-in rule that gives the
+  node its icon: a kind alone (`service`), or with a built-in tag (`client[mobile]`).
+  A rule by id (`#Payment`) works
+- The teams and members of the organization view
+- A `system` drawn as a frame around its services
+
+A comparison draws the picture of the later version, and does not mark a node of which only
+the picture changed.
+
+> Related TPLs:
+> [TPL-4501](../test-perspectives/TPL-4501-authors-picture-is-embedded-as-an-image.md)
+> — a picture that an author brings is an image in the diagram, never its elements.
 
 ### Built-in icons
 

@@ -562,8 +562,8 @@ export const REFERENCE_DATA = {
       valueType: "keyword",
       keywords: ["box", "user", "cylinder", "queue", "hexagon", "cloud"],
       description: {
-        en: 'Node shape. Also accepts url("...") for a custom SVG',
-        ja: 'ノードの形状。url("...") でカスタムSVGも指定可',
+        en: 'Node shape. Also accepts url("database") for a built-in icon, or url("./icon.svg") for an SVG file, by its path from the style sheet (experimental)',
+        ja: 'ノードの形状。url("database") で組み込みアイコン、url("./icon.svg") でスタイルシートからの相対パスの SVG ファイルも指定可（experimental）',
       },
     },
     {

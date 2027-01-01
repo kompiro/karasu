@@ -188,6 +188,21 @@ describe("karasu render output through the svgo pipeline", () => {
     expect(optimized).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
   });
 
+  it("keeps the SVG file of a shape", async () => {
+    const picture = '<svg xmlns="http://www.w3.org/2000/svg"><path id="pay" d="M0 0z"/></svg>';
+    const krsPath = join(tmpDir, "picture.krs");
+    writeFileSync(join(tmpDir, "pay.svg"), picture);
+    writeFileSync(join(tmpDir, "main.krs.style"), '#A { shape: url("pay.svg"); }');
+    writeFileSync(krsPath, '@import "main.krs.style"\nsystem S { service A {} }');
+    const svg = await renderToString(krsPath);
+    const optimized = optimize(svg, { multipass: true }).data;
+
+    const pictures = (input: string) =>
+      Array.from(input.matchAll(/<image\b[^>]*\shref="([^"]*)"/g), (m) => decodeURIComponent(m[1]));
+    expect(pictures(svg)).toContain(`data:image/svg+xml,${picture}`);
+    expect(pictures(optimized)).toEqual(pictures(svg));
+  });
+
   // svgo turns the boxes of the tabs into paths, which a rule for `rect` lost, and
   // moves a rule for one tab onto it, where it wins over the one for the open tab.
   it.each([

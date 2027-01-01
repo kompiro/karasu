@@ -41,7 +41,8 @@ them in your browser every time you save. Imports resolve as they do in
 that a `link` in one of the models names
 ([syntax](../spec/syntax.md#documents-of-the-project)) open beside the diagram and are
 watched as well; other `.md` files are not served, and
-neither is a symbolic link, wherever it leads. You keep editing in your own editor; the preview
+neither is a symbolic link, wherever it leads. The same goes for the `.svg` files that a style sheet
+names as [the icon of a node](../spec/style.md#an-svg-file-of-your-own-experimental). You keep editing in your own editor; the preview
 follows along. Reach for it during **local authoring**.
 
 ```bash

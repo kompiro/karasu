@@ -1,3 +1,4 @@
+import type { ShapeFileProblem } from "./shape-file-problem.js";
 import type { SourceRange } from "./tokens.js";
 import type { LogicalNodeKind } from "./ast.js";
 
@@ -42,7 +43,9 @@ export type WarningKind =
   | "style-invalid-length-unit"
   | "style-out-of-range"
   | "style-unknown-property"
-  | "style-unknown-icon";
+  | "style-unknown-icon"
+  | "style-shape-file-not-found"
+  | "style-shape-file-unusable";
 
 /**
  * Per-kind params shape. Each entry carries only the structured data needed
@@ -453,6 +456,13 @@ export interface WarningParamsByKind {
   "style-out-of-range": { property: string; value: number; min?: number; max?: number };
   "style-unknown-property": { property: string };
   "style-unknown-icon": { property: string; name: string };
+  /**
+   * `shape: url("<path>.svg")` names a file that is not there, or that this surface has no
+   * files to look in (#4501). `path` is as written. The node is drawn as a box.
+   */
+  "style-shape-file-not-found": { property: string; path: string };
+  /** The picture a `shape: url()` names cannot be drawn, for `reason`. Drawn as a box. */
+  "style-shape-file-unusable": { property: string; source: string; reason: ShapeFileProblem };
 }
 
 /**

@@ -3449,6 +3449,8 @@ describe("warningSeverity — exhaustive register map", () => {
     "style-out-of-range": "warning",
     "style-unknown-property": "warning",
     "style-unknown-icon": "warning",
+    "style-shape-file-not-found": "warning",
+    "style-shape-file-unusable": "warning",
   };
 
   for (const [kind, expected] of Object.entries(EXPECTED_SEVERITY) as [

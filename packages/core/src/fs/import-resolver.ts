@@ -9,7 +9,6 @@ import type {
 } from "../types/ast.js";
 import { createEmptyKrsFile } from "../types/ast.js";
 import { Parser } from "../parser/parser.js";
-import { StyleParser } from "../parser/style-parser.js";
 import {
   validateOwnsReferences,
   validateContainsReferences,
@@ -43,6 +42,7 @@ import { importFormOf, namedEntryFormOf, unhandledImportForm } from "./import-fo
 import { firstUnmatchedSegment, importChainsOnce, type ImportChain } from "./import-chains.js";
 import { BareIdImports } from "./bare-id-imports.js";
 import { checkLinkedDocuments } from "./linked-documents.js";
+import { parseStyleFile, withShapePictures } from "./shape-files.js";
 import type { StyleSheet } from "../types/style.js";
 
 export interface ResolvedProject {
@@ -90,7 +90,11 @@ export class ImportResolver {
   /** Pass 2: 現在解決中スタック — resolveKrsFromMap の真の循環防止に使う */
   private resolvingKrs = new Set<string>();
 
-  constructor(private fs: FileSystemProvider) {}
+  /** With `readShapeFiles` off, a `shape` that names an SVG file keeps its path (#4501). */
+  constructor(
+    private fs: FileSystemProvider,
+    private readShapeFiles = true,
+  ) {}
 
   /**
    * エントリ .krs ファイルから再帰的にすべての import を解決し、
@@ -691,9 +695,7 @@ export class ImportResolver {
 
     for (const filePath of styleImports) {
       const sheet = await this.resolveStyleFile(filePath);
-      if (sheet) {
-        sheets.push(sheet);
-      }
+      if (sheet) sheets.push(sheet);
     }
 
     return sheets;
@@ -712,11 +714,8 @@ export class ImportResolver {
       return null;
     }
 
-    // Passed twice on purpose: the first is the sheet id the cascade orders
-    // by, the second the document its diagnostics' `loc` index into (#2715).
-    const parseResult = StyleParser.parse(source, filePath, filePath);
-    this.diagnostics.push(...parseResult.diagnostics);
-
-    return parseResult.value;
+    const { value, diagnostics } = parseStyleFile(source, filePath);
+    this.diagnostics.push(...diagnostics);
+    return this.readShapeFiles ? withShapePictures(value, filePath, this.fs) : value;
   }
 }

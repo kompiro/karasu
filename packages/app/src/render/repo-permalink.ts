@@ -153,6 +153,12 @@ export function parseRepoPermalink(rawPath: string): ParseResult {
   return { ok: true, value: { owner, repo, filePath, ref } };
 }
 
+/**
+ * How many SVG files a permalink fetches. A Worker may make 50 requests for one answer, and
+ * the payload has no room for this many (#4501).
+ */
+const MAX_SVG_READS = 24;
+
 /** Thrown by the provider so `synthesizeSharePayload` propagates a missing file. */
 class FileNotFoundError extends Error {}
 
@@ -166,6 +172,7 @@ class FileNotFoundError extends Error {}
 export class GitHubRawFileSystemProvider implements FileSystemProvider {
   private readonly cache = new Map<string, Promise<string>>();
   private failure: unknown = null;
+  private svgReads = 0;
 
   constructor(
     private readonly owner: string,
@@ -200,6 +207,9 @@ export class GitHubRawFileSystemProvider implements FileSystemProvider {
     const normalized = this.normalizeRepoPath(path);
     let pending = this.cache.get(normalized);
     if (!pending) {
+      if (/\.svg$/i.test(normalized) && ++this.svgReads > MAX_SVG_READS) {
+        throw new FileNotFoundError(`Too many SVG files: ${normalized}`);
+      }
       pending = this.fetchRaw(normalized);
       this.cache.set(normalized, pending);
     }
@@ -347,9 +357,15 @@ export async function resolveRepoPermalink(
         contentType: PLAIN,
       };
     }
-    const payload = await synthesizeSharePayload(entry, fs);
+    let encodedPayload = encodeShare(await synthesizeSharePayload(entry, fs));
     fs.assertNoFailedRead();
-    const encodedPayload = encodeShare(payload);
+    if (!fitsUnfurlPayload(encodedPayload)) {
+      // Without the SVG files of its `shape`s, the model may still fit: their nodes are
+      // then boxes, and the reader is told (#4501).
+      encodedPayload = encodeShare(
+        await synthesizeSharePayload(entry, fs, { withoutShapeFiles: true }),
+      );
+    }
     if (!fitsUnfurlPayload(encodedPayload)) {
       // The caller would put this straight into `Location: /s?s=…`, and `/s`
       // echoes it again into the `/render?s=…` OGP image URL — both travel in a

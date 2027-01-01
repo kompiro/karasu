@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { useStyleSource } from "./useStyleSource.js";
 
 afterEach(cleanup);
@@ -135,5 +136,29 @@ describe("useStyleSource revision (#3311)", () => {
     expect(result.current).toBe(STYLE_CONTENT);
     await act(() => new Promise((r) => setTimeout(r, 0)));
     expect(result.current).toBe("service { color: #00FF00; }");
+  });
+
+  it("puts the SVG files of its shapes in the text, and reads them again as they change (#4501)", async () => {
+    const fs = new ObservableFileSystemProvider(new InMemoryFileSystemProvider());
+    const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
+    const svgOf = (id: string) => `<svg xmlns="http://www.w3.org/2000/svg" id="${id}"/>`;
+    const sheet = '#Svc { shape: url("../icons/pay.svg"); }';
+    await fs.writeFile("/project/theme/a.krs.style", sheet);
+    const krs = `@import "theme/a.krs.style"\nsystem S { service Svc {} }\n`;
+    const { result } = renderHook(() => useStyleSource(krs, ENTRY, fs));
+    await settle();
+    expect(result.current).toBe(sheet);
+
+    await act(() => fs.writeFile("/project/icons/pay.svg", svgOf("one")));
+    await settle();
+    expect(result.current).toContain(encodeURIComponent(svgOf("one")));
+
+    await act(() => fs.writeFile("/project/icons/pay.svg", svgOf("two")));
+    await settle();
+    expect(result.current).toContain(encodeURIComponent(svgOf("two")));
+
+    await act(() => fs.delete("/project/icons/pay.svg"));
+    await settle();
+    expect(result.current).toBe(sheet);
   });
 });

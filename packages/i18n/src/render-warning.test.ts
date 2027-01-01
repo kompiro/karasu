@@ -190,6 +190,14 @@ const SAMPLES: Record<WarningKind, Warning> = {
     kind: "style-unknown-icon",
     params: { property: "shape", name: "databse" },
   },
+  "style-shape-file-not-found": {
+    kind: "style-shape-file-not-found",
+    params: { property: "shape", path: "./icons/pay.svg" },
+  },
+  "style-shape-file-unusable": {
+    kind: "style-shape-file-unusable",
+    params: { property: "shape", source: "./icons/pay.svg", reason: "too-large" },
+  },
 };
 
 // Identifying fields that should appear verbatim in the rendered message,
@@ -237,6 +245,8 @@ const IDENTIFIERS: Record<WarningKind, string[]> = {
   "style-out-of-range": ["opacity", "1.5"],
   "style-unknown-property": ["color2"],
   "style-unknown-icon": ["shape", "databse"],
+  "style-shape-file-not-found": ["shape", "./icons/pay.svg"],
+  "style-shape-file-unusable": ["shape", "./icons/pay.svg"],
 };
 
 const PLACEHOLDER = /\{\{[^}]+\}\}/;

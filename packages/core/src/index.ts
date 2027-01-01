@@ -72,6 +72,8 @@ export {
   parseOgpBackground,
   wrapSvgForOgpFrame,
 } from "./renderer/ogp-frame.js";
+export type { ShapeFileProblem } from "./types/shape-file-problem.js";
+export { withoutPictures } from "./renderer/corner-pictogram.js";
 export { tidyStyleSheet, type TidyOptions, type TidyResult } from "./style/tidy.js";
 export { serializeStyleSheet } from "./style/serialize.js";
 export { validateStyleValues } from "./style/value-validator.js";
@@ -177,7 +179,7 @@ export {
 export { Parser } from "./parser/parser.js";
 export { isDocumentUrl, isSafeLinkUrl } from "./parser/link-url.js";
 export { documentLinksOf } from "./fs/linked-documents.js";
-export { shapeFilesOf } from "./fs/shape-files.js";
+export { inlineShapeFiles, shapeFilesOf } from "./fs/shape-files.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
 export {
   modelPathAmong,

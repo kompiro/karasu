@@ -91,6 +91,11 @@ export async function bootSharer(
   await replaceEditorContent(page, krs);
 }
 
+/** Leave a project for an empty page, from where {@link openSharedUrl} loads the app anew. */
+export async function leaveApp(page: Page): Promise<void> {
+  await page.goto("about:blank");
+}
+
 /**
  * Open a produced share URL the way a visitor does: a full document load.
  *

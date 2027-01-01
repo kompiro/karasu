@@ -1,3 +1,4 @@
+import type { ShapeFileProblem } from "@karasu-tools/core";
 import { formatRange } from "../format.js";
 import type { DiagnosticRenderers, WarningRenderers } from "../translator.js";
 
@@ -37,6 +38,12 @@ export type StyleTranslations = {
   }) => string;
   "warning.styleUnknownProperty.message": (params: { property: string }) => string;
   "warning.styleUnknownIcon.message": (params: { property: string; name: string }) => string;
+  "warning.styleShapeFileNotFound.message": (params: { property: string; path: string }) => string;
+  "warning.styleShapeFileUnusable.message": (params: {
+    property: string;
+    source: string;
+    reason: ShapeFileProblem;
+  }) => string;
   "diagnostic.styleTokenTypeMismatch.message": (params: {
     expected: string;
     got: string;
@@ -73,6 +80,31 @@ export type StyleTranslations = {
   }) => string;
   "diagnostic.styleUnknownProperty.message": (params: { property: string }) => string;
   "diagnostic.styleUnknownIcon.message": (params: { property: string; name: string }) => string;
+  "diagnostic.styleShapeFileNotFound.message": (params: {
+    property: string;
+    path: string;
+  }) => string;
+  "diagnostic.styleShapeFileUnusable.message": (params: {
+    property: string;
+    source: string;
+    reason: ShapeFileProblem;
+  }) => string;
+};
+
+const unusableReasonEn: Record<ShapeFileProblem, string> = {
+  "not-svg": 'its root element is not <svg xmlns="http://www.w3.org/2000/svg">',
+  "too-large": "it is larger than 64 KiB",
+  "other-data": "a data URI must be of type image/svg+xml",
+  remote: "only a file of the project can be named, not an address",
+  "absolute-path": "the path must be relative to the style sheet",
+};
+
+const unusableReasonJa: Record<ShapeFileProblem, string> = {
+  "not-svg": 'ルート要素が <svg xmlns="http://www.w3.org/2000/svg"> ではありません',
+  "too-large": "64 KiB を超えています",
+  "other-data": "データ URI は image/svg+xml だけが使えます",
+  remote: "指定できるのはプロジェクトのファイルだけで、URL は使えません",
+  "absolute-path": "パスはスタイルシートからの相対で書きます",
 };
 
 export const styleEn: StyleTranslations = {
@@ -95,6 +127,10 @@ export const styleEn: StyleTranslations = {
     `unknown style property "${property}" — ignored`,
   "warning.styleUnknownIcon.message": ({ property, name }) =>
     `${property}: url("${name}") names no registered icon — drawn as box`,
+  "warning.styleShapeFileNotFound.message": ({ property, path }) =>
+    `${property}: SVG file not found: url("${path}"), drawn as box`,
+  "warning.styleShapeFileUnusable.message": ({ property, source, reason }) =>
+    `${property}: url("${source}") cannot be used: ${unusableReasonEn[reason]}. Drawn as box`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>
     `Expected ${expected} but got ${got} ("${value}")`,
   "diagnostic.expectedStylePropertyName.message": ({ got }) =>
@@ -117,6 +153,10 @@ export const styleEn: StyleTranslations = {
     `Unknown style property "${property}"`,
   "diagnostic.styleUnknownIcon.message": ({ property, name }) =>
     `Unknown icon for "${property}": url("${name}") names no registered icon (drawn as box)`,
+  "diagnostic.styleShapeFileNotFound.message": ({ property, path }) =>
+    `${property}: SVG file not found: url("${path}"), drawn as box`,
+  "diagnostic.styleShapeFileUnusable.message": ({ property, source, reason }) =>
+    `${property}: url("${source}") cannot be used: ${unusableReasonEn[reason]}. Drawn as box`,
 };
 
 export const styleJa: StyleTranslations = {
@@ -139,6 +179,10 @@ export const styleJa: StyleTranslations = {
     `未知のスタイルプロパティ "${property}" — 無視されました`,
   "warning.styleUnknownIcon.message": ({ property, name }) =>
     `${property}: url("${name}") はどの登録済みアイコンにも一致しません — box で描画されます`,
+  "warning.styleShapeFileNotFound.message": ({ property, path }) =>
+    `${property}: SVG ファイルが見つかりません: url("${path}")。box で描画されます`,
+  "warning.styleShapeFileUnusable.message": ({ property, source, reason }) =>
+    `${property}: url("${source}") は使えません（${unusableReasonJa[reason]}）。box で描画されます`,
   "diagnostic.styleTokenTypeMismatch.message": ({ expected, got, value }) =>
     `${expected} を期待しましたが ${got} ("${value}") が見つかりました`,
   "diagnostic.expectedStylePropertyName.message": ({ got }) =>
@@ -161,6 +205,10 @@ export const styleJa: StyleTranslations = {
     `未知のスタイルプロパティ "${property}"`,
   "diagnostic.styleUnknownIcon.message": ({ property, name }) =>
     `"${property}" のアイコン url("${name}") はどの登録済みアイコンにも一致しません（box で描画されます）`,
+  "diagnostic.styleShapeFileNotFound.message": ({ property, path }) =>
+    `${property}: SVG ファイルが見つかりません: url("${path}")。box で描画されます`,
+  "diagnostic.styleShapeFileUnusable.message": ({ property, source, reason }) =>
+    `${property}: url("${source}") は使えません（${unusableReasonJa[reason]}）。box で描画されます`,
 };
 
 export const styleWarnings = {
@@ -203,6 +251,14 @@ export const styleWarnings = {
     message: t("warning.styleUnknownIcon.message", params),
     details: [],
   }),
+  "style-shape-file-not-found": (params, t) => ({
+    message: t("warning.styleShapeFileNotFound.message", params),
+    details: [],
+  }),
+  "style-shape-file-unusable": (params, t) => ({
+    message: t("warning.styleShapeFileUnusable.message", params),
+    details: [],
+  }),
 } satisfies WarningRenderers<StyleTranslations>;
 
 export const styleDiagnostics = {
@@ -223,4 +279,8 @@ export const styleDiagnostics = {
   "style-out-of-range": (params, t) => t("diagnostic.styleOutOfRange.message", params),
   "style-unknown-property": (params, t) => t("diagnostic.styleUnknownProperty.message", params),
   "style-unknown-icon": (params, t) => t("diagnostic.styleUnknownIcon.message", params),
+  "style-shape-file-not-found": (params, t) =>
+    t("diagnostic.styleShapeFileNotFound.message", params),
+  "style-shape-file-unusable": (params, t) =>
+    t("diagnostic.styleShapeFileUnusable.message", params),
 } satisfies DiagnosticRenderers<StyleTranslations>;

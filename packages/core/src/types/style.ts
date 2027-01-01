@@ -1,5 +1,6 @@
 import type { SourceRange, Trivia } from "./tokens.js";
 import type { ValueNode } from "./value-node.js";
+import type { PictureProblem } from "../shapes/svg-picture.js";
 
 export type { ValueNode };
 
@@ -117,6 +118,12 @@ export interface StyleSheet {
    */
   sheetId?: string;
   /**
+   * The SVG files a `shape` names that were read and cannot be drawn, by `url()` argument
+   * (#4501). One that is drawn has its data URI in the rule instead; a file named by a
+   * rule and absent here was not found.
+   */
+  unusableShapeFiles?: ReadonlyMap<string, PictureProblem>;
+  /**
    * Trivia after the last rule (and after EOF if the file ends with
    * comments / blank lines). Used by the Tidy formatter to preserve
    * trailing notes / footer comments.
@@ -137,7 +144,11 @@ export interface ResolvedNodeStyle {
   fontWeight: "normal" | "bold";
   fontFamily: string;
   opacity: number;
-  shape: ShapeKind | { url: string };
+  /**
+   * A keyword, or the registered shape `url`. With `picture`, the data URI of an author's
+   * SVG (#4501), `url` is the `box` it is drawn on.
+   */
+  shape: ShapeKind | { url: string; picture?: string };
   badgeColor?: string;
   badgeIcon?: string;
   badgeLabel?: string;

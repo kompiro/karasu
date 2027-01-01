@@ -395,6 +395,16 @@ const SAMPLES: SamplesByCode = {
     code: "style-unknown-icon",
     params: { property: "shape", name: "databse" },
   },
+  "style-shape-file-not-found": {
+    severity: "warning",
+    code: "style-shape-file-not-found",
+    params: { property: "shape", path: "./icons/pay.svg" },
+  },
+  "style-shape-file-unusable": {
+    severity: "warning",
+    code: "style-shape-file-unusable",
+    params: { property: "shape", source: "./icons/pay.svg", reason: "too-large" },
+  },
 
   // ── Import resolver ─────────────────────────────────────────────────────
   "circular-import": {
@@ -586,6 +596,8 @@ const IDENTIFIERS: Record<DiagnosticCode, string[]> = {
   "style-out-of-range": ["opacity", "1.5", "[0, 1]"],
   "style-unknown-property": ["colr"],
   "style-unknown-icon": ["shape", "databse"],
+  "style-shape-file-not-found": ["shape", "./icons/pay.svg"],
+  "style-shape-file-unusable": ["shape", "./icons/pay.svg"],
   "circular-import": ["services/orders.krs"],
   "file-not-found": ["services/missing.krs"],
   "directory-not-found": ["services"],

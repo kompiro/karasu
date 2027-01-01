@@ -15,7 +15,7 @@ import {
   type LaneInset,
 } from "./corner-lane.js";
 import { DY_CENTER, el, escapeXml, levelLink } from "./svg-builder.js";
-import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
+import { cornerPictogramOf, iconDefOf } from "./corner-pictogram.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
 import type { NameCardControl } from "./card-control.js";
@@ -26,7 +26,7 @@ import { nodePathRefId } from "../parser/node-path.js";
 import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
 import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
-import { cardKey, cardNodeId, laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
+import { cardKey, cardNodeId, laneInsetOf, resolveNodeStyle } from "./node-style.js";
 
 /**
  * The `childLevelLinks` key of a logical-view card: its node path, in the
@@ -75,24 +75,9 @@ export function renderNode(
   // Resolve the icon body (an external `shape: url(...)`) before anything is
   // drawn: the card frame, the body itself and the body's text slots all sit
   // in the same placement (see `iconBodyBox`).
-  const shapeName = shapeNameOf(style.shape);
-  const iconDef = getIconDef(shapeName);
+  const iconDef = iconDefOf(style.shape);
   const isIconShape = typeof style.shape !== "string" && iconDef !== undefined;
-  // An icon that declares text slots is a card design: its 160×100 body has
-  // its own label / description layout. Icon mode uses the body and its slots
-  // whole, at one size on every card (see `iconBodyBox`).
-  // Shape mode measures the card from the node's text instead, so only the
-  // pictogram is taken — it is placed in the card's padding corner at native
-  // size and the text is drawn by the stack every other shape uses (#2803).
-  const cornerPictogram =
-    isIconShape && displayMode !== "icon" && iconDef.labelSlot !== undefined
-      ? pictogramGroup(
-          iconDef,
-          style.color,
-          node.x + PICTOGRAM_OFFSET.x,
-          node.y + PICTOGRAM_OFFSET.y,
-        )
-      : undefined;
+  const cornerPictogram = cornerPictogramOf(node, style, displayMode);
   const bodyBox = isIconShape ? iconBodyBox(node, iconDef, displayMode) : node;
 
   // An icon body paints no background of its own, so the card frame draws the
