@@ -54,7 +54,9 @@ export class PreviewFiles {
       // The symlink changed in the meantime.
       names = [path, decision.diskPath];
     }
-    if (decision.kind === "read" || (isOurs && decision.kind === "notFound")) keep(names);
+    // One that is not there is ours by where it leads, not only as it is written.
+    const isMissing = decision.kind === "notFound" && isOurs && found.isInside;
+    if (decision.kind === "read" || isMissing) keep(names);
     return { decision, names };
   }
 

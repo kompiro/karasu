@@ -246,21 +246,24 @@ async function realpathOfExisting(
 /**
  * The names a file or a folder goes by: `path`, where that leads after symlinks, and that
  * place as named in each of `roots`, which can itself be opened through a symlink.
+ * `isInside` tells whether the place lies in one of them.
  */
 export async function namesOf(
   path: string,
   roots: readonly string[],
   deps: DocumentFileDeps,
-): Promise<{ names: string[]; real: string }> {
+): Promise<{ names: string[]; real: string; isInside: boolean }> {
   const real = await realpathOfExisting(path, deps);
   const names = [path, real];
+  let isInside = false;
   for (const root of roots) {
     const realRoot = await realpathOfExisting(root, deps);
     if (isWithinRoots(real, [realRoot])) {
+      isInside = true;
       names.push(nodePath.join(root, nodePath.relative(realRoot, real)));
     }
   }
-  return { names: [...new Set(names)], real };
+  return { names: [...new Set(names)], real, isInside };
 }
 
 /** The folders of `names` that no workspace folder holds, whose changes VS Code does not report. */

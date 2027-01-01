@@ -112,6 +112,22 @@ describe("PreviewFiles (#4481)", () => {
     expect(secret.names).not.toContain(at("ws/notes/.env"));
   });
 
+  it("does not follow a missing model that a symlink puts outside the project", async () => {
+    await fs.mkdir(at("other"));
+    await fs.writeFile(at("other/private.md"), "");
+    await fs.writeFile(at("other/api.krs"), "");
+    await fs.symlink(at("other"), at("ws/out"));
+    const judge = (path: string) => files.judgeSource(at(path), [at("ws")]);
+    expect((await judge("ws/out/private.md/x.krs")).decision.kind).toBe("notFound");
+    expect(files.affectedBy(at("other/private.md"))).toEqual([]);
+
+    // One that was read is still followed while it is gone.
+    await judge("ws/out/api.krs");
+    await fs.rm(at("other/api.krs"));
+    await judge("ws/out/api.krs");
+    expect(files.affectedBy(at("other/api.krs"))).toContain(at("ws/out/api.krs"));
+  });
+
   it("reports a model file nobody asked about", () => {
     expect(files.affectedBy(at("ws/new.krs"))).toEqual([at("ws/new.krs")]);
   });
