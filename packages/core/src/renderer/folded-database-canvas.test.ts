@@ -344,15 +344,24 @@ describe("a database canvas with folded groups (#4539)", () => {
       ]);
       expect(edge).toMatch(/<text[^>]*fill="#38BDF8"[^>]*>2</);
     });
+  });
 
-    it("keeps the tiers of a canvas with nothing folded", () => {
-      const file = Parser.parse(EXTERNAL.replace("ext2 -> log", "")).value;
-      const { nodes } = layout(extractView(file.systems, PATH), {
-        groupBy: "boundary",
-        scopedBoundaryMembership: file.scopedBoundaryMembership,
-      });
-      expect(nodes.get("log")!.y).not.toBe(nodes.get("ext2")!.y);
-    });
+  it("keeps the external tier of a canvas with nothing folded", () => {
+    const src = `system Shop {
+  database Db {
+    table a {} table b {} table c {} table log {}
+    table ext [external] {} table ext2 [external] {}
+    log -> a
+    ext -> a
+    ext2 -> b
+    log -> ext
+    boundary s { contains a contains b }
+    boundary t { contains c }
+  }
+}`;
+    const { nodes } = laidOut([], src);
+    expect(nodes.get("ext")!.y).toBe(nodes.get("ext2")!.y);
+    expect(nodes.get("log")!.y).toBeLessThan(nodes.get("ext")!.y);
   });
 
   it("takes a line of a row round the card between its ends, with one group open", () => {
