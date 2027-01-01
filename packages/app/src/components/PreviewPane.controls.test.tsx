@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { compile } from "@karasu-tools/core";
 import { LocaleProvider } from "../i18n/index.js";
@@ -231,6 +231,65 @@ describe("one Tab stop for the diagram (#4523)", () => {
     show({ krs: `system Shop { service Web { description "Alone." } }` });
     expect(stops(container)).toEqual(["Details of Web"]);
   });
+});
+
+describe("the button in focus is panned into sight (#4523)", () => {
+  const rect = (x: number, size: number) => new DOMRect(x, x, size, size);
+  const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+  afterEach(() => place.mockReset());
+  /** Every control is at `x` in a pane of 500 x 500, while it is on the page. */
+  const controlsAt = (x: number) =>
+    place.mockImplementation(function (this: Element) {
+      if (!this.isConnected) return rect(0, 0);
+      return this.getAttribute("role") === "button" ? rect(x, 10) : rect(100, 500);
+    });
+  const moved = (root: HTMLElement) =>
+    root.querySelector<HTMLElement>(".preview-zoom-layer")!.style.transform;
+
+  it("when it is outside, and not when it is inside", () => {
+    const { container, button } = open();
+    controlsAt(300);
+    act(() => button("Details of Web").focus());
+    expect(moved(container)).toContain("translate(0px)");
+    controlsAt(700);
+    act(() => button("Details of Api").focus());
+    expect(moved(container)).toContain("translate(-134px, -134px)");
+  });
+
+  it("not when a redraw in the same moment has taken it away", () => {
+    const { container, button, show } = open();
+    controlsAt(300);
+    act(() => {
+      button("Details of Web").focus();
+      show({ krs: model("Sells more.") });
+    });
+    expect(moved(container)).toContain("translate(0px)");
+  });
+
+  it("not when the reader comes back from another window", () => {
+    const { container, button } = open();
+    controlsAt(300);
+    const control = button("Details of Web");
+    act(() => control.focus());
+    controlsAt(700);
+    // The window takes focus from it, and the page still holds it as the active element.
+    fireEvent.blur(control);
+    fireEvent.focus(control);
+    expect(moved(container)).toContain("translate(0px)");
+  });
+});
+
+it("says nothing of arrow keys for a diagram without controls", () => {
+  const { container, rerender } = open();
+  const layer = () => container.querySelector(".preview-zoom-layer")!;
+  expect(layer().getAttribute("aria-label")).toContain("Arrow keys");
+  rerender(
+    <LocaleProvider initialLocale="en">
+      <PreviewPane svg={compile(model()).svg} diagnostics={[]} nodeMetadata={new Map()} />
+    </LocaleProvider>,
+  );
+  expect(layer().hasAttribute("role")).toBe(false);
+  expect(layer().hasAttribute("aria-label")).toBe(false);
 });
 
 describe("the reader's place through the redraw of a ⊕", () => {

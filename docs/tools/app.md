@@ -207,8 +207,9 @@ The three dimensions behind System / Deploy / Org are explained in
 - **Buttons on a node** — **ⓘ**, **D**, the document button, the link count, the team
   name and ⊕/⊖ work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
   **←** and **→** move along the buttons of a node, **↑** and **↓** to the previous and next node, and
-  **Home** and **End** to the first and last button. **Enter** or **Space** presses the one in focus.
-  The diagram moves when that one is out of sight. A screen reader reads what each does and to which node.
+  **Home** and **End** to the first and last button. The ⊖ of a team, of the infrastructure and of
+  the external systems come after the nodes. **Enter** or **Space** presses the button in focus, and
+  the diagram moves when that button is out of sight. A screen reader reads what each does and to which node.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

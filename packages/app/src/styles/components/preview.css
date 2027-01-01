@@ -135,7 +135,7 @@
   filter: brightness(1.4);
 }
 
-/* Where Tab has got to among the controls of the diagram (#4495). */
+/* Where the keyboard has got to among the controls of the diagram (#4495). */
 .preview-container .preview-zoom-layer [role="button"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -257,7 +257,7 @@
 
 /* Keyboard (#3057): the panel takes focus when the canvas opens, so a ring on
    it would only say "the canvas is open". The cards and lanes are the
-   buttons, and they show where Tab has got to. */
+   buttons, and they show where the keyboard has got to. */
 .preview-container .focus-canvas__panel:focus {
   outline: none;
 }

@@ -11,6 +11,7 @@ import { lineAt, readDomainEdges, readEdgeDetail } from "../utils/edge-detail.js
 import { pressCanvasToggle } from "../utils/canvas-toggle.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
+import { hasControls } from "../keyboard/control-rows.js";
 import { readerFocus } from "../keyboard/palette-origin.js";
 import { useNodeFocus } from "../hooks/useNodeFocus.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
@@ -568,8 +569,7 @@ export function PreviewPane({
         <div ref={clipRef} className="preview-zoom-clip" inert={focusOpen}>
           <InjectedHtml
             className="preview-zoom-layer"
-            role="group"
-            aria-label={t("preview.controls")}
+            {...(hasControls(svg) && { role: "group", "aria-label": t("preview.controls") })}
             style={{
               transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
               transformOrigin: "center center",

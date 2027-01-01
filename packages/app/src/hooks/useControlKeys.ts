@@ -93,12 +93,20 @@ export function useControlKeys({ svgRef, svg, press, keepInView }: UseControlKey
     [],
   );
 
+  /** What had focus when the reader went to another window, which gives it back later. */
+  const leftWindowOn = useRef<Element | null>(null);
+  const onBlur = (e: FocusEvent) => {
+    leftWindowOn.current = document.activeElement === e.target ? e.target : null;
+  };
   const onFocus = (e: FocusEvent) => {
+    const isBack = leftWindowOn.current === e.target;
+    leftWindowOn.current = null;
     const control = places.current.at(-1);
     if (control) places.current = [e.target, control];
     const taken = arrows.takeStop(e);
-    // Not for the pointer: what it pressed is in sight, and must not move under it.
-    if (taken?.matches(":focus-visible")) keepInView(taken);
+    // Not for the pointer: what it pressed is in sight, and must not move under it. Nor for
+    // a window come back to: the reader may have zoomed away from the control since.
+    if (!isBack && taken?.matches(":focus-visible")) keepInView(taken);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const control = arrows.pressedBy(e);
@@ -107,5 +115,5 @@ export function useControlKeys({ svgRef, svg, press, keepInView }: UseControlKey
     if (!CARD_BUTTONS.some((name) => control.hasAttribute(name))) places.current = [control];
     press(control);
   };
-  return { onFocus, onKeyDown };
+  return { onFocus, onBlur, onKeyDown };
 }

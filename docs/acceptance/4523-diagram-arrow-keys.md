@@ -24,6 +24,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `keeps the stop through an edit, and takes the first when its card is gone`
 
+- [x] ボタンの無い図（Deploy や Org など）では、矢印キーの案内を読み上げない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `says nothing of arrow keys for a diagram without controls`
+
 ### AC-2: 矢印キーで、すべてのボタンに届く
 
 - [x] ← → で同じカードのボタンの間を（⊕ も含めて）、↑ ↓ で前後のカードへ、Home / End で最初と最後のボタンへ移る
@@ -51,6 +55,10 @@ type: product
 - [x] マウスで押したときは、ボタンが端で切れていても図は動かない
 
   > ✅ Automated — `packages/e2e/tests/at-4523-diagram-arrow-keys.spec.ts` › `a click on a button does not move the diagram (AC-3)`
+
+- [x] 別のウィンドウから戻ってフォーカスが返ったときは、図は動かない。拡大や移動をしたあとの見え方が残る
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `not when the reader comes back from another window`
 
 ### AC-4: focus canvas も同じキーで動く
 

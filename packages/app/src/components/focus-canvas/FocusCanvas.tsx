@@ -31,10 +31,19 @@ const IDENTITY = [
   "data-focus-info",
   "data-focus-side",
 ];
-const counterpartOf = (control: Element, layer: Element) =>
-  canvasRows(layer)
-    .flat()
-    .find((el) => IDENTITY.every((name) => el.getAttribute(name) === control.getAttribute(name)));
+const counterpartOf = (control: Element, layer: Element): Element | undefined => {
+  const same = (drawing: Element) =>
+    canvasRows(drawing)
+      .flat()
+      .filter((el) =>
+        IDENTITY.every((name) => el.getAttribute(name) === control.getAttribute(name)),
+      );
+  const now = same(layer);
+  // A neighbour can stand in both columns, and two edges can join one pair. The drawing
+  // that `control` was in is off the page, but whole.
+  const before = control.closest("svg");
+  return now[before ? same(before).indexOf(control) : 0] ?? now[0];
+};
 
 /** Movement under which a press is a click, as on the main canvas (`PreviewPane`). */
 const CLICK_THRESHOLD = 3;

@@ -7,7 +7,7 @@
     "packages/app/src/components/FileTree.tsx::FileTree": 285,
     "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 231,
     "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 451,
-    "packages/app/src/components/PreviewPane.tsx::PreviewPane": 452,
+    "packages/app/src/components/PreviewPane.tsx::PreviewPane": 451,
     "packages/app/src/components/PreviewViewControls.tsx::PreviewViewControls": 170,
     "packages/app/src/components/ProjectSelector.tsx::ProjectSelector": 249,
     "packages/app/src/components/TranslateDialog.tsx::TranslateDialog": 339,

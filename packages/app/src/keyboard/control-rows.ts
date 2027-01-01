@@ -1,7 +1,8 @@
+/** Whether a drawing has any control. Only the System view draws them in the diagram. */
+export const hasControls = (svg: string): boolean => svg.includes('role="button"');
+
 /** Everything in a drawing that Enter and Space press. */
-export const controlsIn = (layer: Element): Element[] => [
-  ...layer.querySelectorAll('[role="button"]'),
-];
+const controlsIn = (layer: Element): Element[] => [...layer.querySelectorAll('[role="button"]')];
 
 /** The controls of a drawing by what they belong to, in the order the arrow keys go through them. */
 export type ControlRows = Element[][];

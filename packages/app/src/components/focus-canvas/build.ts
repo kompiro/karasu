@@ -276,7 +276,7 @@ class Canvas {
     const card = this.source.cards.get(id)!;
     const box = { x, y, width: card.box.width, height: card.box.height };
     this.cards.push({ id, box });
-    // A card that moves the focus is a button, reachable with Tab (#3057).
+    // A card that moves the focus is a button, which the keyboard reaches (#3057).
     const control =
       id === this.current ? "" : ` tabindex="0" role="button" aria-label="${escapeXml(card.name)}"`;
     this.parts.push(

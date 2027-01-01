@@ -205,7 +205,8 @@ export function useKeepInView(
   const [asked, setAsked] = useState<{ control: Element } | null>(null);
   // Not at once: the redraw that gave the control focus may move the diagram too.
   useLayoutEffect(() => {
-    if (!asked || !containerRef.current) return;
+    // A redraw in the same moment has taken it away, and it has no place.
+    if (!asked?.control.isConnected || !containerRef.current) return;
     const box = asked.control.getBoundingClientRect();
     const pane = clearRect(containerRef.current);
     const isInside =

@@ -1834,4 +1834,27 @@ system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
     expect(seen).toEqual(new Set(all));
     expect(stops()).toEqual([document.activeElement]);
   });
+
+  it("keeps its Tab stop on the second of two edges between one pair through an edit (#4523)", async () => {
+    const two = (note: string) => `system Shop {
+  service Web { description "${note}" }
+  service Orders { description "Takes orders." }
+  Web -> Orders "places"
+  Web -> Orders "cancels"
+}`;
+    const { container: root, rerender } = render(
+      drillPane(compile(two("Sells.")).svg, vi.fn<() => void>()),
+    );
+    await openPill(root, '[data-node-id="Orders"]');
+    const lanes = () => [...root.querySelectorAll<SVGElement>(".focus-canvas__lane")];
+    const second = lanes()[1]!.getAttribute("aria-label");
+    expect(second).not.toBe(lanes()[0]!.getAttribute("aria-label"));
+    act(() => lanes()[1]!.focus());
+    rerender(drillPane(compile(two("Sells more, and ships it too.")).svg, vi.fn<() => void>()));
+    expect(
+      [...root.querySelectorAll('.focus-canvas__body [tabindex="0"]')].map((el) =>
+        el.getAttribute("aria-label"),
+      ),
+    ).toEqual([second]);
+  });
 });
