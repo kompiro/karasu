@@ -127,6 +127,8 @@ export const en: Translations = {
   "focusCanvas.close": "✕ Close",
   "focusCanvas.smaller": "− Smaller",
   "focusCanvas.larger": "＋ Larger",
+  "preview.controls": "Diagram. Arrow keys move between its buttons.",
+  "focusCanvas.controls": "Nodes and edges. Arrow keys move between them.",
   "focusCanvas.region": "Focus canvas",
   "focusCanvas.drillDown": "↓ Drill down",
   "focusCanvas.details": ({ name }) => `Details of ${name}`,

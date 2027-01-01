@@ -20,9 +20,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/card-control.test.ts` › `names each control of a card by what it does and to which node`、`packages/app/src/components/PreviewPane.controls.test.tsx` › `names them in the reader's language: %s`
 
-- [x] Tab で 1 つずつ進み、今どこにいるかが枠で見える
+- [x] 矢印キーで 1 つずつ進み（#4523）、今どこにいるかが枠で見える
 
-  > ✅ Automated — `packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `Tab goes through the named controls of a card, and marks where it is (AC-1)`
+  > ✅ Automated — `packages/e2e/tests/at-4495-card-controls-keyboard.spec.ts` › `the arrow keys go through the named controls of a card, and mark where they are (AC-1)`
 
 - [x] 新しいアイコンだけのボタンは、例外表に理由が無いか、`aria-label` が無ければテストで落ちる
 

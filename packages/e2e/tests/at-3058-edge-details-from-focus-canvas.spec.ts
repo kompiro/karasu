@@ -121,7 +121,7 @@ test("the keyboard opens the details of a line and comes back to its ⓘ (AC-4)"
 }) => {
   await openOrders(page);
   await page.locator('.focus-canvas__lane[data-focus-from="Web"]').focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
   await expect(info(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeFocused();

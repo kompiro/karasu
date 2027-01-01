@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render as rtlRender } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { compile } from "@karasu-tools/core";
 import { LocaleProvider } from "../../i18n/index.js";
@@ -403,5 +403,20 @@ describe("from a line of the focus canvas to its details", () => {
     v.press(v.root.querySelector(".krs-edge path")!);
     expect(v.panel()?.textContent).toContain("At night.");
     expect(v.panel()?.textContent).not.toContain("A → C");
+  });
+
+  it.each([
+    ["label", '-> Orders "places"', '-> Orders "sends"', "Details of Web → Orders: sends"],
+    ["kind", '-> Orders "places"', '--> Orders "places"', "Details of Web → Orders: places"],
+  ])("leaves the Tab stop on a line's ⓘ through an edit of its %s (#4523)", (_, was, now, name) => {
+    // One more ⓘ comes first, so the stop on the first control is not the line's.
+    const krs = model('Stock -> Orders "first" { description "x" }');
+    const v = open(svgOf(krs));
+    v.relations("Orders");
+    act(() => v.info("Web → Orders: places")!.focus());
+    v.show(svgOf(krs.replace(was, now)));
+    const stops = [...v.root.querySelectorAll('.focus-canvas__body [tabindex="0"]')];
+    expect(stops.map((el) => el.getAttribute("aria-label"))).toEqual([name]);
+    expect(stops[0]!.hasAttribute("data-focus-edge")).toBe(true);
   });
 });

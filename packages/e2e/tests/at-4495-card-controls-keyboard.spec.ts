@@ -30,7 +30,7 @@ test.beforeEach(async ({ page, opfs }) => {
   await bootProjectApp(page, opfs, KRS);
 });
 
-test("Tab goes through the named controls of a card, and marks where it is (AC-1)", async ({
+test("the arrow keys go through the named controls of a card, and mark where they are (AC-1)", async ({
   page,
 }) => {
   const names = [
@@ -41,7 +41,7 @@ test("Tab goes through the named controls of a card, and marks where it is (AC-1
   ];
   await control(page, names[0]).focus();
   for (const [i, name] of names.entries()) {
-    if (i > 0) await page.keyboard.press("Tab");
+    if (i > 0) await page.keyboard.press("ArrowRight");
     await expect(control(page, name)).toBeFocused();
     if (i > 0) await expect(control(page, name)).toHaveCSS("outline-style", "solid");
   }

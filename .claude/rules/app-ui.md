@@ -23,7 +23,9 @@ SVG (`packages/core/src/renderer/`, `components/focus-canvas/*.ts`). Draw a new
 one as an SVG element with `role="button"`, `tabindex="0"` and an `aria-label`,
 and only where the viewer answers it: a static SVG has no buttons. SVG has no
 Enter and Space of its own: `useControlKeys` presses the controls of the diagram,
-and `FocusCanvas` those of its canvas. Of the sections below, only the Label rule
+and `FocusCanvas` those of its canvas. Each of the two is one Tab stop with the
+arrow keys inside (`useArrowKeys`, ADR-4523), so a new control joins a row in
+`packages/app/src/keyboard/control-rows.ts`. Of the sections below, only the Label rule
 applies to it.
 
 ## The two tiers map to Button variants
