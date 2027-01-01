@@ -43,9 +43,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a dispersed domain id makes a bare entity relation look local
 
-- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）が、orphan の domain は drawio 経路で描画されるため warning が出ない
+- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）。`system` ブロックに書いた、orphan の domain を端に持つエッジは、両端が peer であるか、その domain が起点で参照先が丸ごとの path であれば、システムビューに描画されず、warning も出ない（spec に書いた例外）。それ以外は warning が出る
 
-  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain
+  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain ／ `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in a system, at a top-level domain
 
 - [x] AT-E: 描画される dotted ref では発火せず、モデルに存在しない id は `unresolved-edge-endpoint` のみが担当する（二重報告しない）
 
@@ -53,7 +53,7 @@ type: product
 
 - [x] AT-F: 既存の examples / spec の `.krs` が新たに警告しない（examples は実際の `ImportResolver` でマージしてから判定する）
 
-  > ✅ Automated — `packages/core/src/examples.test.ts` › examples: every shipped .krs is free of edge-endpoint-not-at-scope（78 entry files, 0 hits）／ `scripts/lint/krs-fences.test.ts`
+  > ✅ Automated — `packages/core/src/examples.test.ts` › examples: every shipped .krs is free of edge endpoint diagnostics／ `scripts/lint/krs-fences.test.ts`
 
 ### AC-3: 診断が全レイヤーに配線されている
 
@@ -75,11 +75,11 @@ type: product
 
 ### AC-4: 参照先のあるエッジは、描画されるか診断されるかのどちらかになる（#3655、#4038）
 
-- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる
+- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる。AT-D3 の例外は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › to … is drawn or reported, not both
 
-- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される
+- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › is drawn after the hint is followed
 
@@ -111,11 +111,11 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge between two children of the block that declares it
 
-- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）
+- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with its id as the source
 
-- [x] AT-Y: 起点を引用符つきの path で書いたエッジ（`"Shop.Api" -> Web`）が描画されずに報告され、ヒントのとおりに直すと描画される（#4062）
+- [x] AT-Y: 起点を引用符つきの path で書いたエッジ（`"Shop.Api" -> Web`）が描画されずに報告され、ヒントのとおりに直すと描画される（#4062）。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with a path as the source
 

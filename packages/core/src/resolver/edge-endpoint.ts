@@ -165,12 +165,13 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   }
   for (const node of topLevel) walk(node, [], false);
 
-  // Only top-level *domains* reach a real system's frame (the drawio exporter
-  // splices `krsFile.domains` in beside the system's children), and every other
-  // orphan is wrapped into the `__unassigned__` pseudo-system whose children are
-  // peers of one another (ADR-681 / #2223). Both sets are read from their own
-  // builders so the two definitions of "orphan peer" cannot drift — the same
-  // reason ADR-2075 gave for reading the wrap set rather than re-deriving it.
+  // Only top-level *domains* count as peers in a real system, although neither
+  // the SVG nor the drawio export draws them in its frame (the exception in
+  // docs/spec/syntax.md "Endpoint scope", #4051). Every orphan but a `client` is
+  // wrapped into the `__unassigned__` pseudo-system whose children are peers of
+  // one another (ADR-681 / #2223). Both sets are read from their own builders so
+  // the two definitions of "orphan peer" cannot drift — the same reason ADR-2075
+  // gave for reading the wrap set rather than re-deriving it.
   const orphanDomainKeys = file.domains.map((n) => slotOf(n.kind, [n.id]));
   const unassignedChildren = synthesizeUnassignedSystem(file)?.children ?? [];
   const kindAndId = (node: KrsNode) => kindAndKey(node.kind, node.id);
@@ -346,6 +347,8 @@ function drawsBetweenChildren(
  * Does some view draw an edge declared in `container` and pointing at `target`?
  * The one answer the diagnostic reads, stated per canvas the view side has
  * (TPL-2075): a target this accepts is drawn, and one it refuses is reported.
+ * It also accepts the exception in docs/spec/syntax.md "Endpoint scope", which
+ * is neither.
  *
  * - **entity**: the entity view, which resolves a qualified target by suffix
  *   against the domains of one system (`entity-relations.ts`) and draws

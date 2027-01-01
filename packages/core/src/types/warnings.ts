@@ -158,7 +158,8 @@ export interface WarningParamsByKind {
    * (not per id — see the detector's comment):
    *
    * - container is a `system` → that block's own children, plus the top-level
-   *   orphan `domain`s the drawio exporter splices into the root frame;
+   *   orphan `domain`s, which no system's frame holds (the exception in the
+   *   spec's "Endpoint scope");
    * - container has a declaring parent → the container's own id (the
    *   self-anchored source) plus that parent's children;
    * - container is top-level → its own id plus the other orphans the
@@ -221,7 +222,8 @@ export interface WarningParamsByKind {
      */
     candidates?: string[];
     /**
-     * The change that gets the edge drawn, which picks the hint:
+     * The change that gets the edge drawn (but for the exception in the spec's
+     * "Endpoint scope"), which picks the hint:
      *
      * - `spell`: write the target as one of {@link candidates};
      * - `qualify`: name the other domain's entity as `Domain.Entity`, or by its whole path;
