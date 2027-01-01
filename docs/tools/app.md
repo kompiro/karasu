@@ -204,6 +204,9 @@ The three dimensions behind System / Deploy / Org are explained in
   **Outline** and run **Show Relations of Highlighted Node** from the command
   palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes, their
   ⓘ and **↓ Drill down**, and the edges and their ⓘ, and **Enter** or **Space** presses the one in focus.
+- **Buttons on a node** — **ⓘ**, **D**, the document button, the link count, the team
+  name and ⊕/⊖ work without a mouse too: **Tab** moves between them, and **Enter** or
+  **Space** presses the one in focus. A screen reader reads what each does and to which node.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

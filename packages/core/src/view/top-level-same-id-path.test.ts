@@ -72,7 +72,7 @@ describe("resolveContainerChain: a path with no system segment (#3113)", () => {
   });
 
   it("prefers the top-level nodes a caller passes separately when there is no pseudo-system", () => {
-    // The drawio exporter's shape: real systems only, top-level nodes on the side.
+    // A caller with real systems only, and the top-level nodes on the side.
     const real = krsFile.systems;
     expect(
       resolveContainerChain(real, ["Api", "Parked"], krsFile.services)?.ancestorChain.map(

@@ -95,6 +95,14 @@ export type PreviewTranslations = {
     warnings: number;
     infos: number;
   }) => string;
+
+  // Accessible names of what a card of the diagram draws to be pressed (#4495).
+  // Core fills in the {name}, {count} and {team}.
+  "canvasControl.details": string;
+  "canvasControl.deploy": string;
+  "canvasControl.documents": string;
+  "canvasControl.links": string;
+  "canvasControl.team": string;
 };
 
 export const previewEn: PreviewTranslations = {
@@ -186,6 +194,11 @@ export const previewEn: PreviewTranslations = {
   "preview.diagnostics.title": "Diagnostics",
   "preview.diagnostics.ariaLabel": ({ errors, warnings, infos }) =>
     `Diagnostics: errors ${errors}, warnings ${warnings}, info ${infos}`,
+  "canvasControl.details": "Details of {name}",
+  "canvasControl.deploy": "Show {name} in the Deploy view",
+  "canvasControl.documents": "Documents of {name}",
+  "canvasControl.links": "Links of {name}: {count}",
+  "canvasControl.team": "Show {team} in the Org view",
 };
 
 export const previewJa: PreviewTranslations = {
@@ -276,4 +289,9 @@ export const previewJa: PreviewTranslations = {
   "preview.diagnostics.title": "診断",
   "preview.diagnostics.ariaLabel": ({ errors, warnings, infos }) =>
     `診断: エラー ${errors}、警告 ${warnings}、情報 ${infos}`,
+  "canvasControl.details": "{name} の詳細",
+  "canvasControl.deploy": "{name} を Deploy ビューで表示",
+  "canvasControl.documents": "{name} の文書",
+  "canvasControl.links": "{name} のリンク: {count}",
+  "canvasControl.team": "{team} を Org ビューで表示",
 };

@@ -92,7 +92,13 @@ export function useDetailPanel({
   );
 
   const { metadataAt, hasDetails } = useNodeDetails(nodeMetadata, nodeMetadataByPath);
-  const openCardButton = useCardButton({ metadataAt, nodeMetadataByPath, open: openDetailPanel });
+  const openCardButton = useCardButton({
+    metadataAt,
+    nodeMetadataByPath,
+    panelKey: nodePanel?.cardKey,
+    focusRequestsRef: focusRequests,
+    open: openDetailPanel,
+  });
   const openFromKeyboard = useCallback(
     (card: Element, returnTo: Element | null) => {
       const nodeId = card.getAttribute("data-node-id");

@@ -8,11 +8,13 @@ import type {
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
 import { lineAt, readDomainEdges, readEdgeDetail } from "../utils/edge-detail.js";
+import { pressCanvasToggle } from "../utils/canvas-toggle.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { readerFocus } from "../keyboard/palette-origin.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
+import { useControlKeys } from "../hooks/useControlKeys.js";
 import { usePaneEscape } from "../hooks/usePaneEscape.js";
 import { DetailPanel } from "./DetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
@@ -381,13 +383,9 @@ export function PreviewPane({
 
   const hasErrors = diagnostics.some((d) => d.severity === "error");
 
-  const handleMouseUp = useCallback(
-    (e: MouseEvent) => {
-      // Only a click acts on what is under it; the end of a pan does not.
-      if (!endDrag(e)) return;
-
-      const target = e.target as Element;
-
+  /** A click on `target`, with Cmd/Ctrl held when `jumps`; `byKey` when it is a control pressed from the keyboard. */
+  const press = useCallback(
+    (target: Element, jumps: boolean, byKey: boolean) => {
       // Check for domain-edge detail click (implicit aggregated edges)
       const edgeGroup = target.closest("[data-domain-edges]");
       if (edgeGroup) {
@@ -421,7 +419,7 @@ export function PreviewPane({
         if (opened) return;
       }
 
-      if (openCardButton(target)) return;
+      if (openCardButton(target, byKey)) return;
 
       // Check for deploy button click (system → deploy cross-navigation)
       const deployButton = target.closest("[data-deploy-button]");
@@ -444,39 +442,7 @@ export function PreviewPane({
         }
       }
 
-      // Category collapse/expand control (Issue #1821): ⊖ on an open group or
-      // ⊕ on a collapsed stub. The attribute carries the category to toggle.
-      const categoryControl = target.closest("[data-collapse-category]");
-      if (categoryControl && onCategoryToggle) {
-        const category = categoryControl.getAttribute("data-collapse-category");
-        if (category === "external" || category === "infra") {
-          onCategoryToggle(category);
-          return;
-        }
-      }
-
-      // Group collapse/expand control (Issue #1858): ⊖/⊕ on a team boundary
-      // frame. The attribute carries the key of the group to toggle.
-      const groupControl = target.closest("[data-collapse-group]");
-      if (groupControl && onGroupToggle) {
-        const groupId = groupControl.getAttribute("data-collapse-group");
-        if (groupId) {
-          onGroupToggle(groupId);
-          return;
-        }
-      }
-
-      // In-place expansion control (Issue #1921): ⊕ on a collapsed service box
-      // or ⊖ on an expanded container frame. The attribute carries the service
-      // id to expand/collapse.
-      const expandControl = target.closest("[data-expand-node]");
-      if (expandControl && onExpandToggle) {
-        const serviceId = expandControl.getAttribute("data-expand-node");
-        if (serviceId) {
-          onExpandToggle(serviceId);
-          return;
-        }
-      }
+      if (pressCanvasToggle(target, { onCategoryToggle, onGroupToggle, onExpandToggle })) return;
 
       // Org Tree View team card (#2799): clicking it expands or collapses the
       // team's member grid. Deliberately ahead of the `[data-node-id]`
@@ -508,7 +474,7 @@ export function PreviewPane({
       // Cmd/Ctrl+click jumps to the node's definition (ADR-177), drillable or
       // not, so it is checked before the click's other meanings. Every control
       // above is a button on the card, and keeps its own meaning.
-      if ((e.metaKey || e.ctrlKey) && onJumpToEditor) {
+      if (jumps && onJumpToEditor) {
         const jump = jumpTargetOf(target);
         if (jump) return onJumpToEditor(jump.nodeId, jump.nodePath);
       }
@@ -547,7 +513,7 @@ export function PreviewPane({
       // node has children or not (#4366). Cmd/Ctrl+click means the jump above only.
       const ghostPath = nodeGroup.getAttribute("data-source-node-path");
       if (ghostPath !== null && onGhostClick) {
-        if (e.metaKey || e.ctrlKey) return;
+        if (jumps) return;
         setDetailPanel(null);
         onGhostClick(ghostPath);
         return;
@@ -564,7 +530,6 @@ export function PreviewPane({
       }
     },
     [
-      endDrag,
       nodeMetadata,
       viewPath,
       onDrillDown,
@@ -587,6 +552,11 @@ export function PreviewPane({
       onJumpToEditor,
     ],
   );
+  const handleMouseUp = (e: MouseEvent) => {
+    // Only a click acts on what is under it; the end of a pan does not.
+    if (endDrag(e)) press(e.target as Element, e.metaKey || e.ctrlKey, false);
+  };
+  const controlKeys = useControlKeys({ svgRef, svg, press: (c) => press(c, false, true) });
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
@@ -607,14 +577,16 @@ export function PreviewPane({
         onMouseMove={drag}
         onMouseUp={handleMouseUp}
         onMouseLeave={cancelDrag}
+        {...controlKeys}
         onContextMenu={handleContextMenu}
         style={{ cursor: isDragging ? "grabbing" : "grab", position: "relative" }}
       >
         {/* A zoomed or panned layer is cut off here. Let it overflow the
             container instead, and the scrollbars narrow the pane, which moves
             the fitted diagram. The panels stay outside, so one that runs past
-            the pane still scrolls into view. */}
-        <div ref={clipRef} className="preview-zoom-clip">
+            the pane still scrolls into view. Tab passes the controls that the
+            focus canvas covers. */}
+        <div ref={clipRef} className="preview-zoom-clip" inert={focusOpen}>
           <InjectedHtml
             className="preview-zoom-layer"
             style={{

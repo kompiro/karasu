@@ -83,7 +83,7 @@ export interface RenderOptions {
   interactive?: boolean;
   /**
    * When true, draw the per-node info / deploy buttons in the card's corner
-   * lane (Issue #2420). Defaults to false, so static outputs carry no button
+   * lane (Issue #2420), and make them and the card's chips named buttons (#4495). Defaults to false, so static outputs carry no button
    * for a viewer that cannot click it.
    *
    * Deliberately not folded into `interactive`: the two name different viewer

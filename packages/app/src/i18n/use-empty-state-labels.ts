@@ -30,6 +30,11 @@ export function useEmptyStateLabels(): EmptyStateLabels {
       controlCollapse: translate(locale, "canvasControl.collapse"),
       controlInfra: translate(locale, "canvasControl.infra"),
       controlExternal: translate(locale, "canvasControl.external"),
+      controlDetails: translate(locale, "canvasControl.details"),
+      controlDeploy: translate(locale, "canvasControl.deploy"),
+      controlDocuments: translate(locale, "canvasControl.documents"),
+      controlLinks: translate(locale, "canvasControl.links"),
+      controlTeam: translate(locale, "canvasControl.team"),
     }),
     [locale],
   );

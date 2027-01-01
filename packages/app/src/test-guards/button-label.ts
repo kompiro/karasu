@@ -9,7 +9,7 @@ const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 export const BUTTON_SELECTOR = 'button, [role="button"]';
 
-/** The text of `el` a reader sees: aria-hidden subtrees left out. */
+/** The text of `el` a reader sees: no aria-hidden subtrees, and no tooltip (`title`) of an SVG. */
 function visibleText(el: Element): string {
   let text = "";
   for (const node of el.childNodes) {
@@ -19,6 +19,7 @@ function visibleText(el: Element): string {
       if (
         child.getAttribute("aria-hidden") === "true" ||
         child.hasAttribute("hidden") ||
+        child.localName === "title" ||
         child.classList.contains("sr-only")
       ) {
         continue;
@@ -31,10 +32,13 @@ function visibleText(el: Element): string {
 
 /**
  * The buttons allowed to stay icon-only, each with why. A button matching none
- * of these selectors needs a text label. The only kind to add here without
- * asking is the × in the corner of a panel (.claude/rules/app-ui.md, Label
- * rule). The guard's own test checks that every class in a selector is still
- * written in the app or the renderer; an attribute part is not checked.
+ * of these selectors needs a text label. Two kinds may be added here without
+ * asking: the × in the corner of a panel, and an icon on a card or a line where a
+ * label would take the room of the node's or the line's own text. The reason says
+ * which text (.claude/rules/app-ui.md, Label rule; ADR-4495). Each still needs an
+ * `aria-label`.
+ * The guard's own test checks that every class in a selector is still written
+ * in the app or the renderer; an attribute part is not checked.
  */
 export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: string }[] = [
   {
@@ -46,6 +50,11 @@ export const BUTTON_LABEL_EXEMPTIONS: readonly { selector: string; reason: strin
     selector: ".krs-expand-control, .krs-cat-collapse, .krs-group-collapse",
     reason:
       "The ⊕/⊖ controls the core renderer draws inside the diagram SVG, on a service card, the infra / external band and a team frame: no room for text on a card corner or a frame border. Named by aria-label (#4027).",
+  },
+  {
+    selector: ".krs-node-controls",
+    reason:
+      "The ⓘ, D and 📖 in the top-right corner of a card on the main canvas: text there would take the row of the node's title and badge. Named by aria-label (#4495).",
   },
   {
     selector: ".focus-canvas__info",
@@ -77,7 +86,9 @@ function isShownButton(el: Element): boolean {
 /** A problem with this button's label, or null when it reads fine. */
 export function buttonLabelProblem(el: Element): string | null {
   if (!isShownButton(el)) return null;
-  if (BUTTON_LABEL_EXEMPTIONS.some((x) => el.matches(x.selector))) return null;
   if (LETTER_OR_DIGIT.test(visibleText(el))) return null;
+  if (BUTTON_LABEL_EXEMPTIONS.some((x) => el.matches(x.selector))) {
+    return el.getAttribute("aria-label")?.trim() ? null : "icon-only button has no aria-label";
+  }
   return "button has no visible text label (an icon or aria-label alone is not enough)";
 }

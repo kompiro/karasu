@@ -2875,8 +2875,8 @@ system T {
     expect(warnings[0].params).toMatchObject({ endpointId: "Orphan", endpointKind: "service" });
   });
 
-  // A top-level *domain* is spliced into the root frame by the drawio exporter
-  // (`extractView(systems, path, krsFile.domains)`), so it does render there.
+  // A top-level *domain* counts as a peer although the system view does not draw
+  // the edge: the exception in docs/spec/syntax.md "Endpoint scope" (#4051).
   it("does not warn when a system-scope edge names a top-level orphan domain", () => {
     expect(
       find(`

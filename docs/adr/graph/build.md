@@ -183,6 +183,7 @@ flowchart TD
     ADR_4331["ADR-4331<br/>Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモ..."]
     ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
     ADR_4435["ADR-4435<br/>Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま..."]
+    ADR_4474["ADR-4474<br/>関数の行数の pin を下げるか消すだけの変更は、PR を High にしない"]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -434,6 +435,7 @@ flowchart TD
   class ADR_4331 accepted
   class ADR_4384 accepted
   class ADR_4435 accepted
+  class ADR_4474 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

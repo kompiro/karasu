@@ -1,4 +1,5 @@
 import type { LinkEntry } from "../types/common.js";
+import type { ControlAttributes, NameCardControl } from "./card-control.js";
 import type { LayoutNode } from "./layout-types.js";
 import { metaGlyph } from "./meta-glyphs.js";
 import type { DiagramPalette } from "./palette.js";
@@ -54,33 +55,41 @@ export const cornerButtonPlaces = (node: LayoutNode, canShowDeploy: boolean): nu
 export function renderCornerButtons(
   buttons: readonly CornerButton[],
   places: readonly { cx: number; cy: number }[],
+  { label: name }: LayoutNode,
   nodeId: string,
   palette: DiagramPalette,
+  nameControl: NameCardControl,
 ): string[] {
   return buttons.map((button, slot) => {
     const { cx, cy } = places[slot];
     if (button === "info") {
       const look = { fontSize: "10px", italic: true };
-      return renderIconButton("data-info-button", nodeId, palette.textMuted, "i", look, cx, cy);
+      const attrs = { "data-info-button": nodeId, ...nameControl?.("controlDetails", { name }) };
+      return renderIconButton(attrs, palette.textMuted, "i", look, cx, cy);
     }
     if (button === "deploy") {
       const look = { fontSize: "9px", bold: true };
-      return renderIconButton("data-deploy-button", nodeId, palette.accent, "D", look, cx, cy);
+      const attrs = { "data-deploy-button": nodeId, ...nameControl?.("controlDeploy", { name }) };
+      return renderIconButton(attrs, palette.accent, "D", look, cx, cy);
     }
-    return renderDocumentButton(button.documents, nodeId, places[slot], palette);
+    const attrs = {
+      "data-document-button": nodeId,
+      ...nameControl?.("controlDocuments", { name }),
+    };
+    return renderDocumentButton(button.documents, attrs, places[slot], palette);
   });
 }
 
 function renderDocumentButton(
   documents: readonly LinkEntry[],
-  nodeId: string,
+  attrs: ControlAttributes & Record<`data-${string}`, string>,
   { cx, cy }: { cx: number; cy: number },
   palette: DiagramPalette,
 ): string {
   return el(
     "g",
     {
-      "data-document-button": nodeId,
+      ...attrs,
       class: "krs-node-controls",
       style: "cursor: pointer",
       "pointer-events": "all",
@@ -94,7 +103,7 @@ function renderDocumentButton(
 /**
  * A top-right circular icon button — the shared `g > circle + text` affordance
  * behind the "i" info button and the "D" deploy button. The two differ only in
- * their `data-*` attribute, color, glyph, font size, and glyph emphasis
+ * their `data-*` attribute and name (`attrs`), color, glyph, font size, and glyph emphasis
  * (`italic` vs `bold`), all threaded through params. The `<text>` attribute
  * order keeps `font-style` before `font-weight`; whichever `opts` flag is unset
  * is emitted as `undefined` and dropped by `el`, so each button's serialized
@@ -107,8 +116,7 @@ function renderDocumentButton(
  *   unit realizing them, to jump to the deploy view for this node.
  */
 function renderIconButton(
-  dataAttr: string,
-  nodeId: string,
+  attrs: ControlAttributes & Record<`data-${string}`, string>,
   color: string,
   glyph: string,
   opts: { fontSize: string; italic?: boolean; bold?: boolean },
@@ -118,7 +126,7 @@ function renderIconButton(
   return el(
     "g",
     {
-      [dataAttr]: nodeId,
+      ...attrs,
       // Interactive-only chrome: `stripInteractiveChrome` removes this class
       // when the live SVG is exported as a file, so a downloaded diagram
       // matches one rendered statically (#2420).
@@ -137,6 +145,8 @@ function renderIconButton(
     el(
       "text",
       {
+        // A picture that happens to be a letter: the name says what the button does.
+        "aria-hidden": "true",
         x: btnX,
         y: btnY,
         "text-anchor": "middle",

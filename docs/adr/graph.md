@@ -74,8 +74,11 @@ flowchart TD
     ADR_3601["ADR-3601<br/>Design a service split のガイドに給与システムの題材を同梱し、Step ..."]
     ADR_3689["ADR-3689<br/>フィードバックは GitHub Discussions の Feedback カテゴリで受け、..."]
     ADR_3883["ADR-3883<br/>プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする"]
+    ADR_3932["ADR-3932<br/>図の上に開く面は開いた元の面の 1 つ上に出し、Esc は 1 つずつ閉じる。線の説明とリンク..."]
     ADR_4060["ADR-4060<br/>プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせ..."]
+    ADR_4075["ADR-4075<br/>別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差..."]
     ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
+    ADR_4478["ADR-4478<br/>別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに..."]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -260,6 +263,7 @@ flowchart TD
     ADR_4331["ADR-4331<br/>Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモ..."]
     ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
     ADR_4435["ADR-4435<br/>Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま..."]
+    ADR_4474["ADR-4474<br/>関数の行数の pin を下げるか消すだけの変更は、PR を High にしない"]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -355,6 +359,8 @@ flowchart TD
     ADR_4050["ADR-4050<br/>ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま..."]
     ADR_4102["ADR-4102<br/>比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消..."]
     ADR_4385["ADR-4385<br/>循環に入る edge も、ほかの edge と同じ配線に載せる"]
+    ADR_4493["ADR-4493<br/>線のスタイルは、セレクターが見分ける線ごとに持つ"]
+    ADR_4497["ADR-4497<br/>deploy の図も、書いた edge を 1 本ずつ描く"]
     ADR_9019["ADR-9019<br/>`.krs.style` の edge `direction` プロパティ — 矢印の流れる向..."]
   end
   subgraph navigation["navigation"]
@@ -376,6 +382,7 @@ flowchart TD
     ADR_2935["ADR-2935<br/>1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
     ADR_3059["ADR-3059<br/>focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる"]
     ADR_3113["ADR-3113<br/>system の段のない path は、トップレベルのノードとして先に解決する"]
+    ADR_3285["ADR-3285<br/>deep link の復元は、索引の中身ではなく、開いたファイルのコンパイルが済んだことを待つ"]
     ADR_4138["ADR-4138<br/>ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレ..."]
     ADR_4241["ADR-4241<br/>team のアンカーは organization と team の id で書き、team の..."]
     ADR_4357["ADR-4357<br/>トップレベルのノードの path は擬似 system の段を省き、同じ id の syste..."]
@@ -515,6 +522,7 @@ flowchart TD
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
     ADR_3253["ADR-3253<br/>全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4096["ADR-4096<br/>system が 2 つ以上ある図でも、どの system の service もその場で展開する"]
     ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
     ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
     ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
@@ -550,6 +558,7 @@ flowchart TD
     ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
     ADR_4389["ADR-4389<br/>循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする"]
     ADR_4404["ADR-4404<br/>循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間..."]
+    ADR_4417["ADR-4417<br/>循環の警告は domain の呼び出しと system の外の node も数え、赤く描くのは..."]
   end
   subgraph styling["styling"]
     ADR_8["ADR-8<br/>ビルトインスタイルの一元化と構造化リファレンス"]
@@ -1270,6 +1279,7 @@ flowchart TD
   class ADR_3257 accepted
   class ADR_3258 accepted
   class ADR_3271 accepted
+  class ADR_3285 accepted
   class ADR_3286 accepted
   class ADR_3289 accepted
   class ADR_3304 accepted
@@ -1342,6 +1352,7 @@ flowchart TD
   class ADR_3920 superseded
   class ADR_3923 accepted
   class ADR_3927 accepted
+  class ADR_3932 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted
@@ -1354,7 +1365,9 @@ flowchart TD
   class ADR_4048 accepted
   class ADR_4050 accepted
   class ADR_4060 accepted
+  class ADR_4075 accepted
   class ADR_4094 accepted
+  class ADR_4096 accepted
   class ADR_4098 accepted
   class ADR_4102 accepted
   class ADR_4129 accepted
@@ -1379,7 +1392,12 @@ flowchart TD
   class ADR_4389 accepted
   class ADR_4404 accepted
   class ADR_4406 accepted
+  class ADR_4417 accepted
   class ADR_4435 accepted
+  class ADR_4474 accepted
+  class ADR_4478 accepted
+  class ADR_4493 accepted
+  class ADR_4497 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted

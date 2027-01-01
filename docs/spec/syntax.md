@@ -1145,8 +1145,9 @@ beside the edge, and a path names a system and descends into it.
 
 Write `peers(C)` for the nodes standing beside a block `C`:
 
-- inside a `system` block — that block's own children (plus top-level
-  `domain`s, which the root view splices in beside them);
+- inside a `system` block — that block's own children, plus top-level
+  `domain`s, which count as peers although the system's frame does not hold them
+  (see the exception below);
 - inside any other block — that block and its siblings.
 
 Then:
@@ -1242,9 +1243,19 @@ domain Ordering {
 
 Every edge whose target exists is therefore either drawn on some view or reported
 as `edge-endpoint-not-at-scope`, whichever block declares it and however the
-target is spelled. One edge is outside this rule: from a `system` block to a
-top-level `domain`, which only the draw.io export draws and nothing reports. The
-hint names a change that gets the edge drawn:
+target is spelled. Edges written in a `system` block `C` that start or end at a
+top-level `domain` are outside this rule in two cases:
+
+- both ends are in `peers(C)`;
+- the top-level `domain` is the source, and the target is the whole path of any
+  node below a `system`.
+
+Nothing reports such an edge, and the system view does not draw it, in the SVG or
+in the draw.io export. Only the deploy view can draw it, when units of one
+`deploy` block realize both ends.
+
+The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn,
+unless the change makes it one of these edges:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
@@ -1594,9 +1605,11 @@ When a service depends on a realized infra node (a usecase references it via `re
 and both the service and the store are realized, the deploy diagram draws a dependency edge from the
 service's container to the realized store's container ([ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)).
 
-The deploy diagram draws each edge written between two realized children of one system, or
-between two realized nodes outside every system, as a line of its own, with its
-label and its style, as the system diagram does. Where one container stands for nodes of several
+The deploy diagram draws each edge written between two realized children of a system, of the same one
+or of two, as a line of its own, with its label and its style, as the system diagram does. So it does
+for an edge that starts or ends at a realized node outside every system. The same edge written in
+the block of a service and in the one of its system is one line. An edge that ends below a service
+(`-> Shop.Order.Cart`) has no line there. Where one container stands for nodes of several
 systems, edges with the same label that no style rule can tell apart are one line
 (or as many as the system that repeats the edge most). A line derived from a `resource` is
 drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
