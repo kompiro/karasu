@@ -923,6 +923,7 @@ system Shop {
     domain Ordering {
       entity Order {
         table OrderDB.orders
+        link "./notes/order.md" "Order のメモ"
       }
     }
   }
