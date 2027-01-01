@@ -73,7 +73,7 @@ export function usePaneTransform({
   }
 
   useRevealNode(containerRef, layerRef, setTransform, svg, diagramKey, transform.scale);
-  const keepInView = useKeepInView(containerRef, setTransform);
+  const keepInView = useKeepInView(clipRef, setTransform);
 
   // A redraw of the same diagram can change how far the pane shrinks it. What
   // is remembered is the diagram's size, not the shrink: both shrinks are then

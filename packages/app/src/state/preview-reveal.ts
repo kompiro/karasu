@@ -195,20 +195,21 @@ export function useRevealNode(
 }
 
 /**
- * Returns what pans a control of the diagram into `container` when any of it is outside
- * (#4523): the browser scrolls to what takes focus, but the diagram does not scroll.
+ * Returns what pans a control of the diagram into `clip`, the frame that cuts the diagram
+ * off, when any of it is outside (#4523): the browser scrolls to what takes focus, but the
+ * diagram does not scroll.
  */
 export function useKeepInView(
-  containerRef: RefObject<HTMLElement | null>,
+  clipRef: RefObject<HTMLElement | null>,
   setTransform: (update: (prev: Pan) => Pan) => void,
 ): (control: Element) => void {
   const [asked, setAsked] = useState<{ control: Element } | null>(null);
   // Not at once: the redraw that gave the control focus may move the diagram too.
   useLayoutEffect(() => {
     // A redraw in the same moment has taken it away, and it has no place.
-    if (!asked?.control.isConnected || !containerRef.current) return;
+    if (!asked?.control.isConnected || !clipRef.current) return;
     const box = asked.control.getBoundingClientRect();
-    const pane = clearRect(containerRef.current);
+    const pane = clearRect(clipRef.current);
     const isInside =
       box.left >= pane.left &&
       box.right <= pane.right &&
@@ -218,6 +219,6 @@ export function useKeepInView(
     dismissReveal();
     const d = revealDelta(box, pane);
     setTransform((prev) => ({ ...prev, x: prev.x + d.x, y: prev.y + d.y }));
-  }, [asked, containerRef, setTransform]);
+  }, [asked, clipRef, setTransform]);
   return (control) => setAsked({ control });
 }
