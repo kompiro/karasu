@@ -436,6 +436,25 @@ describe("PreviewColumn", () => {
       expect(waiting(true, undefined)).toEqual(["sys"]);
     });
 
+    // #3083: only the entity view of the level on the view path covers the cards asked for.
+    it.each([
+      [false, 0],
+      [true, 1],
+    ])("ends a details request only for a level with an entity view (%s)", (has, ended) => {
+      const done = vi.fn<() => void>();
+      const request = { nodeId: "A", nodePath: "S.A", level: ["S"], returnTo: null };
+      renderPreview(
+        makeProps({
+          activeView: "system",
+          isEntityViewOpen: true,
+          hasEntityView: has,
+          entityView: entityViewOf(entitySvg),
+          detailsRequest: { ...request, openLevel: vi.fn<() => void>(), done },
+        }),
+      );
+      expect(done).toHaveBeenCalledTimes(ended);
+    });
+
     it("has nothing to export from an entity view that an error left empty", () => {
       const { getByRole } = renderPreview(
         makeProps({

@@ -114,9 +114,7 @@ export function PreviewColumn() {
     return () => window.clearTimeout(id);
   }, [exportError]);
 
-  const svg = view.svg;
-  const diagnostics = view.diagnostics;
-  const viewPath = view.viewPath;
+  const { svg, diagnostics, viewPath } = view;
   // One diagram per project, view, drill path and deploy block: moving to
   // another one starts at the initial zoom and pan (#3178). Switching projects
   // keeps this pane mounted, so the project root is part of the key. An edit
@@ -172,7 +170,9 @@ export function PreviewColumn() {
   // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
-  useEndUnanswerable(detailsRequest, !showSubMode && !showAllLayersIframe);
+  // An entity view left from the level before covers nothing of the one on its way (#3083).
+  const coversDiagram = showSubMode && (hasEntityView || !showEntityView);
+  useEndUnanswerable(detailsRequest, !coversDiagram && !showAllLayersIframe);
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
