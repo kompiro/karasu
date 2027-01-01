@@ -15,7 +15,7 @@ type: product
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Endpoint scope / §端点のスコープ）
   - `docs/spec/diagnostics.md` / `diagnostics.ja.md`（カタログ 1 行）
 
-> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は、このあとに挙げる配置を除いて、どの論理ビュー（system の図・その下のブロックの図・entity の図）にも描かれないため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
+> 論理ビュー（system の図・その下のブロックの図・entity の図）は、edge を、それを宣言したブロックを描画するビューに描く。endpoint がそのスコープの peer でない edge は、このあとに挙げる配置を除いて、どの論理ビューにも描かれないため、`edge-endpoint-not-at-scope`（warning）で報告する。deploy の図は、そうした edge を描くことがある（AT-AA）。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
 
 ## 受け入れ条件
 
@@ -73,7 +73,7 @@ type: product
 
   > ✅ Automated — `packages/lsp/src/diagnostics.test.ts` › surfaces edge-endpoint-not-at-scope when the endpoint resolves in this document ／ stays silent when the edge's endpoint lives in another file (import-coupled)
 
-### AC-4: 参照先のあるエッジは、描画されるか診断されるかのどちらかになる（#3655、#4038）
+### AC-4: 参照先のあるエッジは、論理ビューに描画されるか診断されるかのどちらかになる（#3655、#4038）
 
 - [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかの論理ビューに描画されるか、1 件だけ診断されるかのどちらか一方になる。AT-D3 の例外は除く
 
