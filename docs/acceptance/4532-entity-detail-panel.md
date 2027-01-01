@@ -75,7 +75,7 @@ system Shop {
 
 - [x] AT-E: `table` が無ければテーブルの節を出さない。指す先が無ければ「モデルに見つからない」と出し、`[external]` の entity では参照だけを出す。`link` が無ければ参照とラベルだけを出す。カラムと説明は出さない
 
-  > ✅ Automated — `packages/core/src/compile/entity-documents.test.ts` › `is absent without a `table`, and bare where the table says nothing`
+  > ✅ Automated — `packages/core/src/compile/entity-documents.test.ts` › ``is absent without a `table`, and bare where the table says nothing``
   >
   > ✅ Automated — `packages/core/src/compile/entity-documents.test.ts` › `says that a reference finds nothing, except for an external entity`
   >
