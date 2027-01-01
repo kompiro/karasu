@@ -199,7 +199,7 @@ Low の PR は draft を経ずに作り、マージは merger に任せる。`ri
 git fetch origin main
 git diff --stat origin/main...HEAD; git diff origin/main...HEAD   # 差分を読む
 node scripts/review/tier.ts classify                    # 1. Low であることを確認
-# 2. /engineering:code-review と CLI の指摘をローカルレビューの記録として本文に書く
+# 2. /engineering:code-review・/branch-review と CLI の指摘をローカルレビューの記録として本文に書く
 gh pr create --label "risk: low" --title "docs(adr): ..." --body-file <本文>
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/await-low-merge.ts <N>   # 3. run_in_background で待つ
 ```

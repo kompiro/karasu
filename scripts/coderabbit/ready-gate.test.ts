@@ -201,7 +201,7 @@ describe("gh wrapper: gh pr ready", () => {
     const result = run("gh pr ready 12", gh, reviews());
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("PR #12");
-    expect(result.stderr).toContain("/engineering:code-review");
+    expect(result.stderr).toContain("/engineering:code-review and /branch-review");
     expect(result.stderr).toContain(
       `coderabbit review --agent --deep --base-commit ${BASE} --committed`,
     );

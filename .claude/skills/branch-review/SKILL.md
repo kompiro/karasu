@@ -2,8 +2,8 @@
 name: branch-review
 description: >
   Review a branch diff (or a past PR) the way karasu needs: follow each change out of the diff to
-  its callers in other packages, the prose that describes it, the en/ja twin, bundled copies, the
-  rules whose paths match and the TPLs that name the changed files; keep only findings it verified;
+  its callers in other packages, the prose that describes it, the en/ja twin, the rules
+  whose paths match and the TPLs that name the changed files; keep only findings it verified;
   say whether this PR caused each one; and print a verdict and a table in Japanese for the
   maintainer plus English rows for the local review record. Runs forked, with no implementation
   context. Pass nothing for the current branch against origin/main, a PR number, a PR number
@@ -32,7 +32,8 @@ agent: general-purpose
 **レビューは読むだけで行う。** ファイルの編集・コミット・push・PR へのコメントをしない。書き換えて確かめたい
 ときは scratchpad にコピーして行う。テストの実行はしてよいが、テストは作業ツリーのコードで走るので、
 `git status --porcelain` が空で、`git rev-parse HEAD` と `git rev-parse $HEAD_REV`（`HEAD_REV` は下の 1.）が同じ
-コミットを指すときだけ結果を根拠にする。
+コミットを指すときだけ結果を根拠にする。ほかの場所の `node_modules` へのリンクやコピーを作って `pnpm` を走らせない
+（`pnpm` がリンク先を消して入れ直そうとする）。依存の入った作業ツリーが無ければテストは走らせず、「確認していない範囲」に書く。
 
 ## 1. 対象を決める
 
@@ -56,6 +57,13 @@ fetch する（上の表）。
 この skill で `origin/<name>`（`origin/main` を含む）と書いた ref は、remote-tracking の `refs/remotes/origin/<name>` を
 指す。git のコマンドに渡すときはこの完全な形で書く。同名の tag や手元のブランチ（`origin/main` という名前のものなど）が
 あると、短い形はそちらを指す。
+
+ブランチ名のとき、そのブランチをチェックアウトしている worktree があれば（`git worktree list --porcelain`）、以後の
+コマンドをどれもその worktree で実行する（`cd <path> && …`。fork では `cd` が次のコマンドに残らないことがある）。呼んだセッションが
+別のフォルダにいても、対象のブランチの作業ツリーを読める。
+
+`BASE` と `HEAD_REV` が同じコミットなら、レビューする差分が無い。「指摘なし」とは書かず、対象を読み違えた可能性があると
+報告して止まる（`main` のチェックアウトから引数なしで呼んだときなど）。
 
 差分は `git diff $BASE $HEAD_REV`、ファイルの一覧は `git diff --name-status $BASE $HEAD_REV`。
 `HEAD_REV` が作業ツリーと違うときは、ファイルを `git show $HEAD_REV:<path>` で、検索を
@@ -223,10 +231,7 @@ ID は変わったことがあるので、パスでは判定せず、E と同じ
   「修正の推奨あり」。扱いを決めるのは呼んだ側なので、判定には「以前から」と「（差分外）」も同じに数え、その件数を添える（4. を参照）
 - 表は重い順に並べる。原因が「以前から」の指摘は、同じ重大度の中で後ろに置く
 - 英語の行は、PR 本文のローカルレビューの記録（`docs/process/review.md`「ローカルレビューの記録」）に移すためのもので、
-  対応（`disposition`）は空にしておく。対応と、直さないときの原則の ID を決めて記録を書くのは呼んだ側である。`reviewer` の `branch-review` は
-  review.md が挙げる名前（`engineering` など）に無いので、呼んだ側は `local-review-record.ts render` に
-  `--reviewers "/branch-review (forked), coderabbit CLI --deep"` のように、このスキルを名指す `Reviewers:` の行を渡す
-  （省くと `/engineering:code-review` と書かれる）。`--reviewers` を渡すと `--cli-skipped` は使われないので、CLI を
-  回せなかったときは `--reviewers "/branch-review (forked), coderabbit CLI skipped: <理由>"` と行の中に書く
+  対応（`disposition`）は空にしておく。対応と、直さないときの原則の ID を決めて記録を書くのは呼んだ側である（`Reviewers:` の書き方は
+  review.md「手順 8 の 1 回目に足すレビュアー」）
 - 表の「（差分外）」と原因は英語の行にも残す。差分外の指摘は `where` の後に ` (outside diff)` を付け、原因が「以前から」の
   指摘は `finding` の頭に `Pre-existing: ` を付ける

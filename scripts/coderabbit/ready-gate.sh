@@ -9,7 +9,7 @@
 #   on the base branch. Fix commits made after it are fine, since the CLI runs
 #   once (ADR-3326). The CLI keeps one directory per local review, with the
 #   reviewed commit in git.json (.head) and the completion state in
-#   .session-complete-v2 (.state). /engineering:code-review leaves no record,
+#   .session-complete-v2 (.state). The step 8 reviewers leave no record here,
 #   so only the CLI run is checked; the refusal names both steps.
 # - `gh pr create` must pass --draft, except for a Low PR (--label "risk: low"):
 #   a Low ADR PR opens without a draft (#3504). "risk: low" must be the only
@@ -193,7 +193,7 @@ if [ "$action" = "create" ]; then
   [ "$draft" = true ] && exit 0
   if [ "$low" != true ] || [ "$higher" = true ]; then
     echo "gh pr create was refused: create the PR as a draft (gh pr create --draft). Run \
-/engineering:code-review on the branch diff and one CodeRabbit CLI review before taking it out of draft \
+/engineering:code-review and /branch-review on the branch diff and one CodeRabbit CLI review before taking it out of draft \
 with gh pr ready (docs/process.md PR workflow). Only a Low PR (--label \"risk: low\" and no other tier label, a Low ADR PR in \
 .claude/rules/adr.md) is created without --draft."
     exit 0
@@ -236,7 +236,7 @@ draft (gh pr create --draft) and take it out of draft with gh pr ready (docs/pro
   reviewed_branch "$head" "$base_ref" strict && exit 0
   echo "gh pr create was refused: no completed local CodeRabbit CLI review covers this branch \
 (HEAD at ${head:0:7}). A Low PR is created without --draft only after its local review \
-(.claude/rules/adr.md): run /engineering:code-review on git diff $base_ref...HEAD, \
+(.claude/rules/adr.md): run /engineering:code-review and /branch-review on git diff $base_ref...HEAD, \
 then run the CLI once \
 (coderabbit review --agent --deep --base $base_ref --committed), then create it again. If the CLI cannot run \
 here (not installed, not authenticated, out of quota), tell the user, label the PR risk: medium and create it \
@@ -302,7 +302,7 @@ reviewed_branch "$head" "$base_ref" && exit 0
 
 echo "gh pr ready was refused: no completed local CodeRabbit CLI review covers PR #$number's branch \
 (head ${head:0:7}). Before taking a PR out of draft (docs/process.md PR workflow): run \
-/engineering:code-review on git diff $base_ref...HEAD, then run the CLI once \
+/engineering:code-review and /branch-review on git diff $base_ref...HEAD, then run the CLI once \
 (coderabbit review --agent --deep --base-commit $base_ref --committed), commit and push the fixes, and run \
 gh pr ready again. If the CLI cannot run here (not installed, not authenticated, out of quota), tell \
 the user, then rerun as KARASU_LOCAL_REVIEW_SKIPPED=<reason> gh pr ready ${selector:-$number}${repo:+ --repo $repo}."

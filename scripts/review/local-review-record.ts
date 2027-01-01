@@ -615,7 +615,7 @@ function main(argv: string[]): number {
   const cliSkipped = flag(rest, "--cli-skipped");
   const reviewers =
     flag(rest, "--reviewers") ??
-    `/engineering:code-review (fresh subagent), ${
+    `/engineering:code-review (fresh subagent), /branch-review (forked), ${
       cliSkipped === undefined ? "coderabbit CLI --deep" : `coderabbit CLI skipped: ${cliSkipped}`
     }`;
   const block = renderRecord({

@@ -527,6 +527,9 @@ describe("principle ids (#3896)", () => {
       try {
         const written = render(decided);
         expect(written).toContain(renderDecisions(decided));
+        expect(written).toContain(
+          "Reviewers: /engineering:code-review (fresh subagent), /branch-review (forked), coderabbit CLI --deep",
+        );
         expect(errorsOf(written)).toEqual([]);
         expect(() => render([finding({ disposition: "declined: x (P9)" })])).toThrow(/P9 is not/);
       } finally {
