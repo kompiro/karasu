@@ -209,6 +209,44 @@ describe("collectProjectFiles", () => {
     ]);
   });
 
+  // #4501: the same for a picture, which a sheet names.
+  it("returns the .svg files that a sheet names as a shape, and no other", async () => {
+    await mkdir(join(tmpDir, "styles"));
+    await mkdir(join(tmpDir, "icons"));
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./icons/linked.svg" }');
+    await writeFile(
+      join(tmpDir, "styles", "theme.krs.style"),
+      `#A { shape: url("../icons/a.svg"); }
+#B { shape: url("../icons/gone.svg"); }
+#C { shape: url("../../${relative(join(tmpDir, ".."), outside)}/secret.svg"); }
+#D { shape: url("database"); }`,
+    );
+    await writeFile(join(tmpDir, "theme.krs.style"), '#A { shape: url("icons/B.SVG"); }');
+    await writeFile(join(outside, "secret.svg"), "secret");
+    for (const name of ["a.svg", "B.SVG", "linked.svg", "database.svg"]) {
+      await writeFile(join(tmpDir, "icons", name), name);
+    }
+    const pictures = (await collectProjectFiles(tmpDir)).filter((f) => /\.svg$/i.test(f.path));
+    expect(pictures).toEqual([
+      { path: "icons/B.SVG", content: "B.SVG" },
+      { path: "icons/a.svg", content: "a.svg" },
+    ]);
+  });
+
+  // TPL-168
+  it("does not read a named .svg that is a symlink", async () => {
+    await writeFile(join(outside, "secret.svg"), "secret");
+    await writeFile(join(tmpDir, ".env"), "secret");
+    await symlink(join(outside, "secret.svg"), join(tmpDir, "a.svg"));
+    await symlink(outside, join(tmpDir, "dir"));
+    await symlink(".env", join(tmpDir, "b.svg"));
+    await writeFile(
+      join(tmpDir, "theme.krs.style"),
+      ["a.svg", "dir/secret.svg", "b.svg"].map((f) => `#A { shape: url("${f}"); }`).join("\n"),
+    );
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["theme.krs.style"]);
+  });
+
   it("still serves the directory when the parser gives up on one model", async () => {
     await writeFile(join(tmpDir, "deep.krs"), "domain A { ".repeat(20_000));
     await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" }');
@@ -895,7 +933,9 @@ describe("serve listen address and banner (#3418)", () => {
     expect(stdout.join("")).toContain(`Listening : 0.0.0.0:${port}\n`);
     expect(stderr.join("")).toContain("not loopback");
     // It names every kind of file that can be read (#4480).
-    expect(stderr.join("")).toMatch(/\.krs and \.krs\.style files .*\.md files there that a link/);
+    expect(stderr.join("")).toMatch(
+      /\.krs and \.krs\.style files .*\.md and \.svg files there that they name/,
+    );
     expect(stderr.join("")).toContain(tmpDir);
   });
 

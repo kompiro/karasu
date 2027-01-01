@@ -7,7 +7,7 @@ import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import type { OutlineNode } from "../components/OutlineView.js";
 import { toDeployOutline, toOrgOutline, toSystemOutline } from "../components/outline-adapters.js";
 import { modelPathRef } from "../utils/node-card.js";
-import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
+import type { AskedDetails } from "./useNodeDetailsRequest.js";
 
 interface UseOutlineArgs {
   activeView: ActiveView;
@@ -17,7 +17,7 @@ interface UseOutlineArgs {
   dispatch: (action: AppAction) => void;
   navigateViewPath: (path: string[]) => void;
   /** Asks the preview for a node's detail panel (`useNodeDetailsRequest`). */
-  askForDetails: (asked: Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">) => void;
+  askForDetails: (asked: AskedDetails) => void;
 }
 
 interface Outline {
@@ -159,18 +159,18 @@ export function useOutline({
 
   // The detail panel belongs to the system canvas: the cards of deploy and org
   // are not in the Outline's id space or have none, and a system has no card. An
-  // entity has one in the entity view only: here the card of its path is a
-  // resource named after it.
+  // entity has one in the entity view only: in the usecase view the card of its path
+  // is a resource named after it.
   const onShowDetails = useCallback(
     (nodeId: string, ancestorIds: string[]) => {
       onSelectNode(nodeId, ancestorIds);
       if (activeView === "deploy" || activeView === "org" || ancestorIds.length === 0) return;
       const row = [...ancestorIds, nodeId];
-      if (nodesAt(nodes, row).every((node) => node.kind === "entity")) return;
       askForDetails({
         nodeId,
         nodePath: modelPathRef(row, nodes),
         level: levelAt(nodes, ancestorIds),
+        ...(nodesAt(nodes, row).every(({ kind }) => kind === "entity") && { inEntityView: true }),
       });
     },
     [activeView, askForDetails, nodes, onSelectNode],

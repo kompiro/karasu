@@ -211,3 +211,21 @@ it("moves to the panel of the next node that is asked for", () => {
   expect(panel()?.textContent).toContain("Shop API");
   expect(document.activeElement).toBe(panel());
 });
+
+it("answers for an entity with its own card, not with a resource of its path (TPL-2818)", () => {
+  const { show, ask, panel } = setup();
+  const path = "Shop.Sales.Order";
+  const level = ["Shop", "Sales"];
+  const metadata = new Map([[path, meta("Order")]]);
+  const of = (kind: string) => card(path).replace("<div", `<div data-node-kind="${kind}"`);
+  const answers = (kind: string, inEntityView: boolean) => {
+    show({ svg: "", metadata });
+    const request = { ...ask(path, level), inEntityView };
+    show({ svg: of(kind), request, viewPath: level, metadata });
+    expect(request.done).toHaveBeenCalled();
+    return panel() !== null;
+  };
+  expect(answers("resource", true)).toBe(false);
+  expect(answers("entity", false)).toBe(false);
+  expect(answers("entity", true)).toBe(true);
+});

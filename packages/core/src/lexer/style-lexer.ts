@@ -7,6 +7,14 @@ import {
   wordPartAt,
 } from "./lexer.js";
 
+/**
+ * What may stand before the argument of a `url(`: a `//` there starts an address. The
+ * spaces here and below are those of `isWhitespace`, which `\s` does not all match.
+ */
+const BLOCK_COMMENT_OR_SPACE = /(?:[\p{White_Space}\uFEFF]|\/\*[\s\S]*?\*\/)*/uy;
+/** What may stand after it. */
+const COMMENT_OR_SPACE = /(?:[\p{White_Space}\uFEFF]|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/uy;
+
 export class StyleLexer {
   private source: string;
   private pos = 0;
@@ -30,6 +38,11 @@ export class StyleLexer {
       const token = this.readToken();
       if (token) {
         tokens.push({ ...token, leadingTrivia });
+        const before = tokens[tokens.length - 2];
+        if (token.type === TokenType.LeftParen && before?.value === "url") {
+          const path = this.readUnquotedPath();
+          if (path) tokens.push(path);
+        }
       }
     }
     tokens.push({ type: TokenType.EOF, value: "", loc: this.loc(), leadingTrivia: [] });
@@ -297,6 +310,66 @@ export class StyleLexer {
       ch = wordPartAt(this.source, this.pos, prev);
     }
     return value;
+  }
+
+  /**
+   * The argument of a `url(` just read, when it has no double quotes (#4501): in single
+   * quotes, or a path with a `.`, a slash or a backslash. Those are dropped between tokens,
+   * and the rest would name another file, so a path that cannot be read is an Unknown token.
+   * A name without them is left to the other tokens.
+   */
+  private readUnquotedPath(): Token | null {
+    const start = this.skipGap(this.pos, BLOCK_COMMENT_OR_SPACE);
+    const quoted = this.source[start] === "'";
+    const end = quoted ? this.endOfSingleQuoted(start) : this.endOfUnquoted(start);
+    const written = this.source.slice(start, this.trimmedEnd(start, end));
+    if (!quoted && !/[./\\]/.test(written)) return null;
+    while (this.pos < start) this.advance();
+    const loc = this.loc();
+    while (this.pos < start + written.length) this.advance();
+    const isClosed = !quoted || (written.length > 1 && written.endsWith("'"));
+    const isWhole = isClosed && this.source[this.skipGap(this.pos, COMMENT_OR_SPACE)] === ")";
+    return {
+      type: isWhole ? TokenType.StringLiteral : TokenType.Unknown,
+      value: isWhole && quoted ? written.slice(1, -1) : written,
+      loc,
+      end: this.loc(),
+      leadingTrivia: [],
+    };
+  }
+
+  private skipGap(pos: number, gap: RegExp): number {
+    gap.lastIndex = pos;
+    return pos + (gap.exec(this.source)?.[0].length ?? 0);
+  }
+
+  /** `end` without the spaces before it. */
+  private trimmedEnd(start: number, end: number): number {
+    while (end > start && isWhitespace(this.source[end - 1])) end--;
+    return end;
+  }
+
+  /** Past the closing quote, or at the end of the line that has none. */
+  private endOfSingleQuoted(start: number): number {
+    const quoted = /'[^'\n]*'?/y;
+    quoted.lastIndex = start;
+    return start + (quoted.exec(this.source)?.[0].length ?? 0);
+  }
+
+  /**
+   * At the `)`, a double quote, the end of the line or a comment. At a `(` too, so that no
+   * text is scanned twice where one `url(` follows another.
+   */
+  private endOfUnquoted(start: number): number {
+    let end = start;
+    while (end < this.source.length && !/[()"\n]/.test(this.source[end])) {
+      if (this.source.startsWith("/*", end)) break;
+      if (end > start && isWhitespace(this.source[end - 1]) && this.source.startsWith("//", end)) {
+        break;
+      }
+      end++;
+    }
+    return end;
   }
 
   private readString(loc: SourceLocation): Token {

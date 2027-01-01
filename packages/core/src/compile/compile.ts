@@ -262,11 +262,10 @@ function _compileFromPreparedInput(
   // extractView must be called before resolveStyles: a derived edge (e.g. an implicit
   // service edge) that is not handed to it falls back to defaultEdgeStyle.
   //
-  // `effectiveSystems` (computed above) wraps top-level (unassigned)
-  // services/domains in a synthesized "Unassigned" pseudo-system so they
-  // render in their own labeled frame rather than being merged into
-  // systems[0]. extractView only needs the systems list; the legacy
-  // unassigned* params are left empty for that reason.
+  // `effectiveSystems` (computed above) wraps top-level (unassigned) nodes in a
+  // synthesized "Unassigned" pseudo-system so they render in their own labeled
+  // frame rather than being merged into systems[0]. extractView only needs the
+  // systems list, so the legacy unassigned* params are left empty.
   const physicalTargets = physicalTargetsOf(krsFile);
   const viewSlice = extractView(
     effectiveSystems,
@@ -326,7 +325,8 @@ function _compileFromPreparedInput(
     nodeMetadata,
     nodeMetadataByPath,
     entityView: compileEntityView(
-      { krsFile, systems: effectiveSystems, sheets: resolveSheets, projectDiagnostics },
+      { krsFile, systems: effectiveSystems, physicalTargets, sheets: resolveSheets },
+      projectDiagnostics,
       opts,
       metadataOf,
     ),

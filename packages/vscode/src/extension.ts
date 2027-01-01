@@ -9,7 +9,7 @@ import {
 import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag, translate } from "@karasu-tools/i18n";
 import { NodeAtPositionRequest, PositionOfNodeRequest } from "@karasu-tools/lsp/protocol";
-import { isPreviewedUri, watchDisk } from "./disk-watcher.js";
+import { watchDisk, watchEditors } from "./disk-watcher.js";
 import { PreviewPanel } from "./preview-panel.js";
 import { extensionAssets } from "./extension-assets.js";
 
@@ -153,24 +153,11 @@ export function activate(context: vscode.ExtensionContext): void {
     previewPanel.reveal();
   });
 
-  // Every such buffer, not only the entry: an import's unsaved
-  // edit reaches the preview too (TPL-2996). The viewer debounces the compile.
-  const changeWatcher = vscode.workspace.onDidChangeTextDocument((e) => {
-    if (previewPanel && !previewPanel.isDisposed && isPreviewedUri(e.document.uri)) {
-      previewPanel.filesChanged([e.document.uri.fsPath]);
-    }
-  });
-
-  // Closing a buffer with unsaved edits puts the disk's text back in force.
-  const closeWatcher = vscode.workspace.onDidCloseTextDocument((doc) => {
-    if (previewPanel && !previewPanel.isDisposed && isPreviewedUri(doc.uri)) {
-      previewPanel.filesChanged([doc.uri.fsPath]);
-    }
-  });
-
-  const diskWatcher = watchDisk((path) => {
+  const fileChanged = (path: string) => {
     if (previewPanel && !previewPanel.isDisposed) previewPanel.filesChanged([path]);
-  });
+  };
+  const editorChangeWatcher = watchEditors(fileChanged);
+  const diskWatcher = watchDisk(fileChanged);
 
   const editorWatcher = vscode.window.onDidChangeActiveTextEditor((editor) => {
     if (!editor || editor.document.languageId !== "krs") return;
@@ -233,8 +220,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     { dispose: () => client?.stop() },
     openPreviewCmd,
-    changeWatcher,
-    closeWatcher,
+    editorChangeWatcher,
     diskWatcher,
     editorWatcher,
     cursorWatcher,

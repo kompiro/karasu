@@ -1,10 +1,12 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey, nodePathRefId } from "../parser/node-path.js";
+import { indexPhysicalTargets, type PhysicalTargetIndex } from "../spec/infra-index.js";
 import { freeGhostKey, GHOST_PATH_SEPARATOR } from "./ghost-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 import { derivedEdge, isAnchoredAt, nodeId, withTarget } from "./anchored-edges.js";
 import { resolveContainerChain } from "./view-path.js";
 import { edgeKey } from "./edge-key.js";
+import { mappedTablesOf } from "./mapped-table.js";
 import {
   emptySlice,
   type GhostEntity,
@@ -250,7 +252,12 @@ function ghostDomainLabel(
  *   (ADR-460). Bare cross-domain references, and qualified references to
  *   a resource / unknown target, are dropped.
  */
-export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice {
+export function extractEntityView(
+  systems: KrsNode[],
+  path: ViewPath,
+  /** The targets of the whole model; those under `systems` when omitted. */
+  physicalTargets?: PhysicalTargetIndex,
+): ViewSlice {
   const empty = emptySlice();
 
   const resolved = resolveContainerChain(systems, path);
@@ -354,5 +361,9 @@ export function extractEntityView(systems: KrsNode[], path: ViewPath): ViewSlice
       parentDomainLabel: ghostDomainLabel(ghostDomains.get(ghost.parentDomainId)!, onCanvas),
     })),
     ghostEntityEdges,
+    mappedTables: mappedTablesOf(
+      [...entities, ...ghostMap.keys()],
+      physicalTargets ?? indexPhysicalTargets(systems),
+    ),
   };
 }
