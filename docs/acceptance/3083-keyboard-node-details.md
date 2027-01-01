@@ -48,7 +48,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.details-request.test.tsx` › `leaves focus where the reader took it, on close and when an edit brings the panel back`
 
-- [x] AT-E: 詳細パネルを持たないビューとノード（Deploy・Org、エンティティビューの表示中、`system` と `entity` の行）では、Shift+Enter はハイライトだけをする
+- [x] AT-E: 詳細パネルを持たないビューとノード（Deploy・Org、`system` の行、エンティティビューの表示中の `entity` 以外の行）では、Shift+Enter はハイライトだけをする。`entity` の行は [AT-4532](./4532-entity-detail-panel.md) の AT-G が扱う
 
   > ✅ Automated — `packages/app/src/hooks/useOutline.test.ts` › `%s: only highlights %s, which has no panel` ／ `packages/e2e/tests/at-3083-keyboard-node-details.spec.ts` › `a node asked for under Show All Layers opens nothing when it closes (AT-E)`
 

@@ -315,6 +315,7 @@ export function AppShell({
   useHighlightedNodeCommands({
     activeView,
     viewPath,
+    showsEntities: isEntityViewOpen && views.system.hasEntityView,
     nodes: outline.nodes,
     highlightedNodeId,
     highlightedNodePath,
@@ -406,8 +407,7 @@ export function AppShell({
   const togglePreviewFocus = useCallback(() => setPreviewFocused((v) => !v), []);
   const toggleEntityView = useCallback(() => setIsEntityViewOpen((v) => !v), []);
 
-  // Stable identity so it doesn't bust the preview-context memo every render
-  // (the original kept this inside the memo, keyed on entryPath/fs).
+  // Stable identity so it doesn't bust the preview-context memo every render.
   const onExportDrawio = useMemo(
     () => (entryPath ? (filename: string) => downloadDrawio(entryPath, fs, filename) : undefined),
     [entryPath, fs],
