@@ -163,8 +163,11 @@ describe("a merged line", () => {
 
 it("an aggregated edge has the same button for its label", () => {
   const krs = `system Shop {
-    service A { domain X { X -> Y } }
-    service B { domain Y {} }
+    service A {
+      domain X { X -> Z }
+      domain Y { Y -> Z }
+    }
+    service B { domain Z {} }
   }`;
   const svgOf = (interactive: boolean) => compile(krs, { interactive, viewPath: ["Shop"] }).svg;
   const view = render(
@@ -179,7 +182,7 @@ it("an aggregated edge has the same button for its label", () => {
     within(view.container.querySelector<HTMLElement>(".node-detail-panel")!).getAllByRole(
       "listitem",
     ),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
   // A static drawing has no buttons, and neither does an exported file.
   expect(svgOf(false)).toContain("data-domain-edges");
   expect(svgOf(false)).not.toMatch(/data-domain-edges="[^"]*" role=/);
