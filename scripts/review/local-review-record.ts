@@ -557,7 +557,7 @@ const git = (...args: string[]): string => execFileSync("git", args, { encoding:
 
 const USAGE = `usage:
   local-review-record.ts render --findings <file.json> [--base <ref>] [--head <rev>]
-      [--reviewers <text>] [--cli-skipped <reason>] [--waived <reason>]
+      [--reviewers <text>] [--waived <reason>]
       [--verification <text>] [--into <pr-body-file>]
   local-review-record.ts answer --into <pr-body-file> --row <n> --disposition <text>
 
@@ -565,18 +565,12 @@ const USAGE = `usage:
 Without --into the block is printed; with it, the file's record is replaced
 (or the block appended) in place, ready for gh pr edit --body-file.
 Without --reviewers, the Reviewers: line of the replaced record is kept; a new record
-names /engineering:code-review and the CLI only. --cli-skipped changes the CLI part of it.
+names /engineering:code-review and the CLI only.
 A disposition that ends in a principle id, e.g. "→ #3900: <reason> (P1a)", also goes into
 the ## Decided by Claude section, which is written right before the record.
 answer changes the disposition of one row (the # column) and writes both blocks again.`;
 
 const DEFAULT_REVIEWERS = "/engineering:code-review (fresh subagent), coderabbit CLI --deep";
-
-/** `reviewers` with its CLI part, which comes last, saying why the CLI did not run. */
-function skipCli(reviewers: string, reason: string): string {
-  const others = reviewers.replace(/(, *)?coderabbit CLI.*$/, "");
-  return [others, `coderabbit CLI skipped: ${reason}`].filter((s) => s !== "").join(", ");
-}
 
 /** The exit code for `body`: 1, with the reasons on stderr, when the PR's check would fail on it. */
 function reportErrors(body: string): number {
@@ -624,17 +618,16 @@ function main(argv: string[]): number {
   const base = git("merge-base", flag(rest, "--base") ?? "origin/main", head);
   const into = flag(rest, "--into");
   const before = into === undefined ? "" : readFileSync(into, "utf-8");
-  const cliSkipped = flag(rest, "--cli-skipped");
-  const given = flag(rest, "--reviewers");
   const previous = parseRecord(before);
-  if (given === undefined && "error" in previous && before.search(OPEN) >= 0) {
-    console.error(`${previous.error}: pass --reviewers, the line of that record cannot be kept`);
+  if ("error" in previous && before.search(OPEN) >= 0) {
+    console.error(`${previous.error}: remove that record from the body, then render it again`);
     return 1;
   }
   // A record written again keeps saying who ran. A new one names /branch-review
   // and /code-review only when --reviewers does, so a forgotten run stays visible.
-  const ran = given ?? (("record" in previous && previous.record.reviewers) || DEFAULT_REVIEWERS);
-  const reviewers = cliSkipped === undefined ? ran : skipCli(ran, cliSkipped);
+  const reviewers =
+    flag(rest, "--reviewers") ??
+    ("record" in previous ? previous.record.reviewers : DEFAULT_REVIEWERS);
   const block = renderRecord({
     base,
     head,

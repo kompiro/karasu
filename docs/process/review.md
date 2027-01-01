@@ -327,7 +327,7 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。記録を初めて作るときは、指摘が 0 件でも、
   `render` に `--reviewers` を次の形で渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
   書かないため）。`/code-review` を当てていなければ外し、CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に
-  書き換える（`--cli-skipped <理由>` を足しても同じになる）。作り直すときは、`--reviewers` を渡さなければ前の行が残る
+  書き換える。作り直すときは、`--reviewers` を渡さなければ前の行が残る
 
   ```
   --reviewers "/engineering:code-review (fresh subagent), /branch-review (forked), /code-review high, coderabbit CLI --deep"
