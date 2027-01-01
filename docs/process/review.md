@@ -273,7 +273,7 @@ gh pr edit <n> --body-file <本文ファイル>
 `render` は見出しの下を `<details>` に畳み、summary に指摘の件数と対応の内訳を書く（#3875）。
 `Reviewers:`・`Waived:`・`Verification:` の行と表のセルは、`<` の直後にゼロ幅スペースを入れて書くので、
 渡した文にタグがあっても畳みは閉じず、読み戻すときに取り除く。記録を直すときは本文を手で書き換えず、`render` を
-やり直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
+やり直す。`render` が前の記録を読めないと言ったときだけ、その記録を本文から消し、`--reviewers` を付けて作り直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
@@ -321,7 +321,8 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   `main` でなければ、`/branch-review <作業ブランチ名> base=origin/<base>` とし、`/code-review` の範囲の `origin/main` も替える。
   `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
 - **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
-  origin より遅れていると、origin のコミットを読む。違えば、ブランチを揃えてから当て直す
+  origin より遅れていると、`/branch-review` だけが origin のコミットを読む。そのときはブランチを origin に揃え、古い HEAD を
+  読んだほうのレビュアーを当て直す
 - **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
   指摘は同じに扱い、`Reviewers:` に `/branch-review (inline)`・`/code-review high (inline)` と書く
 - **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は

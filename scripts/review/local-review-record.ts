@@ -570,6 +570,17 @@ A disposition that ends in a principle id, e.g. "→ #3900: <reason> (P1a)", als
 the ## Decided by Claude section, which is written right before the record.
 answer changes the disposition of one row (the # column) and writes both blocks again.`;
 
+/** The options of render. Each takes a value. */
+const RENDER_OPTIONS = [
+  "--findings",
+  "--base",
+  "--head",
+  "--reviewers",
+  "--waived",
+  "--verification",
+  "--into",
+];
+
 const DEFAULT_REVIEWERS = "/engineering:code-review (fresh subagent), coderabbit CLI --deep";
 
 /** The exit code for `body`: 1, with the reasons on stderr, when the PR's check would fail on it. */
@@ -609,6 +620,11 @@ function main(argv: string[]): number {
     console.error(USAGE);
     return 2;
   }
+  const unknown = rest.find((arg, i) => i % 2 === 0 && !RENDER_OPTIONS.includes(arg));
+  if (unknown !== undefined) {
+    console.error(`unknown option: ${unknown}\n${USAGE}`);
+    return 2;
+  }
   const findingsFile = flag(rest, "--findings");
   if (findingsFile === undefined) {
     console.error(USAGE);
@@ -620,7 +636,9 @@ function main(argv: string[]): number {
   const before = into === undefined ? "" : readFileSync(into, "utf-8");
   const previous = parseRecord(before);
   if ("error" in previous && before.search(OPEN) >= 0) {
-    console.error(`${previous.error}: remove that record from the body, then render it again`);
+    console.error(
+      `${previous.error}: remove that record from the body, then render with --reviewers`,
+    );
     return 1;
   }
   // A record written again keeps saying who ran. A new one names /branch-review

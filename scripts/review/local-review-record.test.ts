@@ -559,6 +559,7 @@ describe("principle ids (#3896)", () => {
           "/engineering:code-review (fresh subagent), /branch-review (forked), coderabbit CLI --deep";
         expect(reviewersAfter("--reviewers", both)).toBe(both);
         expect(reviewersAfter()).toBe(both);
+        expect(() => reviewersAfter("--cli-skipped", "no quota")).toThrow(/unknown option/);
         writeFileSync(into, readFileSync(into, "utf-8").replace("<!-- /local-review -->", ""));
         const broken = readFileSync(into, "utf-8");
         expect(() => reviewersAfter("--reviewers", both)).toThrow(/not closed.*remove that record/);
