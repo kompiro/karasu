@@ -21,7 +21,7 @@ assumptions:
   - "symbol: packages/core/src/resolver/edge-warnings.ts :: findCyclicDependencies"
   - "symbol: packages/core/src/compile/compile-diff.ts :: NO_CYCLIC_TAG"
   - "symbol: packages/core/src/diff/view-diff.ts :: withoutCyclic"
-  - "grep: packages/core/src/resolver/style-resolver.ts :: cyclicTag && edge\\.cyclic"
+  - "grep: packages/core/src/resolver/edge-selector.ts :: cyclicTag && edge\\.cyclic"
   - "file: packages/core/src/resolver/model-immutability.test.ts"
   - "file: packages/core/src/parser/cyclic-dependencies.test.ts"
   - "file: docs/test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md"
@@ -36,7 +36,7 @@ assumptions:
   - [ADR-287](287-cyclic-dependency-detection.md)（`KrsEdge.cyclic` の導入。本 ADR が supersede する。検出規則は下の「決定」に引き継ぐ）
   - 関連 Issue: #2757（parse 済みモデルの使い回しへ向かう perf 作業）、#2759（bundle の全 level で抽出コンテキストを共有）
   - TPL: [TPL-2791](../test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md)（本件で proactive に起こした）、[TPL-2221](../test-perspectives/TPL-2221-merge-only-facts-decided-on-merged-model.md)（循環はファイルをまたいで成立しうる）、[TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（entry point 間で同じものを描く）、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)（派生状態が古いまま残る）
-  - コード: `packages/core/src/parser/cyclic-dependencies.ts`、`packages/core/src/parser/parser.ts`、`packages/core/src/fs/import-resolver.ts`、`packages/core/src/resolver/warnings.ts`、`packages/core/src/resolver/style-resolver.ts`、`packages/core/src/compile/compile-diff.ts`、`packages/core/src/diff/view-diff.ts`
+  - コード: `packages/core/src/parser/cyclic-dependencies.ts`、`packages/core/src/parser/parser.ts`、`packages/core/src/fs/import-resolver.ts`、`packages/core/src/resolver/warnings.ts`、`packages/core/src/resolver/style-resolver.ts`、`packages/core/src/resolver/edge-selector.ts`、`packages/core/src/compile/compile-diff.ts`、`packages/core/src/diff/view-diff.ts`
 
 ## 背景
 
