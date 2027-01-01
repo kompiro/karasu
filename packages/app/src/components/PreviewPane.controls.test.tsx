@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { compile } from "@karasu-tools/core";
 import { LocaleProvider } from "../i18n/index.js";
@@ -96,7 +96,7 @@ it.each([
   ],
 ] as const)("names them in the reader's language: %s", (locale, names) => {
   const { button } = open(locale);
-  for (const name of names) expect(button(name).getAttribute("tabindex")).toBe("0");
+  for (const name of names) expect(button(name).getAttribute("tabindex")).not.toBeNull();
 });
 
 describe("a key on a control", () => {
@@ -154,6 +154,169 @@ system ${name} { service Web { label "Mart web" description "Sells too." } }`;
     show({ expanded: ["Web"], krs: model("Sells more.") });
     expect(document.activeElement).toBe(document.body);
   });
+});
+
+describe("one Tab stop for the diagram (#4523)", () => {
+  const stops = (root: HTMLElement) =>
+    [...root.querySelectorAll('.preview-zoom-layer [tabindex="0"]')].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+  const at = () => document.activeElement?.getAttribute("aria-label");
+
+  it("goes past it with one Tab, and comes back to the control left", async () => {
+    const { user, container, button } = open();
+    expect(stops(container)).toEqual(["Links of Web: 1"]);
+    await user.tab();
+    expect(at()).toBe("Links of Web: 1");
+    button("Details of Api").focus();
+    expect(stops(container)).toEqual(["Details of Api"]);
+    await user.tab();
+    expect(document.activeElement).toBe(document.body);
+    await user.tab({ shift: true });
+    expect(at()).toBe("Details of Api");
+  });
+
+  it("goes with the arrow keys along a card, its ⊕ included, and between the cards", async () => {
+    const { user, button } = open();
+    button("Links of Web: 1").focus();
+    for (const [key, name] of [
+      ["ArrowLeft", "Links of Web: 1"],
+      ["ArrowRight", "Show Core team in the Org view"],
+      ["ArrowRight", "Details of Web"],
+      ["ArrowRight", "Show Web in the Deploy view"],
+      ["ArrowRight", "Expand Web"],
+      ["ArrowRight", "Expand Web"],
+      ["ArrowDown", "Details of Api"],
+      ["ArrowDown", "Details of Api"],
+      ["ArrowUp", "Links of Web: 1"],
+      ["End", "Details of Api"],
+      ["Home", "Links of Web: 1"],
+    ]) {
+      await user.keyboard(`{${key}}`);
+      expect(at()).toBe(name);
+    }
+  });
+
+  it("puts the ⊖ of an expanded service just before the cards in its frame", async () => {
+    const krs = `system Shop {
+  service A { description "First." }
+  service B { domain X { description "One." } }
+  service C { description "Last." }
+}`;
+    const { user, button, show } = open("en", krs);
+    show({ krs, expanded: ["B"] });
+    button("Collapse B").focus();
+    await user.keyboard("{ArrowDown}");
+    expect(at()).toBe("Details of X");
+    await user.keyboard("{ArrowUp}");
+    expect(at()).toBe("Collapse B");
+  });
+
+  it("leaves an arrow key with a modifier alone", () => {
+    const { button } = open();
+    button("Links of Web: 1").focus();
+    expect(fireEvent.keyDown(button("Links of Web: 1"), { key: "ArrowRight", altKey: true })).toBe(
+      true,
+    );
+    expect(at()).toBe("Links of Web: 1");
+  });
+
+  it("keeps it on the ⊖ of the second of two systems through an edit", () => {
+    const krs = (note: string) => `system Shop {
+  service Web { description "${note}" }
+  service Pay [external] {}
+  Web -> Pay
+}
+system Mart {
+  service Mob {}
+  service Ship [external] {}
+  Mob -> Ship
+}`;
+    const { container, show } = open("en", krs("Sells."));
+    const both = () => [
+      ...container.querySelectorAll<SVGElement>('[data-collapse-category="external"]'),
+    ];
+    expect(both()).toHaveLength(2);
+    both()[1]!.focus();
+    show({ krs: krs("Sells more.") });
+    expect(both().map((el) => el.getAttribute("tabindex"))).toEqual(["-1", "0"]);
+  });
+
+  it("keeps the stop through an edit, and takes the first when its card is gone", () => {
+    const { container, button, show } = open();
+    button("Details of Api").focus();
+    (document.activeElement as SVGElement).blur();
+    show({ krs: model("Sells more.") });
+    expect(stops(container)).toEqual(["Details of Api"]);
+    expect(document.activeElement).toBe(document.body);
+    show({ krs: `system Shop { service Web { description "Alone." } }` });
+    expect(stops(container)).toEqual(["Details of Web"]);
+  });
+});
+
+describe("the button in focus is panned into sight (#4523)", () => {
+  const rect = (x: number, size: number) => new DOMRect(x, x, size, size);
+  const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+  afterEach(() => place.mockReset());
+  /** Every control is at `x` in a pane of 500 x 500, while it is on the page. */
+  const controlsAt = (x: number) =>
+    place.mockImplementation(function (this: Element) {
+      if (!this.isConnected) return rect(0, 0);
+      return this.getAttribute("role") === "button" ? rect(x, 10) : rect(100, 500);
+    });
+  const moved = (root: HTMLElement) =>
+    root.querySelector<HTMLElement>(".preview-zoom-layer")!.style.transform;
+
+  it("when it is outside, and not when it is inside", () => {
+    const { container, button } = open();
+    controlsAt(300);
+    act(() => button("Details of Web").focus());
+    expect(moved(container)).toContain("translate(0px)");
+    controlsAt(700);
+    act(() => button("Details of Api").focus());
+    expect(moved(container)).toContain("translate(-134px, -134px)");
+  });
+
+  it("not when a redraw in the same moment has taken it away", () => {
+    const { container, button, show } = open();
+    controlsAt(300);
+    act(() => {
+      button("Details of Web").focus();
+      show({ krs: model("Sells more.") });
+    });
+    expect(moved(container)).toContain("translate(0px)");
+  });
+
+  it("not when the reader comes back from another window", () => {
+    const { container, button } = open();
+    controlsAt(300);
+    const control = button("Details of Web");
+    act(() => control.focus());
+    controlsAt(700);
+    // The window takes focus from it, and the page still holds it as the active element.
+    fireEvent.blur(control);
+    fireEvent.focus(control);
+    expect(moved(container)).toContain("translate(0px)");
+    // Gone to another control and back is not that.
+    controlsAt(300);
+    act(() => button("Details of Api").focus());
+    controlsAt(700);
+    act(() => control.focus());
+    expect(moved(container)).toContain("translate(-134px, -134px)");
+  });
+});
+
+it("says nothing of arrow keys for a diagram without controls", () => {
+  const { container, rerender } = open();
+  const layer = () => container.querySelector(".preview-zoom-layer")!;
+  expect(layer().getAttribute("aria-label")).toContain("Arrow keys");
+  rerender(
+    <LocaleProvider initialLocale="en">
+      <PreviewPane svg={compile(model()).svg} diagnostics={[]} nodeMetadata={new Map()} />
+    </LocaleProvider>,
+  );
+  expect(layer().hasAttribute("role")).toBe(false);
+  expect(layer().hasAttribute("aria-label")).toBe(false);
 });
 
 describe("the reader's place through the redraw of a ⊕", () => {

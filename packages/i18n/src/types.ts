@@ -131,6 +131,8 @@ export type Translations = {
   "focusCanvas.close": string;
   "focusCanvas.smaller": string;
   "focusCanvas.larger": string;
+  "preview.controls": string;
+  "focusCanvas.controls": string;
   "focusCanvas.region": string;
   "focusCanvas.drillDown": string;
   "focusCanvas.details": (params: { name: string }) => string;

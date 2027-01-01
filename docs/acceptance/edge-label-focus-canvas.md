@@ -126,7 +126,7 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › keyboard and touch routes into the focus canvas (#3057) › opens nothing without a highlighted node, or for one not on this level
 
-- [x] キーボード: 開くと focus が canvas に移り、Tab でノードと（ノードの canvas では）行を辿り、Enter / Space で開く。閉じると元の場所に focus が戻る
+- [x] キーボード: 開くと focus が canvas に移り、Tab で絵に入って、矢印キーでノードと（ノードの canvas では）行を辿り、Enter / Space で開く。閉じると元の場所に focus が戻る
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › keyboard and touch routes into the focus canvas (#3057) › is a set of buttons to the keyboard: focus moves in, Enter moves on, focus returns
 
@@ -178,11 +178,11 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › leaves the rest of the card to a move, and a drag from the button to the view
 
-- [x] キーボード: Tab で card の次に止まり、Enter / Space で押せる。読み上げ名は `↓ Drill down: <ノード名>`
+- [x] キーボード: card から → で移り、Enter / Space で押せる。読み上げ名は `↓ Drill down: <ノード名>`
 
-  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is a stop after its card, and the key "{Enter}" presses it
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is right of its card, and the key "{Enter}" presses it
 
-  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is a stop after its card, and the key " " presses it
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the button that opens the level inside a card (#3059) › is right of its card, and the key " " presses it
 
 - [x] ボタンは、ラベル・線・ほかの card・ほかのボタンと重ならない。下端に境界のタブ（`◇ <境界>`）がある card では、ボタンはタブの下に出て、行と canvas がその分だけ高くなる
 
