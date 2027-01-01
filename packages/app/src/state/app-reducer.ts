@@ -220,6 +220,17 @@ function documentKeyFor({ currentFilePath, documentKey }: AppState, path: string
   return path === documentKey ? `${path}/` : path;
 }
 
+/** The same object when it was not moved: a new one is another compare (#4540). */
+function comparedAfterMove(
+  source: CompareSource | null,
+  from: string,
+  to: string,
+): CompareSource | null {
+  if (source?.kind !== "file") return source;
+  const path = pathAfterMove(source.path, from, to);
+  return path === source.path ? source : { ...source, path };
+}
+
 function entryAfterOpening(path: string, entry: string | null): string | null {
   if (path === "") return null;
   return isKrsFile(path) ? path : entry;
@@ -288,10 +299,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
             : entryPath && isKrsFile(entryPath)
               ? entryPath
               : null,
-        compareSource:
-          compareSource?.kind === "file"
-            ? { ...compareSource, path: pathAfterMove(compareSource.path, action.from, action.to) }
-            : compareSource,
+        compareSource: comparedAfterMove(compareSource, action.from, action.to),
       };
     }
 

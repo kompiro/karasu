@@ -4,6 +4,8 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { useSystemView } from "./useSystemView.js";
+import { requestReveal } from "../state/preview-reveal.js";
+import { useUnfoldForReveal } from "./useUnfoldForReveal.js";
 import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
 
 // A `database` canvas with many lines opens folded, and the reader's folds are kept (#4540).
@@ -77,6 +79,7 @@ async function show(source: string, first: Shown = {}) {
   await fs.writeFile(STYLE, "");
   await fs.writeFile(ENTRY, source);
   const dispatch = vi.fn<(action: AppAction) => void>();
+  const svgRef = { current: document.createElement("div") };
   const hook = renderHook(
     ({
       path = DB,
@@ -103,6 +106,12 @@ async function show(source: string, first: Shown = {}) {
         folds: view.folds,
         isSystemView: true,
         dispatch,
+      });
+      useUnfoldForReveal({
+        svgRef,
+        svg: view.svg,
+        svgViewPath: view.svgViewPath,
+        folds: view.folds,
       });
       return view;
     },
@@ -134,6 +143,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  requestReveal(null);
   vi.useRealTimers();
 });
 
@@ -292,6 +302,18 @@ describe("what hides a highlighted table, and no more (#4540)", () => {
     expect(cardsIn(page.view().svg)).toHaveLength(12);
   });
 
+  it("opens the folded category for a link of a document, which also lights the table", async () => {
+    const page = await show(withExternal);
+    await page.press(() => page.view().toggleCategory("external"));
+    await act(async () => {
+      requestReveal("ext", "Shop.Db.ext");
+      await page.go({ highlight: { id: "ext", path: "Shop.Db.ext" } });
+    });
+    await settle();
+    expect(has(page.view().svg, "ext")).toBe(true);
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
   it("opens one group of two, and leaves a category that does not hold the table", async () => {
     const page = await show(withExternal);
     await page.press(() => page.view().toggleCategory("external"));
@@ -303,12 +325,14 @@ describe("what hides a highlighted table, and no more (#4540)", () => {
 
   it("offers to expand all, whatever is expanded on the levels above", async () => {
     const page = await show(model(80), { path: ["Shop"] });
-    await page.press(() => page.view().toggleExpand("App"));
+    for (const id of ["App", "b", "c", "d"]) await page.press(() => page.view().toggleExpand(id));
+    expect(page.view().expansionOverload).toBe(true);
     await page.go({});
+    expect(page.view().expansionOverload).toBe(false);
     expect(page.view().allCollapsed).toBe(true);
     await page.press(() => page.view().onCollapseAllToggle());
     expect(cardsIn(page.view().svg)).toHaveLength(12);
-    expect([...page.view().expandedContainers]).toEqual(["App"]);
+    expect(page.view().expandedContainers.size).toBe(4);
   });
 });
 

@@ -170,11 +170,7 @@ function useFoldsValue({
   categories,
   replaceGroups,
 }: FoldsValueArgs): Folds {
-  const {
-    set: collapsedCategories,
-    toggle: toggleCategory,
-    replace: replaceCategories,
-  } = categories;
+  const { set: collapsedCategories, replace: replaceCategories } = categories;
   return useMemo<Folds>(
     () => ({
       areDrawn,
@@ -189,7 +185,10 @@ function useFoldsValue({
         // One open group is enough to show a table that several hold.
         if (holders.length > 0 && holders.every(isGroupFolded))
           setTablesFolded([holders[0]], false);
-        if (category !== undefined && collapsedCategories.has(category)) toggleCategory(category);
+        // Not a toggle: a document's link asks twice, as a request and as a highlight.
+        if (category !== undefined && collapsedCategories.has(category)) {
+          replaceCategories([...collapsedCategories].filter((c) => c !== category));
+        }
       },
       tableState: (nodeId, nodePath) => {
         const holders = database?.groupsOf.get(nodeId) ?? [];
@@ -210,7 +209,6 @@ function useFoldsValue({
       isGroupFolded,
       replaceCategories,
       collapsedCategories,
-      toggleCategory,
       level,
     ],
   );
@@ -337,7 +335,7 @@ export function useFoldControls(
     // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous
     // expansions push past the "limit what's shown at once" principle, so the
     // UI nudges the viewer to Collapse all — no hard cap.
-    expansionOverload: expandedContainers.size >= EXPANSION_OVERLOAD_THRESHOLD,
+    expansionOverload: !database && expandedContainers.size >= EXPANSION_OVERLOAD_THRESHOLD,
     groupIds,
     anyCollapsible,
     allCollapsed,

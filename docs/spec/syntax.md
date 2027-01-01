@@ -326,7 +326,7 @@ writes, the exports of several views, and **Export SVG**, which draws the canvas
 every group open and leaves the screen as it is.
 
 **Folded groups.** Grouped by boundary or by domain, each frame of the canvas can be folded to
-one card, `name (number of its tables)`, with the boundary's or the domain's label as the name. Folded cards share rows with the tables of
+one card, `name (number of its tables)`, where the name is the boundary's id or the domain's label. Folded cards share rows with the tables of
 no group, instead of taking a row each. No relation is lost in the fold:
 
 - All the relations of one kind (`->` or `-->`) from one card to another are one

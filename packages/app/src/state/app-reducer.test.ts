@@ -443,6 +443,16 @@ describe("appReducer — diff swap (Issue #765)", () => {
   });
 });
 
+// #4540: another object is another compare, and decides the folds again.
+it("FILE_OR_FOLDER_MOVED keeps the compare source that it does not move", () => {
+  const compareSource = { kind: "file", path: "/p/a.krs" } as const;
+  const state = stateWith({ compareSource });
+  const move = (from: string) =>
+    appReducer(state, { type: "FILE_OR_FOLDER_MOVED", from, to: "/p/c.krs" }).compareSource;
+  expect(move("/p/b.krs")).toBe(compareSource);
+  expect(move("/p/a.krs")).toEqual({ kind: "file", path: "/p/c.krs" });
+});
+
 // #4478: another tab may change the list at any time.
 describe("appReducer — the project list", () => {
   const OTHER = { ...PROJECT, id: "p2", rootPath: "/projects/p2" };

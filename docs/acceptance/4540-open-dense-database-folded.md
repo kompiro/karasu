@@ -57,7 +57,7 @@ type: product
 
 - [x] External の折り畳みに隠れた table も出る。開くのは、その table を隠している折り畳みだけで、ほかは畳んだまま残る
 
-  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the folded category of an external table too`、`opens one group of two, and leaves a category that does not hold the table`
+  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the folded category of an external table too`、`opens the folded category for a link of a document, which also lights the table`、`opens one group of two, and leaves a category that does not hold the table`
 
 - [x] パースエラーの間に移っても前の図は消えず、エラーが無くなると group が開く
 
