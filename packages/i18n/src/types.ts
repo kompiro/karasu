@@ -123,6 +123,7 @@ export type Translations = {
   "nodeDetail.close": string;
   "edgeDetail.close": string;
   "edgeDetail.domainEdges.count": (params: { count: number }) => string;
+  "edgeDetail.foldedRelations.count": (params: { count: number }) => string;
   "edgeDetail.label.title": string;
   "edgeDetail.links.title": string;
   "focusCanvas.relations": (params: { count: number }) => string;
@@ -163,6 +164,7 @@ export type Translations = {
   "emptyState.teamDependency.overlap": string;
   "canvasControl.expand": string;
   "canvasControl.collapse": string;
+  "canvasControl.foldedInside": string;
   "canvasControl.infra": string;
   "canvasControl.external": string;
 

@@ -30,7 +30,7 @@ import {
   readInfo,
   type InfoOptions,
 } from "./info-button.js";
-import { readEdgeDetails } from "../../utils/edge-detail.js";
+import { LISTED_LABEL, readEdgeDetails } from "../../utils/edge-detail.js";
 import { LABEL_FONT, escapeXml, labelDrawnWidth } from "./label.js";
 import { LINE_HEIGHT, laneOf, lanesHeight, roomOf, stackLanes, type Lane } from "./lane.js";
 import { levelLane, type Point } from "./lane-path.js";
@@ -147,7 +147,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   for (const g of root.querySelectorAll(CARD_EDGE)) {
     const line = g.querySelector(":scope > :is(path, line, polyline):not(.krs-edge__hitline)");
     // An aggregated edge has its text in a group of its own, the one a click opens.
-    const text = g.querySelector(":scope > text, :scope > [data-domain-edges] > text");
+    const text = g.querySelector(`:scope > text, :scope > ${LISTED_LABEL} > text`);
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";
     const cue = text?.querySelector(".krs-edge__cue")?.textContent?.length ?? 0;
     edges.push({

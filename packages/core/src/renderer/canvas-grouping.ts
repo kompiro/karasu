@@ -111,6 +111,7 @@ export function prepareCanvasGrouping(
       edgeDiffState: withFolded(edgeDiffState, collapsedCat.foldedEdgeDiffState),
       bandOrder,
       membership: canvasMembership,
+      packsFolded: viewSlice.containerNode?.kind === "database",
     });
     allNodes = collapsed.nodes;
     allEdges = collapsed.edges;

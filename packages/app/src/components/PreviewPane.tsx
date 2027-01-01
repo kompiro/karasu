@@ -7,7 +7,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { lineAt, readDomainEdges, readEdgeDetail } from "../utils/edge-detail.js";
+import { lineAt, listedLabelAt, readEdgeDetail, readEdgeList } from "../utils/edge-detail.js";
 import { pressCanvasToggle } from "../utils/canvas-toggle.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
@@ -361,11 +361,11 @@ export function PreviewPane({
   /** A click on `target`, with Cmd/Ctrl held when `jumps`; `byKey` when it is a control pressed from the keyboard. */
   const press = useCallback(
     (target: Element, jumps: boolean, byKey: boolean) => {
-      // Check for domain-edge detail click (implicit aggregated edges)
-      const edgeGroup = target.closest("[data-domain-edges]");
+      // A line that stands for several edges (aggregated, or ending on a folded card)
+      const edgeGroup = listedLabelAt(target);
       if (edgeGroup) {
-        const domainEdges = readDomainEdges(edgeGroup);
-        if (domainEdges) openEdgePanel({ domainEdges }, lineAt(edgeGroup), edgeGroup);
+        const list = readEdgeList(edgeGroup);
+        if (list) openEdgePanel(list, lineAt(edgeGroup), edgeGroup);
         return;
       }
 

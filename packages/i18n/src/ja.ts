@@ -116,6 +116,7 @@ export const ja: Partial<Translations> = {
   "nodeDetail.close": "閉じる",
   "edgeDetail.close": "閉じる",
   "edgeDetail.domainEdges.count": ({ count }) => `ドメインエッジ ${count} 本`,
+  "edgeDetail.foldedRelations.count": ({ count }) => `関連 ${count} 本`,
   "edgeDetail.label.title": "🏷 ラベル",
   "edgeDetail.links.title": "🔗 リンク",
   // Focus canvas (#3031)
@@ -157,6 +158,7 @@ export const ja: Partial<Translations> = {
   "emptyState.teamDependency.overlap": "囲みを跨いで所有されているノードが {count} 件あります",
   "canvasControl.expand": "{name} を展開",
   "canvasControl.collapse": "{name} を畳む",
+  "canvasControl.foldedInside": "内側の関連: {count} 本",
   "canvasControl.infra": "インフラ",
   "canvasControl.external": "外部システム",
 

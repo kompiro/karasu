@@ -65,6 +65,11 @@ export interface EmptyStateLabels {
   controlLinks?: string;
   /** Accessible name of the chip of a card's team, with `{team}` substituted. */
   controlTeam?: string;
+  /**
+   * Title of a folded card, with `{count}` substituted by the relations between its
+   * members, which no line shows (#4539).
+   */
+  foldedInside?: string;
 }
 
 export const DEFAULT_EMPTY_STATE_LABELS = {
@@ -88,4 +93,5 @@ export const DEFAULT_EMPTY_STATE_LABELS = {
   controlDocuments: "Documents of {name}",
   controlLinks: "Links of {name}: {count}",
   controlTeam: "Show {team} in the Org view",
+  foldedInside: "Relations inside: {count}",
 } as const satisfies Required<EmptyStateLabels>;

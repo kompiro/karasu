@@ -21,6 +21,7 @@ import {
   renderCategoryControls,
   renderCategoryStub,
   renderExpandControls,
+  renderFoldedCard,
   renderGroupControls,
 } from "./canvas-controls.js";
 
@@ -403,7 +404,7 @@ export function renderFromLayout(
     if (isDimmedGhost) {
       ghostNodeParts.push(rendered);
     } else {
-      normalNodeParts.push(rendered);
+      normalNodeParts.push(renderFoldedCard(layoutNode, rendered, palette, options));
     }
   }
   if (ghostNodeParts.length > 0) {

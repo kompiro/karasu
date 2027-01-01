@@ -23,3 +23,20 @@ export function edgeDetailAttributes(
     "data-edge-links": links && links.length > 0 ? JSON.stringify(links) : undefined,
   };
 }
+
+/**
+ * What an edge stands for, on the group of its label: the domain edges of an aggregated
+ * edge (ADR-463), or the relations of a line that ends on a folded card (#4539). A press
+ * on that label opens them. `undefined` on an edge that stands for itself.
+ */
+export function edgeListAttributes(
+  edge: Pick<LayoutEdge, "domainEdges" | "foldedRelations">,
+): Record<string, string> | undefined {
+  if (edge.domainEdges && edge.domainEdges.length > 0) {
+    return { "data-domain-edges": JSON.stringify(edge.domainEdges) };
+  }
+  if (edge.foldedRelations && edge.foldedRelations.length > 0) {
+    return { "data-folded-relations": JSON.stringify(edge.foldedRelations) };
+  }
+  return undefined;
+}

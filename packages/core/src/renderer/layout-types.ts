@@ -1,4 +1,4 @@
-import type { FrameEnd } from "./card-edge.js";
+import type { FoldedGroup, FrameEnd, MergedLine } from "./card-edge.js";
 import type {
   LogicalNodeKind,
   DeployNodeKind,
@@ -74,6 +74,7 @@ export interface LayoutNode {
   width: number;
   height: number;
   ghost?: boolean;
+  folded?: FoldedGroup;
   /**
    * Set on a ghost card placed in the ghost band (#2823), with the side of the
    * focus frame it sits on. Such a card counts as a card of a row for routing
@@ -105,7 +106,7 @@ export interface LayoutNode {
   chipZone?: Rect;
 }
 
-export interface LayoutEdge {
+export interface LayoutEdge extends MergedLine {
   from: string;
   to: string;
   label?: string;

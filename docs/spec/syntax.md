@@ -314,6 +314,21 @@ whose target is a leaf of **another** `database` is not drawn on either canvas;
 it gets the ordinary `edge-endpoint-not-at-scope` warning, since a `table`'s
 peers are its own store's leaves.
 
+**Folded groups.** Grouped by boundary, each frame of the canvas can be folded to
+one card, `id (number of its tables)`. Folded cards share rows with the tables of
+no group, instead of taking a row each. No relation is lost in the fold:
+
+- All the relations of one kind (`->` or `-->`) from one card to another are one
+  line, which says how many they are. A line that stands for a single relation
+  with a label shows that label. In the app, pressing the line or its label lists
+  every relation it stands for, with its label and its mark.
+- The line has the untagged colour only when every relation in it is confirmed.
+  With a `[projected]` one among them it is drawn as `[projected]`, otherwise
+  with an `[inferred]` one as `[inferred]`. A rule for `edge#<id>` names one
+  relation, so it does not apply to the line.
+- The relations between two tables of the same group are not drawn. The tooltip
+  of the card tells how many there are.
+
 **The diff is reported, not only drawn.** `karasu coverage` compares the two
 sets per `database` and reports four lists of ordered `{from, to}` leaf pairs
 (the same shape as `unmappedButReferenced`, in the physical section and in

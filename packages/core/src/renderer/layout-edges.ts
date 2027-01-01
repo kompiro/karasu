@@ -385,6 +385,8 @@ export function computeEdgePoints(
     cyclic: edge.cyclic,
     ...(edge.canonicalId !== undefined ? { canonicalId: edge.canonicalId } : {}),
     ...(edge.syntheticLabel ? { syntheticLabel: true } : {}),
+    ...(edge.foldedRelations ? { foldedRelations: edge.foldedRelations } : {}),
+    ...(edge.strokeStyleKey !== undefined ? { strokeStyleKey: edge.strokeStyleKey } : {}),
     ...edgeDetailOf(edge),
   };
 }

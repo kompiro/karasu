@@ -1,4 +1,4 @@
-import { edgeDetailAttributes } from "./edge-detail-attributes.js";
+import { edgeDetailAttributes, edgeListAttributes } from "./edge-detail-attributes.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
 import { arrowMarkerId } from "./arrow-markers.js";
 import type { HopMark, LayoutEdge } from "./layout-types.js";
@@ -319,7 +319,8 @@ export function renderEdge(
         : escapeXml(drawn.text),
     );
 
-    if (edge.domainEdges && edge.domainEdges.length > 0) {
+    const listed = edgeListAttributes(edge);
+    if (listed) {
       // Wrap in a clickable group so PreviewPane can open a detail panel on click.
       // A transparent hit rect widens the click target beyond the text bounding box.
       const hitRect = el("rect", {
@@ -331,16 +332,7 @@ export function renderEdge(
         fill: "transparent",
         "pointer-events": "all",
       });
-      parts.push(
-        el(
-          "g",
-          {
-            "data-domain-edges": JSON.stringify(edge.domainEdges),
-            style: "cursor:pointer",
-          },
-          hitRect + "\n" + labelText,
-        ),
-      );
+      parts.push(el("g", { ...listed, style: "cursor:pointer" }, hitRect + "\n" + labelText));
     } else {
       parts.push(labelText);
     }

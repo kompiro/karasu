@@ -17,15 +17,20 @@ import type { LayoutEdge } from "./layout-types.js";
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey">,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey" | "strokeStyleKey">,
 ): ResolvedEdgeStyle {
   const to = edge.writtenTo ?? edge.to;
-  return (
+  const style =
     (edge.styleKey === undefined ? undefined : styles.edges.get(edge.styleKey)) ??
     styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
     styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
-    styles.defaultEdgeStyle
-  );
+    styles.defaultEdgeStyle;
+  const stroke =
+    edge.strokeStyleKey === undefined ? undefined : styles.edges.get(edge.strokeStyleKey);
+  // Of a merged line, only the stroke is that of the relation it looks like (#4539).
+  if (!stroke) return style;
+  const { color, strokeWidth, strokeStyle } = stroke;
+  return { ...style, color, strokeWidth, strokeStyle };
 }
 
 /**

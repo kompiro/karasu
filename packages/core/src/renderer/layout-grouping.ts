@@ -21,6 +21,9 @@ import { systemTier } from "./layer-assignment.js";
 import type { ResolvedLayoutHints } from "../types/style.js";
 import type { LayoutOptions } from "./layout-types.js";
 
+/** The rank of every card outside a group where the folded ones are packed (#4539): below the groups. */
+const UNBANDED_RANK = 2;
+
 /** Grouped-layer computation shared by {@link collapseAndAssignGroupLayers}. */
 interface GroupedLayerBands {
   layers: Map<string, number>;
@@ -250,6 +253,7 @@ export function collapseAndAssignGroupLayers({
   stubScope,
   bandOrder,
   membership,
+  packsFolded = false,
 }: {
   nodes: readonly KrsNode[];
   edges: readonly KrsEdge[];
@@ -273,6 +277,12 @@ export function collapseAndAssignGroupLayers({
    * then reduce to no-ops.
    */
   membership?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Whether the folded cards share rows with the cards of no group, and list what
+   * they fold (#4539). In a band of its own, each takes a whole row, and a canvas
+   * with every group folded is one tall column.
+   */
+  packsFolded?: boolean;
 }): {
   nodes: KrsNode[];
   edges: KrsEdge[];
@@ -314,6 +324,7 @@ export function collapseAndAssignGroupLayers({
     // here is collapsed (#2180). The team axis passes nothing and keeps its 1:1
     // predicate.
     onCanvasMembership,
+    packsFolded,
   );
   // A node that survived the collapse did so because one of its boundaries is
   // still expanded — so that is the frame it belongs in. Without this it keeps
@@ -334,14 +345,15 @@ export function collapseAndAssignGroupLayers({
   let grouped: GroupedLayerBands | null = null;
   if (groupIndex.size > 0) {
     const groupedNodes: GroupedNode[] = collapsed.nodes.map((n) => {
-      const groupId = groupIdOf(n.id);
+      const groupId = packsFolded && collapsed.stubGroup.has(n.id) ? null : groupIdOf(n.id);
       // A collapse stub stands in for one group and has no membership of its
       // own, so it never carries a share — `membership` is keyed by real node.
       const declared = onCanvasMembership?.get(n.id) ?? membership?.get(n.id);
       return {
         id: n.id,
         groupId,
-        ungroupedRank: systemTier(n),
+        // One rank for all: a folded card stands among the cards it stands for.
+        ungroupedRank: packsFolded ? UNBANDED_RANK : systemTier(n),
         // The placement group leads, so `applySeamBias` reads the node's *other*
         // groups off the tail; a promoted member (#2176) is not in its own
         // declared list twice.

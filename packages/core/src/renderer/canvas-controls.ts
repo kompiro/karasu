@@ -288,6 +288,51 @@ export function renderGroupControls(
 }
 
 /**
+ * `card`, drawn for `node`, as what opens its group when the node is a folded one of a
+ * `database` canvas (#4539). Such a group has no frame to carry a ⊕, so the whole card
+ * is the control: with every group folded, "Expand all" reads the groups from here too.
+ * The title tells how many relations are inside, in a static file as well.
+ */
+export function renderFoldedCard(
+  node: LayoutNode,
+  card: string,
+  palette: DiagramPalette,
+  options: { interactive?: boolean; emptyLabels?: EmptyStateLabels } | undefined,
+): string {
+  const { folded } = node;
+  if (!folded) return card;
+  const labels = options?.emptyLabels;
+  const template = labels?.foldedInside ?? DEFAULT_EMPTY_STATE_LABELS.foldedInside;
+  const title =
+    folded.inside > 0
+      ? [el("title", {}, escapeXml(template.replace("{count}", String(folded.inside))))]
+      : [];
+  if (!options?.interactive) return el("g", { class: "krs-group-stub" }, ...title, card);
+  return el(
+    "g",
+    {
+      class: "krs-group-stub",
+      "data-collapse-group": folded.groupId,
+      "data-collapsed": "",
+      role: "button",
+      "aria-label": controlName(true, node.label, labels),
+      tabindex: "0",
+      style: "cursor:pointer",
+    },
+    ...title,
+    card,
+    el(
+      "g",
+      {
+        class: "krs-group-controls",
+        transform: `translate(${node.x + node.width - 2},${node.y + 2})`,
+      },
+      ...collapseGlyph(0, 0, true, palette),
+    ),
+  );
+}
+
+/**
  * In-place expansion controls (#1921): a ⊕ on every collapsed service box that
  * has domain children (click expands it in place) and a ⊖ on each expanded
  * container's boundary frame (click collapses it back). Both carry

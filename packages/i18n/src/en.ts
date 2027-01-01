@@ -118,6 +118,8 @@ export const en: Translations = {
   "edgeDetail.close": "Close",
   "edgeDetail.domainEdges.count": ({ count }) =>
     count === 1 ? "1 domain edge" : `${count} domain edges`,
+  "edgeDetail.foldedRelations.count": ({ count }) =>
+    count === 1 ? "1 relation" : `${count} relations`,
   "edgeDetail.label.title": "🏷 Label",
   "edgeDetail.links.title": "🔗 Links",
   // Focus canvas (#3031)
@@ -161,6 +163,7 @@ export const en: Translations = {
   "emptyState.teamDependency.overlap": "{count} node(s) owned across a containment boundary",
   "canvasControl.expand": "Expand {name}",
   "canvasControl.collapse": "Collapse {name}",
+  "canvasControl.foldedInside": "Relations inside: {count}",
   "canvasControl.infra": "infrastructure",
   "canvasControl.external": "external systems",
 

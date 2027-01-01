@@ -232,6 +232,12 @@ sheet can change them.
 
 - When a recorded edge and a projected one join the same two tables, only the
   recorded one is drawn.
+- **Folded groups**: with **Group by: Boundary**, each ⊖ folds a frame to one card and
+  **Collapse all** folds every frame. A line to or from a folded card stands for all the relations between the two
+  cards and shows how many they are. Press it, or its label, to list them. It has the
+  default colour only when all of them are confirmed: one `[projected]` or
+  `[inferred]` relation among them gives the line its colour. Press a folded card to
+  open it. Its tooltip tells how many relations are between its own tables.
 - The diagram legend does not list these colours: they come from the built-in
   style, not from a `legend` block in your model.
 - The view is not a complete ER diagram of the store. Recorded edges always
