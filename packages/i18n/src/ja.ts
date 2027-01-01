@@ -158,6 +158,7 @@ export const ja: Partial<Translations> = {
   "emptyState.teamDependency.overlap": "囲みを跨いで所有されているノードが {count} 件あります",
   "canvasControl.expand": "{name} を展開",
   "canvasControl.collapse": "{name} を畳む",
+  "canvasControl.edgeList": "{from} から {to} への関連: {label}",
   "canvasControl.foldedInside": "内側の関連: {count} 本",
   "canvasControl.infra": "インフラ",
   "canvasControl.external": "外部システム",

@@ -43,6 +43,10 @@ type: product
 
   > ✅ Automated — `packages/app/src/components/PreviewPane.folded.test.tsx` › `lists its relations in full when its %s is pressed (AC-3)`、`packages/e2e/tests/at-4539-folded-database-groups.spec.ts` › `a line lists its relations, from its label and from the line (AC-3)`
 
+- [x] 線のラベルは名前の付いたボタンで、矢印キーではカードの後に来る。Enter か Space で同じ一覧が出て、閉じるとラベルに戻る。集約エッジのラベルも同じ。書き出したファイルではボタンにならない
+
+  > ✅ Automated — `packages/app/src/components/PreviewPane.folded.test.tsx` › `has a named button for its label: %s`、`comes after the cards for the arrow keys`、`lists its relations with the key %j, and gives focus back`、`gives focus to the label that stands for the one pressed after a redraw`、`an aggregated edge has the same button for its label`、`packages/e2e/tests/at-4539-folded-database-groups.spec.ts` › `the keyboard reaches the label of a line, and lists its relations (AC-3)`
+
 ### AC-4: 確認済みの色になるのは、全部が確認済みのときだけ
 
 - [x] 確認済みと投影、`[inferred]` と投影が混ざった線は投影の色に、確認済みと `[inferred]` が混ざった線は `[inferred]` の色になる

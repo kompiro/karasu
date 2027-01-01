@@ -70,6 +70,23 @@ test("a line lists its relations, from its label and from the line (AC-3)", asyn
   }
 });
 
+test("the keyboard reaches the label of a line, and lists its relations (AC-3)", async ({
+  page,
+}) => {
+  const layer = page.locator(".preview-zoom-layer");
+  await layer.locator('[role="button"][tabindex="0"]').first().focus();
+  await page.keyboard.press("End");
+  const label = layer.locator("[data-folded-relations]:focus");
+  await expect(label).toHaveAttribute("aria-label", /^Relations from .+ to .+: \d+/);
+  const name = await label.getAttribute("aria-label");
+  await page.keyboard.press("Enter");
+  await expect(panel(page)).toBeFocused();
+  await expect(panel(page).getByRole("listitem").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(label).toHaveAttribute("aria-label", name!);
+});
+
 test("with every group folded, a card opens its group and Expand all opens the rest (AC-5)", async ({
   page,
 }) => {

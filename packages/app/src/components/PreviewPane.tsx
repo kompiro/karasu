@@ -7,7 +7,7 @@ import type {
   CategoryId,
 } from "@karasu-tools/core";
 import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
-import { lineAt, listedLabelAt, readEdgeDetail, readEdgeList } from "../utils/edge-detail.js";
+import { lineAt, listedLabelAt, readEdgeDetail } from "../utils/edge-detail.js";
 import { pressCanvasToggle } from "../utils/canvas-toggle.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
@@ -248,7 +248,7 @@ export function PreviewPane({
     canvas: focusOpen ? focusTrail.step : null,
     uncover: closeFocus,
   });
-  const { setDetailPanel, openDetailPanel, openCardButton, openEdgePanel } = details;
+  const { setDetailPanel, openDetailPanel, openCardButton, openEdgePanel, openEdgeList } = details;
   const closeDetails = details.isShown ? details.closeDetailPanel : null;
   usePaneEscape(closeDetails ?? (focusOpen ? closeFocus : null));
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
@@ -364,8 +364,7 @@ export function PreviewPane({
       // A line that stands for several edges (aggregated, or ending on a folded card)
       const edgeGroup = listedLabelAt(target);
       if (edgeGroup) {
-        const list = readEdgeList(edgeGroup);
-        if (list) openEdgePanel(list, lineAt(edgeGroup), edgeGroup);
+        openEdgeList(edgeGroup, byKey);
         return;
       }
 
@@ -510,6 +509,7 @@ export function PreviewPane({
       onDrillDown,
       drillTo,
       openEdgePanel,
+      openEdgeList,
       openDetailPanel,
       openCardButton,
       setDetailPanel,

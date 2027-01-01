@@ -164,6 +164,7 @@ export type Translations = {
   "emptyState.teamDependency.overlap": string;
   "canvasControl.expand": string;
   "canvasControl.collapse": string;
+  "canvasControl.edgeList": string;
   "canvasControl.foldedInside": string;
   "canvasControl.infra": string;
   "canvasControl.external": string;

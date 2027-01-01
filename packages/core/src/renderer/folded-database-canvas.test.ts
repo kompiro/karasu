@@ -254,6 +254,7 @@ edge[projected] { color: #123456; }`;
     expect(groupsIn(svg)).toEqual(new Set(GROUPS));
     const sales = svg
       .split('<g class="krs-group-stub"')
+      .slice(1) // before the first card, the labels of the lines name it too
       .find((part) => part.includes("sales (3)"))!;
     expect(sales).toMatch(
       /role="button"[^>]*aria-label="Expand sales \(3\)"|aria-label="Expand sales \(3\)"[^>]*role="button"/,

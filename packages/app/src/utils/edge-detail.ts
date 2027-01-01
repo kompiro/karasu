@@ -1,5 +1,6 @@
 import type { DomainEdgeDetail, FoldedRelation, LinkEntry } from "@karasu-tools/core";
 import { CARD_EDGE, edgeEndOf } from "../components/focus-canvas/edge-selectors.js";
+import { twinOf } from "../keyboard/control-rows.js";
 import { isShownLink } from "./linked-documents.js";
 
 /**
@@ -93,6 +94,20 @@ export function readEdgeList(group: Element | null): EdgeList | null {
     // malformed JSON: as for a line that stands for itself
   }
   return null;
+}
+
+/**
+ * The label of a new drawing in `layer` that stands for `label`, which was pressed from the
+ * keyboard: that of the line between the same two cards.
+ */
+export function listedTwinOf(label: Element, layer: Element | null): Element | undefined {
+  const lineOf = (el: Element) => {
+    const line = lineAt(el);
+    return line && `${line.from} ${line.to} ${line.kind}`;
+  };
+  return twinOf(label, layer, (drawing) =>
+    [...drawing.querySelectorAll(LISTED_LABEL)].filter((el) => lineOf(el) === lineOf(label)),
+  );
 }
 
 /** All there is to read about an edge besides its label; null when that is nothing. */

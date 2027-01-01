@@ -9,6 +9,7 @@ import {
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { CARD_BUTTONS } from "./useCardButton.js";
 import { diagramRows, twinOf } from "../keyboard/control-rows.js";
+import { LISTED_LABEL, listedTwinOf } from "../utils/edge-detail.js";
 import { returnFocusTo } from "../keyboard/return-place.js";
 import { useArrowKeys } from "./useArrowKeys.js";
 
@@ -37,6 +38,7 @@ const ON_CARD = [...CARD_BUTTONS, "data-deploy-button", "data-team-button"];
 
 /** The control in `layer` that stands for `control` after a redraw. */
 function counterpartOf(control: Element, layer: Element | null): Element | undefined {
+  if (control.matches(LISTED_LABEL)) return listedTwinOf(control, layer);
   const cardOf = (el: Element) => {
     const card = el.closest("[data-node-id]");
     // Expanding a service can change the key of a card, not its path. A ghost has no path.
@@ -115,7 +117,9 @@ export function useControlKeys({ svgRef, svg, press, keepInView }: UseControlKey
     const control = arrows.pressedBy(e);
     // A held key is one press.
     if (!control || e.repeat) return;
-    if (!CARD_BUTTONS.some((name) => control.hasAttribute(name))) places.current = [control];
+    // These open a panel, and the diagram stays as it is.
+    const opensPanel = [LISTED_LABEL, ...CARD_BUTTONS.map((name) => `[${name}]`)].join(", ");
+    if (!control.matches(opensPanel)) places.current = [control];
     press(control);
   };
   return { onFocus, onBlur, onKeyDown };
