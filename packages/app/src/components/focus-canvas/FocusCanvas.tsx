@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
 import { useArrowKeys } from "../../hooks/useArrowKeys.js";
-import { canvasRows } from "../../keyboard/control-rows.js";
+import { canvasRows, twinOf } from "../../keyboard/control-rows.js";
 import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas } from "./build.js";
 import type { Focus, FocusEdge, FocusSource } from "./focus-types.js";
@@ -31,19 +31,15 @@ const IDENTITY = [
   "data-focus-info",
   "data-focus-side",
 ];
-const counterpartOf = (control: Element, layer: Element): Element | undefined => {
-  const same = (drawing: Element) =>
+// A neighbour can stand in both columns, and two edges can join one pair.
+const counterpartOf = (control: Element, layer: Element) =>
+  twinOf(control, layer, (drawing) =>
     canvasRows(drawing)
       .flat()
       .filter((el) =>
         IDENTITY.every((name) => el.getAttribute(name) === control.getAttribute(name)),
-      );
-  const now = same(layer);
-  // A neighbour can stand in both columns, and two edges can join one pair. The drawing
-  // that `control` was in is off the page, but whole.
-  const before = control.closest("svg");
-  return now[before ? same(before).indexOf(control) : 0] ?? now[0];
-};
+      ),
+  );
 
 /** Movement under which a press is a click, as on the main canvas (`PreviewPane`). */
 const CLICK_THRESHOLD = 3;

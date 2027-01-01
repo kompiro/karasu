@@ -8,7 +8,7 @@ import {
 } from "react";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { CARD_BUTTONS } from "./useCardButton.js";
-import { diagramRows } from "../keyboard/control-rows.js";
+import { diagramRows, twinOf } from "../keyboard/control-rows.js";
 import { returnFocusTo } from "../keyboard/return-place.js";
 import { useArrowKeys } from "./useArrowKeys.js";
 
@@ -45,10 +45,13 @@ function counterpartOf(control: Element, layer: Element | null): Element | undef
   const toggle = TOGGLES.find((name) => control.hasAttribute(name));
   const name = toggle ?? ON_CARD.find((attribute) => control.hasAttribute(attribute));
   if (!name) return undefined;
-  return [...(layer?.querySelectorAll(`[${name}]`) ?? [])].find(
-    (el) =>
-      el.getAttribute(name) === control.getAttribute(name) &&
-      (toggle !== undefined || cardOf(el) === cardOf(control)),
+  // Each system has a ⊖ of its own for the same team or category.
+  return twinOf(control, layer, (drawing) =>
+    [...drawing.querySelectorAll(`[${name}]`)].filter(
+      (el) =>
+        el.getAttribute(name) === control.getAttribute(name) &&
+        (toggle !== undefined || cardOf(el) === cardOf(control)),
+    ),
   );
 }
 

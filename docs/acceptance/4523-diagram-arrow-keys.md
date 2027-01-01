@@ -22,7 +22,7 @@ type: product
 
 - [x] 編集で図が描き直されても、止まる場所は同じボタンに残る。そのカードが消えたら、最初のボタンになる
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `keeps the stop through an edit, and takes the first when its card is gone`
+  > ✅ Automated — `packages/app/src/components/PreviewPane.controls.test.tsx` › `keeps the stop through an edit, and takes the first when its card is gone`、`keeps it on the ⊖ of the second of two systems through an edit`
 
 - [x] ボタンの無い図（Deploy や Org など）では、矢印キーの案内を読み上げない
 

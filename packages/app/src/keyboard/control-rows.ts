@@ -4,6 +4,22 @@ export const hasControls = (svg: string): boolean => svg.includes('role="button"
 /** Everything in a drawing that Enter and Space press. */
 const controlsIn = (layer: Element): Element[] => [...layer.querySelectorAll('[role="button"]')];
 
+/**
+ * Which of `now`, the controls of a new drawing that could each stand for `control`, does:
+ * the one at its place among its equals. `sameIn` finds those equals. The drawing that
+ * `control` was in is off the page, but whole.
+ */
+export function twinOf(
+  control: Element,
+  layer: Element | null,
+  sameIn: (drawing: Element) => Element[],
+): Element | undefined {
+  if (!layer) return undefined;
+  const now = sameIn(layer);
+  const before = control.closest("svg");
+  return now[before ? sameIn(before).indexOf(control) : 0] ?? now.at(-1);
+}
+
 /** The controls of a drawing by what they belong to, in the order the arrow keys go through them. */
 export type ControlRows = Element[][];
 

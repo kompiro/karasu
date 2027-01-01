@@ -221,6 +221,27 @@ describe("one Tab stop for the diagram (#4523)", () => {
     expect(at()).toBe("Links of Web: 1");
   });
 
+  it("keeps it on the ⊖ of the second of two systems through an edit", () => {
+    const krs = (note: string) => `system Shop {
+  service Web { description "${note}" }
+  service Pay [external] {}
+  Web -> Pay
+}
+system Mart {
+  service Mob {}
+  service Ship [external] {}
+  Mob -> Ship
+}`;
+    const { container, show } = open("en", krs("Sells."));
+    const both = () => [
+      ...container.querySelectorAll<SVGElement>('[data-collapse-category="external"]'),
+    ];
+    expect(both()).toHaveLength(2);
+    both()[1]!.focus();
+    show({ krs: krs("Sells more.") });
+    expect(both().map((el) => el.getAttribute("tabindex"))).toEqual(["-1", "0"]);
+  });
+
   it("keeps the stop through an edit, and takes the first when its card is gone", () => {
     const { container, button, show } = open();
     button("Details of Api").focus();
@@ -276,6 +297,12 @@ describe("the button in focus is panned into sight (#4523)", () => {
     fireEvent.blur(control);
     fireEvent.focus(control);
     expect(moved(container)).toContain("translate(0px)");
+    // Gone to another control and back is not that.
+    controlsAt(300);
+    act(() => button("Details of Api").focus());
+    controlsAt(700);
+    act(() => control.focus());
+    expect(moved(container)).toContain("translate(-134px, -134px)");
   });
 });
 
