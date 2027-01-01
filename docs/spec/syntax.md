@@ -467,6 +467,8 @@ domain Gallery {
   include documents.
 - For the CLI, the project is the working directory, or the folder of the entry
   file when that is outside it. For `karasu serve`, it is the served directory.
+  For the VS Code preview, it is the workspace folder that holds the entry file, or the
+  folder of the entry file when none does.
 - Where the files of the project are not at hand, as in a share link, the detail
   panel shows the name and the path only.
 
@@ -1141,6 +1143,11 @@ a node (`service` / `domain` / `entity`). **How far an endpoint may reach is
 decided by structure, not by spelling**: a bare id names something standing
 beside the edge, and a path names a system and descends into it.
 
+These rules are for the **logical views**: the system view, the views of the blocks
+below it, and the entity view. The deploy view joins the units that
+[realize](#realizing-shared-infra-the-store-kind) the two ends, so it can draw an edge
+that no logical view draws.
+
 Write `peers(C)` for the nodes standing beside a block `C`:
 
 - inside a `system` block — that block's own children, plus top-level
@@ -1216,8 +1223,8 @@ in another file unions the children into one block (§S3), so an edge may name a
 peer that another file declared. Two `system` blocks with the same id in **one**
 file are not merged — they stay separate blocks with separate peers.
 
-Naming an endpoint that sits *below* that scope leaves the edge on no view at
-all. The most common shape is a domain dependency hoisted up to `system` scope:
+Naming an endpoint that sits *below* that scope leaves the edge on no logical
+view. The most common shape is a domain dependency hoisted up to `system` scope:
 
 ```krs
 system Shop {
@@ -1225,7 +1232,7 @@ system Shop {
     domain Ordering { usecase Place {} }
     domain Billing  { usecase Charge {} }
   }
-  Ordering -> Billing   // ✗ renders nowhere — reported as edge-endpoint-not-at-scope
+  Ordering -> Billing   // ✗ on no logical view — reported as edge-endpoint-not-at-scope
 }
 ```
 
@@ -1239,8 +1246,8 @@ domain Ordering {
 }
 ```
 
-Every edge whose target exists is therefore either drawn on some view or reported
-as `edge-endpoint-not-at-scope`, whichever block declares it and however the
+Every edge whose target exists is therefore either drawn on some logical view or
+reported as `edge-endpoint-not-at-scope`, whichever block declares it and however the
 target is spelled. Edges written in a `system` block `C` that start or end at a
 top-level `domain` are outside this rule in two cases:
 
@@ -1266,7 +1273,7 @@ unless the change makes it one of these edges:
   enclosing one: a `domain` → `service` edge, or a
   `domain` edge into another system, is drawn once the enclosing `service`
   declares it.
-- **Connect other blocks**, when no view draws both ends at all. An `entity` →
+- **Connect other blocks**, when no logical view draws both ends at all. An `entity` →
   `usecase` relation is one such edge.
 
 When a qualified endpoint reaches two or more nodes that differ in kind or
@@ -1277,7 +1284,7 @@ one anchored path can genuinely name two nodes.
 
 An endpoint that resolves nowhere is a different case. In every block, a bare one
 is reported as `unresolved-edge-endpoint` and a qualified one as
-`cross-system-ref-unresolved`. The edge is drawn on no view.
+`cross-system-ref-unresolved`. No logical view draws the edge.
 All of these diagnostics are catalogued in the
 [diagnostics & rules reference](diagnostics.md).
 
@@ -1606,11 +1613,12 @@ service's container to the realized store's container ([ADR-1658](../adr/1658-de
 The deploy diagram draws each edge written between two realized children of a system, of the same one
 or of two, as a line of its own, with its label and its style, as the system diagram does. So it does
 for an edge that starts or ends at a realized node outside every system. The same edge written in
-the block of a service and in the one of its system is one line. An edge that ends below a service
-(`-> Shop.Order.Cart`) has no line there. Where one container stands for nodes of several
-systems, edges with the same label that no style rule can tell apart are one line
-(or as many as the system that repeats the edge most). A line derived from a `resource` is
-drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
+the block of a service and in the one of its system is one line. An edge whose target is a path
+that ends below a service (`-> Shop.Order.Cart`) has no line there. One that names such a
+node in another service by its bare id (`Checkout -> Cart`) can have a line, when one container
+alone has that id. Where one container stands for nodes of several systems, edges with the same
+label that no style rule can tell apart are one line (or as many as the system that repeats the
+edge most). A line derived from a `resource` is drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
 
 > Scope: this stays within `deploy`'s **runtime-contract** layer (which concrete form backs the store).
 > Infrastructure topology — regions, AZs, clusters, nodes — remains out of scope (see [concepts.md](../concepts.md)).
@@ -2501,7 +2509,7 @@ b.krs:      import "a.krs"   // ← circular-import warning
 
 When an edge `A -> B` cannot resolve one of its endpoints (because the target id is not present in the merged model), the resolver:
 
-- drops the edge and emits an `unresolved-edge-endpoint` warning naming the unresolved id and the edge's source location;
+- leaves the edge out of the logical views and emits an `unresolved-edge-endpoint` warning naming the unresolved id and the edge's source location;
 - **keeps the node on the resolved side**. A node declared in some file is part of the model regardless of whether its outbound / inbound edges resolve.
 
 The same rule applies to `realizes` / `owns` / `handles` cross-references: the source node stays, the unresolved relation is reported.

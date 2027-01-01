@@ -44,11 +44,11 @@ type: product
 
 ### AC-2: 描画側と診断側が同じ規則を共有する
 
-- [x] AT-E: 各配置について「どこかの view に描画される」か「`edge-endpoint-not-at-scope` で報告される」かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
+- [x] AT-E: 各配置について「どこかの論理ビューに描画される」か「報告される」（`edge-endpoint-not-at-scope`、宣言元が食い違うときは parser の `edge-source-mismatch`）かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
 
-  > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › an authored edge either renders or is reported (TPL-2075)（10 配置）
+  > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › an authored edge either renders or is reported (TPL-2075)（`PLACEMENTS` の全配置）
 
-- [x] AT-F: 新たに描画されるようになった配置では warning が消える（service の peer 宛て、orphan 同士）。peer でない配置（他 service の domain 宛て、`__unassigned__` に包まれない top-level client を端点に持つ両向き）は warning のまま描画されない
+- [x] AT-F: 新たに描画されるようになった配置では warning が消える（service の peer 宛て、orphan 同士）。peer でない配置（他 service の domain 宛て、`__unassigned__` に包まれない top-level client を端点に持つ両向き）は warning のまま、どの論理ビューにも描画されない（参照先が他 service の domain や top-level client のときは、deploy の図が描くことがある）
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › does not warn for a service-anchored edge to a peer of the declaring service ／ does not warn for an anchored edge between two top-level orphan services ／ warns when an orphan service's anchored edge names a top-level client ／ warns when a top-level client anchors an edge to an orphan service ／ `packages/core/src/view/view-extract.test.ts` › does not render an endpoint that is not a peer at the declaring scope
 

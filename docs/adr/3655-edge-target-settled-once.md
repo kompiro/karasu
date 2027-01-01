@@ -28,7 +28,7 @@ assumptions:
   - "file: packages/core/src/view/edge-target-render-or-warn.test.ts"
   - "file: packages/core/src/compile/edge-spelling.test.ts"
   - "grep: docs/spec/diagnostics.md :: two-way-edge"
-  - "grep: docs/spec/syntax.md :: either drawn on some view or reported"
+  - "grep: docs/spec/syntax.md :: either drawn on some logical view or"
 ---
 
 # ADR-3655: エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する

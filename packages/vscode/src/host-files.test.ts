@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   allowedRoots,
   checkRequestedPath,
+  decideDocumentRead,
   decideExists,
   decideFileRead,
   decideFileWrite,
+  documentRoot,
+  documentStatusOf,
+  foldersOutside,
+  isDocumentPath,
   isKarasuSourcePath,
   isRealPathWithinRoots,
   isWithinRoots,
@@ -176,6 +181,13 @@ describe("decideFileRead / decideExists (#3312, TPL-168)", () => {
     expect((await decideFileRead(`${ROOT}/notes.krs`, deps())).kind).toBe("refused");
   });
 
+  it("answers the same for another kind of file whether or not it is there", async () => {
+    const there = await decideFileRead("/etc", deps());
+    expect(there.kind).toBe("refused");
+    expect(await decideFileRead("/absent", deps())).toEqual(there);
+    expect((await decideFileRead("/absent.krs", deps())).kind).toBe("notFound");
+  });
+
   it("follows a link whose real file is a model file", async () => {
     expect(await decideFileRead(`${ROOT}/alias`, deps())).toMatchObject({
       kind: "read",
@@ -201,6 +213,118 @@ describe("decideFileRead / decideExists (#3312, TPL-168)", () => {
 
   it("answers false, not a refusal, for what lies outside the roots", async () => {
     expect(await decideExists("/etc", [ROOT], deps())).toBe(false);
+  });
+});
+
+describe("documentRoot (#4481)", () => {
+  it.each([
+    ["the workspace folder that holds the entry", ["/other", ROOT], ROOT],
+    ["the innermost of nested folders", ["/work", ROOT], ROOT],
+    ["the entry's directory outside every folder", ["/other"], `${ROOT}/models`],
+  ])("is %s", (_name, folders, root) => {
+    expect(documentRoot(folders, `${ROOT}/models/index.krs`)).toBe(root);
+  });
+});
+
+describe("decideDocumentRead (#4481, TPL-168)", () => {
+  /** Real paths by path; a path that is not here is not on disk. */
+  const files: Record<string, string> = {
+    [ROOT]: "/real/project",
+    "/other": "/other",
+    [`${ROOT}/notes`]: "/real/project/notes",
+    [`${ROOT}/notes/A.md`]: "/real/project/notes/A.md",
+    [`${ROOT}/folder.md`]: "/real/project/folder.md",
+    [`${ROOT}/private.md`]: "/real/project/private.md",
+    [`${ROOT}/leak.md`]: "/other/secret.md",
+    [`${ROOT}/env.md`]: "/real/project/.env",
+    [`${ROOT}/linked`]: "/other",
+    [`${ROOT}/linked/secret.md`]: "/other/secret.md",
+    "/other/secret.md": "/other/secret.md",
+    "/elsewhere/into.md": "/real/project/notes/A.md",
+  };
+  /** Symlinks to nothing, by their real path. */
+  const dangling: Record<string, string> = {
+    "/real/project/lost.md": "/other/gone.md",
+    "/real/project/up.md": "../../other/gone.md",
+    "/real/project/moved.md": "notes/gone.md",
+    "/real/project/loop.md": "loop.md",
+  };
+  const fails = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  const LOCKED = `${ROOT}/locked/`;
+  const decide = (path: string, open: string[] = []) =>
+    decideDocumentRead(path, ROOT, {
+      realpath: async (p) => files[p] ?? fails(p.startsWith(LOCKED) ? "EACCES" : "ENOENT"),
+      hasBuffer: (p) => open.includes(p),
+      isFile: async (p) =>
+        p === "/real/project/private.md" ? fails("EACCES") : p !== "/real/project/folder.md",
+      readlink: async (p) => dangling[p] ?? fails("EINVAL"),
+      platform: "linux",
+    });
+
+  it("reads a document of the project from its real path", async () => {
+    expect(await decide(`${ROOT}/notes/A.md`)).toEqual({
+      kind: "read",
+      path: `${ROOT}/notes/A.md`,
+      diskPath: "/real/project/notes/A.md",
+    });
+  });
+
+  it.each([
+    ["found", `${ROOT}/notes/A.md`],
+    ["found", "/elsewhere/into.md"],
+    ["missing", `${ROOT}/notes/gone.md`],
+    ["missing", `${ROOT}/no-folder/gone.md`],
+    ["missing", `${ROOT}/folder.md`],
+    ["outside", `${ROOT}/leak.md`],
+    ["missing", `${ROOT}/env.md`],
+    ["missing", `${ROOT}/moved.md`],
+    ["missing", `${ROOT}/loop.md`],
+    ["missing", `${ROOT}/..odd/gone.md`],
+    ["outside", `${ROOT}/linked/secret.md`],
+    ["outside", `${ROOT}/linked/gone.md`],
+    ["outside", `${ROOT}/linked/no-folder/gone.md`],
+    ["outside", `${ROOT}/lost.md`],
+    ["outside", `${ROOT}/up.md`],
+    // Whether or not it is there.
+    ["outside", "/other/secret.md"],
+    ["outside", "/other/gone.md"],
+    ["outside", "/nowhere/gone.md"],
+  ])("says %s of %s", async (status, path) => {
+    expect(documentStatusOf(await decide(path))).toBe(status);
+  });
+
+  it.each([
+    ["a file without read permission", `${ROOT}/private.md`],
+    ["a file in a folder that may not be searched", `${ROOT}/locked/A.md`],
+  ])("does not call %s missing", async (_name, path) => {
+    const decision = await decide(path);
+    expect(decision.kind).toBe("unreadable");
+    expect(documentStatusOf(decision)).toBeUndefined();
+  });
+
+  it("reads an open editor's text that is not on disk, inside the project only", async () => {
+    const inside = `${ROOT}/notes/new.md`;
+    expect((await decide(inside, [inside])).kind).toBe("read");
+    expect((await decide("/other/new.md", ["/other/new.md"])).kind).toBe("refused");
+  });
+
+  it("takes an open editor's text over a file without read permission", async () => {
+    const closed = `${ROOT}/private.md`;
+    expect((await decide(closed, [closed])).kind).toBe("read");
+    // Where this one leads cannot be told.
+    const hidden = `${ROOT}/locked/A.md`;
+    expect((await decide(hidden, [hidden])).kind).toBe("unreadable");
+  });
+
+  it("names the folders that no workspace folder holds", () => {
+    const names = [`${ROOT}/a/x.md`, "/other/x.md", "/other/y.md"];
+    expect(foldersOutside(names, [ROOT])).toEqual(["/other"]);
+    expect(foldersOutside([`${ROOT}/x.md`], [])).toEqual([ROOT]);
+  });
+
+  it("judges the extension as the file system does", () => {
+    expect(isDocumentPath("/p/A.MD", "darwin")).toBe(true);
+    expect(isDocumentPath("/p/A.MD", "linux")).toBe(false);
   });
 });
 

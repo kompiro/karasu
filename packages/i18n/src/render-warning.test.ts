@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAllViewsSvg, type Warning, type WarningKind } from "@karasu-tools/core";
+import { buildAllViewsSvg, compile, type Warning, type WarningKind } from "@karasu-tools/core";
 import { renderWarning } from "./render-warning.js";
 import { bindTranslate } from "./translate.js";
 
@@ -417,10 +417,57 @@ describe("cross-system-ref-unresolved says what the diagram shows", () => {
     expect(svg).toContain("browses");
     expect(svg).not.toMatch(/dangles|Ghost/);
     const warning = warnings.find((w) => w.kind === "cross-system-ref-unresolved");
-    expect(renderWarning(warning!, bindTranslate("en")).message).toContain("drawn on no view");
+    expect(renderWarning(warning!, bindTranslate("en")).message).toContain("no logical view draws");
     expect(renderWarning(warning!, bindTranslate("ja")).message).toContain(
-      "どのビューにも描画されません",
+      "どの論理ビューにも描画されません",
     );
+  });
+});
+
+// The text said that no view draws the edge, and the deploy view drew it (#4524).
+describe("an edge that only the deploy view draws", () => {
+  const deploy = (target: string) =>
+    `deploy P {
+  oci web { runtime "node" realizes Checkout }
+  oci other { runtime "node" realizes ${target} }
+}`;
+
+  it.each([
+    ["a domain in a service", "Checkout -> Item", "service Stock { domain Item {} }", "", "Item"],
+    ["a service outside the system", "Checkout -> Risk", "", "service Risk {}", "Risk"],
+    ["a database outside the system", "Checkout -> Db", "", "database Db {}", "Db"],
+    ["a service of another system", "Checkout -> Pay", "", "system X { service Pay {} }", "Pay"],
+    ["an id that names nothing", "Checkout -> Gone", "", "", "Gone"],
+    ["a path that names nothing", "Checkout -> X.Gone", "", "", '"X.Gone"'],
+  ])("is not said to be on no view: to %s", (_name, edge, inside, outside, realized) => {
+    const source = `system Shop {
+  service Checkout {}
+  ${inside}
+  ${edge} "calls"
+}
+${outside}
+${deploy(realized)}`;
+    const drawn = (diagramType: "system" | "deploy") =>
+      compile(source, { diagramType }).svg.includes('data-edge-label="calls"');
+    expect(drawn("system")).toBe(false);
+    expect(drawn("deploy")).toBe(true);
+
+    const reports = buildAllViewsSvg(source).warnings.filter((w) =>
+      [
+        "edge-endpoint-not-at-scope",
+        "unresolved-edge-endpoint",
+        "cross-system-ref-unresolved",
+      ].includes(w.kind),
+    );
+    expect(reports).toHaveLength(1);
+    for (const [locale, limited, unlimited] of [
+      ["en", "no logical view draws", /no view|dropped/i],
+      ["ja", "どの論理ビューにも描画されません", /どのビューにも|描画するビューは/],
+    ] as const) {
+      const { message, details } = renderWarning(reports[0], bindTranslate(locale));
+      expect(message).toContain(limited);
+      expect([message, ...details].join("\n")).not.toMatch(unlimited);
+    }
   });
 });
 
@@ -455,6 +502,15 @@ describe("edge-endpoint-not-at-scope names the fix the detector chose", () => {
   ])("%o", (extra, text) => {
     for (const hint of hints(extra)) expect(hint).toContain(text);
   });
+
+  it.each([{ fix: "spell", candidates: ["Shop.Web.Catalog"] }, { fix: "place" }, { fix: "apart" }])(
+    "speaks of the logical views only: $fix (#4524)",
+    (extra) => {
+      const [en, ja] = hints(extra);
+      expect(en).toMatch(/^No logical view draws this edge/);
+      expect(ja).toContain("描画する論理ビューはありません");
+    },
+  );
 
   it("says the source is one id, not where to declare the edge, for a path source", () => {
     const place = hints({ fix: "place" });

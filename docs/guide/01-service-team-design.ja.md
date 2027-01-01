@@ -368,7 +368,7 @@ organization Shop {
 
 各チームファイルを App で単独に開いたとき、**他チームのドメインを指すエッジ** はどう扱われるでしょうか。`fulfillment.krs` の `Ordering -> Catalog` は、`Catalog` が同ファイルに無いため、単独レンダリング時には endpoint が未解決になります。
 
-karasu はこのとき edge を drop して `unresolved-edge-endpoint` 警告を出しますが、**解決できた側のノード（`Ordering`）は drop しません**（S6）。つまり単独でも図は壊れず、欠けるのは外部への矢印 1 本だけです。`index.krs` 経由でマージすればその矢印も復活します。
+karasu はこのとき edge をどの論理ビューにも描かず、`unresolved-edge-endpoint` 警告を出しますが、**解決できた側のノード（`Ordering`）は drop しません**（S6）。つまり単独でも図は壊れず、欠けるのは外部への矢印 1 本だけです。`index.krs` 経由でマージすればその矢印も復活します。
 
 外部参照を単独でも解決したい場合は、参照先スライスを import します。ネストしたノード（service 内の domain など）を named import するには **ドット区切りパス** を使います:
 

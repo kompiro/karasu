@@ -48,10 +48,11 @@ karasu は問題を 2 つのレイヤーの語彙で報告する。
   database、領域分散など）を、誤りと断じずに surface する。これが *事実 vs 流派*
   の register 区別である — [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md) を参照。
 
-karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う。未解決の関係は
-落とすが、参照元の node は保存し、レンダー全体を失敗させずに warning として報告
-する。これは参照についての方針であり、構文の書き方を受理するかどうかは別の問題で
-ある。言語が拒否する書き方は `error` になる
+karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う。未解決の関係は、
+レンダー全体を失敗させずに warning として報告し、参照元の node は保存する。その
+関係は論理ビューには描かれないが、両端が realize されているエッジは deploy ビュー
+が描くことがある。これは参照についての方針であり、構文の書き方を受理するかどうか
+は別の問題である。言語が拒否する書き方は `error` になる
 （[ADR-2208](../adr/2208-positional-label-error-promotion.md)、
 [ADR-2501](../adr/2501-errored-edge-declaration-renders-nowhere.md)）。
 
@@ -119,7 +120,7 @@ Warning[KRS013]: lib.krs:1:1: system "Shop" label conflict — using "Shop", ign
 
 ```text
 Error[KRS012]: index.krs:5:1: A top-level user is not allowed (declare it inside a system block)
-Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghost"; the edge is dropped (the resolved endpoint is kept)
+Warning[KRS041]: index.krs:3:3: Edge "A → Ghost" references unknown node "Ghost", so no logical view draws the edge (the resolved endpoint is kept)
 theme.krs.style:1:18 error[KRS086]: Invalid hex color ...
 ```
 
@@ -157,7 +158,7 @@ stdout に出し、カタログの行を stderr に出さない:
       "line": 3,
       "column": 3,
       "params": { "from": "A", "to": "Ghost", "unresolvedId": "Ghost" },
-      "message": "Edge \"A → Ghost\" references unknown node \"Ghost\"; the edge is dropped (the resolved endpoint is kept)",
+      "message": "Edge \"A → Ghost\" references unknown node \"Ghost\", so no logical view draws the edge (the resolved endpoint is kept)",
       "details": [],
       "related": []
     }
@@ -198,7 +199,7 @@ stdout に出し、カタログの行を stderr に出さない:
 | Code | ID | Severity | 発火条件 |
 | --- | --- | --- | --- |
 | `edge-source-mismatch` | KRS001 | error | `service` / `domain` / `entity` ブロック内の explicit な edge source が所属ブロック id と一致しない（**edge origin scope** 規則。`entity` では関連の向き — 起点 = 参照を保持する側 — を強制する）。 |
-| `edge-endpoint-not-at-scope` | KRS002 | warning | 参照先は存在するが、宣言したブロックからではどのビューにも描画されないエッジ（**edge endpoint scope** 規則、[syntax § 端点のスコープ](syntax.ja.md#端点のスコープendpoint-scope)）。例: `service` 配下の `domain` である `A`・`B` を `system` スコープで `A -> B` と書いた場合。どのブロックのエッジも、bare でも qualified でも判定する。1 つの `system` の `service` の中にある `domain` どうしのエッジと、`DomainId.EntityId` で書いた `entity` の関連は描画されるので報告しない。宣言したブロックの子どうしを結ぶエッジ（1 つの `database` の `table` どうしなど）も同じである。`service`・`domain`・`entity` では、ブロック自身の id でない起点をパーサーが報告する（`edge-source-mismatch`）。起点を path で書いたエッジ（`"Shop.Api" -> Web`、`params.pathSource`）も報告する。起点に書けるのは 1 つの id だけである。メッセージは、エッジが描画されるようになる直し方を 1 つ示す（`params.fix`。直した結果が「端点のスコープ」の例外のエッジになるときは描画されない）: `spell`（参照先を `params.candidates` のどれかで書く。bare な id か、`system` からの丸ごとの path）、`qualify`（entity の参照先を `DomainId.EntityId` で書く。それが別の domain の entity を指すときは丸ごとの path で書く。綴りは `params.candidates`）、`anchor`（起点のブロックで宣言する。書くブロックとエッジは `params.placement` が示す）、`place`（`params.placement` が示すブロック、ふつうは外側のブロックに、そこに示すとおりに書く）、`apart`（両端を一緒に描くビューが無いので、別のブロックをつなぐ）。ブロックは id で示し、同じ id のブロックがほかにあれば丸ごとの path で示す。どこにも解決しない id はここでは判定しない。`unresolved-edge-endpoint`（bare）と `cross-system-ref-unresolved`（qualified）を参照。参照先がそのような id のエッジは、参照先も直すまで描画されない。 |
+| `edge-endpoint-not-at-scope` | KRS002 | warning | 参照先は存在するが、宣言したブロックからではどの論理ビューにも描画されないエッジ（**edge endpoint scope** 規則、[syntax § 端点のスコープ](syntax.ja.md#端点のスコープendpoint-scope)）。例: `service` 配下の `domain` である `A`・`B` を `system` スコープで `A -> B` と書いた場合。1 つの `deploy` ブロックのデプロイ単位が両端を `realizes` していれば、deploy ビューはそのエッジを描くことがある。どのブロックのエッジも、bare でも qualified でも判定する。1 つの `system` の `service` の中にある `domain` どうしのエッジと、`DomainId.EntityId` で書いた `entity` の関連は描画されるので報告しない。宣言したブロックの子どうしを結ぶエッジ（1 つの `database` の `table` どうしなど）も同じである。`service`・`domain`・`entity` では、ブロック自身の id でない起点をパーサーが報告する（`edge-source-mismatch`）。起点を path で書いたエッジ（`"Shop.Api" -> Web`、`params.pathSource`）も報告する。起点に書けるのは 1 つの id だけである。メッセージは、エッジが描画されるようになる直し方を 1 つ示す（`params.fix`。直した結果が「端点のスコープ」の例外のエッジになるときは描画されない）: `spell`（参照先を `params.candidates` のどれかで書く。bare な id か、`system` からの丸ごとの path）、`qualify`（entity の参照先を `DomainId.EntityId` で書く。それが別の domain の entity を指すときは丸ごとの path で書く。綴りは `params.candidates`）、`anchor`（起点のブロックで宣言する。書くブロックとエッジは `params.placement` が示す）、`place`（`params.placement` が示すブロック、ふつうは外側のブロックに、そこに示すとおりに書く）、`apart`（両端を一緒に描く論理ビューが無いので、別のブロックをつなぐ）。ブロックは id で示し、同じ id のブロックがほかにあれば丸ごとの path で示す。どこにも解決しない id はここでは判定しない。`unresolved-edge-endpoint`（bare）と `cross-system-ref-unresolved`（qualified）を参照。参照先がそのような id のエッジは、参照先も直すまで、どの論理ビューにも描画されない。deploy ビューは、その前でも描くことがある。 |
 | `edge-target-ambiguous` | KRS003 | warning | qualified な edge endpoint が、スコープの届く範囲の中で (kind, 深さ) の**揃わない**複数ノードに一致した（#2088 共通の判別子。揃った多重一致は意図された broadcast として沈黙する）。メッセージは候補の full path を列挙し、さらに修飾して絞り込めるよう促す。bare は ambiguity を出さない — peer 束縛を維持しており、そこでの多重一致は既存の broadcast であって新しい問いではない。 |
 | `ambiguous-edge-base` | KRS004 | warning | 同じ `from → to` の base を持つ edge が複数あり、識別する author id が無い。 |
 | `duplicate-edge-label` | KRS005 | error | エッジが label を 2 回書いている（位置引数 `A -> B "calls"` と property block 内の `label` プロパティの両方）。どちらかを黙って勝たせることはしないので、片方に寄せる。 |
@@ -264,7 +265,7 @@ id は宣言 scope 内で一意であること。ownership は primary owner を
 | `unresolved-handles` | KRS042 | warning | `handles` 対象の domain が one-hop expose 規則で到達できない。参照はノード参照 path で、system 直下の子のさらに直下にある `domain` を対象に解決し、警告は参照そのものに anchor する（`handles A, B` の片方だけが失敗しうる）。`owns` / `contains` / `realizes` と違い `handles` に `*-target-ambiguous` は無い: この対象集合では候補がすべて同じ深さの `domain` なので多重一致は構造上つねに揃っており（マルチテナントの broadcast）、より長い path で修飾するという対処が成立しないため。対象集合の外にある domain を名指した参照は ambiguity ではなく本コードで報告する。import 結合の診断だが、未解決の import が残るドキュメントでも判定する（ADR-2173）。LSP の単一ドキュメント文脈では import 先が宣言する対象にも警告が出るが、打ち間違いを書いたその場で示すことを優先する。App / CLI はマージ後モデルで判定する（#3726）。 |
 | `unresolved-realizes` | KRS043 | warning | deploy node が論理層に無い対象を `realizes` する。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。deploy view のコンテナには、書かれた参照がそのままラベルとして出る。末尾の id が同じだけのノードのラベル・タグ・アノテーションは付かない（#4499）。 |
 | `legend-ref-unresolved` | KRS044 | warning | `legend` の `ref` がどのスタイル規則にも node にも一致しない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
-| `cross-system-ref-unresolved` | KRS045 | warning | qualified の edge 端点（`Sys.Svc`、`Domain.Entity`）が、merge 後のモデルのどのノードも指していない。どのブロックで宣言したエッジも対象になる。そのエッジはどのビューにも描画されない。 |
+| `cross-system-ref-unresolved` | KRS045 | warning | qualified の edge 端点（`Sys.Svc`、`Domain.Entity`）が、merge 後のモデルのどのノードも指していない。どのブロックで宣言したエッジも対象になる。そのエッジはどの論理ビューにも描画されない。 |
 | `cross-system-ref-implicit-external` | KRS046 | warning | cross-system edge が `[external]` 未付与の system に跨る。 |
 | `delivers-target-not-client` | KRS047 | warning | `delivers` の対象が `client` node でない。import 結合の診断であり、未解決の import が残るドキュメントでは判定しない（LSP の単一ドキュメント文脈では沈黙し、App / CLI がマージ後モデルで判定する。#3726）。 |
 | `unresolved-resource-ref` | KRS048 | warning | dot 記法の `resource <Parent>.<Child>` が、merge 後のモデルに宣言されていない infra ブロックでも client でもない親、または親が宣言していない子（infra ブロックの leaf か、client の storage の id。#3794。`parentKind` がどちらかを示す）を指している。どちらが欠けているかをメッセージに出す — 修復が異なるため（ブロックごと欠けていれば `database` / `queue` / `storage` 宣言そのものの喪失、leaf だけなら sub-resource の欠落）。`[external]` の resource は `unassigned-resource` と揃えて対象外。import-coupled — 共有 infra は各スライスが import する専用ファイルで宣言するのが正準形（§S4.5）なので、単一ドキュメントでは判定しない。 |
@@ -341,7 +342,7 @@ annotation 語彙（`.krs language v2.0` はツール語彙のみを受理する
 | `file-not-found` | KRS080 | error | import されたファイルが存在しない。 |
 | `directory-not-found` | KRS081 | error | import されたディレクトリが存在しない。 |
 | `style-file-not-found` | KRS082 | warning | import されたスタイルファイルが存在しない。 |
-| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクト、`karasu serve` のプレビュー、CLI）で報告する。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
+| `link-file-not-found` | KRS121 | warning | `link` が指すプロジェクト内の Markdown（[syntax.ja.md](syntax.ja.md#プロジェクト内の文書)）が無いか、パスがプロジェクトの外に出る。どちらかはメッセージに書く。プロジェクトのファイルを読める場所（app のプロジェクト、`karasu serve` と VS Code のプレビュー、CLI）で報告する。VS Code の「問題」パネルには出ない。ファイルを伴わないモデル（共有リンク、比較のスナップショットと貼り付け）では出ない。 |
 
 ### スタイル検証
 

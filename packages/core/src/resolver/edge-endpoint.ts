@@ -344,7 +344,7 @@ function drawsBetweenChildren(
 }
 
 /**
- * Does some view draw an edge declared in `container` and pointing at `target`?
+ * Does some logical view draw an edge declared in `container` and pointing at `target`?
  * The one answer the diagnostic reads, stated per canvas the view side has
  * (TPL-2075): a target this accepts is drawn, and one it refuses is reported.
  * It also accepts the exception in docs/spec/syntax.md "Endpoint scope", which

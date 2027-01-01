@@ -20,7 +20,7 @@ import {
   type WebviewMessage,
 } from "@karasu-tools/app/vscode-webview-protocol";
 
-const FS_OPS: readonly HostFsOp[] = ["readFile", "readDir", "exists"];
+const FS_OPS: readonly HostFsOp[] = ["readFile", "readDir", "exists", "documentStatus"];
 
 /**
  * True when `url` is a well-formed string with a scheme allowed for

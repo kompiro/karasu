@@ -71,7 +71,7 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
 
   /**
    * Without `tabs`, no other tab is told or heard. `storesProjects` is false over a
-   * host's own files, where `/projects` is any folder.
+   * host's own files, where `/projects` is any folder and the host says what it hands over.
    */
   constructor(
     private readonly delegate: FileSystemProvider,
@@ -237,12 +237,12 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
   /**
    * Whether a project's document can be opened beside the diagram. The project is a
    * stored one or the directory `karasu serve` was given, of which the documents that a
-   * model links to are here (#4480). Unanswered for an entry elsewhere (a shared link,
-   * the VS Code webview), whose files are not here, and for text pasted to compare,
-   * whose project is unknown.
+   * model links to are here (#4480). A host with files of its own answers itself
+   * (#4481). Unanswered for an entry elsewhere (a shared link), whose files are not here,
+   * and for text pasted to compare, whose project is unknown.
    */
   async documentStatus(path: string, entryPath: string): Promise<DocumentStatus | undefined> {
-    if (!this.storesProjects) return undefined;
+    if (!this.storesProjects) return this.delegate.documentStatus?.(path, entryPath);
     const root = /^\/(?:projects\/[^/]+|serve\?)(?=\/)/.exec(normalizePath(entryPath))?.[0];
     if (!root || entryPath.endsWith(`/${PASTE_COMPARE_FILE}`)) return undefined;
     const target = normalizePath(path);
@@ -292,6 +292,11 @@ export class ObservableFileSystemProvider implements FileSystemProvider, EditorS
     const sub: Subscription = { rootPath: normalizePath(rootPath), callback };
     this.subscriptions.add(sub);
     return { dispose: () => this.subscriptions.delete(sub) };
+  }
+
+  /** Tells subscribers of files that changed behind this provider, on a host's side. */
+  changedOutside(paths: readonly string[]): void {
+    for (const path of paths) this.emit({ type: "change", path: normalizePath(path) });
   }
 
   watchOutside(rootPath: string, callback: (event: OutsideEvent) => void): Disposable {
