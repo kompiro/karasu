@@ -119,7 +119,7 @@ describe("a merged line", () => {
   it.each(["{Enter}", " "])(
     "lists its relations with the key %j, and gives focus back",
     async (key) => {
-      const { getByRole, panel } = open();
+      const { getByRole, panel, user } = open();
       const label = getByRole("button", { name: /^Relations from/ });
       act(() => label.focus());
       await user.keyboard(key);
