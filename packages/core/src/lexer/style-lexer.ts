@@ -324,7 +324,8 @@ export class StyleLexer {
     while (this.pos < start) this.advance();
     const loc = this.loc();
     while (this.pos < start + written.length) this.advance();
-    const isWhole = this.source[this.skipGap(this.pos, COMMENT_OR_SPACE)] === ")";
+    const isClosed = !quoted || /^'.*'$/.test(written);
+    const isWhole = isClosed && this.source[this.skipGap(this.pos, COMMENT_OR_SPACE)] === ")";
     return {
       type: isWhole ? TokenType.StringLiteral : TokenType.Unknown,
       value: isWhole && quoted ? written.slice(1, -1) : written,
@@ -346,10 +347,13 @@ export class StyleLexer {
     return start + (quoted.exec(this.source)?.[0].length ?? 0);
   }
 
-  /** At the `)`, a double quote, the end of the line or a comment. */
+  /**
+   * At the `)`, a double quote, the end of the line or a comment. At a `(` too, so that no
+   * text is scanned twice where one `url(` follows another.
+   */
   private endOfUnquoted(start: number): number {
     let end = start;
-    while (end < this.source.length && !/[)"\n]/.test(this.source[end])) {
+    while (end < this.source.length && !/[()"\n]/.test(this.source[end])) {
       if (this.source.startsWith("/*", end)) break;
       if (end > start && isWhitespace(this.source[end - 1]) && this.source.startsWith("//", end)) {
         break;

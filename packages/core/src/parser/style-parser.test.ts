@@ -789,13 +789,19 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     expect(source.slice(loc.start.offset, loc.end.offset)).toBe(`url(${written})`);
   });
 
-  it.each(["./a\n.svg", "./a (1).svg", "'./a.svg' b", './a"b".svg', "'./a.svg"])(
+  it.each(["./a\n.svg", "./a (1).svg", "'./a.svg' b", './a"b".svg', "'./a.svg", "'./a.svg\n", "'"])(
     "refuses a url() path it cannot read whole: %j",
     (written) => {
       const { diagnostics } = StyleParser.parse(`#A { shape: url(${written}); }`);
       expect(diagnostics.map((d) => d.code)).toContain("style-token-type-mismatch");
     },
   );
+
+  // Scanned again for each `url(`, this took over ten seconds: more than a test may.
+  it("reads many url( on one line in linear time", () => {
+    const { diagnostics } = StyleParser.parse(`#A { shape: ${"url( ".repeat(20_000)}; }`);
+    expect(diagnostics).not.toEqual([]);
+  });
 
   it("keeps a backslash in a url() argument without double quotes", () => {
     const { value } = StyleParser.parse(String.raw`#A { shape: url(.\icons\pay.svg); }`);
