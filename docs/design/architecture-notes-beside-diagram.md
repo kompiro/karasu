@@ -270,7 +270,7 @@ symlink を拾わない walk の規則が Windows を含めて効く。
 | **C** VS Code | A | B と同じ |
 | **D** `reverse-architecture` スキル | A | テンプレートと `link` の書き出し。A を含む CLI の公開後に出す。先に出すと `karasu check` が KRS111 を出す |
 | **E** ホスト型の MCP | A、D | モデルとノートを ZIP で渡す。方法はこのスライスで決める |
-| **F** entity のパネル | A、G | [entity-detail-panel.md](entity-detail-panel.md) で決める |
+| **F** entity のパネル | A、B、C、G | [entity-detail-panel.md](entity-detail-panel.md) で決める |
 | **G** `import` 解決後のモデルから描くエンティティビュー | なし | 同上 |
 
 B、C、D の間に依存は無い。各スライスでできることと、まだできないことは、親 Issue
