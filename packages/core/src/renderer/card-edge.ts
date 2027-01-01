@@ -24,14 +24,16 @@ export interface FoldedRelation {
 export interface MergedLine {
   /** Every relation the line stands for. */
   foldedRelations?: FoldedRelation[];
-  /** The style entry the line takes its stroke from. Unset when every relation is confirmed. */
-  strokeStyleKey?: string;
+  /** The style entry the line is solid or dashed by: that of its first relation. */
+  lineStyleKey?: string;
+  /** The entry it has its colour and width from. Unset when every relation is confirmed. */
+  markStyleKey?: string;
 }
 
 /** What a folded card of a `database` canvas stands for (#4539). */
 export interface FoldedGroup {
-  /** The group, as `collapsedGroups` names it. */
-  groupId: string;
+  /** The group, as `collapsedGroups` names it. Unset on the card of a category. */
+  groupId?: string;
   /** The relations between its members, which no line on the canvas shows. */
   inside: number;
 }

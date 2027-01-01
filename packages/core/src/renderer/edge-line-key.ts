@@ -17,7 +17,10 @@ import type { LayoutEdge } from "./layout-types.js";
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey" | "strokeStyleKey">,
+  edge: Pick<
+    LayoutEdge,
+    "from" | "to" | "writtenTo" | "kind" | "styleKey" | "lineStyleKey" | "markStyleKey"
+  >,
 ): ResolvedEdgeStyle {
   const to = edge.writtenTo ?? edge.to;
   const style =
@@ -25,12 +28,14 @@ export function resolvedEdgeStyle(
     styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
     styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
     styles.defaultEdgeStyle;
-  const stroke =
-    edge.strokeStyleKey === undefined ? undefined : styles.edges.get(edge.strokeStyleKey);
-  // Of a merged line, only the stroke is that of the relation it looks like (#4539).
-  if (!stroke) return style;
-  const { color, strokeWidth, strokeStyle } = stroke;
-  return { ...style, color, strokeWidth, strokeStyle };
+  if (edge.lineStyleKey === undefined) return style;
+  // A merged line (#4539): its dashes say its kind, and its colour how sure it is.
+  const mark = edge.markStyleKey === undefined ? undefined : styles.edges.get(edge.markStyleKey);
+  return {
+    ...style,
+    strokeStyle: styles.edges.get(edge.lineStyleKey)?.strokeStyle ?? style.strokeStyle,
+    ...(mark ? { color: mark.color, strokeWidth: mark.strokeWidth } : {}),
+  };
 }
 
 /**

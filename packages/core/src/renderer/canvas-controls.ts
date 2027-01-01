@@ -307,7 +307,8 @@ export function renderFoldedCard(
     folded.inside > 0
       ? [el("title", {}, escapeXml(template.replace("{count}", String(folded.inside))))]
       : [];
-  if (!options?.interactive) return el("g", { class: "krs-group-stub" }, ...title, card);
+  // The card of a category is a control of its own (`renderCategoryStub`).
+  if (!options?.interactive || folded.groupId === undefined) return el("g", {}, ...title, card);
   return el(
     "g",
     {

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Parser } from "../parser/parser.js";
 import { compile, compileSystemDiff, InMemoryFileSystemProvider } from "../index.js";
 import { extractView } from "../view/view-extract.js";
+import { countPolylinePenetrations } from "./edge-geometry.js";
 import { layout } from "./layout.js";
 import type { LayoutResult } from "./layout-types.js";
 import type { FoldedRelation } from "./card-edge.js";
@@ -240,22 +241,143 @@ describe("a database canvas with folded groups (#4539)", () => {
     expect(svg).not.toContain("krs-group-controls");
   });
 
-  it("keeps the change of each relation on a line, in compare mode", async () => {
-    const fs = new InMemoryFileSystemProvider();
-    const isOld = (relation: string) => !relation.startsWith("refunds -> customers");
-    await fs.writeFile("before.krs", model(RELATIONS.filter(isOld)));
-    await fs.writeFile("after.krs", model());
-    const result = await compileSystemDiff({
-      beforeEntryPath: "before.krs",
-      afterEntryPath: "after.krs",
-      fs,
-      viewPath: PATH,
-      groupBy: "boundary",
-      collapsedGroups: new Set(GROUPS),
-      interactive: true,
+  describe("in compare mode", () => {
+    /** The folded canvas of a comparison, as each line's own state and those it lists. */
+    async function statesOf(before: string[], after: string[]) {
+      const fs = new InMemoryFileSystemProvider();
+      await fs.writeFile("before.krs", model(before));
+      await fs.writeFile("after.krs", model(after));
+      const { svg } = await compileSystemDiff({
+        beforeEntryPath: "before.krs",
+        afterEntryPath: "after.krs",
+        fs,
+        viewPath: PATH,
+        groupBy: "boundary",
+        collapsedGroups: new Set(GROUPS),
+        interactive: true,
+      });
+      return [...listsIn(svg)].map(([line, list], i) => ({
+        line,
+        state: edgesIn(svg)[i].match(/data-diff-state="(\w+)"/)?.[1],
+        listed: list.map((r) => r.diffState),
+      }));
+    }
+
+    it("keeps the change of each relation", async () => {
+      const after = ["orders -> customers", "refunds -> customers", "orders -> addresses"];
+      expect(await statesOf(after.slice(0, 2), after)).toEqual([
+        {
+          line: "sales sync people",
+          state: "changed",
+          listed: ["unchanged", "unchanged", "added"],
+        },
+      ]);
     });
-    const list = listsIn(result.svg).get("sales sync people")!;
-    expect(list.map((r) => r.diffState)).toEqual(["unchanged", "unchanged", "added", "unchanged"]);
+
+    it("does not give a `->` line the change of the `-->` line beside it", async () => {
+      const before = ["orders -> customers"];
+      expect(await statesOf(before, [...before, "orders --> addresses"])).toEqual([
+        { line: "sales sync people", state: "unchanged", listed: ["unchanged"] },
+        { line: "sales async people", state: "added", listed: ["added"] },
+      ]);
+    });
+  });
+
+  it("keeps a `-->` line dashed, confirmed or not", () => {
+    const dashes = (relation: string) =>
+      /stroke-dasharray/.test(edgesIn(svgOf(model([relation]), new Set(GROUPS)))[0]);
+    expect(dashes("orders --> customers")).toBe(true);
+    expect(dashes("orders --> customers [inferred]")).toBe(true);
+    expect(dashes("orders -> customers")).toBe(false);
+    expect(dashes("orders -> customers [inferred]")).toBe(false);
+  });
+
+  describe("with its external tables folded too, as Collapse all does", () => {
+    const EXTERNAL = `system Shop {
+  database Db {
+    table a {} table b {} table log {}
+    table ext [external] {} table ext2 [external] {}
+    ext -> a
+    ext2 -> b [projected]
+    ext -> ext2
+    ext2 -> log
+    log -> a
+    boundary s { contains a contains b }
+  }
+}`;
+    const foldedBoth = (groups: string[]) => {
+      const file = Parser.parse(EXTERNAL).value;
+      return layout(extractView(file.systems, PATH), {
+        groupBy: "boundary",
+        scopedBoundaryMembership: file.scopedBoundaryMembership,
+        collapsedGroups: new Set(groups),
+        collapsedCategories: new Set(["external"]),
+      });
+    };
+
+    it("accounts for every relation (AC-2)", () => {
+      for (const groups of [[], [...groupsIn(svgOf(EXTERNAL))]]) {
+        const { nodes, edges } = foldedBoth(groups);
+        const inside = [...nodes.values()].reduce((sum, n) => sum + (n.folded?.inside ?? 0), 0);
+        const drawn = edges.reduce((sum, e) => sum + (e.foldedRelations?.length ?? 1), 0);
+        expect(inside).toBe(1);
+        expect(inside + drawn).toBe(5);
+      }
+    });
+
+    it("lists what the model wrote, in the colour of the least confirmed (AC-3, AC-4)", () => {
+      const result = compile(EXTERNAL, {
+        diagramType: "system",
+        viewPath: PATH,
+        groupBy: "boundary",
+        interactive: true,
+        collapsedGroups: groupsIn(svgOf(EXTERNAL)),
+        collapsedCategories: new Set(["external"]),
+      });
+      const edge = edgesIn(result.svg).find((part) => part.includes("ext2&quot;,&quot;fromLabel"))!;
+      const list = JSON.parse(
+        unescape(edge.match(/data-folded-relations="([^"]*)"/)![1]),
+      ) as FoldedRelation[];
+      expect(list.map((r) => [r.from, r.to, r.marks])).toEqual([
+        ["ext", "a", []],
+        ["ext2", "b", ["projected"]],
+      ]);
+      expect(edge).toMatch(/<text[^>]*fill="#38BDF8"[^>]*>2</);
+    });
+
+    it("keeps the tiers of a canvas with nothing folded", () => {
+      const file = Parser.parse(EXTERNAL.replace("ext2 -> log", "")).value;
+      const { nodes } = layout(extractView(file.systems, PATH), {
+        groupBy: "boundary",
+        scopedBoundaryMembership: file.scopedBoundaryMembership,
+      });
+      expect(nodes.get("log")!.y).not.toBe(nodes.get("ext2")!.y);
+    });
+  });
+
+  it("takes a line of a row round the card between its ends, with one group open", () => {
+    // `x | y | money (2)` is one row, and `money -> x` runs past `y`.
+    const src = `system Shop {
+  database Db {
+    ${[0, 1, 2, 3].flatMap((g) => [0, 1, 2].map((t) => `table t${g}_${t} {}`)).join(" ")}
+    table x {} table y {}
+    x -> t3_1
+    t3_1 -> x
+    t1_1 -> x
+    t3_0 -> y
+    t3_2 -> t1_2
+    ${[0, 1, 2, 3].map((g) => `boundary g${g} { ${[0, 1, 2].map((t) => `contains t${g}_${t}`).join(" ")} }`).join("\n    ")}
+  }
+}`;
+    const folded = [...groupsIn(svgOf(src))].filter((g) => !g.includes("g0"));
+    const { nodes, edges } = laidOut(folded, src);
+    const inRow = edges.filter((e) => nodes.get(e.from)!.y === nodes.get(e.to)!.y);
+    expect(inRow.length).toBeGreaterThan(0);
+    for (const edge of edges) {
+      const path = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
+      const others = [...nodes.values()].filter((n) => n.id !== edge.from && n.id !== edge.to);
+      expect(countPolylinePenetrations(path, others)).toBe(0);
+    }
   });
 });
 

@@ -2,8 +2,7 @@ import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { unionEdgeFacets } from "../types/ast.js";
 import { foldedEdge } from "./card-edge.js";
-import { diffStateFolder, makeStubNode } from "./collapse-stub.js";
-import { listFolded } from "./folded-relations.js";
+import { diffStateFolder, makeStubNode, type SwallowedEdges } from "./collapse-stub.js";
 
 /**
  * Per-group collapse for the system-view "Group by: team" mode (Issue #1858,
@@ -66,6 +65,11 @@ interface GroupCollapseResult {
    * undecorated, matching the pre-collapse render). Empty otherwise.
    */
   foldedEdgeDiffState: Map<string, string>;
+  /**
+   * What the collapse left out of `edges` one by one: the edges each re-targeted line
+   * stands for, and the ones inside each stub, by its id (#4539).
+   */
+  swallowed: SwallowedEdges;
 }
 
 /**
@@ -94,12 +98,6 @@ export function collapseGroups(
    * "this node's group is collapsed", exactly as before.
    */
   membership?: ReadonlyMap<string, readonly string[]>,
-  /**
-   * Whether the folded canvas lists what it folds (#4539): each re-targeted line
-   * every relation it stands for, and each stub how many are inside it. On a
-   * `database` canvas.
-   */
-  listsRelations = false,
 ): GroupCollapseResult {
   const stubGroup = new Map<string, string>();
   if (!collapsed || collapsed.size === 0) {
@@ -109,6 +107,7 @@ export function collapseGroups(
       stubGroup,
       remapEndpoint: (id) => id,
       foldedEdgeDiffState: new Map(),
+      swallowed: { byLine: new Map(), inside: new Map() },
     };
   }
 
@@ -158,9 +157,7 @@ export function collapseGroups(
   };
   const outEdges: KrsEdge[] = [];
   const stubEdges = new Map<string, KrsEdge>();
-  // For `listFolded`: what each line stands for, and how many edges each stub swallowed.
-  const relationsOf = new Map<KrsEdge, KrsEdge[]>();
-  const inside = new Map<string, number>();
+  const swallowed: SwallowedEdges = { byLine: new Map(), inside: new Map() };
   // The original diff states that fold onto each stub edge (#1886), re-keyed
   // by the render lookup form (`diffStateFolder`, shared with the category axis).
   const diffFold = diffStateFolder(edgeDiffState);
@@ -176,7 +173,7 @@ export function collapseGroups(
     }
     if (from === to) {
       // Both endpoints folded into the same stub.
-      inside.set(from, (inside.get(from) ?? 0) + 1);
+      swallowed.inside.set(from, (swallowed.inside.get(from) ?? 0) + 1);
       continue;
     }
     // Re-key this re-targeted edge's diff state onto the stub edge (decoration
@@ -186,7 +183,7 @@ export function collapseGroups(
     const key = `${from} ${to} ${edge.kind}`;
     const foldedInto = stubEdges.get(key);
     if (foldedInto) {
-      relationsOf.get(foldedInto)?.push(edge);
+      swallowed.byLine.get(foldedInto)?.push(edge);
       // Facet membership folds onto the stub edge the way diff state does just
       // above: it is a set, so the union is true of the bundle, and dropping it
       // with the duplicate would make collapsing a group take the overlay away
@@ -197,16 +194,16 @@ export function collapseGroups(
     }
     const stub = foldedEdge(edge, from, to);
     stubEdges.set(key, stub);
-    relationsOf.set(stub, [edge]);
+    swallowed.byLine.set(stub, [edge]);
     outEdges.push(stub);
   }
 
-  const canvas = { nodes: kept, edges: outEdges };
-  const fold = { members: nodes, stubGroup, relationsOf, inside, edgeDiffState };
   return {
-    ...(listsRelations ? listFolded(canvas, fold) : canvas),
+    nodes: kept,
+    edges: outEdges,
     stubGroup,
     remapEndpoint: remap,
     foldedEdgeDiffState: diffFold.folded(),
+    swallowed,
   };
 }

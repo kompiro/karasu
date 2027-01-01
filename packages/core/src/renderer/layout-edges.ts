@@ -386,7 +386,8 @@ export function computeEdgePoints(
     ...(edge.canonicalId !== undefined ? { canonicalId: edge.canonicalId } : {}),
     ...(edge.syntheticLabel ? { syntheticLabel: true } : {}),
     ...(edge.foldedRelations ? { foldedRelations: edge.foldedRelations } : {}),
-    ...(edge.strokeStyleKey !== undefined ? { strokeStyleKey: edge.strokeStyleKey } : {}),
+    ...(edge.lineStyleKey !== undefined ? { lineStyleKey: edge.lineStyleKey } : {}),
+    ...(edge.markStyleKey !== undefined ? { markStyleKey: edge.markStyleKey } : {}),
     ...edgeDetailOf(edge),
   };
 }
