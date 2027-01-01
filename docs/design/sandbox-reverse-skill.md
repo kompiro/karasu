@@ -4,7 +4,7 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#4525](https://github.com/kompiro/karasu/issues/4525)。spike は [#4500](https://github.com/kompiro/karasu/issues/4500)、ノートの受け渡しは [#4483](https://github.com/kompiro/karasu/issues/4483)
-  - 関連 ADR: [ADR-4331](../adr/4331-hosted-mcp-server.md)（ホスト型の MCP サーバー）、[ADR-2922](../adr/2922-monthly-release-train.md)（月次のリリース）、[ADR-2939](../adr/2939-release-record-tags-and-github-release.md)（GitHub Release の作り方）、[ADR-3015](../adr/3015-cli-reference-command.md)（`karasu reference`）、[ADR-462](../adr/462-import-project-zip.md)（ZIP の取り込み）、[ADR-1320](../adr/1320-license-compliance-automation.md)（notices）
+  - 関連 ADR: [ADR-4331](../adr/4331-hosted-mcp-server.md)（ホスト型の MCP サーバー）、[ADR-2922](../adr/2922-monthly-release-train.md)（月次のリリース）、[ADR-2939](../adr/2939-release-record-tags-and-github-release.md)（GitHub Release の作り方）、[ADR-3240](../adr/3240-staged-npm-publishing.md)（npm の承認）、[ADR-3015](../adr/3015-cli-reference-command.md)（`karasu reference`）、[ADR-462](../adr/462-import-project-zip.md)（ZIP の取り込み）、[ADR-1320](../adr/1320-license-compliance-automation.md)（notices）
   - 関連 TPL: 「Related TPLs」節
   - 関連 Design Doc: [architecture-notes-beside-diagram.md](architecture-notes-beside-diagram.md)（設計ノート）
   - コード: `packages/mcp/skill/karasu-reverse/SKILL.md`、`packages/app/vite.mcp.config.ts`、`packages/app/src/viewer/mount-viewer.tsx`、`packages/cli/src/serve-documents.ts`、`scripts/release/github-release.mts`
@@ -28,14 +28,15 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 | 手順書 | 3 つある。ホスト型用の `karasu-reverse`（314 行）、CLI と subagent を前提にする `reverse-architecture`（1,053 行）、spike のもの（336 行）。spike のものの 250 行は、ホスト型用と同じ行 |
 | ビューアー | `mountViewer` は 1 本の `.krs` か、ホストが渡す `fs` と開始ファイルを受け取る。`fs` が `documentStatus` に答えれば、📖 と文書のペインも動く |
 | モデルとノート | app の ZIP の取り込みは `.krs`、`.krs.style`、`.md` を残す（#4488）。`karasu serve` は `.krs` から `link` された `.md` だけを渡す（#4519） |
-| 公開している版 | npm は月次のリリースで、kompiro の承認の後に公開される。リリースごとに GitHub Release を 1 つ作る |
-| GitHub Release | リポジトリの設定で不変になっている。**公開した後にファイルを足せない**。最初に作るのは、拡張の `record` か npm の `record` の、先に終わったほう |
+| 公開している版 | npm は月次のリリースで、kompiro が手元の pack と照合し、2FA で承認した後に公開される。リリースごとに GitHub Release を 1 つ作る |
+| GitHub Release | リポジトリの設定で不変になっている。**公開した後にファイルを足せない**。いま最初に作るのは、拡張の `record` か npm の `record` の、先に終わったほう。拡張は npm の承認を待たないので、ふつうは拡張が先になる |
 
 ### 試作で確かめたこと
 
 `import` で分かれた 2 本の `.krs` と 2 本のノートを 1 つの HTML に入れ、Claude の枠と同じ条件（不透明な origin の iframe）を
 手元で作って開いた（2027-01-01）。📖 からノートが開き、外への通信もエラーも 0 件だった。ノートに書いた外部の画像は
-取りに行かず、代替テキストになった。Claude の上ではまだ試していない。
+取りに行かず、代替テキストになった。CSP を、ページのスクリプトのハッシュだけを許す形にしても動き、後から差し込んだスクリプトは
+止まった。Claude の上ではまだ試していない。
 
 ## 制約・前提
 
@@ -83,7 +84,7 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 | ブラウザだけで取れる | ○ | × | ○ | ○ |
 | 固定のリンク | ○ | △ CDN | ○ | × |
 | CLI の版とそろう | ○ | ○ | × | ○ |
-| 今のリリースへの変更 | Release を作る 2 か所 | パッケージの追加 | deploy | workflow の追加 |
+| 今のリリースへの変更 | 承認の照合と、Release を作る順番 | パッケージの追加 | deploy | workflow の追加 |
 
 ## Related TPLs
 
@@ -91,7 +92,7 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 - [TPL-2084](../test-perspectives/TPL-2084-skill-cli-command-refs-drift.md): 手順書のコマンド名の検査を、このスキルにも当てる
 - [TPL-1024](../test-perspectives/TPL-1024-dev-vs-packaged-mode-parity.md)、[TPL-1681](../test-perspectives/TPL-1681-publishable-tarball-completeness.md): テストは、できあがった ZIP を展開して行う
 - [TPL-3137](../test-perspectives/TPL-3137-bundled-notices-cover-workspace-deps.md): CLI とビューアーに入る依存の notices を ZIP に入れる
-- [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md): HTML に入れるファイルの範囲を、シンボリックリンクを解決した後の位置で決める
+- [TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md): 渡すファイルの範囲と、他人のリポジトリから来た本文の埋め込み方を決める
 - [TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md): HTML で開けないものがあれば、ZIP で読める
 - [TPL-3103](../test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md): 同梱する文書のリンクは、ZIP の中か絶対 URL を指す
 
@@ -105,14 +106,18 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 - 名前は `karasu-reverse-sandbox`。ホスト型の `karasu-reverse` と両方を入れた人が見分けられる
 - 非公開のパッケージ `packages/sandbox-skill` を作る。ここで ZIP を組み立てる
 - `packages/skills` には入れない。入れると、CLI がすでにある Claude Code の利用者にも CLI の写しが届く
-- 共通の断片は `packages/mcp/skill/` に置き、`packages/sandbox-skill` が読む。逆向きにすると、ホスト型の deploy の条件が増える
+- 共通の断片は `packages/mcp/skill/` に置く。ホスト型の `SKILL.md` は今の `gen:skill` が、このスキルの `SKILL.md` は
+  `packages/sandbox-skill` の生成スクリプトが作る。断片を逆の側に置くと、ホスト型の deploy の条件が増える
 
 ZIP の中身は次のとおり。
 
 | パス | 内容 |
 | --- | --- |
 | `SKILL.md` | 生成した手順書。CLI の版を書き込む |
-| `vendor/karasu/` | 1 ファイルにまとめた CLI、`package.json`、`reference/` |
+| `vendor/karasu/package.json` | CLI の版。CLI は `../package.json` を読むので、この位置を変えない |
+| `vendor/karasu/dist/index.js` | 1 ファイルにまとめた CLI |
+| `vendor/karasu/dist/reference/` | `karasu reference` が出す文書 |
+| `scripts/setup.mjs` | Node.js の版と、スキルが古くないか（D3）を確かめる |
 | `scripts/handover.mjs` | HTML と ZIP を作る（D4） |
 | `assets/view.html` | ビューアー |
 | `THIRD_PARTY_NOTICES.md` | 同梱した他者のコードのライセンス |
@@ -121,22 +126,43 @@ spike のスキルにあった接続先の記録は入れない。確かめる�
 
 ### D2. 配布
 
-- ZIP は、リリースのコミットから、書き込み権限の無い job で作る。Release を作る `record` は、受け取ったファイルを付けるだけにする
-- Release は不変なので、**作るときに ZIP を付ける**。`github-release.mts` は、新しく作るときに ZIP が無ければ失敗する。
-  ZIP の無い Release が最新になると、次のリリースまで直せず、固定のリンクが 404 になるためである
-- 拡張の `record` が先に作る場合と、npm の `record` が先に作る場合の両方で ZIP を渡す
-- すでにある Release の本文を更新するときは、ZIP に触らない
-- リリースではない Release（言語仕様など）を作るときは `--latest=false` を付ける。`docs/release.md` に書く
-- スキルの内容を変える PR は、`karasu` の changeset を付ける。版を CLI と 1 つにし、D3 の比較だけで古さが分かるようにする
+**ZIP も npm と同じく、kompiro の承認の後にだけ公開する。** 承認より先に出すと、ADR-3240 が止めた「CI で作ったものが、照合を
+経ずに利用者に届く」経路を、固定のリンクで作り直すことになる。
+
+- **`karasu` の版を上げるリリースだけが、ZIP を持ち、最新（latest）になる。** 固定のリンクは、ZIP のある Release だけを指す
+
+  | リリースのコミット | Release を作る job | ZIP | latest |
+  | --- | --- | --- | --- |
+  | npm パッケージの版を上げ、`karasu` を含む | `release-confirm.yml` の `record`（承認の後） | 付ける | なる |
+  | npm パッケージの版を上げ、`karasu` を含まない | 同上 | 付けない | ならない |
+  | 拡張だけ | 今までどおり拡張の `record` | 付けない | ならない |
+
+- 1 行目と 2 行目では、拡張の `record` はタグだけを打ち、Release を作らない。Release は不変なので、先に作ると ZIP を付けられない。
+  npm の `record` が、今までどおりコミットのタグをすべて集めて本文を作る
+- **照合**: `pnpm release:approve` は、手元のビルドから同じ ZIP の中身を作り、ファイルごとのハッシュから求めた値を
+  `release-confirm.yml` に渡す。`verify`（読み取りだけ）がリリースのコミットから ZIP を作り、`record` は値が一致したときだけ付ける。
+  同じコミットから同じ中身ができることを、テストで確かめる
+- npmjs.com の画面で承認したときは値が無い。`record` は Release を作らずに待ち、トレインの Issue に `pnpm release:approve` の
+  実行を案内する。承認済みの版しか無ければ、値だけを渡す
+- npm の版を出さないと決めたときは、ZIP も出ない。拡張の分の Release は、`--latest=false` を付けて手で作る
+- 公開した版を取り下げるときは、その Release を消す。固定のリンクは前の ZIP に戻る。利用者の手元の ZIP は消せない
+- **ZIP は、CI でリリースの PR も含めて毎回作って確かめる。** リリースのコミットで ZIP を作れないと、後から `main` を直しても、その
+  コミットの ZIP は作れない。それでも起きたときのために、`github-release.mts` に、ZIP なしで作る指定を足す。この指定は必ず
+  latest にしないので、固定のリンクは前の ZIP を指し続け、トレインも閉じられる。指定が無ければ失敗させる
+- リリースではない Release（言語仕様など）も `--latest=false` で作る。`docs/release.md` に書く
+- スキルの内容を変える PR は、`karasu` の changeset を付ける。版を CLI と 1 つにし、D3 の比較だけで古さが分かるようにする。
+  規則を `.claude/rules/changesets.md` に足し、断片、枠、`scripts/`、ビューアーの入口を変えて changeset の無い PR を CI で落とす
 
 ### D3. 古いことを伝える
 
-スキルは自動では更新されない。準備のときに `npm view karasu version` を 1 回だけ実行し、同梱の版より新しければ、
-最後の報告に 1 行で、新しい版があることと固定のリンクを書く。
+スキルは自動では更新されない。準備のときに npm の最新の版を 1 回だけ調べ、同梱の版より新しければ、最後の報告に 1 行で、
+新しい版があることと固定のリンクを書く。
 
+- **5 秒で打ち切る。** ネットワークが無い設定で、毎回待たせないためである。npm の時間の指定だけでは、応答の無い相手に 60 秒
+  たっても戻らなかったので、`setup.mjs` が npm のプロセスごと止める
 - 止めない。古い版でも図は作れる
-- 確かめられなければ（ネットワークが無い、失敗した）、何も言わずに続ける
-- 同梱の版のほうが新しいときも、何も言わない。ZIP は npm の承認より先に出ることがある
+- 確かめられなければ、何も言わずに続ける
+- npm に出てから固定のリンクが変わるまで、最長で 1 日ほどずれる。その間は、取り直しても同じ版になることがある
 - 送るのは npm へのパッケージ名だけで、リポジトリの内容は入らない。接続先として、案内に書く
 
 ### D4. 図とモデルの受け渡し
@@ -148,14 +174,22 @@ spike のスキルにあった接続先の記録は入れない。確かめる�
 | `architecture.html` | 会話の中で見る。モデルとノートが入っていて、何も読み込まない |
 | `<リポジトリ名>-karasu.zip` | 手元に残す。app の ZIP の取り込みで開ける。別の会話に渡せば、続きから直せる |
 
-- **入れるのは、開始の `.krs`、そこから `import` されるもの、そのどれかが `link` している `.md` だけにする。** 作業フォルダに
-  ある記録や、リポジトリのソースは入らない。判定は `karasu serve` と同じ関数を使う
-- シンボリックリンクはたどらない。作業フォルダの外を指すファイルも入れない
-- HTML は、モデルを JSON（開始ファイルの名前と、パスから本文への対応）として持つ。ビューアーはそれを `fs` として受け取り、
-  `documentStatus` に答える。今の 1 本用の入口（`readEmbeddedSource`）は変えない
+- **入れるのは、`index.krs`、そこから `import` でたどれる `.krs` と `.krs.style`、そのどれかが `link` している `.md` だけにする。** 作業
+  フォルダにある記録や、リポジトリのソースは入らない。`import` をたどる処理は core の `ImportResolver` を、`link` の集め方は
+  `karasu serve` の `linkedDocuments` を使う。`serve` 自体は `import` に関係なくフォルダの `.krs` をすべて渡すので、そのままは使えない
+- 開始のファイルは `index.krs` に決める。app が ZIP の取り込みの後に開くのが `index.krs` だけだからである。ZIP の中では、すべてを
+  `<リポジトリ名>/` の 1 つのフォルダに入れる。app は共通のフォルダを外してから取り込むので、ノートの相対パスが変わらない
+- **シンボリックリンクと、`index.krs` のフォルダの外を指すファイルは、中にあるかを問わず入れない。** モデルが使っていれば、名前を
+  出して失敗する。黙って落とすと、図の一部やノートが消えたことに気づけない
+- HTML は、モデルを JSON（パスから本文への対応）として持つ。ビューアーはそれを `fs` として受け取り、`documentStatus` に
+  答える。今の 1 本用の入口（`readEmbeddedSource`）は変えない
+- **モデルとノートは、他人のリポジトリから来た信頼できない文章として埋め込む。** `<`、`>`、`&` を `\u003c` などに置き換え、本文の
+  `</script>` がページのスクリプトにならないようにする。置き場所への差し込みは関数で行い、本文の `$&` を展開させない
 - **生の制御文字、U+FFFD、ゼロ幅の文字を HTML に残さない。** Claude のプレビューもアーティファクトも、これを含むページを
   拒む。ビューアーのビルドとモデルの埋め込みの両方で `\uXXXX` に置き換え、ビルドの検査で 0 件を確かめる
-- ページには `default-src 'none'` の CSP を付ける。外へ送らないことを、ページ自身で守る
+- CSP を付ける。`default-src 'none'` を土台に、スクリプトはビルドしたもののハッシュだけを許す。スタイルは図が属性で使うので
+  `'unsafe-inline'`、画像は `data:` と `blob:`、フォントは `data:` を許す。ページは何も読み込めず、差し込まれたスクリプトも動かない。
+  CSP はリンクを押したときの移動を止めないので、ノートの外部リンクは、押せば開く
 - SVG は既定では渡さない。HTML と役割が重なり、Web で開けるかも確かめていない。頼まれれば `karasu render` で作れる
 - アーティファクトにするのは、頼まれたときだけにする。会話の外に残るページになるためである
 
@@ -178,21 +212,23 @@ ZIP を app で開いても、ファイルはブラウザの中に保存され�
 
 ### D7. 公開の条件
 
-最初の ZIP を Release に付ける前に、次を Claude の Web 版で確かめ、結果を #4525 に書く。1 と 2 がだめなら公開しない。
+案内を出す前に、次を Claude の Web 版で確かめ、結果を #4525 に書く。1 と 2 がだめなら公開しない。
 
 | # | 確かめること | 通ったといえる状態 |
 | --- | --- | --- |
 | 1 | 大きいリポジトリ（karasu 自身） | 1 つの会話で、全ドメインの中身まで入った図が渡される。途中で切れたら、ZIP を渡して別の会話で続けられる |
-| 2 | ノート付きの HTML | 会話の中で開き、📖 からノートを読める |
+| 2 | ノート付きの HTML（ノートは手で書いたものでよい） | 会話の中で開き、📖 からノートを読める。外部リンクが開くかも見る |
 | 3 | 非公開リポジトリの ZIP の添付 | clone せずに図まで進む。だめなら、案内に公開リポジトリだけと書く |
 | 4 | 待ち時間 | 最初の図までと、修正 1 回の時間を測る。合否は付けない |
 | 5 | ホスト型との比較 | 同じリポジトリで、時間と修正の手間を並べる。合否は付けない |
+| 6 | `karasu render` の SVG | 会話の中で開き、中に入れるかを見る。合否は付けない |
 
 公開するときは `docs/guide/` に案内を 1 ページ置き、README からリンクする。案内には、入れ方、要る設定（コード実行）、
 接続先（`github.com`、`registry.npmjs.org`）、言えることの範囲、更新のしかたを書く。
 
 ### 却下した細部
 
+- **拡張の `record` が先に作る Release に ZIP を付ける**: 承認より先に利用者に届く
 - **Release に後から ZIP を付ける**: 不変の設定が拒む。設定を外すと、公開した ZIP を差し替えられるようになる
 - **同梱せず npm から入れる**: Enterprise の既定など、ネットワークが無い設定で動かない（#4500 で決定済み）
 - **同梱の CLI が古いときに、npm の新しい CLI に切り替える**: 手順書と CLI の版がずれる
@@ -202,34 +238,40 @@ ZIP を app で開いても、ファイルはブラウザの中に保存され�
 
 | スライス | 前提 | 独立に出荷できる理由 |
 | --- | --- | --- |
-| **A** スキルの ZIP を作る。断片への分割、ビューアー、`handover.mjs`、テスト | — | 公開しないので、利用者には影響しない。ホスト型の `SKILL.md` は、分割の前後で同じ内容のままにする |
-| **B** ノート（#4483） | A、#4482 | ノートの無いモデルは A のまま動く |
-| **C** Release に付け、案内を出す | A、B、D7 の 1〜2 | 固定のリンクと案内が同時に使えるようになる |
+| **A** スキルの ZIP を作る。断片への分割、ビューアー、`handover.mjs`、CI でのビルドとテスト | — | 公開しないので、利用者には影響しない。ホスト型の `SKILL.md` は、分割の前後で同じ内容のままにする |
+| **B** Release に付ける | A | 案内が無いあいだは、誰にも知らせない。照合と `record` の順番を、次のリリースで確かめられる |
+| **C** 案内を出す | B の後に ZIP の付いた Release が 1 つあること、D7 の 1〜6 | 固定のリンクが開くことを確かめてから出す |
+| **D** ノートを書く（#4483） | A、#4482 | ノートの無いモデルは A のまま動く。HTML と ZIP は、A の時点でノートを運べる |
 
-B を C の前に置くのは、D7 の 2 が公開の条件だからである。
+D は C の前提にしない。#4482 は文書を扱える CLI の公開を待っていて、C を待たせると公開が 1 回以上のリリースぶん遅れる。
+ノートが無くても、サーバーに送らずに図を作る目的は満たす。
 
 ### 実装の指針
 
-1. **A**: `packages/mcp/skill/` を断片と枠に分け、`gen:skill` を両方の生成に使う。分割の前後でホスト型の生成物が同じことを
+1. **A**: `packages/mcp/skill/` を断片と枠に分け、2 つの生成スクリプトが同じ断片を読む。分割の前後でホスト型の生成物が同じことを
    確かめる。生成物はコミットし、ずれをテストで見つける。コマンド名の検査（`scripts/lint/skill-cli-refs.ts`）の対象に、
-   新しい `SKILL.md` を足す
-2. **A**: ビューアーの新しい入口とビルド設定を `packages/app` に置く。CLI は esbuild で依存ごとまとめる。CLI が
-   `../package.json` を読むので、D1 の配置を保つ
+   新しい `SKILL.md` を足す。`.changeset/config.json` の `ignore` に新しいパッケージを足す
+2. **A**: ビューアーの新しい入口とビルド設定を `packages/app` に置く。CLI は esbuild で依存ごとまとめ、D1 の配置にする
 3. **A のテスト**: できあがった ZIP を展開し、ネットワークを切って `check`、`translate`、`apply`、`fmt`、`reference` と `handover.mjs` を
    動かす。HTML は不透明な origin の iframe で開き、掘り下げと 📖、外への通信が 0 件、問題の文字が 0 件を確かめる
-4. **B**: #4482 のテンプレートを断片として読み、手順に足す
-5. **C**: `release.yml` と `release-confirm.yml`、`vscode-release.yml` に ZIP を作る job を足し、`github-release.mts` に渡す。`docs/release.md` を直す
+4. **B**: `stage` より後の順番を D2 の表のとおりに変える。対象は `scripts/release/approve.mts`、`confirm.mts`、`github-release.mts`、
+   `release-confirm.yml`、`vscode-release.yml`、`docs/release.md`。changeset の規則と CI の検査も足す
+5. **D**: #4482 のテンプレートを断片として読み、手順に足す
 6. AT: `docs/acceptance/` に新規ファイル。中心は次のとおり
-   - `link` されていない `.md` と、フォルダの外を指すシンボリックリンクが、HTML にも ZIP にも入らない
-   - 渡した ZIP を app で取り込むと、同じ図とノートが開く
-   - npm に新しい版があると報告に 1 行出る。つながらなければ何も出ず、図は作れる
-   - 新しい Release を作るとき、ZIP が無ければ失敗する。今ある Release の更新は、ZIP が無くても通る
-7. ADR 昇格: C のマージ後に `docs/adr/4525-sandbox-reverse-skill.md` とし、本 Design Doc は同じ PR で削除する
+   - `link` されていない `.md` が、HTML にも ZIP にも入らない。シンボリックリンクとフォルダの外のファイルを使うモデルは、名前を出して失敗する
+   - 本文、ノート、ファイル名に `</script>`、`<!--`、`$&` があっても、そのまま表示され、スクリプトは動かない
+   - 渡した ZIP を app で取り込むと、`import` 先とスタイルも含めて同じ図とノートが開く
+   - npm に新しい版があると報告に 1 行出る。応答が無ければ 5 秒で打ち切り、何も出さずに図を作る
+   - `karasu` の版を上げるリリースでは、承認の前に Release ができない。ZIP の照合が合わなければ付けずに失敗する
+   - 拡張だけのリリースと、ZIP なしの指定で作った Release は、latest にならない
+7. ADR 昇格: C と D のマージ後に `docs/adr/4525-sandbox-reverse-skill.md` とし、本 Design Doc は同じ PR で削除する。ADR-2939 の
+   「先に終わったほうが Release を作る」を変えるので、関係を書く
 
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: なし。CLI のコマンドも文法も変わらない
-- リリース: ZIP を作れないと、GitHub Release が作られない。npm と Marketplace の公開は止まらず、直してから `record` をやり直せる
+- リリース: npm の版を上げる月は、拡張の分も含めて、GitHub Release が承認の後にできる。今は拡張の公開の直後にできる。npm と
+  Marketplace の公開の順番は変わらない
 - 保守: 手順書を変えるときは、断片か枠のどちらかを直して生成し直す
 
 ## 未解決の問い / 決めないこと
