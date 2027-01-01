@@ -71,6 +71,7 @@ scope:
 - `packages/app/src/components/NodeDetailPanel.test.tsx`
 - `packages/app/src/components/DiagnosticsPanel.test.tsx`
 - `packages/app/src/hooks/useSystemView.test.tsx`
+- `packages/app/src/hooks/useEntityView.test.tsx` — エンティティビューだけが変わる編集も publish される（#4533）
 - `packages/app/src/hooks/useOrgView.test.tsx`
 - `packages/app/src/hooks/useDeployView.test.tsx`
 - `packages/app/src/hooks/useAppViews.matrix.test.tsx` — `useAppViews` の全ビュー（`Record<ActiveView, …>` で型が網羅を強制する）で、valid → error → 同じ valid に戻したときに結果が publish し直されることを確かめる（チェックリスト項目 3）。項目 3 の印にはしない：`useAppViews` の外で派生 view を再計算する経路（「全レイヤー」の SVG が使う `useViewSvg` + `useDebouncedValue` など）はこの表に入らず、そうした経路を新しく足しても型が表への追加を強制しないため
