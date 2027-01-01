@@ -2,18 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   allowedRoots,
   checkRequestedPath,
-  decideDocumentRead,
+  decideProjectFileRead,
   decideExists,
   decideFileRead,
   decideFileWrite,
   documentRoot,
+  documentsIn,
   documentStatusOf,
   foldersOutside,
   isDocumentPath,
   isKarasuSourcePath,
   isRealPathWithinRoots,
+  isShapePath,
   isWithinRoots,
   readThroughBuffers,
+  shapesIn,
 } from "./host-files.js";
 
 const ROOT = "/work/project";
@@ -226,7 +229,7 @@ describe("documentRoot (#4481)", () => {
   });
 });
 
-describe("decideDocumentRead (#4481, TPL-168)", () => {
+describe("decideProjectFileRead (#4481, TPL-168)", () => {
   /** Real paths by path; a path that is not here is not on disk. */
   const files: Record<string, string> = {
     [ROOT]: "/real/project",
@@ -252,7 +255,7 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
   const fails = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
   const LOCKED = `${ROOT}/locked/`;
   const decide = (path: string, open: string[] = []) =>
-    decideDocumentRead(path, ROOT, {
+    decideProjectFileRead(path, documentsIn(ROOT), {
       realpath: async (p) => files[p] ?? fails(p.startsWith(LOCKED) ? "EACCES" : "ENOENT"),
       hasBuffer: (p) => open.includes(p),
       isFile: async (p) =>
@@ -396,5 +399,52 @@ describe("decideFileWrite (#3313, TPL-168)", () => {
     expect((await decideFileWrite(`${ROOT}/missing/app.krs.style`, [ROOT], deps)).kind).toBe(
       "refused",
     );
+  });
+});
+
+describe("decideProjectFileRead for shapes (#4501, TPL-168)", () => {
+  const files: Record<string, string> = {
+    [ROOT]: "/real/project",
+    "/shared": "/shared",
+    [`${ROOT}/pay.svg`]: "/real/project/pay.svg",
+    [`${ROOT}/PAY.SVG`]: "/real/project/PAY.SVG",
+    [`${ROOT}/leak.svg`]: "/other/secret.svg",
+    [`${ROOT}/env.svg`]: "/real/project/.env",
+    "/shared/icons/pay.svg": "/shared/icons/pay.svg",
+    "/other/secret.svg": "/other/secret.svg",
+  };
+  const fails = (code: string) => Promise.reject(Object.assign(new Error(code), { code }));
+  const decide = (path: string, open: string[] = []) =>
+    decideProjectFileRead(path, shapesIn([ROOT, "/shared"]), {
+      realpath: async (p) => files[p] ?? fails("ENOENT"),
+      hasBuffer: (p) => open.includes(p),
+      isFile: async () => true,
+      readlink: async () => fails("EINVAL"),
+      platform: "linux",
+    });
+
+  it.each([
+    ["read", `${ROOT}/pay.svg`],
+    ["read", `${ROOT}/PAY.SVG`],
+    ["read", "/shared/icons/pay.svg"],
+    ["notFound", `${ROOT}/gone.svg`],
+    ["notFound", `${ROOT}/env.svg`],
+    ["refused", `${ROOT}/leak.svg`],
+    // Whether or not it is there.
+    ["refused", "/other/secret.svg"],
+    ["refused", "/other/gone.svg"],
+  ])("answers %s for %s", async (kind, path) => {
+    expect((await decide(path)).kind).toBe(kind);
+  });
+
+  it("reads an open editor's text that is not on disk, inside the roots only", async () => {
+    const inside = `${ROOT}/new.svg`;
+    expect((await decide(inside, [inside])).kind).toBe("read");
+    expect((await decide("/other/new.svg", ["/other/new.svg"])).kind).toBe("refused");
+  });
+
+  it("knows the extension in any case, as core reads a url()", () => {
+    expect(isShapePath("/p/A.SVG")).toBe(true);
+    expect(isShapePath("/p/a.svg.krs")).toBe(false);
   });
 });

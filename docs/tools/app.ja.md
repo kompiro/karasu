@@ -32,7 +32,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for changes of .krs and .krs.style files, and the .md files they link to...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 表示された URL（既定は **http://localhost:3000**）を開きます。どのファイルを

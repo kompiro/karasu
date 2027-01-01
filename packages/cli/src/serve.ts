@@ -5,7 +5,7 @@ import { open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, join, resolve, extname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isSafeRelativePath } from "@karasu-tools/core";
-import { linkedDocuments, linkedFiles } from "./serve-documents.js";
+import { filesNamed, isReferencedKind, referencedFiles } from "./serve-documents.js";
 import { FileWatcher } from "./watcher.js";
 import { handleRender } from "./render-endpoint.js";
 import { RENDER_MARKER_HEADER } from "./render-fetch.js";
@@ -204,32 +204,30 @@ async function readProjectFiles(
 /**
  * The whole served directory as the preview needs it: every `.krs` and
  * `.krs.style`, at its real relative path, so that whole-file, named, directory
- * and style imports all find their targets (#3258), and the `.md` files that one of
- * the models links to (#4480). The app writes these into its in-memory fs and
- * compiles the entry from there. Paths come from the walk, never from the request
- * or from a `link`: a link only picks among the files the walk found.
+ * and style imports all find their targets (#3258), the `.md` files that one of
+ * the models links to (#4480), and the `.svg` files that one of the sheets names as a
+ * `shape` (#4501). The app writes these into its in-memory fs and compiles the entry
+ * from there. Paths come from the walk, never from the request, a `link` or a `url()`:
+ * those only pick among the files the walk found.
  */
 export async function collectProjectFiles(dir: string): Promise<ProjectFile[]> {
-  const paths = await walkFiles(dir, (name) => isModelFile(name) || name.endsWith(".md"));
+  const paths = await walkFiles(dir, (name) => isModelFile(name) || isReferencedKind(name));
   const root = await realpath(dir);
   const models = await readProjectFiles(root, paths.filter(isModelFile));
-  const documents = linkedFiles(
-    linkedDocuments(models),
-    paths.filter((path) => path.endsWith(".md")),
-  );
+  const named = filesNamed(referencedFiles(models), paths.filter(isReferencedKind));
   const read = await readProjectFiles(
     root,
-    [...documents.keys()],
-    // The diagram can do without a document it has no permission to read.
-    (at, link) => readFileInside(at, documents.get(link) as string).catch(() => null),
+    [...named.keys()],
+    // The diagram can do without a file it has no permission to read.
+    (at, name) => readFileInside(at, named.get(name) as string).catch(() => null),
   );
   return [...models, ...read];
 }
 
-/** The documents that the models under `dir` link to now, there or not. */
-async function linkedDocumentsUnder(dir: string): Promise<Set<string>> {
-  const paths = await walkFiles(dir, (name) => name.endsWith(".krs"));
-  return linkedDocuments(await readProjectFiles(await realpath(dir), paths));
+/** The files that the models and sheets under `dir` name now, there or not. */
+async function referencedFilesUnder(dir: string): Promise<Set<string>> {
+  const paths = await walkFiles(dir, isModelFile);
+  return referencedFiles(await readProjectFiles(await realpath(dir), paths));
 }
 
 /** Names what the listener hands to anyone who reaches it, when that is not this machine alone. */
@@ -238,7 +236,7 @@ function warnIfReadableFromOutside(address: string, listening: string | null, di
   process.stderr.write(
     `\nWarning: listening on ${listening ?? address}, not loopback. ` +
       `Anyone who can reach this address can read the .krs and .krs.style files in ${dir}, ` +
-      `and the .md files there that a link in a .krs file names.\n`,
+      `and the .md and .svg files there that they name in a link or a url().\n`,
   );
 }
 
@@ -317,7 +315,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
     else appDistDir = lookup.dir;
   }
   const appDir = appDistDir ?? null;
-  const watcher = new FileWatcher(absDir, () => linkedDocumentsUnder(absDir));
+  const watcher = new FileWatcher(absDir, () => referencedFilesUnder(absDir));
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     // karasu の /render が送った request。経路（hairpin NAT・転送）によらず自分を読ませないため、
@@ -375,7 +373,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
       return;
     }
 
-    // 配信ディレクトリの .krs / .krs.style すべて（import の解決用、#3258）と、link された .md（#4480）
+    // 配信ディレクトリの .krs / .krs.style すべて（import の解決用、#3258）と、参照された .md（#4480）・.svg（#4501）
     if (pathname === "/api/project") {
       try {
         const files = await collectProjectFiles(absDir);
@@ -456,7 +454,7 @@ export function serve(dir: string, port: number, options: ServeOptions = {}): Se
     process.stdout.write(`  Preview   : ${banner.preview}\n`);
     if (banner.listening !== null) process.stdout.write(`  Listening : ${banner.listening}\n`);
     process.stdout.write(
-      `\nWatching for changes of .krs and .krs.style files, and the .md files they link to...\n`,
+      `\nWatching for changes of .krs and .krs.style files, and the .md and .svg files they name...\n`,
     );
     if (missingApp !== null) process.stderr.write(`\nWarning: ${missingApp}`);
     warnIfReadableFromOutside(address.address, banner.listening, absDir);
