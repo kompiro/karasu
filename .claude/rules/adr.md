@@ -200,6 +200,7 @@ git fetch origin main
 git diff --stat origin/main...HEAD; git diff origin/main...HEAD   # 差分を読む
 node scripts/review/tier.ts classify                    # 1. Low であることを確認
 # 2. /engineering:code-review・/branch-review と CLI の指摘をローカルレビューの記録として本文に書く
+#    （当てたレビュアーは render の --reviewers で渡す。docs/process/review.md「手順 8 の 1 回目に足すレビュアー」）
 gh pr create --label "risk: low" --title "docs(adr): ..." --body-file <本文>
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/await-low-merge.ts <N>   # 3. run_in_background で待つ
 ```

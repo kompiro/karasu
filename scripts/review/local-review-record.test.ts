@@ -559,9 +559,17 @@ describe("principle ids (#3896)", () => {
           "/engineering:code-review (fresh subagent), /branch-review (forked), coderabbit CLI --deep";
         expect(reviewersAfter("--reviewers", both)).toBe(both);
         expect(reviewersAfter()).toBe(both);
-        expect(reviewersAfter("--cli-skipped", "out of quota")).toBe(
-          "/engineering:code-review (fresh subagent), coderabbit CLI skipped: out of quota",
+        const skipped = both.replace("--deep", "skipped: no quota, no login");
+        expect(reviewersAfter("--cli-skipped", "no quota, no login")).toBe(skipped);
+        expect(reviewersAfter()).toBe(skipped);
+        expect(reviewersAfter("--cli-skipped", "no quota")).toBe(
+          both.replace("--deep", "skipped: no quota"),
         );
+        expect(reviewersAfter("--reviewers", both, "--cli-skipped", "no login")).toBe(
+          both.replace("--deep", "skipped: no login"),
+        );
+        writeFileSync(into, readFileSync(into, "utf-8").replace("<!-- /local-review -->", ""));
+        expect(() => reviewersAfter()).toThrow(/not closed.*pass --reviewers/);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

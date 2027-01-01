@@ -62,7 +62,7 @@ the disposition of each finding (fixed in <sha> / declined: <reason> (P1f) /
 → #<issue>: <reason> (P1a), with the principle of docs/process/decisions.md). A problem
 this PR did not bring in gets an Issue only when that page's table says so;
 otherwise it stays here as declined: <reason> (P1a). Write it with
-  node scripts/review/local-review-record.ts render --findings <file.json> --into <body file>
+  node scripts/review/local-review-record.ts render --findings <file.json> --reviewers "<who ran>" --into <body file>
 which replaces this section's record or appends one, folded into <details>
 under the heading. On High it is optional, but Claude's PRs keep it. The same
 command writes `## Decided by Claude` right before it, from the rows that name a

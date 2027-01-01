@@ -266,7 +266,7 @@ High 以外では Review tier がこれを検査する。High でも、Claude �
 生成物が head から生成し直した結果とちょうど一致することを `Validate` が確かめるので、読む差分が無い。
 
 ```
-node scripts/review/local-review-record.ts render --findings <findings.json> --into <本文ファイル>
+node scripts/review/local-review-record.ts render --findings <findings.json> --reviewers "<当てたレビュアー>" --into <本文ファイル>
 gh pr edit <n> --body-file <本文ファイル>
 ```
 
@@ -325,9 +325,9 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は
   そのまま書く。`/code-review` の重大度は、付いた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、
   重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。記録を初めて作るときは、指摘が 0 件でも、
-  `render` に次を渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
+  `render` に `--reviewers` を次の形で渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
   書かないため）。`/code-review` を当てていなければ外し、CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に
-  書き換える。作り直すときは、渡さなければ前の行がそのまま残る
+  書き換える（`--cli-skipped <理由>` を足しても同じになる）。作り直すときは、`--reviewers` を渡さなければ前の行が残る
 
   ```
   --reviewers "/engineering:code-review (fresh subagent), /branch-review (forked), /code-review high, coderabbit CLI --deep"
