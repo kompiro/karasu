@@ -70,6 +70,8 @@ type: feature
 
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › a part, then the definition by the whole file: the definition's, on its own`（ほかの取り込み方と、中身の無い `service A {}` へ入る形・もう 1 つファイルを挟む形も同じ describe にある）
   >
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › the part writes neither: the definition's, not none`
+  >
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › the definition writes neither: not the part's, and a stub's where there is one`
   >
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › shows what the file it goes through shows, whichever two imports are there`

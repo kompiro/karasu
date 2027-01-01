@@ -210,6 +210,14 @@ describe("a path import through a service put together from two files (#4547)", 
     }
   }
 
+  it("the part writes neither: the definition's, not none", async () => {
+    for (const mid of Object.values(middles)) {
+      const files = { ...sources, "part.krs": inSystem(part()), "mid.krs": mid };
+      const { a } = await resolveA({ ...files, "index.krs": through });
+      expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+    }
+  });
+
   it("the definition writes neither: not the part's, and a stub's where there is one", async () => {
     const files = { ...sources, "d.krs": inSystem(definition()), "mid.krs": middles["its system"] };
     const own = await resolveA({ ...files, "index.krs": through });
@@ -240,11 +248,14 @@ describe("a path import through a service put together from two files (#4547)", 
       `import { A } from "./top.krs"\n`,
     ];
     const differ: string[] = [];
+    let together = 0;
     for (const first of imports) {
       for (const second of imports) {
         // The edge asks for a top-level `A`, so each form puts one into `S`.
         const mid = `${first}${second}system S {\nA -> B\nservice B {}\n}\n`;
         const shown = (await resolveA({ ...sources, "index.krs": mid })).a;
+        expect(shown.children).not.toHaveLength(0);
+        if (shown.children.length === 2 && shown.label === "Def") together++;
         for (const { id } of shown.children) {
           const index = `import { S.A.${id} } from "./mid.krs"\n`;
           const { a } = await resolveA({ ...sources, "mid.krs": mid, "index.krs": index });
@@ -254,5 +265,7 @@ describe("a path import through a service put together from two files (#4547)", 
       }
     }
     expect(differ).toEqual([]);
+    // The shape of #4547 is among them: a part, and the definition it shows.
+    expect(together).toBeGreaterThan(0);
   });
 });
