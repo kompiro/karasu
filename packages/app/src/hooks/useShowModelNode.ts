@@ -4,7 +4,7 @@ import { endDeepLinkRestore } from "../state/deep-link-restore.js";
 import { usePreview } from "../state/preview-context.js";
 import { requestReveal } from "../state/preview-reveal.js";
 import type { ModelNode } from "../utils/document-html.js";
-import { findNodeCards } from "../utils/node-card.js";
+import { findNodeCards, isEntityCard } from "../utils/node-card.js";
 
 /**
  * Highlights a node for a reader who is reading about it: on the diagram on screen
@@ -31,7 +31,10 @@ export function useShowModelNode(
       const diagram = diagramRef.current;
       if (nodeId === undefined || !diagram) return;
       const onScreen =
-        activeView === "system" && findNodeCards(diagram, nodeId, "data-node-id", ref).length > 0;
+        activeView === "system" &&
+        findNodeCards(diagram, nodeId, "data-node-id", ref).some(
+          (card) => isEntityCard(card) === (kind === "entity"),
+        );
       if (onScreen) {
         endDeepLinkRestore();
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath: ref });

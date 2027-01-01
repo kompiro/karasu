@@ -176,12 +176,15 @@ test("the Outline opens the panel of an entity with the keyboard alone (AT-G)", 
   await expect(panel(page, "Sales order")).toHaveCount(0);
   await expect(row).toBeFocused();
 
-  // From an entity view to that of another domain, and from the top of the model.
+  // A ghost on screen answers where it is, and the level stays.
   const item = page.locator(".outline-item", { hasText: /Item$/ });
   await item.focus();
   await page.keyboard.press("Shift+Enter");
   await expect(panel(page, "Item")).toBeFocused();
+  await expect(card(page, `${SALES}.Order`)).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // From the top of the model, where neither has a card.
   await page.locator(".outline-item", { hasText: /Shop$/ }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page, "Shop.Web")).toBeVisible();
@@ -189,6 +192,14 @@ test("the Outline opens the panel of an entity with the keyboard alone (AT-G)", 
   await page.keyboard.press("Shift+Enter");
   await expect(panel(page, "Sales order")).toBeFocused();
   await expect(card(page, `${SALES}.Order`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".outline-item", { hasText: /Shop$/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Shop.Web")).toBeVisible();
+  await item.focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect(panel(page, "Item")).toBeFocused();
+  await expect(card(page, "Shop.Web.Stock.Item")).toBeVisible();
 });
 
 test("Export SVG leaves the buttons out (AT-I)", async ({ page }) => {

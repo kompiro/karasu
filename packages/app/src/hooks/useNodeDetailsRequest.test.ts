@@ -63,6 +63,7 @@ it("returns to where the reader was, before the palette too, and past a panel it
 it.each<[string, Parameters<typeof toggled>[0], boolean[]]>([
   ["on for an entity of the level on screen", { inEntityView: true }, [true]],
   ["not before the level of the entity", { inEntityView: true, viewPath: [] }, []],
+  ["not where the drawing has none", { inEntityView: true, hasEntityView: false }, []],
   ["not under all layers", { inEntityView: true, isAllLayersOpen: true }, []],
   ["no second time", { inEntityView: true, isOpen: true }, []],
   ["off for another node, once its level is open", { openedLevel: true, isOpen: true }, [false]],
@@ -77,6 +78,7 @@ function toggled({
   isOpen = false,
   viewPath = ["Shop"],
   isAllLayersOpen = false,
+  hasEntityView = true,
 }): boolean[] {
   const request = {
     ...{ ...ASKED, inEntityView, returnTo: null },
@@ -86,7 +88,7 @@ function toggled({
   const setIsOpen = vi.fn<(isOpen: boolean) => void>();
   renderHook(() =>
     useEntityViewForDetails({ request, openedLevel }, [isOpen, setIsOpen], {
-      ...{ viewPath, isAllLayersOpen, hasEntityView: true },
+      ...{ viewPath, isAllLayersOpen, hasEntityView },
     }),
   );
   return setIsOpen.mock.calls.map(([to]) => to);

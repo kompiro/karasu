@@ -60,6 +60,13 @@ export function ownIdOf(cardId: string, nodePath: string | null): string {
   return (nodePath === null ? undefined : parseNodePathRefId(nodePath).at(-1)) ?? cardId;
 }
 
+/**
+ * Whether `card` is an entity's. In the usecase view, a resource may have the id and the
+ * path of an entity, whose own card only the entity view draws (#4532).
+ */
+export const isEntityCard = (card: Element): boolean =>
+  card.getAttribute("data-node-kind") === "entity";
+
 /** Whether a card at `card` can stand for a `resource` at `node`, whose usecase it leaves out. */
 function isPromotedFrom(card: readonly string[], node: readonly string[]): boolean {
   return (
