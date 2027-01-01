@@ -8,6 +8,7 @@ import { edgeLineKeyOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
+import { cardControlNames } from "./card-control.js";
 import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
 import type { LegendViewScope } from "../types/ast.js";
 import { resolvePalette } from "./palette.js";
@@ -395,7 +396,7 @@ export function renderFromLayout(
           overlay?.colorOf,
           styles.boundaryFrames,
           layoutResult.shapeInsetsApplied ?? false,
-          options?.nodeControls ?? false,
+          cardControlNames(options?.nodeControls, options?.emptyLabels),
         );
     const isDimmedGhost =
       layoutNode.ghost && (diffState === undefined || diffState === "unchanged");

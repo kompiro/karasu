@@ -1,3 +1,4 @@
+import { nodePathRefId } from "../parser/node-path.js";
 import { CATEGORY_STUB_TAG, categoryOf, type CategoryId } from "./category-collapse.js";
 import type { LayoutNode, LayoutResult } from "./layout-types.js";
 import { el, escapeXml } from "./svg-builder.js";
@@ -290,7 +291,8 @@ export function renderGroupControls(
  * In-place expansion controls (#1921): a ⊕ on every collapsed service box that
  * has domain children (click expands it in place) and a ⊖ on each expanded
  * container's boundary frame (click collapses it back). Both carry
- * `data-expand-node=<serviceId>` for the app's click delegation. Interactive
+ * `data-expand-node=<serviceId>` for the app's click delegation, and
+ * `data-expand-path`, which tells two services of one id apart (#4495). Interactive
  * chrome only — never emitted in static output (mirrors renderGroupControls).
  */
 export function renderExpandControls(
@@ -310,6 +312,7 @@ export function renderExpandControls(
         {
           class: "krs-expand-control",
           "data-expand-node": container.nodeId,
+          "data-expand-path": container.nodePath && nodePathRefId(container.nodePath),
           role: "button",
           "aria-label": controlName(false, container.label, labels),
           tabindex: "0",
@@ -331,6 +334,7 @@ export function renderExpandControls(
         {
           class: "krs-expand-control",
           "data-expand-node": node.id,
+          "data-expand-path": node.path && nodePathRefId(node.path),
           role: "button",
           "aria-label": controlName(true, node.label, labels),
           tabindex: "0",

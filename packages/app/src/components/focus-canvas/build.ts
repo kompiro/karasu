@@ -78,16 +78,21 @@ export interface FocusDrawing {
 
 // ── Reading the main canvas ──────────────────────────────────────────────────
 
+/** The attributes that name a card or control, or make it a button. */
+const IDENTITY = /^(data-.*|role|tabindex|aria-label)$/;
+
 /**
  * Strips what makes a copy answer as part of the main canvas: every `data-*`
  * attribute (the card's id and path, and its controls such as
  * `data-info-button`), and the classes the pane toggles on cards. Queries that
- * find cards or controls by attribute then find only the originals.
+ * find cards or controls by attribute then find only the originals. Its controls are
+ * no buttons there either (#4495): the copy is part of a button, and what the canvas
+ * answers it draws over the copy (`infoButton`).
  */
 function stripIdentity(el: Element): void {
   for (const node of [el, ...el.querySelectorAll("*")]) {
     for (const name of node.getAttributeNames()) {
-      if (name.startsWith("data-")) node.removeAttribute(name);
+      if (IDENTITY.test(name)) node.removeAttribute(name);
     }
   }
   el.removeAttribute("class");
