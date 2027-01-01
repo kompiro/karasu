@@ -11,7 +11,6 @@ related_to: [ADR-3977, ADR-4164, ADR-2115, ADR-2628, ADR-1038]
 assumptions:
   # 決定は glob の利用元を 15 系に乗せることで、floor の値ではない（ADR-2628）。
   # 親が新しい major に移って override のキーを外すときは、この ADR の frontmatter も合わせて直す。
-  - "grep: pnpm-workspace.yaml :: glob@10: \\^15\\."
   - "grep: pnpm-workspace.yaml :: glob@13: \\^15\\."
 ---
 
@@ -51,8 +50,7 @@ Dependabot の security update PR は無かった。
 
 ### alert の修正版が、別の advisory に入っていた
 
-Dependabot の alert は main の解決版だけを見る。上げる先の版を advisory データベースに問い合わせると、まだ alert になっていない
-advisory が 3 件あった。
+上げる先の版を advisory データベースに問い合わせると、まだ alert になっていない advisory が 3 件あった。
 
 | パッケージ | advisory | severity | 脆弱範囲 | 修正版 |
 | --- | --- | --- | --- | --- |
@@ -60,7 +58,12 @@ advisory が 3 件あった。
 | `glob` | GHSA-ph72-6qx5-m2gq / CVE-2026-162270 | medium | `>= 10.4.0, <= 15.0.4` | 15.0.5 |
 | `glob` | GHSA-w4g8-mp59-hhc3 / CVE-2026-162268 | low | `>= 9.2.0, < 15.0.14` | 15.0.14 |
 
-alert を閉じるだけなら `tar` 8.2.1 と `glob` 14.0.9 で足りるが、どちらも移った先で別の advisory に当たる。
+- `tar` の 1 件は、main の 8.1.12 を含まず、alert の修正版 8.2.1 を含む。alert は main の解決版に対して出るので、上げる前には
+  出ない
+- `glob` の 2 件は、main の 14.0.6 も、alert の修正版 14.0.9 も含む。公開は 2026-12-30 と 12-31 で、対応した時点で alert は
+  まだ無かった（理由は確かめていない）
+
+alert を閉じるだけなら `tar` 8.2.1 と `glob` 14.0.9 で足りるが、どちらも別の advisory の脆弱範囲に入ったままになる。
 
 ## 決定
 
@@ -95,7 +98,7 @@ alert を閉じるだけなら `tar` 8.2.1 と `glob` 14.0.9 で足りるが、�
 - CI の VS Code E2E は 2 種類（extension host と ExTester）とも通った。**ただし、この CI は `tar` による VS Code の archive の展開を
   確かめていない。** ExTester の job はキャッシュから展開済みの VS Code を復元し、展開を飛ばした。#4543 の本文は CI がこの展開を
   確かめると書いているが、事実と違う
-- archive の展開は、マージ前の検証で手元で確かめた。CI と同じ VS Code 1.151.0 の archive（linux-arm64）を `tar` 8.2.2、
+- archive の展開は、マージ前の検証で手元で確かめた。CI と同じ版（1.151.0）の VS Code の linux-arm64 の archive を `tar` 8.2.2、
   変更前の 8.1.12、システムの `tar` で展開し、3,418 エントリの内容と権限がすべて一致した
 - マージ後、alert #143〜#151 は 9 件とも `fixed` になった
 
@@ -120,4 +123,5 @@ alert を閉じるだけなら `tar` 8.2.1 と `glob` 14.0.9 で足りるが、�
 - ADR-3977 の `glob` の assumptions 2 行は、#4543 で `^15\.` に直した（frontmatter だけ）
 - 次からの security alert でも、上げる先の版を advisory データベースに問い合わせてから版を決める
   （`gh api -X GET /advisories -f ecosystem=npm -f affects=<パッケージ>@<版>`）
-- 利用元が新しい major を宣言したら、`glob@10`・`glob@13`・`minimatch@9`・`minimatch@10` のキーは外せる
+- `glob@10` と `minimatch@9` のキーは、mocha 11 が lock から消えたので、いまは何にも当たらない。#4543 では floor だけを上げて
+  残したので、外してよい。`glob@13` と `minimatch@10` は、利用元が新しい major を宣言したら外せる
