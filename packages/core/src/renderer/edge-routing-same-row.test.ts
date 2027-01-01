@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { routeGroupedEdges } from "./edge-routing-groups.js";
 import { ObstacleIndex } from "./obstacle-index.js";
-import type { LayoutEdge, LayoutNode } from "./layout-types.js";
+import type { ContainerRect, LayoutEdge, LayoutNode } from "./layout-types.js";
 
 function card(id: string, x: number, y: number, width = 100, height = 60): LayoutNode {
   return {
@@ -64,6 +64,29 @@ describe("same-row route measures the row it goes round (#3026)", () => {
     const edge = route(cards, leftward(c, a));
     expect(sideOf(edge, 0, 60)).toBe("below");
     expect(Math.max(...edge.waypoints!.map((p) => p.y))).toBeLessThan(140);
+  });
+
+  it("leaves a pair in the widened part of a frame alone (#4539)", () => {
+    // C1 → C3 past C2, with a card beyond each end, so that no stub reaches a gutter. The
+    // frame's own band is above the row; its coverage takes the row in.
+    const cards = [0, 150, 300, 450, 600].map((x, i) => card(`C${i}`, x, 0));
+    const band = { x: -20, y: -200, width: 740, height: 100 };
+    const strip = { x: -20, y: -60, width: 740, height: 140 };
+    const isRouted = (frame: object) => {
+      const edge = leftward(cards[3], cards[1]);
+      const frames = [{ id: "g", label: "g", group: true, ...band, ...frame } as ContainerRect];
+      routeGroupedEdges(
+        new Map(cards.map((c) => [c.id, c])),
+        [edge],
+        frames,
+        ObstacleIndex.build(cards, frames),
+        undefined,
+        false,
+      );
+      return edge.waypoints;
+    };
+    expect(isRouted({})).toBeDefined();
+    expect(isRouted({ coverage: [band, strip] })).toBeUndefined();
   });
 
   it("takes in every card between the pair, whatever order the cards are visited in", () => {

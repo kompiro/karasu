@@ -74,6 +74,7 @@ import {
 import { buildRowGrid, channelBandsOf, freeColumnLanes } from "./edge-routing-row-grid.js";
 import { claimedSegmentsOf, createClaimRegister } from "./edge-routing-claims.js";
 import { firstInOrder } from "./first-in-order.js";
+import { framePieces } from "./frame-geometry.js";
 
 export {
   GUTTER_GAP,
@@ -381,13 +382,15 @@ export function routeGroupedEdges(
  * alone, so beside a row in a frame it can fall in the header, or outside the frame.
  */
 const isFramed = (card: EdgeBox, frames: readonly ContainerRect[]) =>
-  frames.some(
-    (f) =>
-      card.x < f.x + f.width &&
-      card.x + card.width > f.x &&
-      card.y < f.y + f.height &&
-      card.y + card.height > f.y,
-  );
+  frames
+    .flatMap(framePieces)
+    .some(
+      (f) =>
+        card.x < f.x + f.width &&
+        card.x + card.width > f.x &&
+        card.y < f.y + f.height &&
+        card.y + card.height > f.y,
+    );
 
 /** A vertical extent, as the lane passes see a corridor. */
 interface YRange {
