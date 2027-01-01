@@ -146,13 +146,15 @@ ZIP も CI で作ったものは配らず、同じ信頼の起点である kompi
 - `pnpm release:approve` は、`release-confirm.yml` を起動した後の最後の段で、このコマンドを続けて動かす。毎月打つコマンドは増えない。
   この時点で、npm の承認と月次の Release に要る操作は終わっている。ZIP の失敗も返事待ちも、月次のリリースを止めない
 - この段は、`karasu` の版が上がっていないトレインと prerelease では、1 行でそう伝えて飛ばす。止まるのは、コマンドを手で打ったときだけにする
-- この段で失敗するか、確認で断ったら、やり直すコマンド `pnpm release:sandbox-skill --commit <sha>` を表示する。承認そのものは成功として終える。
+- この段で失敗したら理由を、失敗しても確認で断っても、やり直すコマンド `pnpm release:sandbox-skill --commit <sha>` を表示する。承認そのものは成功として終える。
   npmjs.com の画面で承認したときは、同じコマンドを手で打つ。どちらも `docs/release.md` のトレインの手順に書く
 - この Release は必ず `--latest=false` で作る。月次の Release が latest のまま変わらない
 - prerelease の版では作らない
 - 月次のトレインを閉じる条件には入れない。ZIP を出せなくても、次のリリースは止まらない。代わりに、
-  `release-confirm.yml` がトレインの Issue を閉じるとき、`karasu` の版が上がっていて ZIP の Release がまだ無ければ、閉じるコメントに
-  「ZIP がまだなら打つ」と上のコマンドを載せる。画面で承認したときも届く。Release の有無を読めなくても、コマンドを載せて閉じる
+  トレインの Issue を閉じるとき、`karasu` の版が上がっていて、prerelease でなく、ZIP の Release がまだ無ければ、閉じるコメントに
+  「`release:approve` がまだ作っていなければ打つ」と上のコマンドを載せる。Issue を閉じる経路は `release-confirm.yml` と `release.yml` の
+  `close-train` の 2 つなので、同じ関数で作る。画面で承認したときも届く。Release の有無を読めなくても、コマンドを載せて閉じる
+- このコメントは、ZIP の確認を待つあいだに Issue が閉じると、ZIP を出せた月にも載る。打っても、公開済みなら何もしない
 - Release は不変なので、ファイルを付けて 1 回で作る。同じ版の公開済みの Release があれば、何もしない。途中で
   止まった draft なら、消して作り直す。中身を直すときは、次の版で出す
 - 版を取り下げるときは、この Release を消す。利用者の手元の ZIP は消せない。手順を `docs/release.md` の取り下げの節に足す
@@ -272,7 +274,8 @@ D は C の前提にしない。#4482 は文書を扱える CLI の公開を待�
 4. **B**: `scripts/release/` に `release:sandbox-skill` を足す。リリースのコミットかの判定は `release-state.mts` のものを使う。公開済みの
    tarball との比較は `confirm.mts` の `verify()` の中にあるので、パッケージ 1 つ分を関数に取り出し、両方から呼ぶ。`approve.mts` には、
    最後に呼ぶ段を足す。
-   承認で使った worktree とビルドは、この段が終わるまで残して使い回す。`confirm.mts` の閉じるコメントに、ZIP がまだ無いときのコマンドを足す。`docs/release.md` に、トレインの手順と取り下げを足す。changeset の規則と検査も足す
+   承認で使った worktree とビルドは、この段が終わるまで残して使い回す。`confirm.mts` の `record` と `close-train` の
+   閉じるコメントに、ZIP がまだ無いときのコマンドを足す。`docs/release.md` に、トレインの手順と取り下げを足す。changeset の規則と検査も足す
 5. **D**: #4482 のテンプレートを断片として読み、手順に足す
 6. AT: `docs/acceptance/` に新規ファイル。中心は次のとおり
    - `link` されていない `.md` が、HTML にも ZIP にも入らない。シンボリックリンクとフォルダの外のファイルを使うモデルは、名前を出して失敗する
@@ -280,7 +283,7 @@ D は C の前提にしない。#4482 は文書を扱える CLI の公開を待�
    - 渡した ZIP を app で取り込むと、`import` 先とスタイルも含めて同じ図とノートが開く
    - npm に新しい版があると報告に 1 行出る。応答が無ければ 5 秒で打ち切り、何も出さずに図を作る
    - `karasu` の版を上げていないコミット、npm に無い版、中身が手元の pack と違う版からは、ZIP の Release を作れない。作った Release は latest にならない
-   - `pnpm release:approve` は、`release-confirm.yml` を起動した後に ZIP の Release を作る。作れないか断れば、やり直すコマンドを表示し、承認は成功で終わる
+   - `pnpm release:approve` は、`release-confirm.yml` を起動した後に ZIP の Release を作る。作れなければ理由とやり直すコマンドを、断ればコマンドを表示し、承認は成功で終わる
    - `karasu` の版が上がっていないトレインと prerelease では、失敗と表示せずに ZIP の段を飛ばす
    - ZIP の Release が無いままトレインが閉じると、閉じるコメントに作るコマンドが載る
    - ZIP の Release を作れなくても、トレインの Issue は閉じ、次のリリースを準備できる
