@@ -17,7 +17,7 @@ discovered_from:
   - issue: "#2799"
   - issue: "#3178"
   - issue: "#3883"
-  - root_cause_file: 'packages/app/src/components/PreviewColumn.tsx:className="preview-pane--entity"'
+  - root_cause_file: 'packages/app/src/components/EntityViewPane.tsx:className="preview-pane--entity"'
   - root_cause_file: "packages/app/src/hooks/usePaneTransform.ts:non-passive wheel listener"
 related_to:
   - TPL-219

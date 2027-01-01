@@ -28,7 +28,7 @@ export interface MappedTable {
  * The table of `node`; `undefined` unless it is an entity with a `table`. A client's
  * storage is no target of it, as in `validatePhysicalRefs`.
  */
-export function mappedTableOf(
+function mappedTableOf(
   node: KrsNode,
   targets: PhysicalTargetIndex,
 ): MappedTable | undefined {
