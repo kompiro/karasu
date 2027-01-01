@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildAllViewsSvg,
+  buildDrillDownSvg,
   compile,
   compileSystemDiff,
   InMemoryFileSystemProvider,
@@ -210,6 +212,19 @@ describe("the picture with nothing folded (#4540)", () => {
     expect(first.diagnostics).toEqual(before);
     const expanded = open(src, { opening: viewOf(first).opening, reader: { foldsAll: false } });
     expect(unfolded).toBe(expanded.svg);
+  });
+});
+
+describe("what does not fold a dense database (#4540)", () => {
+  const src = model({ lines: 61, boundaries: 4 });
+
+  it("writes every table to the files of several views", () => {
+    const files = [buildDrillDownSvg(src), buildAllViewsSvg(src)];
+    for (const file of files) {
+      const svg = typeof file === "string" ? file : file.svg;
+      expect(cardsIn(svg).size).toBe(12);
+      expect(svg).not.toContain("krs-group-stub");
+    }
   });
 });
 

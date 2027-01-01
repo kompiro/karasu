@@ -5,7 +5,7 @@ import type {
   DatabaseReader,
   DatabaseView,
 } from "@karasu-tools/core";
-import type { GroupByMode } from "../state/preview-context.js";
+import type { GroupByMode } from "../state/group-by-mode.js";
 
 interface DatabaseFoldsArgs {
   /** The file as it was opened, and the level in it. The reader's choices are kept for each. */

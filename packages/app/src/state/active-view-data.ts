@@ -6,7 +6,8 @@ import type {
   CategoryId,
   FacetOverviewEntry,
 } from "@karasu-tools/core";
-import { usePreview, type GroupByMode, type PreviewContextValue } from "./preview-context.js";
+import { usePreview, type PreviewContextValue } from "./preview-context.js";
+import { type GroupByMode } from "./group-by-mode.js";
 import type { HighlightAttribute } from "./app-reducer.js";
 import type { Folds } from "../hooks/useFolds.js";
 

@@ -5,7 +5,7 @@ import {
   type CompileOptions,
   type DatabaseView,
 } from "@karasu-tools/core";
-import { groupByAxis, type GroupByMode, type ModelGroupByMode } from "../state/preview-context.js";
+import { groupByAxis, type GroupByMode, type ModelGroupByMode } from "../state/group-by-mode.js";
 import { extractCollapsibles } from "../utils/collapsibles.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
 import { useDatabaseFolds } from "./useDatabaseFolds.js";

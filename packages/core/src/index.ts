@@ -413,7 +413,7 @@ export type {
   DatabaseOpening,
   DatabaseReader,
   DatabaseView,
-} from "./compile/database-folds.js";
+} from "./compile/database-fold-types.js";
 export {
   compile,
   compileProject,

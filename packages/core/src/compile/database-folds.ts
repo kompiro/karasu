@@ -5,6 +5,12 @@
  */
 import type { KrsFile } from "../types/ast.js";
 import type { CompileOptions } from "./compile-types.js";
+import type {
+  DatabaseAxis,
+  DatabaseFoldOptions,
+  DatabaseOpening,
+  DatabaseView,
+} from "./database-fold-types.js";
 import { groupingOptions } from "./grouping-options.js";
 import { canvasEdgesOf } from "../renderer/card-edge.js";
 import { canvasMembershipFor } from "../renderer/layout-grouping.js";
@@ -22,51 +28,6 @@ export const MAX_OPEN_DATABASE_LINES = 60;
 export const MIN_BOUNDARIES_TO_FOLD_BY = 4;
 /** One card for the whole database says nothing. */
 const MIN_GROUPS = 2;
-
-/** An axis that can fold a `database` canvas from the start. */
-export type DatabaseAxis = "boundary" | "domain";
-
-/**
- * How a `database` canvas was when it was first drawn. The caller hands it back, so that
- * an edit across the limit does not fold or open the picture the reader looks at.
- */
-export interface DatabaseOpening {
-  /** The axis it opened folded by; absent when it opened as any other canvas does. */
-  axis?: DatabaseAxis;
-  /** The groups that were open from the start, because a compare shows a change in them. */
-  opened: Readonly<Record<DatabaseAxis, readonly string[]>>;
-}
-
-/** What the reader changed on one `database` canvas. */
-export interface DatabaseReader {
-  groupBy?: "none" | "team" | DatabaseAxis;
-  /** What "Collapse all" and "Expand all" left. */
-  foldsAll?: boolean;
-  /** The groups folded (`true`) or opened since. */
-  groups?: ReadonlyMap<string, boolean>;
-}
-
-export interface DatabaseFoldOptions {
-  /** Absent on the first draw, which decides it. */
-  opening?: DatabaseOpening;
-  reader?: DatabaseReader;
-}
-
-/** What a `database` canvas was drawn with. */
-export interface DatabaseView {
-  opening: DatabaseOpening;
-  groupBy?: "team" | DatabaseAxis;
-  /** The ids of the folded groups of that axis. */
-  foldedGroups: readonly string[];
-  /** The groups of each table, on the axis drawn. */
-  groupsOf: ReadonlyMap<string, readonly string[]>;
-  hasDomainAxis: boolean;
-  /**
-   * The same picture with nothing folded, drawn when called (#2758). It adds nothing to
-   * the diagnostics of the one on screen.
-   */
-  renderUnfolded: () => string;
-}
 
 type Membership = ReadonlyMap<string, readonly string[]>;
 

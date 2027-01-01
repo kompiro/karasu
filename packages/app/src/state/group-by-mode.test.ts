@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { groupByAxis, type ModelGroupByMode } from "./preview-context.js";
+import { groupByAxis, type ModelGroupByMode } from "./group-by-mode.js";
 
 describe("groupByAxis — the shared selector-to-core axis conversion (#2033)", () => {
   // Type-level exhaustiveness: adding a mode to GroupByMode fails typecheck on

@@ -18,7 +18,7 @@ import type {
   EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
-import type { GroupByMode, ModelGroupByMode } from "../state/preview-context.js";
+import type { GroupByMode, ModelGroupByMode } from "../state/group-by-mode.js";
 import { useSystemView } from "./useSystemView.js";
 import { useHasEntityView } from "./useEntityView.js";
 import type { Folds } from "./useFolds.js";

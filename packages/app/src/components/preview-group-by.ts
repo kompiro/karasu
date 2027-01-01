@@ -4,7 +4,7 @@
 // can offer. The comments below are the originals — the guarantees they
 // describe are unaffected by the move.
 
-import type { GroupByMode } from "../state/preview-context.js";
+import type { GroupByMode } from "../state/group-by-mode.js";
 import type { ActiveViewData } from "../state/active-view-data.js";
 import type { TranslateFn } from "@karasu-tools/i18n";
 

@@ -28,13 +28,8 @@ import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
 import type { RenderOptions } from "../renderer/render-options.js";
-import {
-  drawDatabase,
-  mergeStoreDomains,
-  resolveDatabaseFolds,
-  type DatabaseFoldOptions,
-  type DatabaseView,
-} from "./database-folds.js";
+import type { DatabaseFoldOptions, DatabaseView } from "./database-fold-types.js";
+import { drawDatabase, mergeStoreDomains, resolveDatabaseFolds } from "./database-folds.js";
 import { foreignEdges, viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { resolveDeployDiffStyles } from "../renderer/deploy-styles.js";

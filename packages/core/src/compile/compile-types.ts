@@ -26,7 +26,7 @@ import type { FileSystemProvider } from "../fs/types.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
-import type { DatabaseFoldOptions, DatabaseView } from "./database-folds.js";
+import type { DatabaseFoldOptions, DatabaseView } from "./database-fold-types.js";
 import type { ClientStorageEntry, ClientStorageTarget } from "./client-storage-metadata.js";
 
 export interface NodeMetadata {
