@@ -35,6 +35,7 @@ import type {
   BucketNode,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
+import { linkKey } from "../parser/link-url.js";
 
 /** The kinds of what an infra block holds. */
 export type InfraLeafKind = (TableNode | QueueItemNode | BucketNode)["kind"];
@@ -102,14 +103,13 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
   return index;
 }
 
-/** `links` and those of `more` that lead elsewhere: one import may arrive by several routes. */
+/** `links` and those of `more`, each once: one import may arrive by several routes. */
 function withLinks(links: readonly LinkEntry[], more: readonly LinkEntry[]): readonly LinkEntry[] {
-  const target = ({ document, url }: LinkEntry) => document?.path ?? url;
-  const byTarget = new Map<string, LinkEntry>();
+  const byKey = new Map<string, LinkEntry>();
   for (const link of [...links, ...more]) {
-    if (!byTarget.has(target(link))) byTarget.set(target(link), link);
+    if (!byKey.has(linkKey(link))) byKey.set(linkKey(link), link);
   }
-  return [...byTarget.values()];
+  return [...byKey.values()];
 }
 
 /** Fully-qualified leaf key (`<infraId>.<leafId>`) — the table-granular identity. */

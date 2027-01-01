@@ -122,7 +122,7 @@ describe("the table of an entity (#4532)", () => {
     const db = (links: string) => `database OrderDB { table orders { ${links} } }`;
     const result = compile(
       `system T { ${db(`link "https://example.com/t"  link "https://example.com/both"`)} }
-system S { ${db(`link "https://example.com/both"  link "https://example.com/s"  link "https://example.com/s"`)}
+system S { ${db(`link "https://example.com/both"  link "https://example.com/s"  link "https://example.com/s" "Runbook"`)}
   service A { domain Sales { entity Order { table OrderDB.orders } } } }`,
       { viewPath: VIEW },
     );
@@ -130,6 +130,8 @@ system S { ${db(`link "https://example.com/both"  link "https://example.com/s"  
     expect(urls(result.entityView?.nodeMetadata.get("Order")?.mappedTable?.links)).toEqual([
       "https://example.com/t",
       "https://example.com/both",
+      "https://example.com/s",
+      // The same URL with a label of its own is another link, as everywhere else.
       "https://example.com/s",
     ]);
   });
