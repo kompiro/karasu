@@ -103,7 +103,8 @@ export function readEdgeList(group: Element | null): EdgeList | null {
 export function listedTwinOf(label: Element, layer: Element | null): Element | undefined {
   const lineOf = (el: Element) => {
     const line = lineAt(el);
-    return line && `${line.from} ${line.to} ${line.kind}`;
+    // An id can have a space in it.
+    return line && JSON.stringify([line.from, line.to, line.kind]);
   };
   return twinOf(label, layer, (drawing) =>
     [...drawing.querySelectorAll(LISTED_LABEL)].filter((el) => lineOf(el) === lineOf(label)),

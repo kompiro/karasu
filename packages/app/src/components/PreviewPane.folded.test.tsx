@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { act, cleanup, render, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { compile } from "@karasu-tools/core";
 import { LocaleProvider } from "../i18n/index.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -75,17 +76,14 @@ function open(locale: Locale = "en") {
       <Pane folded={groupKeys} krs={krs} />
     </LocaleProvider>
   );
+  const user = userEvent.setup();
   const view = render(page());
-  const pane = view.container.querySelector<HTMLElement>(".preview-container")!;
   return {
     ...view,
     edit: (krs: string) => view.rerender(page(krs)),
     drawing: () => view.container.querySelector(".preview-zoom-layer svg")!,
     panel: () => view.container.querySelector<HTMLElement>(".node-detail-panel"),
-    press: (target: Element) => {
-      fireEvent.mouseDown(pane, { button: 0, clientX: 5, clientY: 5 });
-      fireEvent.mouseUp(target, { button: 0, clientX: 5, clientY: 5 });
-    },
+    user,
   };
 }
 
@@ -96,10 +94,10 @@ it("names the two groups of the fixture", () => {
 describe("a merged line", () => {
   it.each(["text", ".krs-edge__hitline"])(
     "lists its relations in full when its %s is pressed (AC-3)",
-    (part) => {
-      const { drawing, press, panel, queryByText } = open();
+    async (part) => {
+      const { drawing, user, panel, queryByText } = open();
       const line = drawing().querySelector("[data-folded-relations]")!.closest(".krs-edge")!;
-      press(line.querySelector(part)!);
+      await user.click(line.querySelector(part)!);
       expect(queryByText("3 relations")).not.toBeNull();
       const items = within(panel()!).getAllByRole("listitem");
       expect(items.map((item) => item.textContent)).toEqual([
@@ -118,27 +116,30 @@ describe("a merged line", () => {
     expect(buttonLabelProblem(getByRole("button", { name }))).toBeNull();
   });
 
-  it.each(["Enter", " "])("lists its relations with the key %j, and gives focus back", (key) => {
-    const { getByRole, panel } = open();
-    const label = getByRole("button", { name: /^Relations from/ });
-    label.focus();
-    fireEvent.keyDown(label, { key });
-    expect(document.activeElement).toBe(panel());
-    expect(within(panel()!).getAllByRole("listitem")).toHaveLength(3);
-    fireEvent.click(within(panel()!).getByRole("button", { name: "Close" }));
-    expect(panel()).toBeNull();
-    expect(document.activeElement).toBe(label);
-  });
+  it.each(["{Enter}", " "])(
+    "lists its relations with the key %j, and gives focus back",
+    async (key) => {
+      const { getByRole, panel } = open();
+      const label = getByRole("button", { name: /^Relations from/ });
+      act(() => label.focus());
+      await user.keyboard(key);
+      expect(document.activeElement).toBe(panel());
+      expect(within(panel()!).getAllByRole("listitem")).toHaveLength(3);
+      await user.click(within(panel()!).getByRole("button", { name: "Close" }));
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(label);
+    },
+  );
 
-  it("gives focus to the label that stands for the one pressed after a redraw", () => {
-    const { getByRole, panel, edit } = open();
+  it("gives focus to the label that stands for the one pressed after a redraw", async () => {
+    const { getByRole, panel, edit, user } = open();
     const label = getByRole("button", { name: /^Relations from/ });
-    label.focus();
-    fireEvent.keyDown(label, { key: "Enter" });
+    act(() => label.focus());
+    await user.keyboard("{Enter}");
     const list = panel()!;
     edit(KRS.replace("[inferred]", ""));
     expect(label.isConnected).toBe(false);
-    fireEvent.click(within(list).getByRole("button", { name: "Close" }));
+    await user.click(within(list).getByRole("button", { name: "Close" }));
     expect(document.activeElement).toBe(getByRole("button", { name: /^Relations from/ }));
   });
 
@@ -161,7 +162,7 @@ describe("a merged line", () => {
   });
 });
 
-it("an aggregated edge has the same button for its label", () => {
+it("an aggregated edge has the same button for its label", async () => {
   const krs = `system Shop {
     service A {
       domain X { X -> Z }
@@ -170,14 +171,15 @@ it("an aggregated edge has the same button for its label", () => {
     service B { domain Z {} }
   }`;
   const svgOf = (interactive: boolean) => compile(krs, { interactive, viewPath: ["Shop"] }).svg;
+  const user = userEvent.setup();
   const view = render(
     <LocaleProvider initialLocale="en">
       <PreviewPane svg={svgOf(true)} diagnostics={[]} nodeMetadata={NO_METADATA} />
     </LocaleProvider>,
   );
   const label = view.getByRole("button", { name: /^Relations from A to B: / });
-  label.focus();
-  fireEvent.keyDown(label, { key: "Enter" });
+  act(() => label.focus());
+  await user.keyboard("{Enter}");
   expect(
     within(view.container.querySelector<HTMLElement>(".node-detail-panel")!).getAllByRole(
       "listitem",
@@ -201,18 +203,18 @@ describe("a folded card", () => {
     expect(buttonLabelProblem(card)).toBeNull();
   });
 
-  it("opens its group when it is pressed anywhere (AC-5)", () => {
-    const { drawing, getByRole, press } = open();
-    press(getByRole("button", { name: "Expand sales (2)" }).querySelector("text")!);
+  it("opens its group when it is pressed anywhere (AC-5)", async () => {
+    const { drawing, getByRole, user } = open();
+    await user.click(getByRole("button", { name: "Expand sales (2)" }).querySelector("text")!);
     expect(drawing().querySelector('[data-node-id="refunds"]')).not.toBeNull();
     expect(drawing().querySelector('[data-node-id="customers"]')).toBeNull();
   });
 
-  it("opens with Enter, and leaves the reader on the ⊖ of the group", () => {
-    const { getByRole } = open();
+  it("opens with Enter, and leaves the reader on the ⊖ of the group", async () => {
+    const { getByRole, user } = open();
     const card = getByRole("button", { name: "Expand sales (2)" });
-    card.focus();
-    fireEvent.keyDown(card, { key: "Enter" });
+    act(() => card.focus());
+    await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(getByRole("button", { name: "Collapse sales" }));
   });
 
