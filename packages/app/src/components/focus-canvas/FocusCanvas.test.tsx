@@ -1857,4 +1857,32 @@ system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
       ),
     ).toEqual([second]);
   });
+
+  it.each([
+    ["a card", '[data-focus-node="Mail"]', "", 'Mail -> Orders "answers"', "out"],
+    ["a button to the level inside", '[data-focus-drill="Mail"]', "", 'Mail -> Orders "a"', "out"],
+    ["a line", '[aria-label="Orders → Mail: sends"]', "", 'Orders -> Mail "asks"', null],
+    ["a card whose copy is gone", '[data-focus-node="Mail"]', 'Mail -> Orders "a"', "", "out"],
+  ])(
+    "keeps its Tab stop on %s through an edit of the edges (#4523)",
+    async (_, at, was, now, side) => {
+      const shop = (extra: string) => `system Shop {
+  service Orders {}
+  service Mail { domain Post {} }
+  ${extra}
+  Orders -> Mail "sends"
+}`;
+      const { container: root, rerender } = render(
+        drillPane(compile(shop(was)).svg, vi.fn<() => void>()),
+      );
+      await openPill(root, '[data-node-id="Orders"]');
+      const controls = () => [...root.querySelectorAll<SVGElement>(`.focus-canvas__body ${at}`)];
+      act(() => controls()[0]!.focus());
+      rerender(drillPane(compile(shop(now)).svg, vi.fn<() => void>()));
+      const stops = [...root.querySelectorAll('.focus-canvas__body [tabindex="0"]')];
+      expect(stops).toHaveLength(1);
+      expect(stops[0]!.matches(at)).toBe(true);
+      expect(stops[0]!.getAttribute("data-focus-side")).toBe(side);
+    },
+  );
 });

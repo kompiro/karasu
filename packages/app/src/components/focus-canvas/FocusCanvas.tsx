@@ -29,17 +29,23 @@ const IDENTITY = [
   "data-focus-from",
   "data-focus-to",
   "data-focus-info",
-  "data-focus-side",
 ];
-// A neighbour can stand in both columns, and two edges can join one pair.
-const counterpartOf = (control: Element, layer: Element) =>
-  twinOf(control, layer, (drawing) =>
+/**
+ * What tells equals apart, the best match first: a neighbour can stand in both columns,
+ * and two edges can join one pair. The copy or the label may be gone from the new drawing.
+ */
+const MATCHES = [["data-focus-side", "aria-label"], ["data-focus-side"], []].map((names) => [
+  ...IDENTITY,
+  ...names,
+]);
+function counterpartOf(control: Element, layer: Element): Element | undefined {
+  const sameIn = (drawing: Element, names: string[]) =>
     canvasRows(drawing)
       .flat()
-      .filter((el) =>
-        IDENTITY.every((name) => el.getAttribute(name) === control.getAttribute(name)),
-      ),
-  );
+      .filter((el) => names.every((name) => el.getAttribute(name) === control.getAttribute(name)));
+  const names = MATCHES.find((match) => sameIn(layer, match).length > 0);
+  return names && twinOf(control, layer, (drawing) => sameIn(drawing, names));
+}
 
 /** Movement under which a press is a click, as on the main canvas (`PreviewPane`). */
 const CLICK_THRESHOLD = 3;

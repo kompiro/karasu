@@ -35,12 +35,14 @@ export const drillRoom = ({ drill }: FocusCard, label: string | null): number =>
 
 /**
  * The button of `card`, drawn at `at`; `null` for a card without one. It goes
- * beside the card's group, not in it: a button holds no other button.
+ * beside the card's group, not in it: a button holds no other button. `side` tells
+ * the two copies of a neighbour in both columns apart.
  */
 export function drillButton(
   card: FocusCard,
   at: Box,
   label: string | null,
+  side: string,
 ): { box: Box; markup: string } | null {
   if (label === null || !card.drill) return null;
   const width = Math.ceil(labelTextWidth(label)) + PAD * 2;
@@ -49,7 +51,7 @@ export function drillButton(
   return {
     box: { x, y, width, height: HEIGHT },
     markup:
-      `<g class="focus-canvas__drill" data-focus-drill="${escapeXml(card.id)}" tabindex="0" role="button" aria-label="${escapeXml(`${label}: ${card.name}`)}">` +
+      `<g class="focus-canvas__drill" data-focus-drill="${escapeXml(card.id)}" data-focus-side="${side}" tabindex="0" role="button" aria-label="${escapeXml(`${label}: ${card.name}`)}">` +
       `<rect x="${x}" y="${y}" width="${width}" height="${HEIGHT}" rx="${HEIGHT / 2}"/>` +
       `<text x="${x + width / 2}" y="${y + HEIGHT / 2 + 4}" text-anchor="middle" font-size="${LABEL_FONT}px" font-family="sans-serif">${escapeXml(label)}</text></g>`,
   };

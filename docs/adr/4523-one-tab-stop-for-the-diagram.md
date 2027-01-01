@@ -24,7 +24,8 @@ assumptions:
 - **関連**:
   - Issue [#4523](https://github.com/kompiro/karasu/issues/4523)。止まる場所の単位と、focus canvas もそろえることは、kompiro が実装セッションで決めた
   - [ADR-4495](4495-assist-icon-without-label.md)（カードの操作をボタンとして描く。止まる場所が増えることを「影響」に書いている）
-  - [ADR-3059](3059-focus-canvas-drill-down.md)・[ADR-3932](3932-preview-layers-and-edge-details.md)（focus canvas のボタン。Tab でカードの次に止まるとしていた部分は、本 ADR で矢印キーに変わる）
+  - [ADR-3059](3059-focus-canvas-drill-down.md)（「↓ 下の階層へ」のボタン。**accepted のまま、決定 4 のうち「カードの次に Tab で止まる」「中心のカードでは、ボタンにだけ止まる」を本 ADR が改める**。ボタンへは矢印キーで移る。決定 4 の残り（Enter / Space、閉じた後の focus、読み上げの名前）と、ほかの決定は有効）
+  - [ADR-3932](3932-preview-layers-and-edge-details.md)（focus canvas のカードと線の ⓘ。矢印キーで移る先に入る）
   - 関連 TPL: [TPL-1399](../test-perspectives/TPL-1399-control-a11y-contract-survives-migration.md)
 
 ## 背景
@@ -39,7 +40,7 @@ focus canvas（ADR-3022）の中も、カードと線を Tab だけで順に回�
 
 **図と focus canvas は、それぞれ Tab で 1 回だけ止まる。中は矢印キーで動く。**
 
-1. **止まる場所**: 最後にフォーカスのあったボタン。まだ無ければ最初のボタン。描き直しのあとは、同じカードの同じボタンに引き継ぐ。
+1. **止まる場所**: 最後にフォーカスのあったボタン。まだ無ければ最初のボタン。描き直しのあとは、同じカード（線）の同じボタンに引き継ぐ。focus canvas の両側に出ている接続先では、同じ側のものを優先する。
 2. **キー**:
 
    | キー | 動く先 |

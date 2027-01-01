@@ -272,7 +272,7 @@ class Canvas {
   ) {}
 
   /** `side` is the column of a neighbour, which may stand in both. */
-  card(id: string, x: number, y: number, side?: "in" | "out"): void {
+  card(id: string, x: number, y: number, side: "in" | "out" | "" = ""): void {
     const card = this.source.cards.get(id)!;
     const box = { x, y, width: card.box.width, height: card.box.height };
     this.cards.push({ id, box });
@@ -280,10 +280,10 @@ class Canvas {
     const control =
       id === this.current ? "" : ` tabindex="0" role="button" aria-label="${escapeXml(card.name)}"`;
     this.parts.push(
-      `<g class="focus-canvas__card" data-focus-node="${escapeXml(id)}"${control} transform="translate(${x - card.box.x} ${y - card.box.y})">${card.markup}</g>`,
+      `<g class="focus-canvas__card" data-focus-node="${escapeXml(id)}" data-focus-side="${side}"${control} transform="translate(${x - card.box.x} ${y - card.box.y})">${card.markup}</g>`,
     );
     this.parts.push(infoButton(card, box, this.controls.info, side));
-    const button = drillButton(card, box, this.controls.drillLabel);
+    const button = drillButton(card, box, this.controls.drillLabel, side);
     if (!button) return;
     this.drills.push({ id, box: button.box });
     this.parts.push(button.markup);

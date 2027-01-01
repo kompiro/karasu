@@ -66,6 +66,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4523-diagram-arrow-keys.spec.ts` › `the focus canvas is one Tab stop too, and scrolls to the one in focus (AC-4)`、`packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `is one Tab stop, with the arrow keys between its cards, lines and buttons (#4523)`
 
+- [x] 編集で接続先が両側に出たり、同じ組の線が増えたりしても、止まる場所は同じカード・線・ボタンに残る
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › `keeps its Tab stop on %s through an edit of the edges (#4523)`
+
 ## 手動確認
 
 N/A — 自動テストですべて覆っている

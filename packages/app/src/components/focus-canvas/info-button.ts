@@ -35,7 +35,7 @@ export function infoButton(
   card: FocusCard,
   at: Box,
   options: InfoOptions | null,
-  side = "",
+  side: string,
 ): string {
   if (!card.info || !options?.has(card.info.card)) return "";
   const { box } = card.info;
