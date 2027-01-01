@@ -16,13 +16,17 @@ import {
   decideExists,
   decideFileWrite,
   documentRoot,
+  documentsIn,
   documentStatusOf,
   foldersOutside,
   isDocumentPath,
   isRealPathWithinRoots,
+  isShapePath,
   isWithinRoots,
   readThroughBuffers,
-  type DocumentFileDeps,
+  shapesIn,
+  type ProjectFileDeps,
+  type ProjectFiles,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
@@ -173,12 +177,25 @@ export class PreviewPanel {
   }
 
   /** Whether the document at a checked path may be read, and from where (#4481). */
-  private async _judgeDocument(path: string) {
+  private _judgeDocument(path: string) {
+    return this._judgeProjectFile(
+      path,
+      documentsIn(documentRoot(workspaceFolderPaths(), this._entryPath)),
+    );
+  }
+
+  private async _judgeProjectFile(path: string, files: ProjectFiles) {
     const entry = this._entryPath;
-    const root = documentRoot(workspaceFolderPaths(), entry);
-    const judged = await this._files.judgeDocument(path, root);
+    const judged = await this._files.judgeProjectFile(path, files);
     if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
     return judged;
+  }
+
+  /** Whether the file at a checked path may be read, by the rule for its kind. */
+  private _judgeRead(path: string) {
+    if (isDocumentPath(path)) return this._judgeDocument(path);
+    if (isShapePath(path)) return this._judgeProjectFile(path, shapesIn(this.listableRoots()));
+    return this._judgeSource(path);
   }
 
   private async _judgeSource(path: string) {
@@ -274,9 +291,7 @@ export class PreviewPanel {
     try {
       switch (request.op) {
         case "readFile": {
-          const { decision, names } = isDocumentPath(path)
-            ? await this._judgeDocument(path)
-            : await this._judgeSource(path);
+          const { decision, names } = await this._judgeRead(path);
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
           if (decision.kind !== "read") return fail(decision.reason);
           return reply(
@@ -349,7 +364,7 @@ function workspaceFolderPaths(): string[] {
     .map((folder) => folder.uri.fsPath);
 }
 
-const HOST_FILE_DEPS: DocumentFileDeps = {
+const HOST_FILE_DEPS: ProjectFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
   isFile: async (path) => {

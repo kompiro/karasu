@@ -1,9 +1,11 @@
 import * as vscode from "vscode";
-import { isDocumentPath, isKarasuSourcePath } from "./host-files.js";
+import { isDocumentPath, isKarasuSourcePath, isShapePath } from "./host-files.js";
 
-/** Whether a file is of a kind the preview reads: a model, a style or a document. */
+/** Whether a file is of a kind the preview reads: a model, a style, a document or a shape. */
 export function isPreviewedUri(uri: vscode.Uri): boolean {
-  return uri.scheme === "file" && (isKarasuSourcePath(uri.fsPath) || isDocumentPath(uri.fsPath));
+  if (uri.scheme !== "file") return false;
+  const path = uri.fsPath;
+  return isKarasuSourcePath(path) || isDocumentPath(path) || isShapePath(path);
 }
 
 /** Reports what changes directly in a folder, which can lie outside the workspace. */
@@ -22,7 +24,7 @@ export function watchDisk(onChange: (path: string) => void): vscode.Disposable {
   const report = (uri: vscode.Uri) => {
     if (uri.scheme === "file") onChange(uri.fsPath);
   };
-  const files = vscode.workspace.createFileSystemWatcher("**/*.{krs,krs.style,md}");
+  const files = vscode.workspace.createFileSystemWatcher("**/*.{krs,krs.style,md,[sS][vV][gG]}");
   files.onDidChange(report);
   files.onDidCreate(report);
   files.onDidDelete(report);

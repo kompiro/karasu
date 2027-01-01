@@ -125,6 +125,22 @@ describe("PreviewPanel, for files outside the workspace (#4481)", () => {
     expect(changes()).toEqual([[at("out/notes/A.md")]]);
   });
 
+  it("reads an SVG file, its unsaved edit first, and reports a change of it (#4501)", async () => {
+    await fs.writeFile(at("out/pay.svg"), "disk");
+    await fs.writeFile(at("ws/team.svg"), "team");
+    await fs.writeFile(at("next/other.svg"), "other");
+    expect((await ask("readFile", "out/pay.svg")).value).toBe("disk");
+    state.open.set(at("out/pay.svg"), "unsaved");
+    expect((await ask("readFile", "out/pay.svg")).value).toBe("unsaved");
+    expect((await ask("readFile", "ws/team.svg")).value).toBe("team");
+    expect(await ask("readFile", "next/other.svg")).toMatchObject({ ok: false, notFound: false });
+    expect(await ask("readFile", "out/gone.svg")).toMatchObject({ ok: false, notFound: true });
+    for (const name of ["pay.svg", "gone.svg", "unasked.svg"]) {
+      state.watchers.get(at("out"))!(at(`out/${name}`));
+    }
+    expect(changes()).toEqual([[at("out/pay.svg")], [at("out/gone.svg")]]);
+  });
+
   it("stops watching for another entry, and for what was asked before it", async () => {
     await ask("readFile", "out/index.krs");
     const late = ask("readFile", "out/index.krs");
