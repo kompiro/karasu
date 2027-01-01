@@ -438,20 +438,33 @@ describe("PreviewColumn", () => {
 
     // #3083: only the entity view of the level on the view path covers the cards asked for.
     it.each([
-      [false, 0],
-      [true, 1],
-    ])("ends a details request only for a level with an entity view (%s)", (has, ended) => {
+      { to: "a level without one", isOpen: true, has: false, ended: 0 },
+      { to: "the usecase view of a level with one", isOpen: false, has: true, ended: 0 },
+      { to: "another entity view", isOpen: true, has: true, ended: 1 },
+    ])("on the way to $to, ends a details request $ended times", ({ isOpen, has, ended }) => {
       const done = vi.fn<() => void>();
+      const openLevel = vi.fn<() => void>();
       const request = { nodeId: "A", nodePath: "S.A", level: ["S"], returnTo: null };
-      renderPreview(
-        makeProps({
-          activeView: "system",
-          isEntityViewOpen: true,
-          hasEntityView: has,
-          entityView: entityViewOf(entitySvg),
-          detailsRequest: { ...request, openLevel: vi.fn<() => void>(), done },
-        }),
+      const pane = (overrides: Partial<PreviewContextValue>, viewPath: string[]) => (
+        <LocaleProvider initialLocale="en">
+          <PreviewProvider
+            value={makeProps({
+              activeView: "system",
+              entityView: entityViewOf(entitySvg),
+              systemView: { ...makeProps().systemView, viewPath, svgViewPath: ["S", "D"] },
+              ...overrides,
+            })}
+          >
+            <PreviewColumn />
+          </PreviewProvider>
+        </LocaleProvider>
       );
+      const on = { isEntityViewOpen: true, hasEntityView: true };
+      const { container, rerender } = rtlRender(pane(on, ["S", "D"]));
+      rerender(pane({ isEntityViewOpen: isOpen, hasEntityView: has }, ["S", "E"]));
+      const detailsRequest = { ...request, openLevel, done };
+      rerender(pane({ isEntityViewOpen: isOpen, hasEntityView: has, detailsRequest }, ["S", "E"]));
+      expect(container.querySelector('[data-testid="entity"]')).toBeTruthy();
       expect(done).toHaveBeenCalledTimes(ended);
     });
 

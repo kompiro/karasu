@@ -171,8 +171,8 @@ export function PreviewColumn() {
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
   // An entity view left from the level before covers nothing of the one on its way (#3083).
-  const coversDiagram = showSubMode && (hasEntityView || !showEntityView);
-  useEndUnanswerable(detailsRequest, !coversDiagram && !showAllLayersIframe);
+  const staysCovered = showEntityView ? isEntityViewOpen && hasEntityView : showSubMode;
+  useEndUnanswerable(detailsRequest, !staysCovered && !showAllLayersIframe);
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
