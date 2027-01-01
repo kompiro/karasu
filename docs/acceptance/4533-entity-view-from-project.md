@@ -63,15 +63,21 @@ system Shop {
 
   > ✅ Automated — `packages/e2e/tests/at-4533-entity-view-from-project.spec.ts` › `a ghost of another file opens its entity view, with nothing in between (AT-B, AT-D)`
 
-- [x] AT-E: エンティティビューからサービスの階層へ、またその逆へ移っても、別の図や空の図が挟まらない
+- [x] AT-E: エンティティビューからサービスの階層へ、またその逆へ移っても、別の図や空の図が挟まらない。usecase ビューからリンクで別のドメインのエンティティビューへ移るときも同じ
 
   > ✅ Automated — `packages/e2e/tests/at-4533-entity-view-from-project.spec.ts` › `nothing else shows on the way up to the service and back down (AT-E)`
+  >
+  > ✅ Automated — `packages/e2e/tests/at-4533-entity-view-from-project.spec.ts` › `a link from a usecase view to another domain's entity view shows nothing in between (AT-E)`
 
-- [x] AT-F: エラーがある間は最後の図が残り、エラーが一覧に出る。usecase ビューだけの警告は出ない。まだ描いていない階層は空になる
+- [x] AT-F: エラーがある間は最後の図が残り、エラーが一覧に出る。usecase ビューだけの警告は出ない。まだ描いていない階層は空になる。エラーと同時に最初の entity を足したときは、図が出せるまで切り替えボタンも出ない
 
   > ✅ Automated — `packages/e2e/tests/at-4533-entity-view-from-project.spec.ts` › `an error keeps the drawing and is listed, without the usecase view's findings (AT-F)`
   >
+  > ✅ Automated — `packages/app/src/hooks/useEntityView.test.tsx` › `does the same for a syntax error`
+  >
   > ✅ Automated — `packages/app/src/hooks/useEntityView.test.tsx` › `keeps it also when the error takes the entities out of the model`
+  >
+  > ✅ Automated — `packages/app/src/hooks/useEntityView.test.tsx` › `does not hold for entities added along with an error, which are not drawn`
   >
   > ✅ Automated — `packages/app/src/hooks/useEntityView.test.tsx` › `leaves a level empty that it has not drawn, and finds the other again`
 

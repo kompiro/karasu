@@ -130,6 +130,21 @@ test("nothing else shows on the way up to the service and back down (AT-E)", asy
   expect(drawings(await down())).toEqual([service, entity]);
 });
 
+test("a link from a usecase view to another domain's entity view shows nothing in between (AT-E)", async ({
+  page,
+}) => {
+  await drill(page, "Shop.Web", "Shop.Web.Local");
+  await expect(card(page, "Shop.Web.Local.Browse")).toBeVisible();
+  const seen = await watchPreview(page);
+  await page.evaluate(() => void (location.hash = "#krs-entity-Customers"));
+  await expect(card(page, "Shop.Crm.Customers.Customer")).toBeVisible();
+  const kinds = (await seen()).map((s) => s.replace(/[+-]/, ""));
+  expect(kinds.filter((s, i) => s !== kinds[i - 1])).toEqual([
+    "usecase Shop.Web.Local.Browse,Shop.Web.Local.Pay",
+    "entity Shop.Crm.Customers.Customer",
+  ]);
+});
+
 test("an error keeps the drawing and is listed, without the usecase view's findings (AT-F)", async ({
   page,
 }) => {

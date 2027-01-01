@@ -470,8 +470,8 @@ export function buildDrillDownSvg(
 /**
  * Renders the live, single-level **entity view** of the domain addressed by
  * `viewPath` (its entities + intra-domain relations). The interactive
- * counterpart to the static `#krs-entity-<id>` bundle level — the app swaps
- * this SVG in when the entity sub-mode is toggled on for a drilled domain.
+ * counterpart to the static `#krs-entity-<id>` bundle level, for one file's text.
+ * A project with imports gets the same drawing as `entityView` of its compile.
  *
  * @param krsSource   - Raw .krs source
  * @param viewPath    - Drill path to the domain (same shape as the system view)

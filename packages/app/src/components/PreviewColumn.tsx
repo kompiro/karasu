@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
+import { useIsEntityViewDrawn } from "../hooks/useEntityView.js";
 import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
@@ -154,9 +155,9 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
-  // Entity sub-mode: only while drilled into a domain that has an entity view. It follows the
-  // drawing, not `hasEntityView`, so no usecase view flashes on the way to another level (#4533).
-  const shownEntityView = activeView === "system" && isEntityViewOpen ? entityView : undefined;
+  // Entity sub-mode. It follows the drawing on screen, not `hasEntityView` (#4533).
+  const isEntityViewDrawn = useIsEntityViewDrawn(isEntityViewOpen, systemView);
+  const shownEntityView = activeView === "system" && isEntityViewDrawn ? entityView : undefined;
   const showEntityView = shownEntityView !== undefined;
   const listedDiagnostics = shownEntityView?.diagnostics ?? view.diagnostics;
   const diagnosticsList = useDiagnosticsOpen(

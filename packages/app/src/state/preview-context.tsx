@@ -27,7 +27,7 @@ export type GroupByMode = "none" | "team" | "boundary";
  * The core grouping axis for a Group-by view-state value: `"none"` means no
  * axis, any other mode passes through unchanged. The single conversion point
  * for every surface that forwards the selector's value into core (`compile`
- * options, the export builders and entity view via `useViewSvg`), so a new
+ * options, the export builders via `useViewSvg`), so a new
  * axis added to {@link GroupByMode} flows through without editing call sites —
  * a per-site hardcode (`=== "team" ? "team" : undefined`) silently dropped the
  * boundary axis from the export surfaces (#2033, TPL-219).

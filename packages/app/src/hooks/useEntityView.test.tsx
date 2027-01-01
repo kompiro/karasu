@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { InMemoryFileSystemProvider, type SystemNode } from "@karasu-tools/core";
 import * as core from "@karasu-tools/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useHasEntityView } from "./useEntityView.js";
+import { useHasEntityView, useIsEntityViewDrawn } from "./useEntityView.js";
 import { useSystemView } from "./useSystemView.js";
 
 vi.mock("@karasu-tools/core", async (importOriginal) => {
@@ -126,6 +126,15 @@ describe("the entity view of useSystemView (#4533)", () => {
       expect(codes(result.current.entityView)).toEqual([]);
     });
 
+    it("does the same for a syntax error", async () => {
+      const { result, edit } = await open({ [ENTRY]: ONE }, { path: SALES });
+      const drawn = result.current.entityView;
+      await edit(shop("entity Order {}\n entity Invoice {}\n entity {"));
+      expect(result.current.entityView?.svg).toBe(drawn?.svg);
+      const errors = result.current.entityView?.diagnostics.filter((d) => d.severity === "error");
+      expect(errors).not.toEqual([]);
+    });
+
     it("keeps it also when the error takes the entities out of the model", async () => {
       const { result, edit } = await open({ [ENTRY]: ONE }, { path: SALES });
       const drawn = result.current.entityView;
@@ -207,11 +216,12 @@ describe("useHasEntityView (#4533)", () => {
     renderHook(() => useHasEntityView(...args)).result.current;
   const model = modelOf(`${ONE}\ndomain Alone { entity Solo {} }`);
 
-  it("asks the model about the level on the view path, drawn or not", () => {
+  it("asks the model about a level that is not drawn yet", () => {
     expect(has(model, SALES, ["Shop"], undefined)).toBe(true);
+    expect(has(model, SALES, null, undefined)).toBe(true);
     expect(has(model, ["Alone"], [], undefined)).toBe(true);
     for (const path of [[], ["Shop"], ["Shop", "Orders"], ["Shop", "Orders", "Empty"], ["Gone"]]) {
-      expect(has(model, path, path, undefined)).toBe(false);
+      expect(has(model, path, ["Other"], undefined)).toBe(false);
     }
   });
 
@@ -223,5 +233,48 @@ describe("useHasEntityView (#4533)", () => {
 
   it("holds while the last drawing of this level is shown for a model that lost it", () => {
     expect(has([], SALES, SALES, view)).toBe(true);
+  });
+
+  it("does not hold for entities added along with an error, which are not drawn", () => {
+    expect(has(model, SALES, SALES, undefined)).toBe(false);
+  });
+});
+
+describe("useIsEntityViewDrawn (#4533)", () => {
+  const D = ["S", "D"];
+  const E = ["S", "E"];
+  const start = (isOpen: boolean) => {
+    const hook = renderHook(
+      (p: { isOpen: boolean; viewPath: string[]; svgViewPath?: string[] | null }) =>
+        useIsEntityViewDrawn(p.isOpen, p),
+      { initialProps: { isOpen, viewPath: D, svgViewPath: D } },
+    );
+    return (isOpenNow: boolean, viewPath: string[], svgViewPath?: string[] | null) => {
+      hook.rerender({ isOpen: isOpenNow, viewPath, svgViewPath: svgViewPath as string[] });
+      return hook.result.current;
+    };
+  };
+
+  it("follows the toggle at once on a level that is drawn", () => {
+    const to = start(false);
+    expect(to(true, D, D)).toBe(true);
+    expect(to(false, D, D)).toBe(false);
+    expect(to(true, D, undefined)).toBe(true);
+  });
+
+  it.each([true, false])("keeps the pane until the next level is drawn (on: %s)", (on) => {
+    const to = start(!on);
+    expect(to(on, E, D)).toBe(!on);
+    expect(to(on, E, D)).toBe(!on);
+    expect(to(on, E, E)).toBe(on);
+    // The next move starts from what is on screen now.
+    expect(to(!on, D, E)).toBe(on);
+    expect(to(!on, D, D)).toBe(!on);
+  });
+
+  it("gives way to a press of the toggle while the next level is not drawn", () => {
+    const to = start(true);
+    expect(to(true, E, D)).toBe(true);
+    expect(to(false, E, D)).toBe(false);
   });
 });
