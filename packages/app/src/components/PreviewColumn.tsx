@@ -383,7 +383,8 @@ export function PreviewColumn() {
            has to reach these panes too rather than leaving them silently
            stale.
 
-           `nodeMetadata` is empty because the map is keyed by another view's ids. A team card never reaches it — its
+           `nodeMetadata` is empty because the map is keyed by another view's
+           ids. A team card never reaches it — its
            click is taken by `onTeamToggle` first — but a member card has
            no toggle, so it falls through to the node lookup, and a
            member id that collides with a system node id would open that
