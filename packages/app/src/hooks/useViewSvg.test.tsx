@@ -7,7 +7,6 @@ import {
   buildAllViewsSvg,
   buildDrillDownSvg,
   buildDrillDownSvgOrg,
-  renderEntityView,
 } from "@karasu-tools/core";
 import { useViewSvg } from "./useViewSvg.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -26,7 +25,6 @@ vi.mock("@karasu-tools/core", async (importOriginal) => {
     buildAllLayersSvg: vi.fn<typeof core.buildAllLayersSvg>(core.buildAllLayersSvg),
     buildAllLayersSvgOrg: vi.fn<typeof core.buildAllLayersSvgOrg>(core.buildAllLayersSvgOrg),
     buildAllViewsSvg: vi.fn<typeof core.buildAllViewsSvg>(core.buildAllViewsSvg),
-    renderEntityView: vi.fn<typeof core.renderEntityView>(core.renderEntityView),
   };
 });
 
@@ -38,8 +36,8 @@ afterEach(cleanup);
  * bundles as values.
  */
 function useViewSvgOpen(...args: Parameters<typeof useViewSvg>) {
-  const [content, mode, style, theme, groupBy, viewPath, facets] = args;
-  return useViewSvg(content, mode, style, theme, groupBy, viewPath, facets, {
+  const [content, mode, style, theme, groupBy, facets] = args;
+  return useViewSvg(content, mode, style, theme, groupBy, facets, {
     allLayersOpen: true,
   });
 }
@@ -190,108 +188,6 @@ boundary money {
     expect(grouped.current.getDrillDownSvg()).toContain('data-container-id="__group_money__"');
     expect(grouped.current.getAllViewsSvg()).toContain('data-container-id="__group_money__"');
   });
-
-  it("threads groupBy into the live entity view of the drilled domain (#1983)", () => {
-    // The entity view is a render surface like any other: with a boundary
-    // grouping entity members, the drilled domain's live entity view draws
-    // the frame once groupBy is set (TPL-219 — every call site).
-    const ENTITY_SOURCE = `system Shop {
-  service Orders {
-    domain OrderDomain {
-      entity Order {}
-      entity Invoice {}
-    }
-  }
-}
-boundary cluster {
-  label "Cluster"
-  contains Order
-}`;
-    const path = ["Shop", "Orders", "OrderDomain"];
-    const { result: plain } = renderHook(() =>
-      useViewSvgOpen(ENTITY_SOURCE, "shape", undefined, undefined, undefined, path),
-    );
-    const { result: grouped } = renderHook(() =>
-      useViewSvgOpen(ENTITY_SOURCE, "shape", undefined, undefined, "boundary", path),
-    );
-
-    expect(plain.current.hasEntityView).toBe(true);
-    expect(plain.current.entityViewSvg).not.toContain('data-group="true"');
-    expect(grouped.current.entityViewSvg).toContain('data-container-id="__group_cluster__"');
-  });
-
-  it("reactively re-renders the live entity view when groupBy flips (#1983)", () => {
-    // The two-mount comparison above only proves the value is correct on
-    // initial render, which would pass even if `groupBy` were missing from
-    // `entityViewResult`'s useMemo deps (React always computes on mount
-    // regardless of the deps array). A `rerender` on one live hook — the
-    // shape a user's Group-by selector flip actually takes while the entity
-    // view is already open — is the one that pins the deps-array wiring
-    // itself.
-    const ENTITY_SOURCE = `system Shop {
-  service Orders {
-    domain OrderDomain {
-      entity Order {}
-      entity Invoice {}
-    }
-  }
-}
-boundary cluster {
-  label "Cluster"
-  contains Order
-}`;
-    const path = ["Shop", "Orders", "OrderDomain"];
-    const { result, rerender } = renderHook(
-      ({ g }: { g?: "boundary" }) =>
-        useViewSvgOpen(ENTITY_SOURCE, "shape", undefined, undefined, g, path),
-      { initialProps: { g: undefined as "boundary" | undefined } },
-    );
-
-    expect(result.current.hasEntityView).toBe(true);
-    expect(result.current.entityViewSvg).not.toContain('data-group="true"');
-
-    rerender({ g: "boundary" });
-    expect(result.current.entityViewSvg).toContain('data-container-id="__group_cluster__"');
-  });
-
-  it("reactively re-renders the live entity view when the facet selection changes", () => {
-    // Same shape as the groupBy flip above, for `selectedFacets`: the entity
-    // view's useMemo once listed every argument but this one, behind a
-    // suppression comment, so picking a facet left the open entity view stale
-    // until something else changed (TPL-219).
-    const ENTITY_SOURCE = `facet pii {
-  label "Personal data"
-}
-system Shop {
-  service Orders {
-    domain OrderDomain {
-      entity Order {
-        facets pii
-      }
-      entity Invoice {}
-    }
-  }
-}`;
-    const path = ["Shop", "Orders", "OrderDomain"];
-    const { result, rerender } = renderHook(
-      ({ f }: { f?: readonly string[] }) =>
-        useViewSvgOpen(ENTITY_SOURCE, "shape", undefined, undefined, undefined, path, f),
-      { initialProps: { f: undefined as readonly string[] | undefined } },
-    );
-
-    expect(result.current.hasEntityView).toBe(true);
-    expect(result.current.entityViewSvg).not.toContain('data-facet-ring="pii"');
-
-    rerender({ f: ["pii"] });
-    expect(result.current.entityViewSvg).toContain('data-facet-ring="pii"');
-
-    // Callers rebuild the selection array on every render (useSystemView
-    // filters it against the model): the same selection in a new array must
-    // not rebuild the entity view, or every keystroke would pay for it.
-    vi.mocked(renderEntityView).mockClear();
-    rerender({ f: ["pii"] });
-    expect(vi.mocked(renderEntityView)).not.toHaveBeenCalled();
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -429,7 +325,7 @@ describe("useViewSvg > export bundles are built on demand, from settled content 
     const allLayers = vi.mocked(buildAllLayersSvg);
     const { result, rerender } = renderHook(
       ({ content, open }: { content: string; open: boolean }) =>
-        useViewSvg(content, "shape", undefined, undefined, undefined, undefined, undefined, {
+        useViewSvg(content, "shape", undefined, undefined, undefined, undefined, {
           allLayersOpen: open,
         }),
       { initialProps: { content: EDIT_A, open: false } },
@@ -468,7 +364,7 @@ system EC {
     vi.clearAllMocks();
     const { result, rerender } = renderHook(
       ({ facets }: { facets: readonly string[] }) =>
-        useViewSvgOpen(FACET_SOURCE, "shape", undefined, undefined, undefined, undefined, facets),
+        useViewSvgOpen(FACET_SOURCE, "shape", undefined, undefined, undefined, facets),
       { initialProps: { facets: ["pii"] } },
     );
     const { getDrillDownSvg, getAllViewsSvg, allLayersSvg } = result.current;
@@ -495,7 +391,7 @@ system EC {
     }
   });
 
-  it("keeps the facet rings and the entity view when quoted ids contain a newline", () => {
+  it("keeps the facet rings when quoted ids contain a newline", () => {
     const source = `facet "p\\ni" { label "Personal data" }
 system Shop {
   service Orders {
@@ -506,54 +402,10 @@ system Shop {
   }
 }`;
     const { result } = renderHook(() =>
-      useViewSvgOpen(
-        source,
-        "shape",
-        undefined,
-        undefined,
-        undefined,
-        ["Shop", "Orders", "Order\nDomain"],
-        ["p\ni"],
-      ),
+      useViewSvgOpen(source, "shape", undefined, undefined, undefined, ["p\ni"]),
     );
     expect(result.current.allLayersSvg).toContain("data-facet-ring=");
     expect(result.current.getDrillDownSvg()).toContain("data-facet-ring=");
     expect(result.current.getAllViewsSvg()).toContain("data-facet-ring=");
-    expect(result.current.hasEntityView).toBe(true);
-    expect(result.current.entityViewSvg).toContain("data-facet-ring=");
-  });
-
-  it("feeds the live entity view the settled content, so the screen and the exports stay in step (TC-F)", () => {
-    const ENTITY_A = `system Shop {
-  service Orders {
-    domain OrderDomain {
-      entity Order {}
-    }
-  }
-}`;
-    const ENTITY_B = ENTITY_A.replace(
-      "entity Order {}",
-      "entity Order {}\n      entity Invoice {}",
-    );
-    const path = ["Shop", "Orders", "OrderDomain"];
-    vi.useFakeTimers();
-    const { result, rerender } = renderHook(
-      ({ content }: { content: string }) =>
-        useViewSvg(content, "shape", undefined, undefined, undefined, path),
-      { initialProps: { content: ENTITY_A } },
-    );
-    expect(result.current.hasEntityView).toBe(true);
-    const fromA = result.current.entityViewSvg;
-    expect(fromA).not.toContain("Invoice");
-    vi.clearAllMocks();
-
-    rerender({ content: ENTITY_B });
-    act(() => vi.advanceTimersByTime(299));
-    expect(vi.mocked(renderEntityView)).not.toHaveBeenCalled();
-    expect(result.current.entityViewSvg).toBe(fromA);
-
-    act(() => vi.advanceTimersByTime(1));
-    expect(vi.mocked(renderEntityView)).toHaveBeenCalledTimes(1);
-    expect(result.current.entityViewSvg).toContain("Invoice");
   });
 });

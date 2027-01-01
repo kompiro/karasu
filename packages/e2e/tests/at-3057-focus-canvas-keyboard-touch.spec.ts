@@ -6,7 +6,7 @@ import { expect, test, type OpfsFixture } from "../fixtures/opfs.js";
 /**
  * The focus canvas without a mouse (#3057, docs/acceptance/edge-label-focus-canvas.md):
  * the keyboard reaches it through the Outline and the command palette and moves
- * around it with Tab and Enter; touch reaches it through the node detail panel.
+ * around it with Tab, the arrow keys and Enter; touch reaches it through the node detail panel.
  *
  * The dense fixture's domains sit one level below the root. The keyboard goes
  * down with Enter in the Outline (#3082), touch with a tap on the card.
@@ -72,7 +72,7 @@ test.describe("AT-3057 focus canvas from the keyboard", () => {
     const panel = page.locator(".focus-canvas__panel");
     await expect(page.locator(".focus-canvas__title")).toHaveText("Identity & access");
     await expect(page.locator(".focus-canvas .focus-canvas__lane")).toHaveCount(lanesExpected);
-    // Focus is in the canvas, so Tab walks its buttons rather than the page.
+    // Focus is in the canvas, so Tab goes on from there and not from the page.
     await expect(panel).toBeFocused();
 
     // Tab past the bar (Close) to the first card or lane in the drawing, and

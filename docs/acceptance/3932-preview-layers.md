@@ -70,7 +70,7 @@ type: product
 
 ### AC-6: ⓘ はキーボードと touch でも使え、focus の戻り先がある
 
-- [x] Tab はカードの次に ⓘ で止まる。Enter / Space でパネルに focus が移り、Esc で ⓘ に戻る。パネルの `⇄ 関係` でそのノードの canvas へ移り、`← 戻る` で戻れる。すでにそのノードの canvas なら `⇄ 関係` は出ない
+- [x] カードから → で ⓘ に移る。Enter / Space でパネルに focus が移り、Esc で ⓘ に戻る。パネルの `⇄ 関係` でそのノードの canvas へ移り、`← 戻る` で戻れる。すでにそのノードの canvas なら `⇄ 関係` は出ない
 
   > ✅ Automated — `packages/e2e/tests/at-3932-preview-layers.spec.ts` › `the keyboard opens the details from the ⓘ and comes back to it (AC-6)`
 
@@ -98,7 +98,7 @@ type: product
 
 ### AC-7: 開く詳細の無いカードには何も足さない
 
-- [x] 詳細の情報の無いカードと、compare で削除されたカードの ⓘ は、押せず、Tab でも止まらない
+- [x] 詳細の情報の無いカードと、compare で削除されたカードの ⓘ は、押せず、キーボードでも止まらない
 
   > ✅ Automated — `packages/app/src/components/focus-canvas/FocusCanvas.details.test.tsx` › `a card's details over the focus canvas › has no control where the card has no details`
 

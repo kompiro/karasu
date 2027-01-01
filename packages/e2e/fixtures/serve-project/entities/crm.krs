@@ -1,0 +1,11 @@
+system Shop {
+  service Crm {
+    domain Customers {
+      usecase Register {}
+      entity Customer { table CrmDB.customers }
+    }
+  }
+  database CrmDB {
+    table customers { link "./notes/customers.md" "Customers table" }
+  }
+}

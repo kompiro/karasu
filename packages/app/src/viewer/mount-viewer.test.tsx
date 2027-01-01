@@ -132,6 +132,28 @@ describe("mountViewer — host file system", () => {
     expect(node(el, "Web")).toBeNull();
   });
 
+  it("draws the entity view of a domain that an imported file declares (#4533)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import "./crm.krs"
+system Shop { service Web { domain Local { entity Cart { -> Customers.Customer } } } }`,
+    );
+    await fs.writeFile(
+      "/p/crm.krs",
+      "system Shop { service Crm { domain Customers { usecase Register {} entity Customer {} } } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Crm");
+    click(el, node(el, "Crm")!);
+    await shows(el, "Customers");
+    click(el, card(el, "Shop.Crm.Customers")!);
+    await shows(el, "Register");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    expect(card(el, "Shop.Crm.Customers.Customer")).not.toBeNull();
+    expect(el.querySelector("[data-source-node-path='Shop.Web.Local.Cart']")).not.toBeNull();
+  });
+
   it("redraws on a style-only edit", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });
@@ -178,6 +200,34 @@ describe("mountViewer — host file system", () => {
     handle!.filesChanged([NOTE]);
     expect((await screen.findByRole("status")).textContent).toContain("not found");
     await waitFor(() => expect(button()).toBeNull());
+  });
+
+  it("opens the document of an entity's table, of another file (#4532)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/notes/orders.md", "# orders table");
+    await fs.writeFile(
+      ENTRY,
+      `import "./db.krs"
+system Shop { service Web { domain Sales { usecase Place {} entity Order { table OrderDB.orders } } } }`,
+    );
+    await fs.writeFile(
+      "/p/db.krs",
+      `system Shop { database OrderDB { table orders { link "./notes/orders.md" "Definition" } } }`,
+    );
+    const documentStatus = async (path: string) =>
+      (await fs.exists(path)) ? ("found" as const) : ("missing" as const);
+    const el = mount({ fs: Object.assign(fs, { documentStatus }), entryPath: ENTRY });
+    await shows(el, "Web");
+    click(el, node(el, "Web")!);
+    await shows(el, "Sales");
+    click(el, card(el, "Shop.Web.Sales")!);
+    await shows(el, "Place");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    click(el, card(el, "Shop.Web.Sales.Order")!);
+    const panel = await screen.findByRole("region", { name: "Order" });
+    expect(panel.textContent).toContain("OrderDB.orders");
+    await userEvent.setup().click(screen.getByRole("button", { name: "📖 Definition" }));
+    await screen.findByRole("heading", { name: "orders table" });
   });
 
   it("applies a call made before the first render", async () => {

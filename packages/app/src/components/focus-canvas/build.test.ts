@@ -445,7 +445,7 @@ describe("the ⓘ of a line with details (#3058)", () => {
     expect(buttons).toHaveLength(d.infos.length);
     for (const b of buttons) {
       expect(b.parentElement!.closest('[role="button"]')).toBeNull();
-      // Tab reaches it right after its line.
+      // → reaches it from its line.
       const lane = b.previousElementSibling!;
       expect(b.getAttribute("aria-label")).toBe(`Details of ${lane.getAttribute("aria-label")}`);
     }

@@ -15,6 +15,7 @@ related_to:
 discovered_from:
   - issue: "#239"
   - issue: "#507"
+  - issue: "#4533"
   - root_cause_file: "packages/cli/src/index.ts :: program.parseAsync"
 topic: cli
 scope:
@@ -39,6 +40,8 @@ karasu の core は同じ操作に対して **「convenience（軽量・限定�
 convenience API は便利でシグネチャが小さいので **consumer が無自覚に選んでしまう**。だが consumer 境界（VS Code 拡張、CLI エントリ、IPC ハンドラなど）では、principled API が想定する完全な振る舞い（import 解決 / async 完了 / error 伝播）が必要なことが多い。**convenience を選ぶと「動いているように見えるが特定の構文で破綻する」「特定の経路で error が消える」** といった silent な機能欠落になる。
 
 #239 では preview panel が `compile()` を使っており `import { ... } from "./other.krs"` を無視していた。複数ファイル構成の `.krs` で preview が壊れることに気付くのが遅れた。#507 では CLI エントリが `program.parse()` を使っており async action handler の Promise が await されず、handler 内例外が unhandled rejection として漏れる構造になっていた。
+
+#4533 では、同じ画面の usecase ビューは `compileProject` で描きながら、エンティティビューだけが開いているファイルの文字列を `renderEntityView` に渡していた。`import` したドメインには切り替えボタンが出ず、別のファイルの entity への関連は警告もなく消えた。1 つの画面の中でも、サブモードごとに呼ぶ API を確かめる。
 
 ## 想定される失敗モード
 

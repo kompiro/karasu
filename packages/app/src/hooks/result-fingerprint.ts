@@ -1,4 +1,10 @@
-import type { Diagnostic, NodeMetadata, PhysicalTargetIndex, Warning } from "@karasu-tools/core";
+import type {
+  Diagnostic,
+  EntityViewCompileResult,
+  NodeMetadata,
+  PhysicalTargetIndex,
+  Warning,
+} from "@karasu-tools/core";
 
 /**
  * Compute a compact fingerprint over the user-visible parts of a compile
@@ -58,6 +64,11 @@ export function computeViewResultFingerprint(args: {
    */
   physicalTargets?: PhysicalTargetIndex;
   /**
+   * Optional. The other drawing of the level (#4533). An entity is on no usecase
+   * canvas, so an edit of one changes only this.
+   */
+  entityView?: EntityViewCompileResult;
+  /**
    * Optional. The other state the view publishes beside its drawing. An edit
    * can change it alone: an empty model and an org-only one both draw "No
    * nodes to render" in the system view, and a usecase added below the open
@@ -77,8 +88,11 @@ export function computeViewResultFingerprint(args: {
     ? JSON.stringify(Array.from(args.nodeMetadataByPath.entries()))
     : "";
   const targetsSegment = args.physicalTargets ? physicalTargetsSignature(args.physicalTargets) : "";
+  const entitySegment = args.entityView
+    ? computeViewResultFingerprint({ ...args.entityView, warnings: [] })
+    : "";
   const modelSegment = args.model ? modelSignature(args.model) : "";
-  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}${SEP}${modelSegment}`;
+  return `${args.svg}${SEP}${JSON.stringify(args.warnings)}${SEP}${JSON.stringify(args.diagnostics)}${SEP}${metadataSegment}${SEP}${byPathSegment}${SEP}${targetsSegment}${SEP}${entitySegment}${SEP}${modelSegment}`;
 }
 
 /**

@@ -345,7 +345,7 @@ test("the file tree's menu takes its own Esc, and goes away on a press elsewhere
 test("the keyboard opens the details from the ⓘ and comes back to it (AC-6)", async ({ page }) => {
   await openOrders(page);
   await page.locator('.focus-canvas [data-focus-node="Stock"]').focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
   await expect(info(page, "Stock")).toBeFocused();
   await expect(info(page, "Stock")).toHaveAccessibleName("Details of Stock");
   await page.keyboard.press("Enter");

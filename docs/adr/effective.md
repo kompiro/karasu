@@ -82,6 +82,8 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4075](4075-ask-about-file-changed-in-another-tab.md) — 別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差分を見せて聞く
 - [ADR-4289](4289-auto-switch-once-per-opening.md) — 自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う
 - [ADR-4478](4478-follow-other-tabs.md) — 別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに戻ったときに読み直す
+- [ADR-4495](4495-assist-icon-without-label.md) — 文字の場所が無いカードと線の操作だけを、アイコンだけで表示する
+- [ADR-4523](4523-one-tab-stop-for-the-diagram.md) — 図と focus canvas は Tab で 1 回だけ止まり、中は矢印キーで動く
 - [ADR-9009](9009-toolbar-icon-label.md) — ツールバーボタンはアイコン+テキストラベル必須
 - [ADR-9010](9010-memory-project-mode-unification.md) — MemoryMode と ProjectMode の統一 — Reducer + `KarasuPreviewColumn`
 - [ADR-9011](9011-editor-diagnostics-display.md) — Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ
@@ -245,6 +247,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
 - [ADR-4164](4164-dependabot-security-2026-12-20.md) — Dependabot security alert 2026-12-20（semver は @vscode/test-electron の宣言レンジの中なので、override を足さず lock の解決し直しだけで 7.8.6 に上げる）
+- [ADR-4194](4194-code-review-in-step-8.md) — packages/ を変える High の PR では、手順 8 で組み込みの /code-review も 1 回当てる
 - [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
 - [ADR-4257](4257-core-stays-typescript-after-rust-spike.md) — core は TypeScript のままにし、Rust / wasm への移植は spike の記録として残す
 - [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）

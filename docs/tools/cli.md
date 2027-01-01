@@ -57,7 +57,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for changes of .krs and .krs.style files, and the .md files they link to...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 | Argument / option | Default | Meaning |
@@ -89,8 +89,8 @@ karasu serve /work --host 0.0.0.0
 ```
 
 `serve` then warns on startup: anyone who can reach that address can read the
-`.krs` and `.krs.style` files in the served directory, and the `.md` files in it that a
-`link` in one of the models names.
+`.krs` and `.krs.style` files in the served directory, and the files in it that they
+name: the `.md` files of a `link`, and the `.svg` files of a `url()`.
 
 The file API (`/api/*`) answers only when the request's `Host` is `localhost`,
 a `*.localhost` name, or an IP address. This keeps a web page whose domain was

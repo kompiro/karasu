@@ -4,9 +4,10 @@
  * explicit MeasureContext. Everything here is pure — the context replaced the
  * former module-level set/reset state.
  */
-import type { KrsNode } from "../types/ast.js";
+import type { KrsNode, LinkEntry } from "../types/ast.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, teamPathOf } from "../types/group-key.js";
+import type { ViewSlice } from "../view/view-slice.js";
 import { webLinkCount } from "./corner-buttons.js";
 import { wrapToWidth } from "./svg-builder.js";
 import { getShapeContentInset, getShapePortFrame } from "../shapes/shape-registry.js";
@@ -110,6 +111,19 @@ export interface MeasureContext {
    * its id but drawn with a longer label overflows its box (#3794).
    */
   drawnLabel: (n: KrsNode) => string;
+  /** What the table of an entity links to; set for an entity view. */
+  tableLinksOf?: (n: KrsNode) => readonly LinkEntry[] | undefined;
+}
+
+/** What the cards of `slice` read from it. */
+export function cardLookupsOf({
+  resourceLabelMap,
+  mappedTables,
+}: ViewSlice): Pick<MeasureContext, "drawnLabel" | "tableLinksOf"> {
+  return {
+    drawnLabel: (n) => resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    tableLinksOf: (n) => mappedTables?.get(n)?.links,
+  };
 }
 
 /**
@@ -142,6 +156,8 @@ export function makeLayoutNode(
     path?: readonly string[];
     /** See `LayoutNode.sourcePath`. */
     sourcePath?: readonly string[];
+    /** See `LayoutNode.tableLinks`. */
+    tableLinks?: readonly LinkEntry[];
   },
 ): LayoutNode {
   return {
@@ -158,6 +174,7 @@ export function makeLayoutNode(
       ? summarizeDescription(node.properties.description)
       : undefined,
     linkCount: webLinkCount(node.properties.links),
+    tableLinks: opts.tableLinks,
     hasChildren: node.children.length > 0,
     hasDescription: !!node.properties.description,
     x: opts.x,
@@ -318,6 +335,7 @@ export function measureNode(
           annotations,
           owner,
           path,
+          tableLinks: ctx.tableLinksOf?.(node),
           x: 0,
           y: 0,
           width: w,

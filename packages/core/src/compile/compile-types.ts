@@ -23,6 +23,7 @@ import type { FacetOverviewEntry } from "../renderer/facet-overview.js";
 import type { TeamDependencyReport } from "../view/team-dependency-extract.js";
 import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
 import type { FileSystemProvider } from "../fs/types.js";
+import type { MappedTable } from "../view/mapped-table.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
@@ -74,6 +75,8 @@ export interface NodeMetadata {
   resources?: ClientStorageEntry[];
   /** Resource-only: the client storage a `resource <ClientId>.<Id>` names (#3794). */
   clientStorage?: ClientStorageTarget;
+  /** Entity-only: the table it maps to (#4532). */
+  mappedTable?: MappedTable;
   /** Client-only: device / browser capabilities, in declaration order. */
   capabilities?: ClientCapabilityImpl[];
   /**
@@ -137,7 +140,7 @@ export interface CompileOptions {
    */
   interactive?: boolean;
   /**
-   * Draw the per-node info / deploy buttons (#2420). Separate from
+   * Draw the per-node info / deploy / document buttons (#2420). Separate from
    * `interactive` because the two describe different capabilities of the
    * viewer: the VS Code webview wires up `data-info-button` but implements no
    * category collapsing, so riding one flag would give it a dead ⊖ control.
@@ -182,6 +185,26 @@ export interface CompileOptions {
   comparedWith?: { entryPath: string; fs: FileSystemProvider };
 }
 
+/**
+ * The entity view of the domain that `viewPath` names (#4533): the other drawing
+ * of that level, from the same model as the usecase view in `svg`.
+ */
+export interface EntityViewCompileResult {
+  svg: string;
+  /**
+   * The whole list to show under this drawing: the project's own findings and
+   * those of this view, without those of the usecase view.
+   */
+  diagnostics: Diagnostic[];
+  /** Keyed as {@link SystemCompileResult.nodeMetadata}, for the entities of the domain. */
+  nodeMetadata: Map<string, NodeMetadata>;
+  /**
+   * Keyed by `data-node-path`. Not merged into the usecase view's map: `resource
+   * Order` there and `entity Order` here have one path (TPL-2818).
+   */
+  nodeMetadataByPath: Map<string, NodeMetadata>;
+}
+
 export interface SystemCompileResult {
   diagramType: "system";
   svg: string;
@@ -196,6 +219,8 @@ export interface SystemCompileResult {
    * `viewPath` that drills to exactly that node.
    */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** Present when `viewPath` names a domain that owns entities. */
+  entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;
   /**
    * Whether the project has at least one `organization` block. Mirrors

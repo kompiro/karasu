@@ -10,12 +10,21 @@ const isWebLink = (link: LinkEntry): boolean => link.document === undefined;
 /** What the 🔗 chip of a card counts: a document has a button of its own (#4447). */
 export const webLinkCount = (links: readonly LinkEntry[]): number => links.filter(isWebLink).length;
 
-/** The documents of a card that can be opened here. */
-const openDocumentsOf = (node: LayoutNode): LinkEntry[] =>
-  (node.properties.links ?? []).filter((link) => link.document?.status === "found");
+/** The documents that the 📖 of a card stands for, a file once: its own, then its table's. */
+function documentsOf(node: LayoutNode): LinkEntry[] {
+  const byPath = new Map<string, LinkEntry>();
+  for (const link of [...(node.properties.links ?? []), ...(node.tableLinks ?? [])]) {
+    const path = link.document?.path;
+    if (path !== undefined && !byPath.has(path)) byPath.set(path, link);
+  }
+  return [...byPath.values()];
+}
 
-const mayHaveDocumentButton = (node: LayoutNode): boolean =>
-  node.properties.links?.some((link) => !isWebLink(link)) ?? false;
+/** Those of them that can be opened here. */
+const openDocumentsOf = (node: LayoutNode): LinkEntry[] =>
+  documentsOf(node).filter((link) => link.document?.status === "found");
+
+const mayHaveDocumentButton = (node: LayoutNode): boolean => documentsOf(node).length > 0;
 
 /** Whether the detail panel of a card has something to show, so that ⓘ leads to it. */
 const hasPanelContent = (node: LayoutNode): boolean =>

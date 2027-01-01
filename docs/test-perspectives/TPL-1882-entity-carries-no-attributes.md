@@ -75,6 +75,7 @@ label / description** のみである。**属性（カラム・型・インデ�
 
 ## 関連テスト
 
+- `packages/core/src/compile/entity-documents.test.ts` — entity のメタデータに載せる対応テーブル（`mappedTable`）が、名前と `link` だけを持つこと（#4532）
 - `packages/core/src/parser/parser.test.ts` › `entity declarations (#1870)` — 属性なしの entity がパースされること、`table <Infra>.<sub>` が `tableRef` に入ること、entity 内の論理ノード子が拒否されること
 - `packages/core/src/builtins/reference-parser-sync.test.ts` › `REFERENCE_DATA.nodeKinds ↔ parser` — `entity` を含む各 kind について、Reference が載せる property とパーサが受理する property が双方向に一致する（属性的 property を黙って受理し始めると落ちる）
 - `packages/core/src/parser/physical-ref-validation.test.ts` — entity の `table` 物理対応が infra サブリソースへの参照として解決されること（未宣言の block / leaf は `unresolved-table-ref`、`table` なしの entity は沈黙）

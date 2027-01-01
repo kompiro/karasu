@@ -755,6 +755,65 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     expect(node.loc.end.offset).toBeLessThanOrEqual(rule.declarationLocs.label.end.offset);
   });
 
+  // #4501: the lexer drops `.` and `/` between tokens, so the path named another file.
+  it.each([
+    ["../icons/pay.svg", "../icons/pay.svg"],
+    ["'./pay.svg'", "./pay.svg"],
+    ["\n  ./pay.svg\n", "./pay.svg"],
+    ["https://example.com/pay.svg", "https://example.com/pay.svg"],
+    ["icons/3d-支払い.svg", "icons/3d-支払い.svg"],
+    ["database", "database"],
+    ["'client-web'", "client-web"],
+    ["../my icons/pay.svg", "../my icons/pay.svg"],
+    ["'my icon'", "my icon"],
+    ["https://example.com/a b.svg", "https://example.com/a b.svg"],
+    ["../pay.svg /* v2 */", "../pay.svg"],
+    ["database /* v1.0 */", "database"],
+    ['"a.svg" /* v2 */', "a.svg"],
+    ["/* icon */ database", "database"],
+    ["database/* v1.0 */", "database"],
+    ["database // v1.0\n", "database"],
+    ["./pay.svg // note\n", "./pay.svg"],
+    ["/* v2 */ './pay.svg'/* (old) */", "./pay.svg"],
+    ["'./pay (1).svg'", "./pay (1).svg"],
+    ["./it's.svg", "./it's.svg"],
+    ["//example.com/pay.svg", "//example.com/pay.svg"],
+    // U+0085 is a space to the lexer, though not to `\s` or `trimEnd`.
+    ...[" ", "\u0085"].flatMap((space) => [
+      [`'database'${space}`, "database"],
+      [`${space}./pay.svg${space}`, "./pay.svg"],
+      [`${space}'./pay.svg'${space}`, "./pay.svg"],
+    ]),
+    ["", ""],
+  ])("keeps a url() argument without double quotes as written: %j", (written, argRaw) => {
+    const source = `#A { shape: url(${written}); color: #fff; }\n#B { shape: box; }`;
+    const { value, diagnostics } = StyleParser.parse(source);
+    expect(diagnostics).toEqual([]);
+    expect(value.rules).toHaveLength(2);
+    expect(value.rules[0].properties).toEqual({ shape: `url("${argRaw}")`, color: "#fff" });
+    const { loc } = value.rules[0].valueNodes!.shape;
+    expect(source.slice(loc.start.offset, loc.end.offset)).toBe(`url(${written})`);
+  });
+
+  it.each(["./a\n.svg", "./a (1).svg", "'./a.svg' b", './a"b".svg', "'./a.svg", "'./a.svg\n", "'"])(
+    "refuses a url() path it cannot read whole: %j",
+    (written) => {
+      const { diagnostics } = StyleParser.parse(`#A { shape: url(${written}); }`);
+      expect(diagnostics.map((d) => d.code)).toContain("style-token-type-mismatch");
+    },
+  );
+
+  // Scanned again for each `url(`, this took over ten seconds: more than a test may.
+  it("reads many url( on one line in linear time", () => {
+    const { diagnostics } = StyleParser.parse(`#A { shape: ${"url( ".repeat(20_000)}; }`);
+    expect(diagnostics).not.toEqual([]);
+  });
+
+  it("keeps a backslash in a url() argument without double quotes", () => {
+    const { value } = StyleParser.parse(String.raw`#A { shape: url(.\icons\pay.svg); }`);
+    expect(value.rules[0].valueNodes!.shape).toMatchObject({ argRaw: String.raw`.\icons\pay.svg` });
+  });
+
   it("ends a url() atom at its closing parenthesis", () => {
     const source = 'service { shape: url("db"); }';
     const node = StyleParser.parse(source).value.rules[0].valueNodes!.shape;

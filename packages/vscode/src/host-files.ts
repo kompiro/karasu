@@ -12,6 +12,8 @@
  *   exposed, and a symlink named `.krs` that points at another file is refused.
  * - documents (`.md`, #4481): inside the entry's own workspace folder only, or its
  *   directory when it lies in none. Any note on the disk is not the preview's to show.
+ * - shapes (`.svg`, #4501): inside the workspace folders, plus the entry's directory when
+ *   the entry lies outside them. A sheet of one folder may use the icons of another.
  * - directory listings (directory imports): inside the workspace folders only,
  *   plus the entry's directory when the entry lies outside them.
  *
@@ -20,6 +22,9 @@
  */
 import * as nodePath from "node:path";
 import type { DocumentStatus } from "@karasu-tools/core";
+
+/** `allowedRoots` in the words of a refusal. */
+export const ALLOWED_PLACES = "the workspace, or the folder of a .krs file opened from outside it";
 
 /**
  * Where the preview may read: the workspace folders, plus the entry's own
@@ -126,6 +131,14 @@ export function isDocumentPath(
   return comparableName(path, platform).endsWith(".md");
 }
 
+/**
+ * Whether a path names an SVG file, which a `shape` may use (#4501). In any case on every
+ * platform, as core reads the argument of `url()`.
+ */
+export function isShapePath(path: string): boolean {
+  return /\.svg$/i.test(path);
+}
+
 function comparableName(path: string, platform: NodeJS.Platform): string {
   return platform === "win32" || platform === "darwin" ? path.toLowerCase() : path;
 }
@@ -138,8 +151,8 @@ export interface HostFileDeps {
   platform?: NodeJS.Platform;
 }
 
-/** What judging a document takes besides. Both reject for a path that is not there. */
-export interface DocumentFileDeps extends HostFileDeps {
+/** What judging a document or a shape takes besides. Both reject for a path that is not there. */
+export interface ProjectFileDeps extends HostFileDeps {
   /** Whether it is a file; rejects too for one that may not be read. */
   isFile: (path: string) => Promise<boolean>;
   /** Where the symlink at `path` leads, as written; rejects for anything else. */
@@ -153,7 +166,7 @@ export type FileReadDecision =
   | { kind: "refused"; reason: string };
 
 /** `unreadable`: the file system does not say (no permission, a failed disk). */
-export type DocumentReadDecision = FileReadDecision | { kind: "unreadable"; reason: string };
+export type ProjectReadDecision = FileReadDecision | { kind: "unreadable"; reason: string };
 
 /** Nothing is at the path. `EINVAL` is `readlink` at a file that is no symlink. */
 const ABSENT = new Set(["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG", "EINVAL"]);
@@ -183,16 +196,38 @@ export async function decideFileRead(path: string, deps: HostFileDeps): Promise<
   return { kind: "read", path, diskPath: real };
 }
 
+/** The files of one kind that the preview reads, and where they may lie. */
+export interface ProjectFiles {
+  roots: readonly string[];
+  isKind: (path: string, platform?: NodeJS.Platform) => boolean;
+  refusal: string;
+}
+
+/** The documents (`.md`) of the project at `root` (#4481). */
+export function documentsIn(root: string): ProjectFiles {
+  const refusal = "Only documents of the project are read.";
+  return { roots: [root], isKind: isDocumentPath, refusal };
+}
+
+/** The SVG files a `shape` may use, inside `roots` (#4501). */
+export function shapesIn(roots: readonly string[]): ProjectFiles {
+  return {
+    roots,
+    isKind: isShapePath,
+    refusal: `SVG files are read only inside ${ALLOWED_PLACES}.`,
+  };
+}
+
 /**
- * Whether the document a checked path names may be read, and from where (#4481). Only a
- * `.md` file whose real path lies inside `root`. What lies outside is refused whether or
- * not it is there, so an answer tells nothing about it.
+ * Whether the document or the shape a checked path names may be read, and from where.
+ * Only a file of its kind whose real path lies inside the roots. What lies outside is
+ * refused whether or not it is there, so an answer tells nothing about it.
  */
-export async function decideDocumentRead(
+export async function decideProjectFileRead(
   path: string,
-  root: string,
-  deps: DocumentFileDeps,
-): Promise<DocumentReadDecision> {
+  { roots, isKind, refusal }: ProjectFiles,
+  deps: ProjectFileDeps,
+): Promise<ProjectReadDecision> {
   let failure: unknown;
   const noteFailure = (error: unknown): null => {
     if (!isAbsent(error)) failure = error;
@@ -200,17 +235,16 @@ export async function decideDocumentRead(
   };
   const real = await deps.realpath(path).catch(noteFailure);
   const place = real ?? (await realpathOfExisting(path, deps));
-  if (!isWithinRoots(place, [await realpathOfExisting(root, deps)])) {
-    return { kind: "refused", reason: "Only documents of the project are read." };
-  }
-  if (!isDocumentPath(place, deps.platform)) return { kind: "notFound" };
+  const realRoots = await Promise.all(roots.map((root) => realpathOfExisting(root, deps)));
+  if (!isWithinRoots(place, realRoots)) return { kind: "refused", reason: refusal };
+  if (!isKind(place, deps.platform)) return { kind: "notFound" };
   // Where a path leads is unknown after a failure, so not even an editor's text is handed over.
   const isHeld = (real !== null || failure === undefined) && deps.hasBuffer(path);
   const isThere = isHeld || (real !== null && (await deps.isFile(real).catch(noteFailure)));
   if (!isThere) {
     return failure === undefined
       ? { kind: "notFound" }
-      : { kind: "unreadable", reason: `The document cannot be read: ${path}` };
+      : { kind: "unreadable", reason: `The file cannot be read: ${path}` };
   }
   return { kind: "read", path, diskPath: place };
 }
@@ -221,7 +255,7 @@ const MAX_LINKS = 40;
 /** `path` after symlinks, of which the part that exists is followed when the file does not. */
 async function realpathOfExisting(
   path: string,
-  deps: DocumentFileDeps,
+  deps: ProjectFileDeps,
   budget = { links: MAX_LINKS },
 ): Promise<string> {
   try {
@@ -251,7 +285,7 @@ async function realpathOfExisting(
 export async function namesOf(
   path: string,
   roots: readonly string[],
-  deps: DocumentFileDeps,
+  deps: ProjectFileDeps,
 ): Promise<{ names: string[]; real: string; isInside: boolean }> {
   const real = await realpathOfExisting(path, deps);
   const names = [path, real];
@@ -273,7 +307,7 @@ export function foldersOutside(names: readonly string[], folders: readonly strin
 }
 
 /** What the viewer is told of a document: the decision its read would get, if there is one. */
-export function documentStatusOf(decision: DocumentReadDecision): DocumentStatus | undefined {
+export function documentStatusOf(decision: ProjectReadDecision): DocumentStatus | undefined {
   if (decision.kind === "unreadable") return undefined;
   if (decision.kind === "read") return "found";
   return decision.kind === "notFound" ? "missing" : "outside";
@@ -313,14 +347,14 @@ export async function decideFileWrite(
   deps: HostFileDeps,
 ): Promise<FileWriteDecision> {
   const refused = (reason: string): FileWriteDecision => ({ kind: "refused", reason });
+  const outside = `Files are written only inside ${ALLOWED_PLACES}.`;
   const realRoots = await Promise.all(roots.map((root) => deps.realpath(root).catch(() => root)));
   const real = await deps.realpath(path).catch(() => null);
   if (real !== null) {
     if (!isKarasuSourcePath(real, deps.platform)) {
       return refused("Only .krs and .krs.style files are written.");
     }
-    if (!isWithinRoots(real, realRoots))
-      return refused("Files are written only inside the workspace.");
+    if (!isWithinRoots(real, realRoots)) return refused(outside);
     return { kind: "write", path, exists: true };
   }
   if (!isKarasuSourcePath(path, deps.platform)) {
@@ -329,7 +363,7 @@ export async function decideFileWrite(
   const realParent = await deps.realpath(nodePath.dirname(path)).catch(() => null);
   if (realParent === null) return refused("The directory to write into does not exist.");
   if (!isWithinRoots(realParent, realRoots)) {
-    return refused("Files are written only inside the workspace.");
+    return refused(outside);
   }
   return { kind: "write", path, exists: false };
 }

@@ -20,7 +20,11 @@ import { collectModelWarnings } from "../../resolver/model-warnings.js";
 import { getBuiltinStyleSheet } from "../../builtins/default-style.js";
 import { exportDrawio, type DrawioNodeMeta, type DrawioPage } from "./drawio-exporter.js";
 import { layoutOrganization } from "./org-layout.js";
-import { physicalTargetsOf, type PhysicalTargetIndex } from "../../spec/infra-index.js";
+import {
+  physicalTargetsOf,
+  type InfraLeafKind,
+  type PhysicalTargetIndex,
+} from "../../spec/infra-index.js";
 
 /**
  * The top-level nodes of the model, each with the system whose frame it stands in
@@ -98,7 +102,7 @@ function metaOfFrames(
 function targetsWithoutKinds(krsFile: KrsFile): PhysicalTargetIndex {
   const targets = physicalTargetsOf(krsFile);
   const infra = [...targets.infra].map(
-    ([id, block]) => [id, { ...block, leafKinds: new Map<string, string>() }] as const,
+    ([id, block]) => [id, { ...block, leafKinds: new Map<string, InfraLeafKind>() }] as const,
   );
   return { ...targets, infra: new Map(infra) };
 }

@@ -79,7 +79,7 @@
 
   > ✅ Automated — `useSystemView` が `result.facets` との交差を read 時に取る（実装上「空だが有効な overlay」を作れないため、残留状態が型として存在しない）
 
-- [x] AT-K2: app のエクスポート経路（`useViewSvg` → drill-down / all-layers / all-views / entity view）に選択が渡る
+- [x] AT-K2: app のエクスポート経路（`useViewSvg` → drill-down / all-layers / all-views）に選択が渡る
 
   > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` の既存 groupBy スレッディング試験と同じ経路。**レビューで検出した実装漏れ**（`useViewSvg` が `selectedFacets` を受け取っておらず、エクスポートだけ overlay が落ちていた）を修正した
 

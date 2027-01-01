@@ -120,9 +120,12 @@ domain Gallery { note "./notes/Gallery.md" }
 - 末尾が `.md`（小文字）
 - System view のノード、エッジ、facet に書かれている
 
-organization、team、member と entity の `link` は対象にしない。今の画面には、それらの `link` を出すパネルが
-無い（org のツリーと entity の図は、カードを押しても何も開かない）。受理だけすると、警告が消えて何も起きない
+organization、team、member の `link` は対象にしない。今の画面には、それらの `link` を出すパネルが
+無い（org のツリーは、カードを押しても何も開かない）。受理だけすると、警告が消えて何も起きない
 `link` になるので、KRS111 を出し続ける。deploy のユニットは `link` を持たない。
+
+entity と entity 同士の関連も、スライス A〜C では同じ理由で対象から外した。スライス F でパネルと一緒に
+受理する。設計は [ADR-4532](../adr/4532-entity-detail-panel.md) にある。
 
 パスは**その `link` を書いた `.krs` を基準に**解決する。開いているファイルを基準にすると、`import` した別の
 フォルダのノートが見つからない。
@@ -267,6 +270,8 @@ symlink を拾わない walk の規則が Windows を含めて効く。
 | **C** VS Code | A | B と同じ |
 | **D** `reverse-architecture` スキル | A | テンプレートと `link` の書き出し。A を含む CLI の公開後に出す。先に出すと `karasu check` が KRS111 を出す |
 | **E** ホスト型の MCP | A、D | モデルとノートを ZIP で渡す。方法はこのスライスで決める |
+| **F** entity のパネル | A、B、C、G | [ADR-4532](../adr/4532-entity-detail-panel.md) で決める |
+| **G** `import` 解決後のモデルから描くエンティティビュー | なし | 同上 |
 
 B、C、D の間に依存は無い。各スライスでできることと、まだできないことは、親 Issue
 [#4447](https://github.com/kompiro/karasu/issues/4447) の `## Slice status` に置く。
@@ -312,5 +317,5 @@ B、C、D の間に依存は無い。各スライスでできることと、ま�
 - **`?s=` の共有にノートを含めること。** URL の長さに響く。ノートごと渡すときは ZIP を使う
 - **リポジトリの permalink の画面でノートを開くこと。** ノートを取得する経路が要るので、必要になったら別に検討する
 - **`link` から文書の見出しを直接指すこと**（`./notes/System.md#cycles`）。文書の中のリンクでは使える
-- **organization、team、member、entity の文書。** 先に、それらの `link` を出すパネルが要る
+- **organization、team、member の文書。** 先に、それらの `link` を出すパネルが要る
 - **ノートの根拠が古くなったことの検出。** まず commit を記録するところまでにする
