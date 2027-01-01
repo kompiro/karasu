@@ -151,6 +151,7 @@ export function placeGhostBand(
           annotations: ctx.effectiveAnnotations(c.m.node),
           ...(subLabel !== undefined ? { subLabel } : {}),
           sourcePath: c.m.sourcePath,
+          tableLinks: ctx.tableLinksOf?.(c.m.node),
           x,
           y,
           width: c.dims.width,

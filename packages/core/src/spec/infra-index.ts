@@ -29,6 +29,7 @@ import type {
   ClientNode,
   ClientResource,
   ClientResourceKind,
+  LinkEntry,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 
@@ -43,6 +44,8 @@ export interface DeclaredInfraBlock {
   leafLabels: Map<string, string>;
   /** Leaf kind (`table` / `queue-item` / `bucket`), keyed by leaf id. */
   leafKinds: Map<string, string>;
+  /** What each leaf links to, keyed by leaf id. */
+  leafLinks: Map<string, readonly LinkEntry[]>;
 }
 
 /**
@@ -67,6 +70,7 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
           leaves: new Set(),
           leafLabels: new Map(),
           leafKinds: new Map(),
+          leafLinks: new Map(),
         };
         index.set(node.id, entry);
       }
@@ -76,6 +80,7 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
         entry.leafIds.push(sub.id);
         entry.leafLabels.set(sub.id, sub.label ?? sub.id);
         entry.leafKinds.set(sub.id, sub.kind);
+        entry.leafLinks.set(sub.id, sub.properties.links);
       }
       // Infra blocks do not nest, so there is nothing further down this branch.
       return;

@@ -67,7 +67,10 @@ describe("a link to a document of the project (#4479)", () => {
         ${link}
         user U { ${link} }
         service A { ${link}
-          domain D { ${link} usecase C { ${link} resource R { ${link} } } }
+          domain D { ${link} usecase C { ${link} resource R { ${link} } }
+            entity E { ${link} -> F { ${link} } E -> F { ${link} } }
+            entity F {}
+          }
         }
         client B { ${link} }
         A -> B { ${link} }
@@ -81,9 +84,6 @@ describe("a link to a document of the project (#4479)", () => {
     expect(documentLinksOf(file.value)).toHaveLength(accepted.split(link).length - 1);
 
     const refusals = [
-      `domain D { entity E { ${link} } }`,
-      `domain D { entity E { -> F { ${link} } } entity F {} }`,
-      `domain D { entity E { E -> F { ${link} } } entity F {} }`,
       `organization O { ${link} }`,
       `organization O { team T { ${link} } }`,
       `organization O { team T { member M { ${link} } } }`,

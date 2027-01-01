@@ -107,7 +107,7 @@ export function parseBlockContentsWithProperties(
 
     // Property: link
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance(), { documents: kind !== "entity" });
+      const link = parseLink(ctx, ctx.advance(), { documents: true });
       if (link) properties.links.push(link);
       continue;
     }
@@ -215,14 +215,14 @@ export function parseBlockContentsWithProperties(
 
     // Implicit-source edge: -> or --> (source = parent node ID)
     if ((token.type === TokenType.Arrow || token.type === TokenType.DashedArrow) && parentId) {
-      const edge = parseEdge(ctx, parentId, { documents: kind !== "entity" });
+      const edge = parseEdge(ctx, parentId);
       if (edge) edges.push(edge);
       continue;
     }
 
     // Check for edge: Identifier/StringLiteral -> or -->
     if (isEdgeStart(ctx, token)) {
-      const edge = parseEdge(ctx, undefined, { documents: kind !== "entity" });
+      const edge = parseEdge(ctx);
       if (!edge) continue;
       if (parentId && edge.from !== parentId) {
         ctx.pushDiagnostic({

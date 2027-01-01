@@ -214,6 +214,7 @@ function layoutInner(
     borderWidthFor: options.borderWidthFor,
     effectiveAnnotations,
     drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    tableLinksOf: (n) => viewSlice.mappedTables?.get(n)?.links,
   };
 
   // Multi-system root view: lay out all systems side by side. The same path
@@ -376,6 +377,7 @@ function layoutInner(
         // The node's full path, which `data-node-path` carries (#2917); the
         // same path the owner lookup above resolves.
         path: canvasPathOf(nid),
+        tableLinks: measureCtx.tableLinksOf?.(krsNode),
       }),
     );
   }

@@ -146,7 +146,7 @@ boundary core { label "Core" contains Order }`;
     );
   }
 
-  it("does not take the folds and the buttons of the usecase view", () => {
+  it("does not take the folds of the usecase view", () => {
     const viewPath = ["Shop", "Orders", "Sales"];
     const grouped = compileText(SOURCE, { viewPath, groupBy: "boundary" });
     const folded = compileText(SOURCE, {
@@ -154,7 +154,6 @@ boundary core { label "Core" contains Order }`;
       groupBy: "boundary",
       collapsedGroups: new Set(["core"]),
       interactive: true,
-      nodeControls: true,
     });
     expect(folded.entityView?.svg).toBe(grouped.entityView?.svg);
   });

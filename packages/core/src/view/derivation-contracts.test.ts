@@ -656,6 +656,9 @@ const NOT_A_DERIVATION: Record<string, string> = {
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
   createFrameKeys: "the set of keys a system frame has given out; no output edge or node",
   ghostKeyName: "spells a key for a reader; no output edge or node",
+  // mapped-table.ts
+  mappedTableOf: "reads the table an entity maps to; no output edge or node",
+  mappedTablesOf: "mappedTableOf for each card; no output edge or node",
   // view-slice.ts
   splicedPath: "reads the path of a card; no output edge or node",
   frameCardsOf: "reads the cards of a frame off the slice; no output edge or node",

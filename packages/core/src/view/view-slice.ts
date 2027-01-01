@@ -1,5 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
+import type { MappedTable } from "./mapped-table.js";
 
 /**
  * A single constituent domain edge that was aggregated into an implicit service edge.
@@ -189,6 +190,8 @@ export interface ViewSlice {
    * matching how {@link GhostEntity} and local child nodes are keyed in layout.
    */
   ghostEntityEdges: RespelledEdge[];
+  /** Entity view only: the table of each card that maps to one, ghosts included (#4532). */
+  mappedTables?: ReadonlyMap<KrsNode, MappedTable>;
   /**
    * Maps dot-notation resource node IDs (e.g. "OrderDB.OrderTable") to the
    * resolved label of the referenced infra sub-resource (e.g. "注文テーブル").
