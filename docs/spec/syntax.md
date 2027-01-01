@@ -467,6 +467,8 @@ domain Gallery {
   include documents.
 - For the CLI, the project is the working directory, or the folder of the entry
   file when that is outside it. For `karasu serve`, it is the served directory.
+  For the VS Code preview, it is the workspace folder that holds the entry file, or the
+  folder of the entry file when none does.
 - Where the files of the project are not at hand, as in a share link, the detail
   panel shows the name and the path only.
 

@@ -58,8 +58,7 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     case "refresh":
       // Anything may have changed unseen (a file outside the watched folders):
       // forget it all and compile again, keeping the view.
-      fs.reset();
-      viewer.filesChanged([entryPath]);
+      viewer.filesChanged([entryPath, ...fs.reset()]);
       break;
     case "filesChanged":
       // The cache forgets first, so the recompile the viewer starts reads anew.

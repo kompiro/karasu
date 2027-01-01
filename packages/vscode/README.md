@@ -21,6 +21,9 @@ live SVG preview you can drill into.
   views, highlight facets, collapse groups, and hover an edge to trace it.
   Unsaved edits show up as you type, in the open file and in the files it
   imports.
+- **Documents beside the diagram** — press 📖 on a node whose `link` names a
+  Markdown file of the workspace folder (`link "./notes/Orders.md"`) to read it
+  next to the diagram. An edit of it shows as you type.
 - **Bidirectional jump** — `Cmd`/`Ctrl`+Click a node in the preview to jump to
   its definition, even in another file; the cursor in the editor highlights
   the node it is on.

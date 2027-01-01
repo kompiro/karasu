@@ -8,21 +8,26 @@ import type {
   DeclaredAt,
   WebviewMessage,
 } from "@karasu-tools/app/vscode-webview-protocol";
+import { watchFolder } from "./disk-watcher.js";
 import type { ExtensionAssets } from "./extension-assets.js";
 import {
   allowedRoots,
   checkRequestedPath,
   decideExists,
-  decideFileRead,
   decideFileWrite,
+  documentRoot,
+  documentStatusOf,
+  foldersOutside,
+  isDocumentPath,
   isRealPathWithinRoots,
   isWithinRoots,
   readThroughBuffers,
-  type HostFileDeps,
+  type DocumentFileDeps,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
 import type { PackagedAsset } from "./packaged-assets.js";
+import { PreviewFiles } from "./preview-files.js";
 import { minimalEdit } from "./text-edit.js";
 import { diagramThemeFromColorTheme } from "./theme-mapping.js";
 import { buildWebviewHtml, generateNonce } from "./webview-html.js";
@@ -56,6 +61,9 @@ export class PreviewPanel {
   private _theme: "light" | "dark";
   /** Messages posted before the webview's listener is up, sent once it says `ready`. */
   private _queue: HostMessage[] | null = [];
+  private readonly _files = new PreviewFiles(HOST_FILE_DEPS);
+  /** Watchers of the folders outside the workspace that files were read from. */
+  private readonly _outside = new Map<string, vscode.Disposable>();
   private readonly _disposables: vscode.Disposable[] = [];
   private _disposed = false;
 
@@ -135,12 +143,15 @@ export class PreviewPanel {
       return;
     }
     this._entryPath = path;
+    this._files.clear();
+    this._unwatchOutside();
     this._post({ type: "setEntry", path });
   }
 
-  /** These files changed: an edit, a closed buffer, or a change on disk. */
+  /** These files changed, or folders came or went: an edit, a closed buffer, or the disk. */
   filesChanged(paths: string[]): void {
-    if (paths.length > 0) this._post({ type: "filesChanged", paths });
+    const read = [...new Set(paths.flatMap((path) => this._files.affectedBy(path)))];
+    if (read.length > 0) this._post({ type: "filesChanged", paths: read });
   }
 
   /**
@@ -158,21 +169,50 @@ export class PreviewPanel {
    * contents are not bound to these (`decideFileRead`).
    */
   listableRoots(): string[] {
-    const folders = (vscode.workspace.workspaceFolders ?? [])
-      .filter((folder) => folder.uri.scheme === "file")
-      .map((folder) => folder.uri.fsPath);
-    return allowedRoots(folders, this._entryPath);
+    return allowedRoots(workspaceFolderPaths(), this._entryPath);
+  }
+
+  /** Whether the document at a checked path may be read, and from where (#4481). */
+  private async _judgeDocument(path: string) {
+    const entry = this._entryPath;
+    const root = documentRoot(workspaceFolderPaths(), entry);
+    const judged = await this._files.judgeDocument(path, root);
+    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    return judged;
+  }
+
+  private async _judgeSource(path: string) {
+    const entry = this._entryPath;
+    const judged = await this._files.judgeSource(path, this.listableRoots());
+    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    return judged;
+  }
+
+  /** `entry` is the one that the names were asked for. */
+  private _watchOutside(names: readonly string[], entry: string): void {
+    if (this._disposed || entry !== this._entryPath) return;
+    for (const folder of foldersOutside(names, workspaceFolderPaths())) {
+      if (this._outside.has(folder)) continue;
+      const watcher = watchFolder(folder, (path) => this.filesChanged([path]));
+      this._outside.set(folder, watcher);
+    }
+  }
+
+  private _unwatchOutside(): void {
+    for (const watcher of this._outside.values()) watcher.dispose();
+    this._outside.clear();
   }
 
   /**
    * The checked path of a `.krs` / `.krs.style` the preview may read, or
-   * `null`. Shared by file reads and jump targets, so both draw the same line.
+   * `null`, for a jump. It is the name an editor holds the file under, if one does.
    */
   async readableSourcePath(value: unknown): Promise<string | null> {
     const path = checkRequestedPath(value);
     if (!path) return null;
-    const decision = await decideFileRead(path, HOST_FILE_DEPS);
-    return decision.kind === "read" ? path : null;
+    const { decision, names } = await this._judgeSource(path);
+    if (decision.kind !== "read") return null;
+    return names.find((name) => openBuffer(name) !== undefined) ?? path;
   }
 
   reveal(): void {
@@ -234,12 +274,22 @@ export class PreviewPanel {
     try {
       switch (request.op) {
         case "readFile": {
-          const decision = await decideFileRead(path, HOST_FILE_DEPS);
+          const { decision, names } = isDocumentPath(path)
+            ? await this._judgeDocument(path)
+            : await this._judgeSource(path);
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
-          if (decision.kind === "refused") return fail(decision.reason);
+          if (decision.kind !== "read") return fail(decision.reason);
           return reply(
-            await readThroughBuffers(decision.path, openBuffer, () => readDisk(decision.diskPath)),
+            await readThroughBuffers(
+              decision.path,
+              () => firstOpenBuffer(names),
+              () => readDisk(decision.diskPath),
+            ),
           );
+        }
+        case "documentStatus": {
+          const status = documentStatusOf((await this._judgeDocument(path)).decision);
+          return status ? reply(status) : fail("The document cannot be read.");
         }
         case "exists":
           return reply(await decideExists(path, this.listableRoots(), HOST_FILE_DEPS));
@@ -257,6 +307,7 @@ export class PreviewPanel {
           ) {
             return fail("Directories are listed only inside the workspace.");
           }
+          await this._files.follow(path, roots);
           return reply(await listDirectory(path));
         }
       }
@@ -270,6 +321,7 @@ export class PreviewPanel {
     if (this._disposed) return;
     this._disposed = true;
     this._host.onDispose();
+    this._unwatchOutside();
     this._panel.dispose();
     for (const d of this._disposables) d.dispose();
     this._disposables.length = 0;
@@ -286,9 +338,26 @@ function openBuffer(path: string): string | undefined {
     ?.getText();
 }
 
-const HOST_FILE_DEPS: HostFileDeps = {
+/** An editor may hold a file under any of the names it goes by. */
+function firstOpenBuffer(names: readonly string[]): string | undefined {
+  return names.map(openBuffer).find((text) => text !== undefined);
+}
+
+function workspaceFolderPaths(): string[] {
+  return (vscode.workspace.workspaceFolders ?? [])
+    .filter((folder) => folder.uri.scheme === "file")
+    .map((folder) => folder.uri.fsPath);
+}
+
+const HOST_FILE_DEPS: DocumentFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
+  isFile: async (path) => {
+    if (!(await nodeFs.stat(path)).isFile()) return false;
+    await nodeFs.access(path, nodeFs.constants.R_OK);
+    return true;
+  },
+  readlink: (path) => nodeFs.readlink(path),
 };
 
 async function readDisk(path: string): Promise<string> {

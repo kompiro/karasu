@@ -9,7 +9,7 @@ import {
 import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag, translate } from "@karasu-tools/i18n";
 import { NodeAtPositionRequest, PositionOfNodeRequest } from "@karasu-tools/lsp/protocol";
-import { isKarasuSourcePath } from "./host-files.js";
+import { isPreviewedUri, watchDisk } from "./disk-watcher.js";
 import { PreviewPanel } from "./preview-panel.js";
 import { extensionAssets } from "./extension-assets.js";
 
@@ -123,10 +123,6 @@ export function activate(context: vscode.ExtensionContext): void {
     editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
 
-  /** Whether a document is a .krs / .krs.style on disk, the only files the preview reads. */
-  const isSourceDocument = (doc: vscode.TextDocument) =>
-    doc.uri.scheme === "file" && isKarasuSourcePath(doc.uri.fsPath);
-
   // --- Preview ---
   const openPreviewCmd = vscode.commands.registerCommand("karasu.openPreview", () => {
     const editor = vscode.window.activeTextEditor;
@@ -157,31 +153,24 @@ export function activate(context: vscode.ExtensionContext): void {
     previewPanel.reveal();
   });
 
-  // Every .krs / .krs.style buffer, not only the entry: an import's unsaved
+  // Every such buffer, not only the entry: an import's unsaved
   // edit reaches the preview too (TPL-2996). The viewer debounces the compile.
   const changeWatcher = vscode.workspace.onDidChangeTextDocument((e) => {
-    if (previewPanel && !previewPanel.isDisposed && isSourceDocument(e.document)) {
+    if (previewPanel && !previewPanel.isDisposed && isPreviewedUri(e.document.uri)) {
       previewPanel.filesChanged([e.document.uri.fsPath]);
     }
   });
 
   // Closing a buffer with unsaved edits puts the disk's text back in force.
   const closeWatcher = vscode.workspace.onDidCloseTextDocument((doc) => {
-    if (previewPanel && !previewPanel.isDisposed && isSourceDocument(doc)) {
+    if (previewPanel && !previewPanel.isDisposed && isPreviewedUri(doc.uri)) {
       previewPanel.filesChanged([doc.uri.fsPath]);
     }
   });
 
-  // A change on disk that no editor made: a pull, a generator, another tool.
-  const fileWatcher = vscode.workspace.createFileSystemWatcher("**/*.{krs,krs.style}");
-  const onDiskChange = (uri: vscode.Uri) => {
-    if (previewPanel && !previewPanel.isDisposed && uri.scheme === "file") {
-      previewPanel.filesChanged([uri.fsPath]);
-    }
-  };
-  fileWatcher.onDidChange(onDiskChange);
-  fileWatcher.onDidCreate(onDiskChange);
-  fileWatcher.onDidDelete(onDiskChange);
+  const diskWatcher = watchDisk((path) => {
+    if (previewPanel && !previewPanel.isDisposed) previewPanel.filesChanged([path]);
+  });
 
   const editorWatcher = vscode.window.onDidChangeActiveTextEditor((editor) => {
     if (!editor || editor.document.languageId !== "krs") return;
@@ -246,7 +235,7 @@ export function activate(context: vscode.ExtensionContext): void {
     openPreviewCmd,
     changeWatcher,
     closeWatcher,
-    fileWatcher,
+    diskWatcher,
     editorWatcher,
     cursorWatcher,
     tidyStyleCmd,

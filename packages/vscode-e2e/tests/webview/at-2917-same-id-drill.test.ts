@@ -1,5 +1,12 @@
 import * as assert from "node:assert";
-import { By, EditorView, type TextEditor, type WebDriver, until } from "vscode-extension-tester";
+import {
+  By,
+  EditorView,
+  type TextEditor,
+  type WebDriver,
+  Workbench,
+  until,
+} from "vscode-extension-tester";
 import {
   ELEMENT_TIMEOUT_MS,
   type FrameContext,
@@ -8,6 +15,7 @@ import {
   dispatchClick,
   ensureWebViewFrame,
   leaveWebViewFrame,
+  openFileWithRetry,
   openFixtureAndPreview,
   reacquireFrame,
   readBreadcrumb,
@@ -31,6 +39,8 @@ import {
  *   AT-4237 AT-N: Cmd/Ctrl+clicking the team `T` of organization B moves the
  *           editor cursor to B's `T`, not to A's. It shares this suite's
  *           fixture, so no second file has to be opened.
+ *   AT-4481 AT-A: the document that `Worker` links to opens in the preview, and
+ *           an unsaved edit of it reaches the pane.
  *
  * Selectors address a card by `data-node-path` (TPL-2920): `[data-node-id="Api"]`
  * matches two elements on purpose. The drill happens in place; a settle
@@ -81,6 +91,44 @@ describe("AT-2917 (WebView) — same-id cards drill and describe their own node"
       ["Admin.Api", "Shop.Api"],
       `expected one Api card per system frame; saw data-node-path values ${JSON.stringify(paths)}`,
     );
+  });
+
+  it("AT-4481 AT-A: a linked document opens, and an unsaved edit of it reaches the pane", async () => {
+    const button = '.preview-container [data-node-path="Shop.Worker"] [data-document-button]';
+    await driver.wait(until.elementLocated(By.css(button)), ELEMENT_TIMEOUT_MS);
+    await dispatchClick(driver, button);
+    const showsHeading = (text: string) =>
+      driver.wait(
+        async () =>
+          (await driver.executeScript(
+            "return document.querySelector('.document-body h1')?.textContent ?? '';",
+          )) === text,
+        ELEMENT_TIMEOUT_MS,
+        `the document pane never showed "${text}"`,
+      );
+    await showsHeading("On disk");
+
+    await leaveWebViewFrame(ctx, { swallowErrors: false });
+    const editors = new EditorView();
+    // In the first group, so that the document does not open over the preview.
+    await editors.openEditor(FIXTURE_NAME, 0);
+    const note = process.env.KARASU_E2E_DOCUMENT_AT4481!;
+    await openFileWithRetry(driver, new Workbench(), editors, note, "Worker.md");
+    const editor = (await editors.openEditor("Worker.md", 0)) as TextEditor;
+    try {
+      await editor.setTextAtLine(1, "# Not saved");
+      assert.strictEqual(await editor.isDirty(), true, "the edit should stay unsaved");
+      await ensureWebViewFrame(ctx);
+      await showsHeading("Not saved");
+    } finally {
+      await leaveWebViewFrame(ctx);
+      await editors.openEditor("Worker.md", 0);
+      await new Workbench().executeCommand("File: Revert File");
+      await editors.closeEditor("Worker.md", 0);
+    }
+    await ensureWebViewFrame(ctx);
+    await showsHeading("On disk");
+    await dispatchClick(driver, ".document-pane .node-detail-close");
   });
 
   it("AT-N-3: clicking Admin's leaf opens the panel with Admin's description", async () => {

@@ -42,8 +42,22 @@ describe("documentStatus (#4479)", () => {
   );
 
   it("does not answer over a host's files, wherever they are on its disk", async () => {
-    const host = new ObservableFileSystemProvider(fs, undefined, false);
+    const host = new ObservableFileSystemProvider(
+      new InMemoryFileSystemProvider(),
+      undefined,
+      false,
+    );
     expect(await host.documentStatus(`${ROOT}/notes/B.md`, `${ROOT}/index.krs`)).toBeUndefined();
+  });
+
+  it("passes on what a host says of its own files (#4481)", async () => {
+    const files = new InMemoryFileSystemProvider();
+    const host = new ObservableFileSystemProvider(
+      Object.assign(files, { documentStatus: async () => "outside" as const }),
+      undefined,
+      false,
+    );
+    expect(await host.documentStatus("/work/A.md", "/work/index.krs")).toBe("outside");
   });
 
   it("does not answer for a snapshot, but does for the file compared with it", async () => {
