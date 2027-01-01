@@ -207,7 +207,7 @@ AT は置かない。製品の挙動は変わらず、確かめるのは報告�
 | #4301 | Minor | `docs/acceptance/2610-gutter-side-by-capacity.md:63` ほか | 手動項目に本番の URL がある（以前から） | 無し |
 | #4307 | Minor | `docs/test-perspectives/TPL-1681-publishable-tarball-completeness.md:68` | もう無い目視の確認へ案内する（以前から） | 無し |
 | #4325 | Trivial | `packages/cli/src/compile-system-view.ts:67` | コメントが `karasu diff` に当てはまらない | 無し |
-| #4336 | Major | `docs/test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md:13` | 規則のファイルを分けた結果、変更から引ける TPL が 16 件から 0〜1 件に減った | 無し |
+| #4336 | Major | `docs/test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md:13` | `packages/core/src/resolver/warnings.ts` を `*-warnings.ts` に分けた結果、分けた先の 1 つを変えたときに引ける TPL が 16 件から 0〜1 件に減った | 無し |
 | #4336 | Minor | `docs/spec/i18n.md:18` | 「すべての文字列は `en.ts` と `ja.ts` に置く」が、足した段落と矛盾する | CodeRabbit |
 | #4338 | Minor | `scripts/lint/skill-cli-refs.ts:167` | topic の古い名前を skill が使っても、lint が通る。今は古い名前が無いので起きない | 無し |
 | #4338 | Minor | `.github/workflows/reference-docs-check.yml:9` | 検査を並べたコメントに、足した検査が無い | 無し |
@@ -219,7 +219,8 @@ AT は置かない。製品の挙動は変わらず、確かめるのは報告�
 英語の AT に日本語の語が混ざるという指摘で、反する規則が無い。
 
 TPL の古い記述 2 件（#4307 と #4338）は、この結果と一緒に直した。#4547 のほかに、次の 8 件が今の `main` に残る。#4265 の Trivial 2 件、
-#4276、#4301 の URL、#4325、#4336 の Major、#4338 の lint と workflow のコメントである。直さない理由は、この結果を足した PR の記録に書いた。
+#4276、#4301 の URL、#4325、#4336 の Major、#4338 の lint と workflow のコメントである。ほかに、#4265 と #4290 の
+changeset の誤った記述は、そのままリリースされて `packages/*/CHANGELOG.md` に残る。直さない理由は、この結果を足した PR の記録に書いた。
 スキルの説明に残る観点は、採否を決める PR で扱う。
 
 ### 費用
@@ -254,18 +255,22 @@ TPL の古い記述 2 件（#4307 と #4338）は、この結果と一緒に直�
 - **各レビュアーを 1 回ずつしか当てていない。** 同じ差分でも回ごとに指摘は変わる。#4325 には費用を測った回でも当てていて、そのときは
   `/engineering:code-review` の 5 件のうち 3 件を、今回は 2 件を出さなかった。片方だけの指摘のうち、どれだけが
   レビュアーの違いで、どれだけが回ごとのぶれかは分からない
-- `/engineering:code-review` は実装したセッションが書いた依頼文で動き、`/branch-review` は依頼文なしで動いた
+- **重大度は、レビュアーがそれぞれ自分で付けた。** 両方が出した指摘では、`/branch-review` のほうが 1 段重いものが 5 件あり、軽いものは無かった。
+  重大度の内訳を比べると、`/branch-review` が実際より重く見える
+- `/engineering:code-review` は、実装したセッションが PR ごとに書いた依頼文で動いた。`/branch-review` の引数はどの PR でも同じ形で、実装の知識を
+  含まない
 - 対象は `packages/` を変える High の PR だけである
 
 ### 読み取れること
 
 - **置き換えを止めているのは、失うほうの条件だけである。** 得るほうの条件は 3 本以上に対して 10 本で、大きく超えた。基準は 2 つの条件を
   別々に見るので、失うものと得るものの差は結果に表れない
-- **置き換えで 1 回目から失うのは 8 件（Minor 5、Trivial 3）、得るのは 26 件である。** 26 件は、上の 21 件（Major 2、Minor 13、Trivial 6）に、
-  `/code-review` も出した 5 件を足したものである。Medium の PR には `/code-review` が無いので、差はこの 8 件と 26 件になる。High の PR では、
-  `/code-review` も出したものを両方から除いて、7 件と 21 件になる
+- **この 10 本の 1 回目を置き換えていたら、失うのは 8 件（Minor 5、Trivial 3）、得るのは 26 件だった。** 26 件は、上の 21 件（Major 2、
+  Minor 13、Trivial 6）に、`/code-review` も出した 5 件を足したものである。これは `/code-review` を当てないときの差で、Medium の PR を
+  測ったものではない。`/code-review` も当てる PR（`packages/` を変える High）では、その指摘を両方から除いて 7 件と 21 件になる
 - 1 本あたりの本物は、`/engineering:code-review` が 2.9 件、`/branch-review` が 4.6 件である
-- 21 件のうち 15 件は、その PR の記録に最後まで出てこない。#4547 はそのままリリースされた
+- 21 件のうち 15 件は、その PR の記録に最後まで出てこない。記録に無くても直っているものはあり、#4287 のコメントの例は同じ PR の中で
+  直っていた。#4547 はそのままリリースされた
 - 失う 8 件は、古い記述が 4 件、テストの範囲が 2 件、利用者に届く動作が 1 件（#4290。`/code-review` も出した）、今は起きないものが 1 件である
 
 ## 未解決の問い / 決めないこと
