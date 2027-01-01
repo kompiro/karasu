@@ -228,6 +228,16 @@ describe("a path import through a service put together from two files (#4547)", 
         expect(a.children.map((c) => c.id)).toEqual(["D"]);
         expect(diagnostics).toEqual([]);
       });
+      it(`on its own, by ${line}a file whose path import goes through ${name}`, async () => {
+        const { a, diagnostics } = await resolveA({
+          ...sources,
+          "assembled.krs": middles["the whole file"],
+          "mid.krs": mid,
+          "index.krs": `${line}"./mid.krs"\n`,
+        });
+        expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+        expect(diagnostics).toEqual([]);
+      });
     }
   }
 
