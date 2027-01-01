@@ -136,21 +136,21 @@ export interface WarningParamsByKind {
     sourceNodeId: string;
     targetSystemId: string;
   };
-  /** A dotted endpoint, in any block, that resolves nowhere; its edge is dropped (#3655). */
+  /** A dotted endpoint, in any block, that resolves nowhere: no logical view draws its edge (#3655). */
   "cross-system-ref-unresolved": { ref: string };
   /**
    * An authored edge references a node id that exists nowhere in the merged
-   * model. The edge is dropped during view extraction (the resolved endpoint
+   * model. No logical view draws the edge (the resolved endpoint
    * node is preserved — see §S6 / TPL-2170); this warning surfaces the
    * silent drop. Dotted refs (`Sys.Svc`) are `cross-system-ref-unresolved`.
    */
   "unresolved-edge-endpoint": { from: string; to: string; unresolvedId: string };
   /**
    * An authored edge names an endpoint that exists in the merged model but is
-   * not a peer at the scope where the edge is declared, so the edge is dropped
-   * from every view (#2075). The canonical form anchors the edge at its source
-   * block (`domain A { -> B }`) or, for a cross-domain entity relation, names
-   * the target qualified (`OtherDomain.Entity`).
+   * not a peer at the scope where the edge is declared, so no logical view
+   * draws it (#2075); the deploy view can (#4524). The canonical form anchors
+   * the edge at its source block (`domain A { -> B }`) or, for a cross-domain
+   * entity relation, names the target qualified (`OtherDomain.Entity`).
    *
    * An edge between two children of the container is drawn on the container's
    * own view, so it is not reported either (#4050). Any other endpoint is *at
@@ -189,7 +189,7 @@ export interface WarningParamsByKind {
    * implicit service edge.
    *
    * Warning register per ADR-1386: an edge the author wrote is silently absent
-   * from every diagram, which is a defect rather than a style-school fact.
+   * from every logical view, which is a defect rather than a style-school fact.
    */
   "edge-endpoint-not-at-scope": {
     from: string;

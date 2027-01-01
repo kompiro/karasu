@@ -92,7 +92,7 @@ export type EdgeTranslations = {
 
 export const edgesEn: EdgeTranslations = {
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" names nothing in the model, so this edge is drawn on no view`,
+    `"${ref}" names nothing in the model, so no logical view draws this edge`,
   "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
     `"${ref}" is referenced from ${sourceSystemId}.${sourceNodeId} but is not explicitly annotated as @external`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
@@ -106,7 +106,7 @@ export const edgesEn: EdgeTranslations = {
     return `${message} (${englishList(names)} ${names.length === 1 ? "is" : "are"} in the same group of cycles)`;
   },
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
-    `Edge "${from} → ${to}" references unknown node "${unresolvedId}"; the edge is dropped (the resolved endpoint is kept)`,
+    `Edge "${from} → ${to}" references unknown node "${unresolvedId}", so no logical view draws the edge (the resolved endpoint is kept)`,
   "warning.edgeEndpointNotAtScope.message": ({
     from,
     to,
@@ -119,7 +119,7 @@ export const edgesEn: EdgeTranslations = {
   }) =>
     `Edge "${from} → ${to}" is declared in ${scopeKind} "${scopeId}", but "${endpointId}" is a ${endpointKind}${
       ownerId === "" ? "" : ` inside ${ownerKind} "${ownerId}"`
-    } — not at that scope, so the edge renders on no view`,
+    } — not at that scope, so no logical view draws the edge`,
   "warning.edgeEndpointNotAtScope.pathSourceMessage": ({ from, to }) =>
     `Edge "${from} → ${to}" has the path "${from}" as its source. A source is the id of one block, not a path, so the edge renders on no view`,
   "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, host, edge }) =>
@@ -129,11 +129,11 @@ export const edgesEn: EdgeTranslations = {
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ target }) =>
     `Write the target as \`${target}\` so the relation renders in the entity view`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `No view draws this edge with its target written as "${endpointId}". Write the target as ${candidates.join(" or ")}`,
+    `No logical view draws this edge with its target written as "${endpointId}". Write the target as ${candidates.join(" or ")}`,
   "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, host, edge }) =>
-    `No view draws this edge where it is declared. Write \`${edge}\` in the block of ${hostKind} "${host}" instead`,
+    `No logical view draws this edge where it is declared. Write \`${edge}\` in the block of ${hostKind} "${host}" instead`,
   "warning.edgeEndpointNotAtScope.apartHint":
-    "No view draws this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
+    "No logical view draws this edge. Connect two blocks that one view shows together, such as two domains or two services of the same system",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `Edge target "${path}" matches multiple nodes of different kind or depth: ${candidates
       .map((c) => `${c.path} (${c.kind})`)
@@ -156,7 +156,7 @@ export const edgesEn: EdgeTranslations = {
 
 export const edgesJa: EdgeTranslations = {
   "warning.crossSystemRefUnresolved.message": ({ ref }) =>
-    `"${ref}" に当たるノードがモデルにありません。このエッジはどのビューにも描画されません`,
+    `"${ref}" に当たるノードがモデルにありません。このエッジはどの論理ビューにも描画されません`,
   "warning.crossSystemRefImplicitExternal.message": ({ ref, sourceSystemId, sourceNodeId }) =>
     `"${ref}" は ${sourceSystemId}.${sourceNodeId} から参照されていますが、@external として明示されていません`,
   "warning.crossSystemRefImplicitExternal.suppressHint": ({ targetSystemId, sourceSystemId }) =>
@@ -170,7 +170,7 @@ export const edgesJa: EdgeTranslations = {
     return `${message}（${list}も同じ循環のかたまりに入っています）`;
   },
   "warning.unresolvedEdgeEndpoint.message": ({ from, to, unresolvedId }) =>
-    `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジは描画されません（解決できた側のノードは保持されます）`,
+    `エッジ "${from} → ${to}" が未定義のノード "${unresolvedId}" を参照しています。このエッジはどの論理ビューにも描画されません（解決できた側のノードは保持されます）`,
   "warning.edgeEndpointNotAtScope.message": ({
     from,
     to,
@@ -183,7 +183,7 @@ export const edgesJa: EdgeTranslations = {
   }) =>
     `エッジ "${from} → ${to}" は ${scopeKind} "${scopeId}" の中で宣言されていますが、"${endpointId}" は${
       ownerId === "" ? "" : ` ${ownerKind} "${ownerId}" 配下の`
-    } ${endpointKind} です。このスコープの peer ではないため、このエッジはどのビューにも描画されません`,
+    } ${endpointKind} です。このスコープの peer ではないため、このエッジはどの論理ビューにも描画されません`,
   "warning.edgeEndpointNotAtScope.pathSourceMessage": ({ from, to }) =>
     `エッジ "${from} → ${to}" は source が path（"${from}"）で書かれています。source に書けるのは 1 つのブロックの id だけで、path は書けません。そのため、このエッジはどのビューにも描画されません`,
   "warning.edgeEndpointNotAtScope.pathSourceHint": ({ hostKind, host, edge }) =>
@@ -193,11 +193,11 @@ export const edgesJa: EdgeTranslations = {
   "warning.edgeEndpointNotAtScope.qualifyHint": ({ target }) =>
     `参照先を \`${target}\` と書くと、entity ビューに描画されます`,
   "warning.edgeEndpointNotAtScope.descendHint": ({ endpointId, candidates }) =>
-    `参照先を "${endpointId}" と書いたエッジを描画するビューはありません。参照先を ${candidates.join(" または ")} と書いてください`,
+    `参照先を "${endpointId}" と書いたエッジを描画する論理ビューはありません。参照先を ${candidates.join(" または ")} と書いてください`,
   "warning.edgeEndpointNotAtScope.placeHint": ({ hostKind, host, edge }) =>
-    `ここで宣言したエッジを描画するビューはありません。代わりに ${hostKind} "${host}" のブロックの中に \`${edge}\` と書いてください`,
+    `ここで宣言したエッジを描画する論理ビューはありません。代わりに ${hostKind} "${host}" のブロックの中に \`${edge}\` と書いてください`,
   "warning.edgeEndpointNotAtScope.apartHint":
-    "このエッジを描画するビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
+    "このエッジを描画する論理ビューはありません。同じ system の domain 同士や service 同士のように、1 つのビューに並ぶブロックをつないでください",
   "warning.edgeTargetAmbiguous.message": ({ path, candidates }) =>
     `エッジの参照先 "${path}" は kind または深さの異なる複数のノードに一致します: ${candidates
       .map((c) => `${c.path} (${c.kind})`)

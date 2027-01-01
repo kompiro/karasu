@@ -1062,6 +1062,10 @@ team の依存も出ない。信号はエラーだけであり、起点となる
 描かれる。**端点がどこまで届くかは綴りではなく構造で決まる**: bare id はエッジの
 すぐ隣にあるものを指し、path は**system を名指してその中へ降りる**。
 
+この節の規則は**論理ビュー**のものである。論理ビューとは、システムビュー、その下のブロックのビュー、entity ビューを
+指す。deploy ビューは、両端を [`realizes`](#共有-infra-を-realize-するstore-kind) しているデプロイ単位どうしを線で結ぶので、
+どの論理ビューにも描画されないエッジを描くことがある。
+
 ブロック `C` の隣にあるノードの集合を `peers(C)` と書く:
 
 - `system` ブロック内 — そのブロック自身の直下の子と、トップレベルの `domain`。後者は
@@ -1135,7 +1139,7 @@ peer は import マージ後の**ブロック単位**で数える。別ファイ
 した peer を指してもよい。**同一ファイル内**の同 id `system` ブロック 2 つは
 マージされず、peer も別々になる。
 
-そのスコープより **深い位置**にあるノードを端点に指すと、エッジはどのビューにも
+そのスコープより **深い位置**にあるノードを端点に指すと、エッジはどの論理ビューにも
 描画されない。典型は、ドメイン間の依存を `system` スコープへ持ち上げた形:
 
 ```krs
@@ -1144,7 +1148,7 @@ system Shop {
     domain Ordering { usecase Place {} }
     domain Billing  { usecase Charge {} }
   }
-  Ordering -> Billing   // ✗ どこにも描画されない — edge-endpoint-not-at-scope で報告される
+  Ordering -> Billing   // ✗ どの論理ビューにも描画されない — edge-endpoint-not-at-scope で報告される
 }
 ```
 
@@ -1158,7 +1162,7 @@ domain Ordering {
 ```
 
 したがって、参照先が存在するエッジは、どのブロックで宣言しても、参照先をどう綴っても、
-いずれかのビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
+いずれかの論理ビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
 どちらかになる。例外は、`system` ブロック `C` に書いた、トップレベルの `domain` を起点か参照先に持つエッジのうち、
 次の 2 つである:
 
@@ -1179,7 +1183,7 @@ deploy ビューだけで、1 つの `deploy` ブロックのデプロイ単位�
 - **別のブロックで宣言する。** 上の例のように、起点のブロックで、そこから描画される綴りの
   参照先を書いて宣言するか、それを囲むブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される
-- **別のブロックをつなぐ。** 両端を一緒に描くビューが 1 つも無い場合。`entity` →
+- **別のブロックをつなぐ。** 両端を一緒に描く論理ビューが 1 つも無い場合。`entity` →
   `usecase` の関連がその例である
 
 qualified の端点が kind または深さの異なる 2 つ以上のノードに届いたときは
@@ -1189,7 +1193,7 @@ broadcast であり沈黙する。同一ファイル内の同 id `system` ブロ
 
 端点がどこにも解決しない場合は別のケースで、どのブロックでも bare は
 `unresolved-edge-endpoint`（§S6）、qualified は `cross-system-ref-unresolved` として
-報告される。そのエッジはどのビューにも描画されない。これらの診断は
+報告される。そのエッジはどの論理ビューにも描画されない。これらの診断は
 [診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
 > Related TPLs:
@@ -2352,7 +2356,7 @@ b.krs:      import "a.krs"   // ← circular-import 警告
 
 edge `A -> B` の片方の endpoint が解決できない（merged モデルに target id が存在しない）とき、resolver は:
 
-- edge を drop し、`unresolved-edge-endpoint` 警告を発する — 未解決 id と edge の source location を含む
+- edge をどの論理ビューにも描かず、`unresolved-edge-endpoint` 警告を発する — 未解決 id と edge の source location を含む
 - **解決できた側のノードは drop しない**。あるファイルで宣言されたノードは、その outbound / inbound edge が解決できるか否かに関わらずモデルの一部である
 
 `realizes` / `owns` / `handles` などの cross-reference にも同じ規則を適用する — source ノードは残り、relation のみ警告と共に消える。

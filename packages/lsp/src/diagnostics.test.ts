@@ -99,7 +99,9 @@ describe("computeDiagnostics — resolver warnings (.krs)", () => {
 }`;
     const diagnostics = computeDiagnostics(src, false);
 
-    const scoped = diagnostics.filter((d) => messageOf(d).includes("renders on no view"));
+    const scoped = diagnostics.filter((d) =>
+      messageOf(d).includes("no logical view draws the edge"),
+    );
     expect(scoped).toHaveLength(2);
     expect(scoped[0].severity).toBe(DiagnosticSeverity.Warning);
   });
