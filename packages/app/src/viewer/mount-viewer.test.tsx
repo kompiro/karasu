@@ -202,6 +202,34 @@ system Shop { service Web { domain Local { entity Cart { -> Customers.Customer }
     await waitFor(() => expect(button()).toBeNull());
   });
 
+  it("opens the document of an entity's table, of another file (#4532)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/notes/orders.md", "# orders table");
+    await fs.writeFile(
+      ENTRY,
+      `import "./db.krs"
+system Shop { service Web { domain Sales { usecase Place {} entity Order { table OrderDB.orders } } } }`,
+    );
+    await fs.writeFile(
+      "/p/db.krs",
+      `system Shop { database OrderDB { table orders { link "./notes/orders.md" "Definition" } } }`,
+    );
+    const documentStatus = async (path: string) =>
+      (await fs.exists(path)) ? ("found" as const) : ("missing" as const);
+    const el = mount({ fs: Object.assign(fs, { documentStatus }), entryPath: ENTRY });
+    await shows(el, "Web");
+    click(el, node(el, "Web")!);
+    await shows(el, "Sales");
+    click(el, card(el, "Shop.Web.Sales")!);
+    await shows(el, "Place");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    click(el, card(el, "Shop.Web.Sales.Order")!);
+    const panel = await screen.findByRole("region", { name: "Order" });
+    expect(panel.textContent).toContain("OrderDB.orders");
+    await userEvent.setup().click(screen.getByRole("button", { name: "📖 Definition" }));
+    await screen.findByRole("heading", { name: "orders table" });
+  });
+
   it("applies a call made before the first render", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });

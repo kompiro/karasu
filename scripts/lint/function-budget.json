@@ -5,8 +5,8 @@
     "packages/app/src/components/AppShell.tsx::AppShell": 444,
     "packages/app/src/components/FacetOverviewPanel.tsx::FacetOverviewPanel": 160,
     "packages/app/src/components/FileTree.tsx::FileTree": 285,
-    "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 231,
-    "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 451,
+    "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 224,
+    "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 427,
     "packages/app/src/components/PreviewPane.tsx::PreviewPane": 451,
     "packages/app/src/components/PreviewViewControls.tsx::PreviewViewControls": 170,
     "packages/app/src/components/ProjectSelector.tsx::ProjectSelector": 249,
@@ -52,6 +52,6 @@
     "packages/core/src/view/crud-matrix-extract.ts::extractCrudMatrix": 152,
     "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 184,
     "packages/mcp/src/server.ts::createKarasuMcp": 200,
-    "packages/vscode/src/extension.ts::activate": 217
+    "packages/vscode/src/extension.ts::activate": 203
   }
 }

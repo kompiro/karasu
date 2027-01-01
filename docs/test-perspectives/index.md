@@ -190,7 +190,7 @@ Active TPLs grouped by `topic`, then deprecated ones.
 ### cli
 
 - [TPL-168](TPL-168-trust-boundary-input-validation.md) — 外部から来る input は trust boundary を越える前に validate / canonicalize する (#168, #1526, #1527, #1525, #3283, #3426, #3418, #3773, #3790) · unguarded 0/4, judgment 3
-- [TPL-239](TPL-239-convenience-vs-principled-api.md) — consumer の境界では convenience API ではなく principled API を使う (#239, #507) · guarded 1/1, judgment 3
+- [TPL-239](TPL-239-convenience-vs-principled-api.md) — consumer の境界では convenience API ではなく principled API を使う (#239, #507, #4533) · guarded 1/1, judgment 3
 - [TPL-2536](TPL-2536-locale-source-chain-completeness.md) — 環境から生タグを取り出す consumer は、その環境が定める優先順位の鎖を全部辿る — 一番有名な 1 本だけを読まない (#2536) · unguarded 0/3, judgment 2
 - [TPL-2942](TPL-2942-path-argument-exists-is-not-readable-file.md) — パス引数は「存在する」だけでは読めるファイルではない — 種類まで見て、理由を言うメッセージで止める (#2942, #3106) · unguarded 0/4
 - [TPL-3258](TPL-3258-host-supplies-whole-import-graph.md) — project を自前の fs でコンパイルする画面は、import グラフに届く全ファイルを実際のパスで渡し、そのどれが変わっても描き直す (#3258) · unguarded 0/5

@@ -1,6 +1,7 @@
 import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
 import type { StyleSheet } from "../types/style.js";
 import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
+import { physicalTargetsOf, type PhysicalTargetIndex } from "../spec/infra-index.js";
 import { pageStyles } from "../resolver/style-resolver.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
@@ -35,6 +36,8 @@ export interface EntityViewModel {
   krsFile: KrsFile;
   /** The model's systems, with the pseudo-system of its top-level nodes. */
   systems: KrsNode[];
+  /** What a `table` of the model can name. */
+  physicalTargets: PhysicalTargetIndex;
   sheets: StyleSheet[];
 }
 
@@ -45,6 +48,10 @@ export interface EntityViewAppearance {
   groupBy?: "team" | "boundary";
   /** Facet ids selected for the overlay (#2174). */
   selectedFacets?: readonly string[];
+  /** The viewer answers the buttons of a card. */
+  nodeControls?: boolean;
+  /** Names the buttons. */
+  emptyLabels?: EmptyStateLabels;
 }
 
 /**
@@ -53,12 +60,12 @@ export interface EntityViewAppearance {
  * entities.
  */
 export function drawEntityView(
-  { krsFile, systems, sheets }: EntityViewModel,
+  { krsFile, systems, physicalTargets, sheets }: EntityViewModel,
   viewPath: ViewPath,
-  { displayMode, theme, groupBy, selectedFacets }: EntityViewAppearance,
+  { displayMode, theme, groupBy, selectedFacets, nodeControls, emptyLabels }: EntityViewAppearance,
   diagnostics: Diagnostic[],
 ): { slice: ViewSlice; svg: string } | undefined {
-  const slice = extractEntityView(systems, viewPath);
+  const slice = extractEntityView(systems, viewPath, physicalTargets);
   if (slice.childNodes.length === 0) return undefined;
   const { stylesOf } = pageStyles(systems, sheets, krsFile.nodePathRanking, diagnostics);
   const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
@@ -67,6 +74,8 @@ export function drawEntityView(
   // collapse ⊖ control stays a system-view affordance (ADR-1821).
   const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
     theme,
+    nodeControls,
+    emptyLabels,
     ...buildLegendRenderOptions(krsFile, sheets),
     viewScope: legendScopeForLogicalSlice(slice),
     groupBy,
@@ -107,7 +116,12 @@ export function renderEntityView(
 ): EntityViewResult {
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
   const drawn = drawEntityView(
-    { krsFile, systems: withUnassignedSystem(krsFile), sheets },
+    {
+      krsFile,
+      systems: withUnassignedSystem(krsFile),
+      physicalTargets: physicalTargetsOf(krsFile),
+      sheets,
+    },
     viewPath,
     { displayMode, theme, groupBy, selectedFacets },
     diagnostics,

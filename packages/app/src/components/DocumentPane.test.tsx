@@ -69,6 +69,11 @@ function show(view: Partial<PreviewContextValue> = {}, viewPath: string[] = []) 
           <DocumentSplit>
             <svg>
               <g data-node-id="Orders" data-node-path="Shop.Orders" />
+              <g
+                data-node-id="Invoice"
+                data-node-path="Shop.Orders.Billing.Invoice"
+                data-node-kind="resource"
+              />
             </svg>
           </DocumentSplit>
         </PreviewProvider>
@@ -234,6 +239,15 @@ describe("DocumentPane (#4479)", () => {
       highlightedNodePath: "Shop.Orders",
     });
     expect(preview.onGhostClick).not.toHaveBeenCalled();
+  });
+
+  it("opens the entity view for an entity, past a resource of its id on screen (#4532)", async () => {
+    const user = userEvent.setup();
+    show({}, ["Shop", "Orders", "Billing"]);
+    act(() => openDocument(A));
+    await user.click(await screen.findByRole("link", { name: "Invoice" }));
+    expect(preview.onEntityViewToggle).toHaveBeenCalledOnce();
+    expect(preview.onGhostClick).toHaveBeenCalledWith("Shop.Orders.Billing.Invoice");
   });
 
   it("goes to the level of a node that is not on screen", async () => {

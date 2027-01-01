@@ -1,24 +1,29 @@
 import {
-  decideDocumentRead,
   decideFileRead,
+  decideProjectFileRead,
   isKarasuSourcePath,
   isWithinRoots,
   namesOf,
-  type DocumentFileDeps,
-  type DocumentReadDecision,
   type FileReadDecision,
+  type ProjectFileDeps,
+  type ProjectFiles,
+  type ProjectReadDecision,
 } from "./host-files.js";
 
-/** A decision, and the names an editor may hold the file under. */
+/**
+ * A decision, and the names an editor may hold the file under. `isInside` is whether it
+ * lies in the roots after symlinks, there or not.
+ */
 export interface JudgedFile<Decision> {
   decision: Decision;
   names: string[];
+  isInside: boolean;
 }
 
 /**
  * The files the viewer asked about, so that a change reaches it under the names it asked
  * with (#4481). An editor or a watcher names a file as it is on disk or in the workspace,
- * and the viewer as an `import` or a `link` leads to it: through a symlink, or in another
+ * and the viewer as an `import`, a `link` or a `url()` leads to it: through a symlink, or in another
  * case or Unicode normalization where that is the same.
  *
  * Kept free of any `vscode` import, like `host-files.ts`.
@@ -32,7 +37,7 @@ export class PreviewFiles {
   private turn = 0;
   private readonly platform: NodeJS.Platform;
 
-  constructor(private readonly deps: DocumentFileDeps) {
+  constructor(private readonly deps: ProjectFileDeps) {
     this.platform = deps.platform ?? process.platform;
   }
 
@@ -57,7 +62,7 @@ export class PreviewFiles {
     // One that is not there is ours by where it leads, not only as it is written.
     const isMissing = decision.kind === "notFound" && isOurs && found.isInside;
     if (decision.kind === "read" || isMissing) keep(names);
-    return { decision, names };
+    return { decision, names, isInside: found.isInside };
   }
 
   /** Follows a folder that is listed. */
@@ -66,17 +71,20 @@ export class PreviewFiles {
     keep((await namesOf(path, roots, this.deps)).names);
   }
 
-  /** Judges a document of the project at `root`. */
-  async judgeDocument(path: string, root: string): Promise<JudgedFile<DocumentReadDecision>> {
+  /** Judges a document or a shape: one of `files`. */
+  async judgeProjectFile(
+    path: string,
+    files: ProjectFiles,
+  ): Promise<JudgedFile<ProjectReadDecision>> {
     // One that leads outside may become a file of the project; one written outside is not ours.
-    const keep = this.expect(path, isWithinRoots(path, [root]));
-    const found = await namesOf(path, [root], this.deps);
-    const decision = await decideDocumentRead(path, root, this.depsFor(found.names));
+    const keep = this.expect(path, isWithinRoots(path, files.roots));
+    const found = await namesOf(path, files.roots, this.deps);
+    const decision = await decideProjectFileRead(path, files, this.depsFor(found.names));
     // A symlink that changed in the meantime: the names are of a file that was not judged.
     const isSame = decision.kind !== "read" || decision.diskPath === found.real;
     const names = isSame ? found.names : [path, decision.diskPath];
     if (decision.kind !== "refused") keep(names);
-    return { decision, names };
+    return { decision, names, isInside: found.isInside };
   }
 
   /** The viewer's paths of what `changed` is, or is a folder above. */
@@ -103,7 +111,7 @@ export class PreviewFiles {
     };
   }
 
-  private depsFor(names: readonly string[]): DocumentFileDeps {
+  private depsFor(names: readonly string[]): ProjectFileDeps {
     return { ...this.deps, hasBuffer: () => names.some((name) => this.deps.hasBuffer(name)) };
   }
 

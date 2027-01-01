@@ -109,6 +109,7 @@ id をビューをまたいで手渡す導線を足す / 触るとき:
 
 ## 関連テスト
 
+- `packages/app/src/components/PreviewPane.details-request.test.tsx` — 同じ id とパスの `resource` と entity が、互いの詳細の依頼に答えないこと（#4532）
 - `packages/core/src/renderer/deploy-renderer.test.ts` › `realized node ids in the SVG (#2818)`
   — 突き合わせ用の属性 `data-realized-node-id` の fence（引用符付き / 素の id / 修飾と
   絞り込み参照では無い / synthetic container には付かない）。identity 側の fence は隣の

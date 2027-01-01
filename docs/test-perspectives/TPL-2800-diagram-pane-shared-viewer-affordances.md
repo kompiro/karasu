@@ -17,7 +17,7 @@ discovered_from:
   - issue: "#2799"
   - issue: "#3178"
   - issue: "#3883"
-  - root_cause_file: 'packages/app/src/components/PreviewColumn.tsx:className="preview-pane--entity"'
+  - root_cause_file: 'packages/app/src/components/EntityViewPane.tsx:className="preview-pane--entity"'
   - root_cause_file: "packages/app/src/hooks/usePaneTransform.ts:non-passive wheel listener"
 related_to:
   - TPL-219
@@ -86,7 +86,8 @@ SVG を `InjectedHtml` で素の入れ物に流し込むのは書くのが一番
   #2800 では system view の `nodeMetadata` を entity view に渡さず空マップにした
   — entity は system スライスから除外される一方、usecase view に昇格した
   `resource X` が entity の id を持つため、渡すと entity クリックに resource の
-  詳細パネルが答えてしまう（面が違えば id 空間も違う）
+  詳細パネルが答えてしまう（面が違えば id 空間も違う）。#4532 からは、entity view が
+  自分のカードから作ったメタデータを渡す
 - **素の `<div>` が持っていた操作は、共有コンポーネント側の prop として移す。**
   #2799 の org Tree View はペイン自身の `onClick` でチーム展開を受けていたので、
   `PreviewPane` に `onTeamToggle` を足し、`[data-team-id]` の分岐を末尾の

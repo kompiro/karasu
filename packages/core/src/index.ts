@@ -81,6 +81,7 @@ export type { FoldedRelation } from "./renderer/card-edge.js";
 export type { ResolvedContainerChain } from "./view/view-path.js";
 export { resolveContainerChain } from "./view/view-path.js";
 export { extractEntityView } from "./view/entity-relations.js";
+export type { MappedTable } from "./view/mapped-table.js";
 export { extractView } from "./view/view-extract.js";
 export type {
   CrudMatrix,
@@ -143,6 +144,7 @@ export {
   type DeclaredClient,
   type DeclaredClientStorage,
   type DeclaredInfraBlock,
+  type InfraLeafKind,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
 export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";
@@ -176,6 +178,7 @@ export {
 export { Parser } from "./parser/parser.js";
 export { isDocumentUrl, isSafeLinkUrl } from "./parser/link-url.js";
 export { documentLinksOf } from "./fs/linked-documents.js";
+export { shapeFilesOf } from "./fs/shape-files.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
 export {
   modelPathAmong,

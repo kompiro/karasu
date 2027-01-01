@@ -7,6 +7,8 @@ import { modelPathRef } from "../utils/node-card.js";
 interface HighlightedNodeCommandsArgs {
   activeView: ActiveView;
   viewPath: readonly string[];
+  /** Whether the entity view of `viewPath` is on screen. */
+  showsEntities: boolean;
   /** The active view's outline tree. */
   nodes: readonly OutlineNode[];
   highlightedNodeId: string | null;
@@ -18,14 +20,15 @@ interface HighlightedNodeCommandsArgs {
   onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
-/** The ancestors of every row of `nodeId`, in the order of the tree. */
-function rowsOf(
-  nodes: readonly OutlineNode[],
-  nodeId: string,
-  ancestors: string[] = [],
-): string[][] {
+interface Row {
+  ancestors: string[];
+  isEntity: boolean;
+}
+
+/** Every row of `nodeId`, in the order of the tree. */
+function rowsOf(nodes: readonly OutlineNode[], nodeId: string, ancestors: string[] = []): Row[] {
   return nodes.flatMap((node) => [
-    ...(node.id === nodeId ? [ancestors] : []),
+    ...(node.id === nodeId ? [{ ancestors, isEntity: node.kind === "entity" }] : []),
     ...rowsOf(node.children, nodeId, [...ancestors, node.id]),
   ]);
 }
@@ -33,22 +36,31 @@ function rowsOf(
 /**
  * The row of a highlight without a path (from a link). The preview lights the
  * node of the id that the level on screen draws, so the row that shares the most
- * of the open path is taken, then the shallowest: a resource's card stands one
- * level above its row, and a user's outside an opened service below it. A
- * top-level row (a system) comes last, as it has no card to light.
+ * of the open path is taken, then one of the view on screen (an entity and a
+ * resource of its id share the level, #4532), then the shallowest: a resource's
+ * card stands one level above its row, and a user's outside an opened service
+ * below it. A top-level row (a system) comes last, as it has no card to light.
  */
 function rowOnScreen(
   nodes: readonly OutlineNode[],
-  rows: string[][],
+  rows: Row[],
   viewPath: readonly string[],
-): string[] | undefined {
-  const shared = (row: readonly string[]) => {
-    const path = modelPathAmong(nodes, row);
+  showsEntities: boolean,
+): Row | undefined {
+  const shared = ({ ancestors }: Row) => {
+    const path = modelPathAmong(nodes, ancestors);
     const end = viewPath.findIndex((segment, i) => segment !== path[i]);
     return end === -1 ? viewPath.length : end;
   };
-  const nested = rows.filter((row) => row.length > 0);
-  return nested.sort((a, b) => shared(b) - shared(a) || a.length - b.length)[0] ?? rows[0];
+  const otherView = (row: Row) => Number(row.isEntity !== showsEntities);
+  const nested = rows.filter((row) => row.ancestors.length > 0);
+  nested.sort(
+    (a, b) =>
+      shared(b) - shared(a) ||
+      otherView(a) - otherView(b) ||
+      a.ancestors.length - b.ancestors.length,
+  );
+  return nested[0] ?? rows[0];
 }
 
 /**
@@ -61,6 +73,7 @@ function rowOnScreen(
 export function useHighlightedNodeCommands({
   activeView,
   viewPath,
+  showsEntities,
   nodes,
   highlightedNodeId,
   highlightedNodePath,
@@ -72,13 +85,14 @@ export function useHighlightedNodeCommands({
     if (activeView === "deploy" || highlightedNodeId === null) return;
     if (highlightAttribute !== "data-node-id") return;
     const rows = rowsOf(nodes, highlightedNodeId);
-    const ancestors =
+    const row =
       highlightedNodePath === null
-        ? rowOnScreen(nodes, rows, viewPath)
+        ? rowOnScreen(nodes, rows, viewPath, showsEntities)
         : rows.find(
-            (row) => modelPathRef([...row, highlightedNodeId], nodes) === highlightedNodePath,
+            ({ ancestors }) =>
+              modelPathRef([...ancestors, highlightedNodeId], nodes) === highlightedNodePath,
           );
-    if (ancestors) act(highlightedNodeId, ancestors);
+    if (row) act(highlightedNodeId, row.ancestors);
   };
   useCommand({
     id: "view.drillIntoHighlighted",

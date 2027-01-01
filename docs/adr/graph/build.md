@@ -177,6 +177,7 @@ flowchart TD
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
+    ADR_4194["ADR-4194<br/>packages/ を変える High の PR では、手順 8 で組み込みの /code-r..."]
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
     ADR_4257["ADR-4257<br/>core は TypeScript のままにし、Rust / wasm への移植は spike..."]
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
@@ -429,6 +430,7 @@ flowchart TD
   class ADR_4094 accepted
   class ADR_4129 accepted
   class ADR_4164 accepted
+  class ADR_4194 accepted
   class ADR_4230 accepted
   class ADR_4257 accepted
   class ADR_4258 accepted

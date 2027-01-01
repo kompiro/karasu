@@ -125,6 +125,52 @@ describe("PreviewPanel, for files outside the workspace (#4481)", () => {
     expect(changes()).toEqual([[at("out/notes/A.md")]]);
   });
 
+  it("reads an SVG file, its unsaved edit first, and reports a change of it (#4501)", async () => {
+    await fs.writeFile(at("out/pay.svg"), "disk");
+    await fs.writeFile(at("ws/team.svg"), "team");
+    await fs.writeFile(at("next/other.svg"), "other");
+    expect((await ask("readFile", "out/pay.svg")).value).toBe("disk");
+    state.open.set(at("out/pay.svg"), "unsaved");
+    expect((await ask("readFile", "out/pay.svg")).value).toBe("unsaved");
+    expect((await ask("readFile", "ws/team.svg")).value).toBe("team");
+    expect(await ask("readFile", "next/other.svg")).toMatchObject({ ok: false, notFound: false });
+    expect(await ask("readFile", "out/gone.svg")).toMatchObject({ ok: false, notFound: true });
+    for (const name of ["pay.svg", "gone.svg", "unasked.svg"]) {
+      state.watchers.get(at("out"))!(at(`out/${name}`));
+    }
+    expect(changes()).toEqual([[at("out/pay.svg")], [at("out/gone.svg")]]);
+  });
+
+  it("reports a file that comes after it was asked for, with its folder or without", async () => {
+    await fs.mkdir(at("out/icons"));
+    await ask("readFile", "out/icons/pay.svg");
+    await ask("readFile", "out/later/deep/team.svg");
+    await ask("readFile", "out/parts/api.krs");
+    await ask("readFile", "next/parts/api.krs");
+    expect([...state.watchers.keys()].sort()).toEqual([at("out"), at("out/icons")]);
+    state.watchers.get(at("out/icons"))!(at("out/icons/pay.svg"));
+    state.watchers.get(at("out"))!(at("out/later"));
+    state.watchers.get(at("out"))!(at("out/parts"));
+    expect(changes()).toEqual([
+      [at("out/icons/pay.svg")],
+      [at("out/later/deep/team.svg")],
+      [at("out/parts/api.krs")],
+    ]);
+  });
+
+  // TPL-168: what is created outside is not the preview's to know.
+  it("watches no folder outside for a file that is missing", async () => {
+    await fs.mkdir(at("private"));
+    await fs.symlink(at("private"), at("out/link"));
+    for (const path of ["out/link/a.krs", "out/link/b/a.krs", "out/link/a.svg", "next/a.krs"]) {
+      await ask("readFile", path);
+    }
+    expect([...state.watchers.keys()]).toEqual([]);
+    await fs.rm(at("out"), { recursive: true });
+    await ask("readFile", "out/index.krs");
+    expect([...state.watchers.keys()]).toEqual([at("out")]);
+  });
+
   it("stops watching for another entry, and for what was asked before it", async () => {
     await ask("readFile", "out/index.krs");
     const late = ask("readFile", "out/index.krs");

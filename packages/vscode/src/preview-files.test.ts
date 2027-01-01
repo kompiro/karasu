@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { documentStatusOf } from "./host-files.js";
+import { documentsIn, documentStatusOf, shapesIn } from "./host-files.js";
 import { PreviewFiles } from "./preview-files.js";
 
 describe("PreviewFiles (#4481)", () => {
@@ -21,7 +21,7 @@ describe("PreviewFiles (#4481)", () => {
 
   let files: PreviewFiles;
   const statusOf = async (path: string, root = "ws") =>
-    documentStatusOf((await files.judgeDocument(at(path), at(root))).decision);
+    documentStatusOf((await files.judgeProjectFile(at(path), documentsIn(at(root)))).decision);
 
   beforeEach(async () => {
     base = await fs.realpath(await fs.mkdtemp(nodePath.join(os.tmpdir(), "preview-files-")));
@@ -62,7 +62,7 @@ describe("PreviewFiles (#4481)", () => {
   });
 
   it("counts a change that comes while the file is judged", async () => {
-    const judging = files.judgeDocument(at("ws/notes/new.md"), at("ws"));
+    const judging = files.judgeProjectFile(at("ws/notes/new.md"), documentsIn(at("ws")));
     expect(files.affectedBy(at("ws/notes/new.md"))).toEqual([at("ws/notes/new.md")]);
     await judging;
   });
@@ -70,7 +70,7 @@ describe("PreviewFiles (#4481)", () => {
   it("knows a file by its name in a workspace that was opened through a symlink", async () => {
     const asked = at("opened/alias/B.md");
     const inEditor = at("opened/notes/B.md");
-    const { names } = await files.judgeDocument(asked, at("opened"));
+    const { names } = await files.judgeProjectFile(asked, documentsIn(at("opened")));
     expect(names).toContain(inEditor);
     expect(files.affectedBy(inEditor)).toEqual([asked]);
 
@@ -128,6 +128,18 @@ describe("PreviewFiles (#4481)", () => {
     expect(files.affectedBy(at("other/api.krs"))).toContain(at("ws/out/api.krs"));
   });
 
+  it("follows an SVG file in any of the roots, by each of its names (#4501)", async () => {
+    await fs.mkdir(at("shared"));
+    await fs.writeFile(at("shared/pay.svg"), "<svg/>");
+    await fs.symlink(at("shared"), at("ws/icons"));
+    const { decision } = await files.judgeProjectFile(
+      at("ws/icons/pay.svg"),
+      shapesIn([at("ws"), at("shared")]),
+    );
+    expect(decision.kind).toBe("read");
+    expect(files.affectedBy(at("shared/pay.svg"))).toEqual([at("ws/icons/pay.svg")]);
+  });
+
   it("reports a model file nobody asked about", () => {
     expect(files.affectedBy(at("ws/new.krs"))).toEqual([at("ws/new.krs")]);
   });
@@ -160,7 +172,10 @@ describe("PreviewFiles (#4481)", () => {
       isFile: async () => true,
       hasBuffer: () => false,
     });
-    const { decision, names } = await files.judgeDocument(at("ws/link.md"), at("ws"));
+    const { decision, names } = await files.judgeProjectFile(
+      at("ws/link.md"),
+      documentsIn(at("ws")),
+    );
     expect(decision.kind).toBe("read");
     expect(names).toEqual([at("ws/link.md"), at("ws/notes/A.md")]);
   });
@@ -182,7 +197,7 @@ describe("PreviewFiles (#4481)", () => {
       isFile: async () => true,
       hasBuffer: () => false,
     });
-    const { names } = await files.judgeDocument(at("ws/link.md"), at("ws"));
+    const { names } = await files.judgeProjectFile(at("ws/link.md"), documentsIn(at("ws")));
     expect(new Set(names)).toEqual(new Set([at("ws/link.md")]));
   });
 
@@ -197,11 +212,11 @@ describe("PreviewFiles (#4481)", () => {
       isFile: async () => (judged++ === 0 ? held.then(() => true) : true),
       hasBuffer: () => false,
     });
-    const first = files.judgeDocument(at("ws/link.md"), at("ws"));
+    const first = files.judgeProjectFile(at("ws/link.md"), documentsIn(at("ws")));
     await expect.poll(() => judged).toBe(1);
     await fs.rm(at("ws/link.md"));
     await fs.symlink("notes/B.md", at("ws/link.md"));
-    await files.judgeDocument(at("ws/link.md"), at("ws"));
+    await files.judgeProjectFile(at("ws/link.md"), documentsIn(at("ws")));
     release();
     await first;
     expect(files.affectedBy(at("ws/notes/B.md"))).toEqual([at("ws/link.md")]);
@@ -211,7 +226,7 @@ describe("PreviewFiles (#4481)", () => {
   it("forgets them for another entry, and what is judged at the time", async () => {
     await statusOf("ws/notes/A.md");
     const judging = [
-      files.judgeDocument(at("ws/notes/B.md"), at("ws")),
+      files.judgeProjectFile(at("ws/notes/B.md"), documentsIn(at("ws"))),
       files.judgeSource(at("ws/notes/api.krs"), [at("ws")]),
     ];
     files.clear();

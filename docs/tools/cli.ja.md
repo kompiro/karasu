@@ -55,7 +55,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for changes of .krs and .krs.style files, and the .md files they link to...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 | 引数 / オプション | 既定値 | 意味 |
@@ -86,7 +86,8 @@ karasu serve /work --host 0.0.0.0
 ```
 
 このとき `serve` は起動時に警告を出します。そのアドレスに届く人は誰でも、配信ディレクトリの
-`.krs` と `.krs.style`、それにモデルが `link` する `.md` を読めます。
+`.krs` と `.krs.style`、それにモデルが `link` する `.md` と、
+スタイルシートの `url()` が指す `.svg` を読めます。
 
 ファイル API（`/api/*`）は、request の `Host` が `localhost`、`*.localhost` の名前、IP アドレスの
 どれかのときだけ答えます。これで、ドメインをあなたのマシンに向け直した Web ページ（DNS rebinding）が

@@ -11,23 +11,29 @@ import type {
 import { watchFolder } from "./disk-watcher.js";
 import type { ExtensionAssets } from "./extension-assets.js";
 import {
+  ALLOWED_PLACES,
   allowedRoots,
   checkRequestedPath,
   decideExists,
   decideFileWrite,
   documentRoot,
+  documentsIn,
   documentStatusOf,
   foldersOutside,
   isDocumentPath,
   isRealPathWithinRoots,
+  isShapePath,
   isWithinRoots,
   readThroughBuffers,
-  type DocumentFileDeps,
+  shapesIn,
+  type ProjectFileDeps,
+  type ProjectFiles,
+  type ProjectReadDecision,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
 import type { PackagedAsset } from "./packaged-assets.js";
-import { PreviewFiles } from "./preview-files.js";
+import { PreviewFiles, type JudgedFile } from "./preview-files.js";
 import { minimalEdit } from "./text-edit.js";
 import { diagramThemeFromColorTheme } from "./theme-mapping.js";
 import { buildWebviewHtml, generateNonce } from "./webview-html.js";
@@ -173,19 +179,45 @@ export class PreviewPanel {
   }
 
   /** Whether the document at a checked path may be read, and from where (#4481). */
-  private async _judgeDocument(path: string) {
+  private _judgeDocument(path: string) {
+    return this._judgeProjectFile(
+      path,
+      documentsIn(documentRoot(workspaceFolderPaths(), this._entryPath)),
+    );
+  }
+
+  private async _judgeProjectFile(path: string, files: ProjectFiles) {
     const entry = this._entryPath;
-    const root = documentRoot(workspaceFolderPaths(), entry);
-    const judged = await this._files.judgeDocument(path, root);
-    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    const judged = await this._files.judgeProjectFile(path, files);
+    await this._watchJudged(judged, files.roots, entry);
     return judged;
+  }
+
+  /** Whether the file at a checked path may be read, by the rule for its kind. */
+  private _judgeRead(path: string) {
+    if (isDocumentPath(path)) return this._judgeDocument(path);
+    if (isShapePath(path)) return this._judgeProjectFile(path, shapesIn(this.listableRoots()));
+    return this._judgeSource(path);
   }
 
   private async _judgeSource(path: string) {
     const entry = this._entryPath;
-    const judged = await this._files.judgeSource(path, this.listableRoots());
-    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    const roots = this.listableRoots();
+    const judged = await this._files.judgeSource(path, roots);
+    await this._watchJudged(judged, roots, entry);
     return judged;
+  }
+
+  /** Watches for changes of a file, or for one inside `roots` to come, its folder with it. */
+  private async _watchJudged(
+    { decision, names, isInside }: JudgedFile<ProjectReadDecision>,
+    roots: readonly string[],
+    entry: string,
+  ): Promise<void> {
+    if (decision.kind === "read") this._watchOutside(names, entry);
+    if (decision.kind !== "notFound" || !isInside) return;
+    const inside = names.filter((name) => isWithinRoots(name, roots));
+    this._watchOutside(await Promise.all(inside.map((name) => firstMissing(name, roots))), entry);
   }
 
   /** `entry` is the one that the names were asked for. */
@@ -274,9 +306,7 @@ export class PreviewPanel {
     try {
       switch (request.op) {
         case "readFile": {
-          const { decision, names } = isDocumentPath(path)
-            ? await this._judgeDocument(path)
-            : await this._judgeSource(path);
+          const { decision, names } = await this._judgeRead(path);
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
           if (decision.kind !== "read") return fail(decision.reason);
           return reply(
@@ -305,7 +335,7 @@ export class PreviewPanel {
             !isWithinRoots(path, roots) ||
             !(await isRealPathWithinRoots(path, roots, nodeFs.realpath))
           ) {
-            return fail("Directories are listed only inside the workspace.");
+            return fail(`Directories are listed only inside ${ALLOWED_PLACES}.`);
           }
           await this._files.follow(path, roots);
           return reply(await listDirectory(path));
@@ -349,7 +379,7 @@ function workspaceFolderPaths(): string[] {
     .map((folder) => folder.uri.fsPath);
 }
 
-const HOST_FILE_DEPS: DocumentFileDeps = {
+const HOST_FILE_DEPS: ProjectFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
   isFile: async (path) => {
@@ -359,6 +389,20 @@ const HOST_FILE_DEPS: DocumentFileDeps = {
   },
   readlink: (path) => nodeFs.readlink(path),
 };
+
+/**
+ * `path`, or the topmost folder above it that is not there: what is created first. Its
+ * parent is to be watched, so that lies inside `roots` too.
+ */
+async function firstMissing(path: string, roots: readonly string[]): Promise<string> {
+  const parent = nodePath.dirname(path);
+  if (!isWithinRoots(nodePath.dirname(parent), roots)) return path;
+  const isThere = await nodeFs.stat(parent).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+  return isThere ? path : firstMissing(parent, roots);
+}
 
 async function readDisk(path: string): Promise<string> {
   const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));
