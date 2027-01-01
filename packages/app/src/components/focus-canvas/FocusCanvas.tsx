@@ -43,7 +43,9 @@ function counterpartOf(control: Element, layer: Element): Element | undefined {
     canvasRows(drawing)
       .flat()
       .filter((el) => names.every((name) => el.getAttribute(name) === control.getAttribute(name)));
-  const names = MATCHES.find((match) => sameIn(layer, match).length > 0);
+  // The ⓘ of a line is known by its label too, which an edit may have changed.
+  const ofLine = control.hasAttribute("data-focus-line") ? [["data-focus-line"]] : [];
+  const names = [...MATCHES, ...ofLine].find((match) => sameIn(layer, match).length > 0);
   return names && twinOf(control, layer, (drawing) => sameIn(drawing, names));
 }
 

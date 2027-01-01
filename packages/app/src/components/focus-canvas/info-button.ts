@@ -55,7 +55,8 @@ export const lineInfoKey = ({ from, to, kind, label }: EdgeLine): string =>
 /**
  * The ⓘ of the line at `index` of the source's edges, with its left end at `at`. It comes
  * right after the line's group: on a node's canvas that group is a button. `nth` tells
- * the lines with the same key apart.
+ * the lines with the same key apart, and `data-focus-line` is the pair it joins, which
+ * an edit of its label leaves as it is.
  */
 export function lineInfoButton(
   line: EdgeLine & { textFill: string },
@@ -71,7 +72,7 @@ export function lineInfoButton(
   return {
     box,
     markup:
-      `<g class="focus-canvas__info" data-focus-info="${escapeXml(lineInfoKey(line))}" data-focus-side="${nth}" data-focus-edge="${index}" tabindex="0" role="button" aria-label="${escapeXml(name)}">` +
+      `<g class="focus-canvas__info" data-focus-info="${escapeXml(lineInfoKey(line))}" data-focus-side="${nth}" data-focus-edge="${index}" data-focus-line="${escapeXml(JSON.stringify([line.from, line.to]))}" tabindex="0" role="button" aria-label="${escapeXml(name)}">` +
       `<rect x="${box.x}" y="${box.y}" width="${size}" height="${size}" fill="transparent"/>` +
       `<circle class="focus-canvas__info-ring" cx="${cx}" cy="${at.y}" r="${RADIUS}" stroke="${color}"/>` +
       `<text x="${cx}" y="${at.y}" dy="0.35em" text-anchor="middle" fill="${color}" font-size="10px" font-style="italic" font-family="sans-serif">i</text></g>`,
