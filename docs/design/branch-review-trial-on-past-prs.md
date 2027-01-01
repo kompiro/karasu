@@ -149,6 +149,110 @@ AT は置かない。製品の挙動は変わらず、確かめるのは報告�
 - 既存ユーザーへの影響: なし（開発の手順だけ）
 - 費用: 10 本で、#4325 と同じなら約 50 分、入力は約 1400 万トークン
 
+## 試行の結果（2027-01-01）
+
+**基準に照らすと「置き換えない」になる。** `/engineering:code-review` だけの本物がある PR は 5 本で、2 本以下の条件を満たさない。
+`/branch-review` だけの本物がある PR は 10 本で、3 本以上の条件は満たす。
+
+### 数
+
+| PR | `/engineering:code-review` の本物 | うち `/branch-review` も出した | `/engineering:code-review` だけ | `/branch-review` の指摘 | うち本物 | `/branch-review` だけ |
+| --- | --- | --- | --- | --- | --- | --- |
+| #4265 | 1 | 0 | 1 | 4 | 4 | 4 |
+| #4267 | 5 | 5 | 0 | 10 | 8 | 3 |
+| #4276 | 2 | 2 | 0 | 3 | 3 | 1 |
+| #4287 | 1 | 1 | 0 | 3 | 3 | 2 |
+| #4290 | 4 | 1 | 3 | 3 | 3 | 1 |
+| #4301 | 3 | 2 | 1 | 5 | 5 | 2 |
+| #4307 | 1 | 1 | 0 | 2 | 2 | 1 |
+| #4325 | 5 | 3 | 2 | 4 | 4 | 1 |
+| #4336 | 4 | 4 | 0 | 8 | 8 | 2 |
+| #4338 | 3 | 2 | 1 | 6 | 6 | 4 |
+| 合計 | 29 | 21 | 8（5 本） | 48 | 46 | 21（10 本） |
+
+「`/branch-review` だけ」は、`/engineering:code-review` の 1 回目と `/code-review` のどちらも出していないものである。
+
+### `/engineering:code-review` だけの本物（8 件）
+
+| PR | 重大度 | 場所 | 内容 |
+| --- | --- | --- | --- |
+| #4265 | Trivial | `docs/acceptance/4048-same-id-arrival.md:74` | 比べないものとして、この PR が直した #3720 を挙げたまま |
+| #4290 | Minor | `packages/app/src/hooks/useAppViews.ts:339` | org だけのファイルの履歴へ進むと、空の System タブに残る。`/code-review` も出した。`/branch-review` は「確かめられなかった懸念」に書いたが、指摘にはしなかった |
+| #4290 | Minor | `docs/acceptance/repo-backed-permalink-deep-anchor.md:25` | アンカーの書式の引用に、この PR が足した `.` が無い |
+| #4290 | Trivial | `packages/core/src/renderer/anchor-owner.ts:14` | org に当てはまらなくなったコメント |
+| #4301 | Minor | `docs/acceptance/karasu-nest-inline-share.md:62` | 「各階層へ」と書くが、e2e は最後の階層まで下りていない |
+| #4325 | Minor | `packages/core/src/fs/import-resolver.test.ts:3496` | 診断の位置を確かめるテストが、新しい `related` の位置を見ていない |
+| #4325 | Trivial | `packages/cli/src/diff.ts:130` | エラーの行だけ `related` を書き出さない。今は `related` を持つエラーが無いので起きない |
+| #4338 | Minor | `docs/acceptance/1681-cli-pack-only-bundle.md:13` | `files` の一覧と、引用したテスト名が古い |
+
+### `/branch-review` だけの本物（21 件）
+
+「後で」は、その PR の記録で、2 回目以降の `/engineering:code-review`、CodeRabbit CLI、PR での CodeRabbit のどれかが同じ問題を出しているかである。
+
+| PR | 重大度 | 場所 | 内容 | 後で |
+| --- | --- | --- | --- | --- |
+| #4265 | Minor | `packages/core/src/fs/block-ownership.ts:163` | 組み立て済みの service を path import で通ると、別の宣言の `label` が出る。診断は出ない。この PR で生じ、リリースされて今も残る（[#4547](https://github.com/kompiro/karasu/issues/4547)） | 無し |
+| #4265 | Minor | `.changeset/service-without-content-gives-way.md:10` | 未リリースの changeset が、この PR の挙動と逆を書いたまま | 無し |
+| #4265 | Trivial | `packages/core/src/fs/node-arrival.ts:95` | コメントが、足したリストの和集合に触れていない | 無し |
+| #4265 | Trivial | `docs/acceptance/3720-named-import-label.md:11` | 対象ファイルに `stub-texts.ts` が無い | 無し |
+| #4267 | Minor | `docs/acceptance/0067-warnings-refresh-after-edit.md:46` ほか | 一覧が閉じたままなので、手順どおりにしても文言が見えない | CLI、2 回目以降、CodeRabbit |
+| #4267 | Minor | `packages/app/src/hooks/useOrgView.ts:152` | 壊れたファイルを開くと、Org タブに前のファイルの警告が残る（以前から） | 2 回目以降 |
+| #4267 | Trivial | `docs/acceptance/2184-unassigned-domain-in-system.md:45` ほか | 手動項目に本番の URL がある（規則に反する） | CLI |
+| #4276 | Minor | `packages/core/src/builtins/reference-data.ts:565` | `shape` の説明が、`url()` を自作の SVG 用とだけ書く（以前から） | 無し |
+| #4287 | Major | `packages/app/src/render/bare-route-function.test.ts:276` | 2 つの綴りが同じキャッシュを読むようになり、既存のテストが回帰を捕まえなくなった | 2 回目以降 |
+| #4287 | Minor | `packages/app/src/render/bare-route.ts:111` | コメントの例は `@<ref>` が無いと成り立たない | 無し |
+| #4290 | Minor | `.changeset/non-ascii-anchors.md:12` | 未リリースの changeset が、team について事実でなくなった | 無し |
+| #4301 | Minor | `docs/acceptance/2993-gallery-client-side-rendering.md:65` | slug は「小文字 12 字」とあるが、使えない文字が 4 つある | CodeRabbit |
+| #4301 | Minor | `docs/acceptance/2610-gutter-side-by-capacity.md:63` ほか | 手動項目に本番の URL がある（以前から） | 無し |
+| #4307 | Minor | `docs/test-perspectives/TPL-1681-publishable-tarball-completeness.md:68` | もう無い目視の確認へ案内する（以前から） | 無し |
+| #4325 | Trivial | `packages/cli/src/compile-system-view.ts:67` | コメントが `karasu diff` に当てはまらない | 無し |
+| #4336 | Major | `docs/test-perspectives/TPL-1720-validation-target-set-enumerates-all-kinds.md:13` | 規則のファイルを分けた結果、変更から引ける TPL が 16 件から 0〜1 件に減った | 無し |
+| #4336 | Minor | `docs/spec/i18n.md:18` | 「すべての文字列は `en.ts` と `ja.ts` に置く」が、足した段落と矛盾する | CodeRabbit |
+| #4338 | Minor | `scripts/lint/skill-cli-refs.ts:167` | topic の古い名前を skill が使っても、lint が通る。今は古い名前が無いので起きない | 無し |
+| #4338 | Minor | `.github/workflows/reference-docs-check.yml:9` | 検査を並べたコメントに、足した検査が無い | 無し |
+| #4338 | Trivial | `docs/test-perspectives/TPL-3103-shipped-doc-links-resolve-where-installed.md:7` | 当てはまるものの例に、消した写しが残る | 無し |
+| #4338 | Trivial | `.claude/skills/branch-review/SKILL.md:5` | 説明に、本文から消えた観点が残る | 無し |
+
+本物に数えなかった 2 件は、どちらも #4267 にある。1 つは Swap と改名で一覧が開き直すという指摘で、PR で意図した動作と決めた
+（`/code-review` の同じ指摘も、#4194 で本物に数えていない）。もう 1 つは英語の AT に日本語の語が混ざるという指摘で、反する規則が無い。
+
+### 費用
+
+| | `/branch-review`（10 本の平均） | `/code-review`（#4194 の 10 本の平均） |
+| --- | --- | --- |
+| 時間 | 約 6 分（3 分 43 秒〜9 分 18 秒） | 約 3 分半 |
+| 入力トークン（キャッシュ込み） | 約 370 万 | 約 220 万 |
+| 出力トークン | 約 3.2 万 | 約 2.2 万 |
+
+`/engineering:code-review` の費用は記録に無い。
+
+### 当て方の確認
+
+10 本とも「当て方」の 3 つの確かめを通り、捨てて当て直した回は無い。引数では、読む worktree と読まないもののほかに、差分の起点の
+コミットと閉じる Issue の番号も渡し、PR を開かずに済むようにした。スキルは 10 本とも同じ版（blob `ed4853da2`）である。Issue のコメントは、
+どれも対象のコミットより前に書かれたものだった。
+
+### 結果の限界
+
+- **本物かと、同じ問題かの判定は、試行を行った 1 つのセッションがした。** `/engineering:code-review` の 29 件は #4194 の結果どおり
+  すべて本物とし、片方だけの指摘と、`/branch-review` の残りの指摘は、コミットのコードで確かめた
+- **判定に迷った組は結論を変えない。** #4276 の `gen-docs.ts` の冒頭の記述は、`/branch-review` が別の指摘の中で触れたので、両方が
+  出したと数えた。数えなければ `/engineering:code-review` だけの本物がある PR は 6 本になる。逆に、今は起きない #4325 の 1 件や、懸念に
+  書かれていた #4290 の 1 件を外しても、5 本のままである
+- **各レビュアーを 1 回ずつしか当てていない。** 同じ差分でも回ごとに指摘は変わる。#4325 には費用を測った回でも当てていて、そのときは
+  `/engineering:code-review` の 5 件のうち 3 件を、今回は 2 件を出さなかった。片方だけの指摘のうち、どれだけが
+  レビュアーの違いで、どれだけが回ごとのぶれかは分からない
+- `/engineering:code-review` は実装したセッションが書いた依頼文で動き、`/branch-review` は依頼文なしで動いた
+- 対象は `packages/` を変える High の PR だけである
+
+### 読み取れること
+
+- **基準が見ているのは、置き換えで失うものだけである。** 失うのは 8 件（Minor 5、Trivial 3）、得るのは 21 件（Major 2、Minor 13、
+  Trivial 6）だった。1 本あたりの本物は、`/engineering:code-review` が 2.9 件、`/branch-review` が 4.6 件である
+- 得る 21 件のうち 15 件は、その PR の記録に最後まで出てこない。#4547 はそのままリリースされた
+- 失う 8 件は、古い記述が 4 件、テストの範囲が 2 件、利用者に届く動作が 1 件、今は起きないものが 1 件である。動作の 1 件は
+  `/code-review` も出したが、Medium の PR には `/code-review` が無い
+
 ## 未解決の問い / 決めないこと
 
 - **`packages/` を変える High 以外の PR での効き目**: 測らない。置き換えた場合の様子は、通常の記録から読む
