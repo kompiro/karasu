@@ -3,6 +3,9 @@
  * groups are folded. A canvas with many lines opens folded. What the reader does after
  * that is the caller's to keep, per canvas; this file only says what the two add up to.
  */
+import type { KrsFile } from "../types/ast.js";
+import type { CompileOptions } from "./compile-types.js";
+import { groupingOptions } from "./grouping-options.js";
 import { canvasEdgesOf } from "../renderer/card-edge.js";
 import { canvasMembershipFor } from "../renderer/layout-grouping.js";
 import type { LayoutOptions } from "../renderer/layout-types.js";
@@ -188,6 +191,26 @@ export function drawDatabase(
         }),
     },
   };
+}
+
+/** Draws the canvas of a level: a `database` with its folds, any other as `opts` groups it. */
+export function drawCanvas(
+  { krsFile, slice, systems }: { krsFile: KrsFile } & ComparedSide,
+  { groupBy, collapsedGroups, databaseFolds }: CompileOptions,
+  draw: (options: RenderOptions) => string,
+): { svg: string; databaseView?: DatabaseView } {
+  const folds =
+    databaseFolds &&
+    resolveDatabaseFolds(
+      slice,
+      storeDomains(slice.containerNode, systems),
+      groupBy,
+      krsFile,
+      databaseFolds,
+    );
+  if (!folds) return { svg: draw(groupingOptions(krsFile, groupBy, collapsedGroups)) };
+  const axis = groupingOptions(krsFile, folds.groupBy, undefined);
+  return drawDatabase(folds, (options) => draw({ ...axis, ...options }));
 }
 
 /** The domains of a compare: the after model's, and for a removed table the one it had. */

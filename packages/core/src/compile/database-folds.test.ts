@@ -68,7 +68,7 @@ function open(
   return result;
 }
 
-const view = (result: SystemCompileResult) => result.databaseView!;
+const viewOf = (result: SystemCompileResult) => result.databaseView!;
 const cardsIn = (svg: string) =>
   new Set([...svg.matchAll(/data-node-id="(t\d+)"/g)].map((match) => match[1]));
 const short = (ids: readonly string[]) => ids.map((id) => id.match(/[bD]\d+/)![0]).sort();
@@ -76,13 +76,13 @@ const short = (ids: readonly string[]) => ids.map((id) => id.match(/[bD]\d+/)![0
 describe("how a database canvas opens (#4540)", () => {
   it("opens with every table at 60 lines, and folded at 61", () => {
     const at60 = open(model({ lines: 60, boundaries: 4 }));
-    expect(view(at60)).toMatchObject({ foldedGroups: [] });
-    expect(view(at60).groupBy).toBeUndefined();
+    expect(viewOf(at60)).toMatchObject({ foldedGroups: [] });
+    expect(viewOf(at60).groupBy).toBeUndefined();
     expect(cardsIn(at60.svg).size).toBe(12);
 
     const at61 = open(model({ lines: 61, boundaries: 4 }));
-    expect(view(at61).groupBy).toBe("boundary");
-    expect(short(view(at61).foldedGroups)).toEqual(["b0", "b1", "b2", "b3"]);
+    expect(viewOf(at61).groupBy).toBe("boundary");
+    expect(short(viewOf(at61).foldedGroups)).toEqual(["b0", "b1", "b2", "b3"]);
     expect(cardsIn(at61.svg).size).toBe(0);
   });
 
@@ -96,7 +96,7 @@ describe("how a database canvas opens (#4540)", () => {
     { boundaries: 0, domains: 0, axis: undefined },
   ])("folds by $axis with $boundaries boundaries and $domains domains", ({ axis, ...shape }) => {
     const result = open(model({ lines: 80, ...shape }));
-    expect(view(result).groupBy).toBe(axis);
+    expect(viewOf(result).groupBy).toBe(axis);
     expect(cardsIn(result.svg).size).toBe(axis ? 0 : 12);
   });
 
@@ -124,7 +124,7 @@ describe("how a database canvas opens (#4540)", () => {
     });
     const result = open(src);
     expect([...cardsIn(result.svg)]).toEqual(["t0"]);
-    expect(view(result).groupsOf.has("t0")).toBe(false);
+    expect(viewOf(result).groupsOf.has("t0")).toBe(false);
 
     const labelled = open(src.replace("domain D1 {", 'domain D1 {\nlabel "Orders"'));
     expect(labelled.svg).toContain("Orders (6)");
@@ -135,52 +135,52 @@ describe("what the reader and the first draw add up to (#4540)", () => {
   const dense = model({ lines: 80, boundaries: 4, domains: 3 });
 
   it("opens one group and leaves the others folded", () => {
-    const first = view(open(dense));
+    const first = viewOf(open(dense));
     const [group] = first.foldedGroups;
     const result = open(dense, {
       opening: first.opening,
       reader: { groups: new Map([[group, false]]) },
     });
-    expect(view(result).foldedGroups).toHaveLength(3);
+    expect(viewOf(result).foldedGroups).toHaveLength(3);
     expect(cardsIn(result.svg).size).toBe(3);
   });
 
   it("folds the groups of the axis the reader takes instead", () => {
-    const { opening } = view(open(dense));
+    const { opening } = viewOf(open(dense));
     const byDomain = open(dense, { opening, reader: { groupBy: "domain" } });
-    expect(short(view(byDomain).foldedGroups)).toEqual(["D0", "D1", "D2"]);
+    expect(short(viewOf(byDomain).foldedGroups)).toEqual(["D0", "D1", "D2"]);
     const none = open(dense, { opening, reader: { groupBy: "none" } });
     expect(cardsIn(none.svg).size).toBe(12);
-    expect(view(none).groupBy).toBeUndefined();
+    expect(viewOf(none).groupBy).toBeUndefined();
   });
 
   it("keeps the first decision while an edit goes across the limit", () => {
     const few = model({ lines: 60, boundaries: 4 });
     const many = model({ lines: 61, boundaries: 4 });
-    const openedFew = view(open(few)).opening;
-    const openedMany = view(open(many)).opening;
-    expect(view(open(many, { opening: openedFew })).foldedGroups).toEqual([]);
-    expect(view(open(few, { opening: openedMany })).foldedGroups).toHaveLength(4);
+    const openedFew = viewOf(open(few)).opening;
+    const openedMany = viewOf(open(many)).opening;
+    expect(viewOf(open(many, { opening: openedFew })).foldedGroups).toEqual([]);
+    expect(viewOf(open(few, { opening: openedMany })).foldedGroups).toHaveLength(4);
   });
 
   it("folds a group that an edit adds to a canvas that opened folded", () => {
-    const { opening } = view(open(dense));
+    const { opening } = viewOf(open(dense));
     const added = model({
       lines: 80,
       boundaries: 4,
       extra: "table late {}\nboundary b9 {\ncontains late\n}",
     });
-    expect(short(view(open(added, { opening })).foldedGroups)).toContain("b9");
+    expect(short(viewOf(open(added, { opening })).foldedGroups)).toContain("b9");
   });
 
   it("does not take the axis of the other levels when it opens folded", () => {
-    expect(view(open(dense, {}, "team")).groupBy).toBe("boundary");
+    expect(viewOf(open(dense, {}, "team")).groupBy).toBe("boundary");
   });
 
   it("frames the axis of the other levels, folding nothing, at 60 lines", () => {
     const few = model({ lines: 60, boundaries: 4 });
     const result = open(few, {}, "boundary");
-    expect(view(result)).toMatchObject({ groupBy: "boundary", foldedGroups: [] });
+    expect(viewOf(result)).toMatchObject({ groupBy: "boundary", foldedGroups: [] });
     expect(result.svg).toBe(drawnWithout(few));
   });
 
@@ -205,10 +205,10 @@ describe("the picture with nothing folded (#4540)", () => {
   it("is what “Expand all” draws, and adds no finding to the screen", () => {
     const first = open(src);
     const before = [...first.diagnostics];
-    const unfolded = view(first).renderUnfolded();
+    const unfolded = viewOf(first).renderUnfolded();
     expect(cardsIn(unfolded).size).toBe(12);
     expect(first.diagnostics).toEqual(before);
-    const expanded = open(src, { opening: view(first).opening, reader: { foldsAll: false } });
+    const expanded = open(src, { opening: viewOf(first).opening, reader: { foldsAll: false } });
     expect(unfolded).toBe(expanded.svg);
   });
 });

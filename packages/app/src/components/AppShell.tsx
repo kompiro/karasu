@@ -364,11 +364,10 @@ export function AppShell({
     displayMode,
     styleSource,
     effectiveTheme,
-    // Carry the system view's Group-by axis into the export / all-layers SVGs
-    // so that group frames reach every surface for both axes (#1879, #2033). Exports keep the full structure (no collapse) by
-    // design. `groupByAxis` is the shared conversion, so a new axis value
-    // passes through without editing this site (TPL-219 — the old
-    // `=== "team"` hardcode here silently dropped the boundary axis).
+    // Carry the Group-by axis of the levels into the export / all-layers SVGs, so that
+    // group frames reach every surface (#1879, #2033): the axis a `database` canvas has of
+    // its own is for no other level (#4540). Exports keep the full structure (no collapse)
+    // by design. `groupByAxis` lets a new axis value through without an edit here (TPL-219).
     groupByAxis(views.system.modelGroupBy),
     // Same reason, same trap: an export that silently drops the overlay shows a
     // different diagram than the one the reader is looking at (#2174).

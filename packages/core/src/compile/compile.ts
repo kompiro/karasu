@@ -52,7 +52,7 @@ import {
 } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
-import { extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView, type DeployViewSlice } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -77,9 +77,7 @@ export type {
 import type { CompileOptions, CompileResult } from "./compile-types.js";
 import { buildNodeMetadata } from "./system-node-metadata.js";
 import { compileEntityView } from "./entity-view.js";
-import { groupingOptions } from "./grouping-options.js";
-import { drawDatabase, resolveDatabaseFolds } from "./database-folds.js";
-import { storeDomains } from "../view/entity-relations.js";
+import { drawCanvas } from "./database-folds.js";
 import type { RenderOptions } from "../renderer/render-options.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
@@ -105,6 +103,20 @@ function facetEntries(krsFile: KrsFile): { id: string; label?: string }[] {
 }
 
 /**
+ * The node ids the system view matches its own nodes against. A container
+ * contributes its realized node's id, which is not always the container's
+ * id: identity can need spelling this id space has no word for — a
+ * qualified path (#2549) or quotes around a dot-carrying segment (#2714).
+ * A container whose bare id is shared contributes nothing, so neither
+ * bare-id node lights the deploy-jump button; the button's own id space
+ * cannot tell the two apart, and lighting both was the previous, wrong
+ * answer.
+ */
+function deployedNodeIds({ containers }: DeployViewSlice): Set<string> {
+  return new Set(containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])));
+}
+
+/**
  * Shared compile pipeline. Both _compileCore and _compileProjectCore delegate
  * here after preparing their inputs (parsing source vs resolving imports).
  */
@@ -125,9 +137,7 @@ function _compileFromPreparedInput(
     nodeControls,
     groupBy,
     selectedFacets,
-    collapsedGroups,
     expandedContainers,
-    databaseFolds,
   } = opts;
 
   // Project-wide edge author-id uniqueness. Runs once before view extraction
@@ -198,17 +208,7 @@ function _compileFromPreparedInput(
   // for a model whose only boundaries are scoped.
   const hasBoundaries = krsFile.boundaries.length > 0 || krsFile.scopedBoundaryMembership.size > 0;
   const deployBlocks = krsFile.deploys.map((d) => ({ id: d.id, label: d.label ?? d.id }));
-  // The node ids the system view matches its own nodes against. A container
-  // contributes its realized node's id, which is not always the container's
-  // id: identity can need spelling this id space has no word for — a
-  // qualified path (#2549) or quotes around a dot-carrying segment (#2714).
-  // A container whose bare id is shared contributes nothing, so neither
-  // bare-id node lights the deploy-jump button; the button's own id space
-  // cannot tell the two apart, and lighting both was the previous, wrong
-  // answer.
-  const serviceIdsWithDeploy = new Set(
-    deploySliceForStyle.containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])),
-  );
+  const serviceIdsWithDeploy = deployedNodeIds(deploySliceForStyle);
   const ownerIndex = krsFile.ownerTeamKeys;
   const teamLabels = buildTeamLabelIndex(krsFile);
 
@@ -267,15 +267,6 @@ function _compileFromPreparedInput(
     krsFile.nodePathRanking,
   );
   mergeResolvedStyleWarnings(styles);
-  const folds =
-    databaseFolds &&
-    resolveDatabaseFolds(
-      viewSlice,
-      storeDomains(viewSlice.containerNode, effectiveSystems),
-      groupBy,
-      krsFile,
-      databaseFolds,
-    );
   const options: RenderOptions = {
     emptyLabels: emptyStateLabels,
     legends: krsFile.legends,
@@ -288,19 +279,21 @@ function _compileFromPreparedInput(
     collapsedCategories,
     interactive,
     nodeControls,
-    ...groupingOptions(krsFile, folds ? folds.groupBy : groupBy, collapsedGroups),
     teamLabels,
     // A membership the banded view could not frame is only knowable after
     // layout, so `render` reports it here rather than the parser (#2179).
     diagnosticSink: diagnostics,
     facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
   };
-  const draw = (over?: RenderOptions) =>
-    render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
-      ...options,
-      ...over,
-    });
-  const { svg, ...ofDatabase } = folds ? drawDatabase(folds, draw) : { svg: draw() };
+  const { svg, ...ofDatabase } = drawCanvas(
+    { krsFile, slice: viewSlice, systems: effectiveSystems },
+    opts,
+    (grouping) =>
+      render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
+        ...options,
+        ...grouping,
+      }),
+  );
   const clientStorage = storageMeta.buildClientStorageContext(krsFile, physicalTargets);
   const metadataOf = (slice: ViewSlice) =>
     buildNodeMetadata(

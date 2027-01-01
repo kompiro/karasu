@@ -283,12 +283,8 @@ export function collapseAndAssignGroupLayers({
    * then reduce to no-ops.
    */
   membership?: ReadonlyMap<string, readonly string[]>;
-  /**
-   * Whether the folded cards share rows with the cards of no group (#4539), instead of
-   * a band each. A canvas with nothing folded keeps its tiers.
-   */
+  /** Whether folded cards share rows with the cards of no group (#4539), not a band each. */
   packsFolded?: boolean;
-  /** As `collapseGroups` takes it. */
   stubLabels?: ReadonlyMap<string, string>;
 }): {
   nodes: KrsNode[];

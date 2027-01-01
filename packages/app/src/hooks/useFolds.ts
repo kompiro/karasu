@@ -1,6 +1,14 @@
-import { useCallback } from "react";
-import type { CategoryId } from "@karasu-tools/core";
+import { useCallback, useMemo, useState } from "react";
+import {
+  nodePathRefId,
+  type CategoryId,
+  type CompileOptions,
+  type DatabaseView,
+} from "@karasu-tools/core";
+import { groupByAxis, type GroupByMode, type ModelGroupByMode } from "../state/preview-context.js";
+import { extractCollapsibles } from "../utils/collapsibles.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
+import { useDatabaseFolds } from "./useDatabaseFolds.js";
 
 /** The groups and categories folded in the system view, as one value (#4479). */
 export interface Folds {
@@ -18,21 +26,272 @@ export interface Folds {
   readonly tableState: (nodeId: string, nodePath: string | null) => "drawn" | "folded" | undefined;
 }
 
+/** What the system view offers to group, fold and open what it draws. */
+export interface FoldControls {
+  collapsedCategories: ReadonlySet<CategoryId>;
+  toggleCategory: (category: CategoryId) => void;
+  groupBy: GroupByMode;
+  /** The axis of every level but a `database` that has its own (#4540). */
+  modelGroupBy: ModelGroupByMode;
+  /** Whether this is a `database` canvas whose tables have a domain (#4540). */
+  hasDomainAxis: boolean;
+  setGroupBy: (mode: GroupByMode) => void;
+  toggleGroup: (groupId: string) => void;
+  folds: Folds;
+  /** Service ids currently expanded in place (#1921/#1923). Several at once in Phase 2. */
+  expandedContainers: ReadonlySet<string>;
+  /** Expand/collapse a service in place; multiple may be open at once (#1923). */
+  toggleExpand: (serviceId: string) => void;
+  /** True when enough containers are expanded to warrant the soft scoped-glance hint (#1923). */
+  expansionOverload: boolean;
+  /** Ids of every collapsible team boundary frame in the current render (#1872). */
+  groupIds: string[];
+  /**
+   * Whether the bulk toggle is relevant in the current view — at least one team
+   * frame, one external/infra category band, an active in-place expansion, OR a
+   * drillable service to expand (#1872/#1955). Gates the toggle so it shows even
+   * in an un-grouped view whose only bulk action is Expand-all-services.
+   */
+  anyCollapsible: boolean;
+  /**
+   * True when everything is folded to the scoped-glance overview — every team
+   * frame AND category band collapsed AND no service expanded (#1872/#1955).
+   * Drives the bulk toggle's Collapse-all ⇄ Expand-all state.
+   */
+  allCollapsed: boolean;
+  /**
+   * From the overview, expand everything (unfold team frames + category bands and
+   * expand every drillable service in place); otherwise collapse everything back
+   * to the overview (#1872/#1955).
+   */
+  onCollapseAllToggle: () => void;
+}
+
+/** What the view publishes of a `database` canvas: all but how it opened and the function. */
+export type DatabaseDrawing = Pick<
+  DatabaseView,
+  "groupBy" | "foldedGroups" | "groupsOf" | "hasDomainAxis"
+>;
+
+/** The drawing on screen, as far as the folds go. */
+interface FoldedDrawing {
+  svg: string;
+  svgViewPath: readonly string[];
+  svgFoldsKey: string;
+  database?: DatabaseDrawing;
+}
+
 /**
- * What is folded in the system view: external/infra categories (#1821) and, in Group-by
- * mode, groups (#1858 slice B), which fold to a `<Team> (N)` stub. View state that the
- * system view recompiles with (`collapsedCategories`, `collapsedGroups`), because a fold is
- * a layout transform; the `.krs` is untouched. `key` changes with any of it.
+ * Simultaneous in-place expansions past which the UI shows a soft scoped-glance
+ * nudge (#1923). Not a hard cap — the user can open more; the hint just points
+ * them at Collapse all (TPL-1223).
  */
-export function useFolds(groupBy: string) {
+const EXPANSION_OVERLOAD_THRESHOLD = 4;
+
+/**
+ * What is grouped, folded and expanded in the system view: the Group-by axis (#1858),
+ * external/infra categories (#1821), groups (#1858 slice B), which fold to a
+ * `<Team> (N)` stub, and services expanded in place (#1921). View state that the system
+ * view compiles with, because each is a layout transform; the `.krs` is untouched. A
+ * `database` canvas has an axis and groups of its own (#4540).
+ */
+export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
+  // System-view grouping axis (Issue #1858). "team" recompiles with the core
+  // `groupBy` option so the diagram re-lays-out into team bands with boundary
+  // frames; "none" is the default kind-tier layout. A view-state option like
+  // `collapsedCategories` — the `.krs` is untouched.
+  const [groupBy, setModelGroupBy] = useState<ModelGroupByMode>("none");
+
   const categories = useCollapsibleSet<CategoryId>();
   const groups = useCollapsibleSet<string>();
-  const key = `${groupBy}|${groups.key}|${categories.key}`;
-  const { replace: replaceGroups } = groups;
-  const { replace: replaceCategories } = categories;
-  const clear = useCallback(() => {
-    replaceGroups();
-    replaceCategories();
-  }, [replaceGroups, replaceCategories]);
-  return { categories, groups, key, clear };
+
+  // Containers expanded in place (Issue #1921 / #1923). Each shows its domain
+  // children inside a boundary frame while siblings stay collapsed; toggled via
+  // the on-SVG ⊕/⊖ `data-expand-node` control. Phase 2 lifts the single-expand
+  // cap so several can be open at once (true mixed-LOD); the scoped-glance guard
+  // is soft — "Collapse all" clears them and a warning fires when many are open
+  // (TPL-1223). View state, like the collapse axes — the `.krs` is
+  // untouched.
+  const expansions = useCollapsibleSet<string>();
+  const databaseFolds = useDatabaseFolds(canvas);
+  return {
+    groupBy,
+    setModelGroupBy,
+    categories,
+    groups,
+    expansions,
+    databaseFolds,
+    /** Changes with any of them but the expansions. */
+    foldsKey: `${groupBy}|${groups.key}|${categories.key}|${databaseFolds.key}`,
+    expandKey: expansions.key,
+    remember: databaseFolds.remember,
+    compileOptions: (): Pick<
+      CompileOptions,
+      "collapsedCategories" | "groupBy" | "collapsedGroups" | "expandedContainers" | "databaseFolds"
+    > => ({
+      collapsedCategories: categories.set,
+      // Off-sentinel gate (#1822 P2b): pass the axis through for any non-"none"
+      // value ("team" | "boundary") so a new axis is not silently dropped. The
+      // core `groupBy` union is widened in lockstep (TPL-219);
+      // `groupByAxis` is the shared conversion with the export surfaces (#2033).
+      groupBy: groupByAxis(groupBy),
+      collapsedGroups: groupBy !== "none" ? groups.set : undefined,
+      // In-place expansion is Phase 1-scoped to the ungrouped system view
+      // (#1921); suppressed under any Group-by axis.
+      expandedContainers: groupBy !== "none" ? undefined : expansions.set,
+      databaseFolds: databaseFolds.options(),
+    }),
+  };
+}
+
+/** The controls over those folds, for the drawing on screen and the level it is of. */
+export function useFoldControls(
+  {
+    groupBy,
+    setModelGroupBy,
+    categories,
+    groups,
+    expansions,
+    databaseFolds,
+    foldsKey,
+  }: ReturnType<typeof useFolds>,
+  drawing: FoldedDrawing,
+  viewPath: readonly string[],
+): FoldControls {
+  const collapsedCategories = categories.set;
+  const collapsedGroups = groups.set;
+  const toggleSharedGroup = groups.toggle;
+  const expandedContainers = expansions.set;
+  const { svgViewPath } = drawing;
+  // Bulk collapse (#1872) + bulk expand-all-services (#1955). All id lists come
+  // from the rendered SVG in one pass, so they are axis-agnostic and always match
+  // what is actually on screen. "Collapse all" spans both collapse axes — team
+  // frames (#1858) and external/infra categories (#1821) — plus in-place
+  // expansions, and its Expand-all direction also opens every drillable service
+  // in place (#1955), so its label ("all") is honest. It is offered whenever
+  // anything is collapsible OR expandable (even an un-grouped view whose only
+  // bulk action is expanding its services). The per-axis state / controls stay
+  // orthogonal (ADR-1858 §3); only this convenience toggle bridges them.
+  const { groupIds, categoryIds, serviceIds } = useMemo(
+    () => extractCollapsibles(drawing.svg),
+    [drawing.svg],
+  );
+  // The drawing may still be the level before, whose folds are not this one's.
+  const database = svgViewPath.join("/") === viewPath.join("/") ? drawing.database : undefined;
+  const {
+    isFolded: isTableGroupFolded,
+    setFolded: setTablesFolded,
+    foldAll: foldAllTables,
+    setGroupBy: setDatabaseGroupBy,
+  } = databaseFolds;
+  const isGroupFolded = useCallback(
+    (id: string) => (database ? isTableGroupFolded(database, id) : collapsedGroups.has(id)),
+    [database, isTableGroupFolded, collapsedGroups],
+  );
+  const toggleGroup = useCallback(
+    (id: string) => (database ? setTablesFolded([id], !isGroupFolded(id)) : toggleSharedGroup(id)),
+    [database, setTablesFolded, isGroupFolded, toggleSharedGroup],
+  );
+  const setGroupBy = useCallback(
+    (mode: GroupByMode) => {
+      if (database) setDatabaseGroupBy(mode);
+      else if (mode !== "domain") setModelGroupBy(mode);
+    },
+    [database, setDatabaseGroupBy, setModelGroupBy],
+  );
+  // In-place expansions count as "collapsible" too: Collapse all clears them,
+  // giving a one-click return to the scoped-glance overview (#1923). Drillable
+  // services count as well (#1955): even an un-grouped view with no frames/bands
+  // but expandable services offers the toggle, so its Expand-all direction can
+  // open them all at once.
+  const anyCollapsible =
+    groupIds.length > 0 ||
+    categoryIds.length > 0 ||
+    expandedContainers.size > 0 ||
+    serviceIds.length > 0;
+  const allCollapsed =
+    anyCollapsible &&
+    expandedContainers.size === 0 &&
+    groupIds.every(isGroupFolded) &&
+    categoryIds.every((c) => collapsedCategories.has(c));
+  const replaceGroups = groups.replace;
+  const collapseGroupsAll = useCallback(
+    (ids?: readonly string[]) => (database ? foldAllTables(ids !== undefined) : replaceGroups(ids)),
+    [database, foldAllTables, replaceGroups],
+  );
+  const replaceCategories = categories.replace;
+  const collapseCategoriesAll = replaceCategories;
+  const replaceExpansions = expansions.replace;
+  const areDrawn = drawing.svgFoldsKey === foldsKey;
+  const folds = useMemo<Folds>(
+    () => ({
+      areDrawn,
+      unfold: (nodeId) => {
+        const holders = database?.groupsOf.get(nodeId);
+        if (!holders) {
+          replaceGroups();
+          replaceCategories();
+          return;
+        }
+        setTablesFolded(holders, false);
+        // The category of an external table hides it before its group does.
+        replaceCategories();
+      },
+      tableState: (nodeId, nodePath) => {
+        const holders = database?.groupsOf.get(nodeId);
+        if (!holders || (nodePath !== null && nodePath !== nodePathRefId([...svgViewPath, nodeId])))
+          return undefined;
+        return holders.every(isGroupFolded) ? "folded" : "drawn";
+      },
+    }),
+    [
+      areDrawn,
+      replaceGroups,
+      database,
+      setTablesFolded,
+      isGroupFolded,
+      replaceCategories,
+      svgViewPath,
+    ],
+  );
+  const onCollapseAllToggle = useCallback(() => {
+    if (allCollapsed) {
+      collapseGroupsAll();
+      collapseCategoriesAll();
+      replaceExpansions(serviceIds); // expand every drillable service in place (#1955)
+    } else {
+      collapseGroupsAll(groupIds);
+      collapseCategoriesAll(categoryIds);
+      replaceExpansions(); // fold every expanded container back to the overview
+    }
+  }, [
+    allCollapsed,
+    groupIds,
+    categoryIds,
+    serviceIds,
+    collapseGroupsAll,
+    collapseCategoriesAll,
+    replaceExpansions,
+  ]);
+
+  return {
+    collapsedCategories,
+    toggleCategory: categories.toggle,
+    groupBy: database ? (databaseFolds.groupBy ?? database.groupBy ?? "none") : groupBy,
+    modelGroupBy: groupBy,
+    setGroupBy,
+    hasDomainAxis: database?.hasDomainAxis === true,
+    toggleGroup,
+    folds,
+    expandedContainers,
+    toggleExpand: expansions.toggle,
+    // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous
+    // expansions push past the "limit what's shown at once" principle, so the
+    // UI nudges the viewer to Collapse all — no hard cap.
+    expansionOverload: expandedContainers.size >= EXPANSION_OVERLOAD_THRESHOLD,
+    groupIds,
+    anyCollapsible,
+    allCollapsed,
+    onCollapseAllToggle,
+  };
 }
