@@ -45,6 +45,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-3794-client-storage-reference.spec.ts` › `the client's panel lists each storage id with the usecases that reference it (AT-B)`
 
+- [x] AT-6: label が同じ usecase が 2 つ参照していれば、2 つとも出る（#4550）。同じ storage を 2 行で参照する usecase と、import で 2 つの system に置かれた usecase は 1 つに数える
+
+  > ✅ Automated — `packages/core/src/view/client-storage-readers.test.ts` › `lists every usecase of a storage, also those that share a label (#4550)`、`lists a usecase once when two of its lines reference the storage`、`lists a usecase once when an import places its service in two systems`
+
 ### AC-5: CRUD matrix と coverage に client の storage が載る
 
 - [x] AT-C: CRUD タブに id のある storage ごとの column が `<name> (<storageKind>)` の見出しで出て、参照した usecase の行に `CU` が入る

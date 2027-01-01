@@ -16,6 +16,7 @@ related_to:
   - TPL-510
 discovered_from:
   - root_cause_file: "docs/concepts.ja.md"
+  - issue: "#4550"
 topic: resolver
 scope:
   packages:
@@ -42,6 +43,7 @@ identity（同一性）に依存する処理 — 重複検出 / クロスファ�
 - 翻訳変更 / 略称改名で **過去の警告が突然消えたり / 突然出始めたり** する。コードの本質は変わっていないのに
 - ラベルだけ違う「同じ id のノード」を **別物として集計** する（dispersion 検出が機能しない、aggregation が分裂する）
 - 逆に、`id` は違うが `label` がたまたま一致する別ノードを **同一視** してしまう（false positive）
+- 画面に並べる label の一覧から重複を除くつもりで label を比べ、label が同じ別の usecase を落とす（#4550）。1 つの宣言の写しを 1 つに数えたいなら、写しが共有する `loc` で数える
 - export / format の round-trip で `label` が変わると identity が壊れる（→ TPL-1101 round-trip と関連）
 
 ## チェックリスト

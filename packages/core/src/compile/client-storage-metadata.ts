@@ -10,7 +10,10 @@ import type { KrsFile } from "../types/ast.js";
 
 /** A client's storage line as the detail panel shows it (#3794). */
 export type ClientStorageEntry = ClientResource & {
-  /** Labels of the usecases whose `resource <ClientId>.<Id>` resolves to it. */
+  /**
+   * Labels of the usecases whose `resource <ClientId>.<Id>` resolves to it, one
+   * per usecase: two usecases may have the same label (#4550).
+   */
   usecases?: string[];
 };
 
@@ -25,8 +28,12 @@ export interface ClientStorageTarget {
 /** What node metadata needs to describe client storages: built once per compile. */
 export interface ClientStorageContext {
   targets: PhysicalTargetIndex;
-  /** Usecase labels per `<ClientId>.<Id>`, in model order. */
-  usecasesByStorage: Map<string, string[]>;
+  /**
+   * Usecase labels per {@link clientStorageKey}, in model order. Each usecase is
+   * counted by its `loc`: a label may be another usecase's too, and the copies an
+   * import makes of one usecase for several systems share their `loc` (#4106).
+   */
+  usecasesByStorage: Map<string, Map<KrsNode["loc"], string>>;
 }
 
 export function buildClientStorageContext(
@@ -35,7 +42,7 @@ export function buildClientStorageContext(
 ): ClientStorageContext {
   const roots = physicalTargetRoots(file);
   const resolver = buildEntityResolver(roots, targets);
-  const usecasesByStorage = new Map<string, string[]>();
+  const usecasesByStorage: ClientStorageContext["usecasesByStorage"] = new Map();
   const walk = (node: KrsNode): void => {
     if (node.kind === "usecase") {
       for (const child of node.children) {
@@ -43,10 +50,9 @@ export function buildClientStorageContext(
         const storage = resolver.resolve(child as ResourceNode).clientStorage;
         if (!storage) continue;
         const key = clientStorageKey(storage.clientId, storage.storageId);
-        const list = usecasesByStorage.get(key) ?? [];
-        const label = node.label ?? node.id;
-        if (!list.includes(label)) list.push(label);
-        usecasesByStorage.set(key, list);
+        const usecases = usecasesByStorage.get(key) ?? new Map<KrsNode["loc"], string>();
+        usecases.set(node.loc, node.label ?? node.id);
+        usecasesByStorage.set(key, usecases);
       }
     }
     for (const child of node.children) walk(child);
@@ -77,7 +83,7 @@ export function clientStorageMetadata(
           first && res.id !== undefined && ctx?.targets.clients.has(node.id)
             ? ctx.usecasesByStorage.get(clientStorageKey(node.id, res.id))
             : undefined;
-        return usecases ? { ...res, usecases: [...usecases] } : { ...res };
+        return usecases ? { ...res, usecases: [...usecases.values()] } : { ...res };
       }),
     };
   }
