@@ -711,6 +711,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   edgeKindKey: "a map key",
   edgeStyleKey: "a map key",
   edgeOwnStyleKey: "a map key",
+  mergedStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
