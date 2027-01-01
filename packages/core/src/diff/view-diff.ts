@@ -140,6 +140,19 @@ function diffFrameCards(
   };
 }
 
+/**
+ * `slice` with the label each promoted `resource` draws on the card itself. It is the
+ * label of what the resource names, which each side's model answers for itself, so a
+ * union of the cards cannot look it up in the map of one side (#4551).
+ */
+function withDrawnLabels(slice: ViewSlice): ViewSlice {
+  const childNodes = slice.childNodes.map((node) => {
+    const label = node.kind === "resource" ? slice.resourceLabelMap.get(node.id) : undefined;
+    return label === undefined ? node : { ...node, label };
+  });
+  return { ...slice, childNodes, resourceLabelMap: new Map() };
+}
+
 function diffNodeArray(
   before: readonly KrsNode[],
   after: readonly KrsNode[],
@@ -407,19 +420,23 @@ function diffSystemFrames(
  * when cards in two frames share it (ADR-2934). Without it the tie falls to the
  * path's key text.
  *
- * Aggregated implicit edges, ghost domains/systems, and resource label maps
- * are taken from `after` for now — refining their diff semantics is tracked
- * separately (see ADR-650).
+ * A `resource` card carries the label it draws on its own side, and is compared by
+ * it (#4551). The union slice has no `resourceLabelMap` entries for that reason.
+ *
+ * Ghost domains, systems and entities are taken from `after` for now: refining
+ * their diff semantics is tracked separately (see ADR-650).
  *
  * The ghosts of the two slices are taken as they are keyed. `extractComparedViews`
  * keys them apart from the cards of both sides (#4346); slices extracted one by one
  * may share an id between a card of one side and a ghost of the other.
  */
 export function diffSystemViewSlices(
-  before: ViewSlice,
-  after: ViewSlice,
+  beforeSlice: ViewSlice,
+  afterSlice: ViewSlice,
   ranking: ReadonlyMap<string, readonly (readonly string[])[]> = new Map(),
 ): DiffedView {
+  const before = withDrawnLabels(beforeSlice);
+  const after = withDrawnLabels(afterSlice);
   const nodeDiffByPath = new Map<string, NodeDiffMeta>();
   const edgeDiff = new Map<string, EdgeDiffMeta>();
   const recordCard =
