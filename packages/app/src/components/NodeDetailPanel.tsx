@@ -18,6 +18,7 @@ import {
 import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 import { LinkList } from "./LinkList.js";
+import { PhysicalTargetSection } from "./PhysicalTargetSection.js";
 
 interface NodeDetailPanelProps extends DetailPanelPlace {
   nodeId: string;
@@ -136,14 +137,7 @@ export function NodeDetailPanel({
         </div>
       )}
 
-      {metadata.clientStorage && (
-        <div className="node-detail-section">
-          <div className="node-detail-section-title">{t("nodeDetail.clientStorage.title")}</div>
-          <div className="node-detail-client-storage">
-            {t("nodeDetail.clientStorage.value", metadata.clientStorage)}
-          </div>
-        </div>
-      )}
+      <PhysicalTargetSection metadata={metadata} />
 
       {metadata.capabilities && metadata.capabilities.length > 0 && (
         <div className="node-detail-section">

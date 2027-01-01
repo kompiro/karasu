@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { runFromPalette } from "../keyboard/palette-origin.js";
 import { keepReturnPlace } from "../keyboard/return-place.js";
-import { useNodeDetailsRequest } from "./useNodeDetailsRequest.js";
+import { useEntityViewForDetails, useNodeDetailsRequest } from "./useNodeDetailsRequest.js";
 
 afterEach(() => {
   cleanup();
@@ -59,3 +59,35 @@ it("returns to where the reader was, before the palette too, and past a panel it
   act(() => result.current.ask(ASKED));
   expect(returnTo()).toBe("row");
 });
+
+it.each<[string, Parameters<typeof toggled>[0], boolean[]]>([
+  ["on for an entity of the level on screen", { inEntityView: true }, [true]],
+  ["not before the level of the entity", { inEntityView: true, viewPath: [] }, []],
+  ["not under all layers", { inEntityView: true, isAllLayersOpen: true }, []],
+  ["no second time", { inEntityView: true, isOpen: true }, []],
+  ["off for another node, once its level is open", { openedLevel: true, isOpen: true }, [false]],
+  ["not off while the level on screen may have the node", { isOpen: true }, []],
+])("turns the entity view %s (#4532)", (_, args, calls) => {
+  expect(toggled(args)).toEqual(calls);
+});
+
+function toggled({
+  inEntityView = false,
+  openedLevel = false,
+  isOpen = false,
+  viewPath = ["Shop"],
+  isAllLayersOpen = false,
+}): boolean[] {
+  const request = {
+    ...{ ...ASKED, inEntityView, returnTo: null },
+    openLevel: vi.fn<() => void>(),
+    done: vi.fn<() => void>(),
+  };
+  const setIsOpen = vi.fn<(isOpen: boolean) => void>();
+  renderHook(() =>
+    useEntityViewForDetails({ request, openedLevel }, [isOpen, setIsOpen], {
+      ...{ viewPath, isAllLayersOpen, hasEntityView: true },
+    }),
+  );
+  return setIsOpen.mock.calls.map(([to]) => to);
+}

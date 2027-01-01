@@ -3,6 +3,7 @@ import type { NodeMetadata } from "@karasu-tools/core";
 import { useIsEntityViewDrawn } from "../hooks/useEntityView.js";
 import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
+import { EntityViewPane } from "./EntityViewPane.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
 import { AllLayersFrame } from "./AllLayersFrame.js";
@@ -172,7 +173,9 @@ export function PreviewColumn() {
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
   // An entity view left from the level before covers nothing of the one on its way (#3083).
   const staysCovered = showEntityView ? isEntityViewOpen && hasEntityView : showSubMode;
-  useEndUnanswerable(detailsRequest, !staysCovered && !showAllLayersIframe);
+  // An entity's details are the entity view's to answer, which is drawn over all layers.
+  const isAnswered = detailsRequest?.inEntityView && showEntityView;
+  useEndUnanswerable(detailsRequest, isAnswered || (!staysCovered && !showAllLayersIframe));
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
@@ -355,43 +358,18 @@ export function PreviewColumn() {
       </div>
       <DocumentSplit>
         {shownEntityView ? (
-          /* The entity sub-mode goes through `PreviewPane` like every other
-           diagram (#2800). It used to inject its SVG into a bare
-           `overflow: auto` div, which left it the one view with no
-           `.preview-container` — so no fit-to-pane, and no zoom or pan
-           (#2799). A domain's ER diagram is the surface where "show me the
-           whole shape" matters most, and on a real model it is far wider than
-           any pane (36,053px for Dify's IdentityAccess).
-
-           `nodeMetadata` is deliberately empty rather than the system view's
-           map: entities are filtered out of the system slice
-           (`resource-promotion.ts`), so the map holds no entity — but a bare
-           `resource X` promoted into the usecase view carries the *entity's*
-           id, so passing it would answer a click on entity `X` with the
-           resource's detail panel.
-
-           The two `PreviewPane`s share this child slot, so without distinct
-           keys React keeps one instance across the toggle and the entity
-           view's zoom, pan and any open detail panel or edge menu carry into
-           the usecase view (and back), anchored to a diagram that is no longer
-           drawn. A scale fitted to a 36k-px ER diagram means nothing on a
-           usecase canvas, so each mode starts fresh — which is also what the
-           usecase view did before #2800, when the entity pane was a `<div>`
-           and toggling unmounted it. #2799 weighed keeping a zoom per mode
-           and kept the reset. */
-          <PreviewPane
+          /* The `PreviewPane`s share this child slot, so without distinct keys React
+           keeps one instance across the toggle and the entity view's zoom, pan and
+           any open detail panel or edge menu carry into the usecase view (and back),
+           anchored to a diagram that is no longer drawn. A scale fitted to a 36k-px
+           ER diagram means nothing on a usecase canvas, so each mode starts fresh.
+           #2799 weighed keeping a zoom per mode and kept the reset. */
+          <EntityViewPane
             key="entity-view"
+            entityView={shownEntityView}
             diagramKey={diagramKey}
             fitRequest={fitRequest}
-            className="preview-pane--entity"
-            svg={shownEntityView.svg}
-            diagnostics={shownEntityView.diagnostics}
-            nodeMetadata={NO_NODE_METADATA}
-            onGhostClick={view.onGhostClick}
-            highlightedNodeId={view.highlightedNodeId}
-            highlightAttribute={view.highlightAttribute}
-            highlightedNodePath={view.highlightedNodePath}
-            onClearHighlight={view.onClearHighlight}
+            systemIds={systemIds}
           />
         ) : showOrgTreeView ? (
           /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
@@ -405,8 +383,7 @@ export function PreviewColumn() {
            has to reach these panes too rather than leaving them silently
            stale.
 
-           `nodeMetadata` is empty for the reason the entity pane's is: the map
-           is keyed by another view's ids. A team card never reaches it — its
+           `nodeMetadata` is empty because the map is keyed by another view's ids. A team card never reaches it — its
            click is taken by `onTeamToggle` first — but a member card has
            no toggle, so it falls through to the node lookup, and a
            member id that collides with a system node id would open that

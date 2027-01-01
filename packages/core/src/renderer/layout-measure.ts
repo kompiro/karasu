@@ -7,6 +7,7 @@
 import type { KrsNode, LinkEntry } from "../types/ast.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, teamPathOf } from "../types/group-key.js";
+import type { ViewSlice } from "../view/view-slice.js";
 import { webLinkCount } from "./corner-buttons.js";
 import { wrapToWidth } from "./svg-builder.js";
 import { getShapeContentInset, getShapePortFrame } from "../shapes/shape-registry.js";
@@ -112,6 +113,17 @@ export interface MeasureContext {
   drawnLabel: (n: KrsNode) => string;
   /** What the table of an entity links to; set for an entity view. */
   tableLinksOf?: (n: KrsNode) => readonly LinkEntry[] | undefined;
+}
+
+/** What the cards of `slice` read from it. */
+export function cardLookupsOf({
+  resourceLabelMap,
+  mappedTables,
+}: ViewSlice): Pick<MeasureContext, "drawnLabel" | "tableLinksOf"> {
+  return {
+    drawnLabel: (n) => resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    tableLinksOf: (n) => mappedTables?.get(n)?.links,
+  };
 }
 
 /**

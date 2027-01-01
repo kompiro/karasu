@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
 import { openDocument } from "../state/open-document.js";
-import { readableDocumentsOf } from "../utils/linked-documents.js";
+import { readableDocumentsOfCard } from "../utils/linked-documents.js";
 import { takesFocus } from "../keyboard/return-place.js";
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import { detailsPathOf } from "../utils/node-card.js";
@@ -59,7 +59,7 @@ export function useCardButton({
       if (button.hasAttribute("data-document-button")) {
         const nodePath = detailsPathOf(card, nodeMetadataByPath);
         const metadata = nodePath === undefined ? undefined : metadataAt(nodeId, nodePath);
-        const [only, ...others] = readableDocumentsOf(metadata?.links);
+        const [only, ...others] = metadata ? readableDocumentsOfCard(metadata) : [];
         // Several documents: the panel lists them.
         if (only && others.length === 0) {
           openDocument(only.path);

@@ -9,6 +9,11 @@ export interface NodeDetailsRequest {
   nodePath: string;
   /** The view path of the level that draws the node's card. */
   level: string[];
+  /**
+   * The node is an entity, whose card the entity view of `level` draws. The usecase
+   * view may have a resource of its id and path there, which is another node.
+   */
+  inEntityView?: boolean;
   /** What had focus when the reader asked: where it goes when the panel closes. */
   returnTo: Element | null;
   /** Shows `level`. */
@@ -17,7 +22,17 @@ export interface NodeDetailsRequest {
   done: () => void;
 }
 
-type Asked = Pick<NodeDetailsRequest, "nodeId" | "nodePath" | "level">;
+export type AskedDetails = Pick<
+  NodeDetailsRequest,
+  "nodeId" | "nodePath" | "level" | "inEntityView"
+>;
+
+const sameLevel = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((segment, i) => segment === b[i]);
+
+/** Whether `card` is one that the view of `request` draws. */
+const isOfItsView = (card: Element, { inEntityView = false }: NodeDetailsRequest) =>
+  (card.getAttribute("data-node-kind") === "entity") === inEntityView;
 
 /**
  * The asking side. A request waits for the diagram that draws its node, so it
@@ -28,12 +43,12 @@ export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void
   request: NodeDetailsRequest | null;
   /** The request has shown the level of its node, and waits for the diagram. */
   openedLevel: boolean;
-  ask: (asked: Asked) => void;
+  ask: (asked: AskedDetails) => void;
 } {
   const [request, setRequest] = useState<NodeDetailsRequest | null>(null);
   const [opened, setOpened] = useState(false);
   const ask = useCallback(
-    (asked: Asked) => {
+    (asked: AskedDetails) => {
       setOpened(false);
       setRequest({
         ...asked,
@@ -66,6 +81,33 @@ export function useNodeDetailsRequest(navigateViewPath: (path: string[]) => void
   return { request, openedLevel: opened && request !== null, ask };
 }
 
+interface LevelOnScreen {
+  viewPath: readonly string[];
+  /** Whether the level on `viewPath` has an entity view. */
+  hasEntityView: boolean;
+  /** All layers cover the level: the request ends, and the view stays as it is. */
+  isAllLayersOpen: boolean;
+}
+
+/**
+ * Turns the entity view on for an entity, and off for another node: left on from
+ * another level, it would cover the diagram that the request has just opened (#3083).
+ * Set during render, so that the other view neither shows nor reaches the history.
+ */
+export function useEntityViewForDetails(
+  {
+    request,
+    openedLevel,
+  }: Pick<ReturnType<typeof useNodeDetailsRequest>, "request" | "openedLevel">,
+  [isOpen, setIsOpen]: readonly [boolean, (isOpen: boolean) => void],
+  { viewPath, hasEntityView, isAllLayersOpen }: LevelOnScreen,
+): void {
+  if (!request) return;
+  if (request.inEntityView) {
+    if (!isOpen && !isAllLayersOpen && sameLevel(request.level, viewPath)) setIsOpen(true);
+  } else if (openedLevel && hasEntityView && isOpen) setIsOpen(false);
+}
+
 /**
  * Ends a request that no pane can answer, because another drawing (the entity
  * view, all layers) covers the diagram. Left waiting, it would open the panel
@@ -94,9 +136,6 @@ interface AnswerArgs {
   open: (card: Element, returnTo: Element | null) => boolean;
 }
 
-const sameLevel = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((segment, i) => segment === b[i]);
-
 /**
  * The pane's side. A diagram on its way to another level is waited for, then the
  * card on screen answers. Without one the level that draws it is shown, once. A
@@ -122,7 +161,9 @@ export function useAnswerDetailsRequest({
     if (highlightedNodeId !== nodeId || highlightedNodePath !== nodePath) return request.done();
     if (svgViewPath === null || !sameLevel(svgViewPath, viewPath)) return;
     // A card that several resources share describes one of them, so it may not be this one.
-    const cards = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath);
+    const cards = findNodeCards(svgRef.current, nodeId, "data-node-id", nodePath).filter((card) =>
+      isOfItsView(card, request),
+    );
     if (cards.some((card) => isCardOf(card, nodePath) && open(card, returnTo)))
       return request.done();
     if (sameLevel(level, viewPath)) return request.done();

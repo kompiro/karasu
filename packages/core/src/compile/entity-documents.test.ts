@@ -211,7 +211,7 @@ describe("the buttons of an entity's card (#4532)", () => {
     const places = [...nodes].map(([id, node]) => [id, cornerButtonPlaces(node, false)]);
     expect(Object.fromEntries(places)).toEqual({ Order: 2, Line: 0, "Stock.Item": 2 });
 
-    const lines = (svg = "") => svg.match(/<(?:path|line)[^>]*marker-end[^>]*>/g);
+    const lines = (svg = "") => svg.match(/<(?:path|line|polyline)[^>]*marker-end[^>]*>/g);
     const [drawn, still] = [true, false].map((nodeControls) => {
       const result = compile(source, { viewPath: VIEW, nodeControls });
       if (result.diagramType !== "system") throw new Error("expected the system result");

@@ -35,7 +35,7 @@ import { useEditorDocument } from "../hooks/useEditorDocument.js";
 import type { EditorSaves } from "../hooks/useEditorSaves.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
 import { useOutline } from "../hooks/useOutline.js";
-import { useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
+import { useEntityViewForDetails, useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { usePreviewContextValue } from "../hooks/usePreviewContextValue.js";
 import { useOrgDisplayMode } from "../hooks/useOrgDisplayMode.js";
 import { DiffModeBanner } from "./DiffModeBanner.js";
@@ -376,11 +376,11 @@ export function AppShell({
     { allLayersOpen: isAllLayersOpen },
   );
 
-  // Left on from another level, the entity view would cover the diagram that a
-  // details request has just opened (#3083). Set during render, so that the view
-  // neither shows nor reaches the history.
-  if (details.openedLevel && views.system.hasEntityView && isEntityViewOpen)
-    setIsEntityViewOpen(false);
+  useEntityViewForDetails(details, [isEntityViewOpen, setIsEntityViewOpen], {
+    viewPath,
+    hasEntityView: views.system.hasEntityView,
+    isAllLayersOpen,
+  });
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);
