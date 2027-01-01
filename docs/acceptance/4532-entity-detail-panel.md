@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2027-01-02
 - **関連 Issue**: [#4532](https://github.com/kompiro/karasu/issues/4532)、親は [#4447](https://github.com/kompiro/karasu/issues/4447)
-- **関連 ADR**: [ADR-1870](../adr/1870-domain-entity-modeling.md)、[ADR-2366](../adr/2366-node-chrome-and-ports.md)
+- **関連 ADR**: [ADR-1870](../adr/1870-domain-entity-modeling.md)、[ADR-2366](../adr/2366-node-chrome-and-ports.md)、[ADR-4532](../adr/4532-entity-detail-panel.md)
 - **Related TPLs**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)、[TPL-1882](../test-perspectives/TPL-1882-entity-carries-no-attributes.md)、[TPL-2818](../test-perspectives/TPL-2818-cross-view-handover-carries-receiver-id-space.md)、[TPL-1399](../test-perspectives/TPL-1399-control-a11y-contract-survives-migration.md)
 
 > エンティティビューのカードは、押しても何も開かなかった。テーブル定義などの文書を `table` に `link` しても、entity からは届かなかった。

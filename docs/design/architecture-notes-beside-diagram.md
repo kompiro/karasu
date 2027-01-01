@@ -125,7 +125,7 @@ organization、team、member の `link` は対象にしない。今の画面に�
 `link` になるので、KRS111 を出し続ける。deploy のユニットは `link` を持たない。
 
 entity と entity 同士の関連も、スライス A〜C では同じ理由で対象から外した。スライス F でパネルと一緒に
-受理する。設計は [entity-detail-panel.md](entity-detail-panel.md) にある。
+受理する。設計は [ADR-4532](../adr/4532-entity-detail-panel.md) にある。
 
 パスは**その `link` を書いた `.krs` を基準に**解決する。開いているファイルを基準にすると、`import` した別の
 フォルダのノートが見つからない。
@@ -270,7 +270,7 @@ symlink を拾わない walk の規則が Windows を含めて効く。
 | **C** VS Code | A | B と同じ |
 | **D** `reverse-architecture` スキル | A | テンプレートと `link` の書き出し。A を含む CLI の公開後に出す。先に出すと `karasu check` が KRS111 を出す |
 | **E** ホスト型の MCP | A、D | モデルとノートを ZIP で渡す。方法はこのスライスで決める |
-| **F** entity のパネル | A、B、C、G | [entity-detail-panel.md](entity-detail-panel.md) で決める |
+| **F** entity のパネル | A、B、C、G | [ADR-4532](../adr/4532-entity-detail-panel.md) で決める |
 | **G** `import` 解決後のモデルから描くエンティティビュー | なし | 同上 |
 
 B、C、D の間に依存は無い。各スライスでできることと、まだできないことは、親 Issue
