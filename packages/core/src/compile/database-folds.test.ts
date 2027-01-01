@@ -5,6 +5,7 @@ import {
   compile,
   compileSystemDiff,
   InMemoryFileSystemProvider,
+  type CategoryId,
   type DatabaseFoldOptions,
   type SystemCompileResult,
 } from "../index.js";
@@ -57,12 +58,14 @@ function open(
   src: string,
   databaseFolds: DatabaseFoldOptions | undefined = {},
   groupBy?: "team" | "boundary",
+  collapsedCategories: readonly CategoryId[] = [],
 ): SystemCompileResult {
   const result = compile(src, {
     diagramType: "system",
     viewPath: ["Shop", "Db"],
     groupBy,
     databaseFolds,
+    collapsedCategories: new Set(collapsedCategories),
     interactive: true,
   });
   if (result.diagramType !== "system") throw new Error("expected the system view");
@@ -156,6 +159,29 @@ describe("what the reader and the first draw add up to (#4540)", () => {
     expect(viewOf(none).groupBy).toBeUndefined();
   });
 
+  it("frames the domains in the order the model has them, not that of the tables", () => {
+    const src = `system Shop {
+      database Db { table t0 {} table t1 {} }
+      service App {
+        domain D1 { entity E1 { table Db.t1 } }
+        domain D0 { entity E0 { table Db.t0 } }
+      }
+    }`;
+    const { svg } = open(src, { reader: { groupBy: "domain" } });
+    const frames = [...svg.matchAll(/data-collapse-group="([^"]+)"/g)].map((match) => match[1]);
+    expect(short([...new Set(frames)])).toHaveLength(2);
+    const top = (id: string) =>
+      Number(svg.match(new RegExp(`data-node-id="${id}"[^>]*>\\s*<rect[^>]* y="([\\d.]+)"`))![1]);
+    expect(top("t1")).toBeLessThan(top("t0"));
+  });
+
+  it("folds the tables of a team, where the reader takes that axis", () => {
+    const owned = `${model({ lines: 20 })}organization Org { team Ops { owns Shop.Db.t1 } }`;
+    const result = open(owned, { reader: { groupBy: "team", foldsAll: true } });
+    expect(cardsIn(result.svg)).not.toContain("t1");
+    expect(cardsIn(result.svg).size).toBe(11);
+  });
+
   it("keeps the first decision while an edit goes across the limit", () => {
     const few = model({ lines: 60, boundaries: 4 });
     const many = model({ lines: 61, boundaries: 4 });
@@ -201,17 +227,25 @@ describe("the picture with nothing folded (#4540)", () => {
   const src = model({
     lines: 80,
     boundaries: 4,
-    extra: "table outside [external] {}\nt0 -> outside",
+    extra: `table outside [external] {}
+      t0 -> outside
+      boundary far { ${TABLES.filter((_, t) => t % 3 === 0)
+        .map((t) => `contains ${t}`)
+        .join("\n")} }`,
   });
 
   it("is what “Expand all” draws, and adds no finding to the screen", () => {
-    const first = open(src);
+    const first = open(src, {}, undefined, ["external"]);
+    expect(first.svg).not.toContain('data-node-id="outside"');
     const before = [...first.diagnostics];
     const unfolded = viewOf(first).renderUnfolded();
+    expect(unfolded).toContain('data-node-id="outside"');
     expect(cardsIn(unfolded).size).toBe(12);
     expect(first.diagnostics).toEqual(before);
     const expanded = open(src, { opening: viewOf(first).opening, reader: { foldsAll: false } });
     expect(unfolded).toBe(expanded.svg);
+    // The model has a finding that only a picture with the groups open can make.
+    expect(expanded.diagnostics.length).toBeGreaterThan(before.length);
   });
 });
 

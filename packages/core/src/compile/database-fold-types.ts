@@ -1,4 +1,5 @@
 /** What a caller says and hears about the folds of a `database` canvas (#4540). */
+import type { CategoryId } from "../renderer/category-collapse.js";
 
 /** An axis that can fold a `database` canvas from the start. */
 export type DatabaseAxis = "boundary" | "domain";
@@ -37,6 +38,8 @@ export interface DatabaseView {
   foldedGroups: readonly string[];
   /** The groups of each table, on the axis drawn. */
   groupsOf: ReadonlyMap<string, readonly string[]>;
+  /** The category of each table that has one: it hides the table when it is folded. */
+  categoryOf: ReadonlyMap<string, CategoryId>;
   hasDomainAxis: boolean;
   /**
    * The same picture with nothing folded, drawn when called (#2758). It adds nothing to

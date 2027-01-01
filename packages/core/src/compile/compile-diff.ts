@@ -428,20 +428,19 @@ export async function compileSystemDiff(
     diffed.nodesByPath,
   );
 
-  const folds =
-    options.databaseFolds &&
-    resolveDatabaseFolds(
-      diffed.slice,
-      mergeStoreDomains(before, after, nodeDiffState),
-      options.groupBy,
-      {
-        ...boundarySides,
-        nodeDiffState,
-        edgeDiffState,
-        nodeDiffMetaByPath: diffed.nodesByPath,
-      },
-      options.databaseFolds,
-    );
+  const folds = resolveDatabaseFolds(
+    diffed.slice,
+    mergeStoreDomains(before, after, nodeDiffState),
+    options.groupBy,
+    {
+      ...boundarySides,
+      ownerIndex: teams.ownerIndex,
+      nodeDiffState,
+      edgeDiffState,
+      nodeDiffMetaByPath: diffed.nodesByPath,
+    },
+    options.databaseFolds,
+  );
   const groupBy = folds ? folds.groupBy : options.groupBy;
 
   // Declared group order follows the same shape as the index merges above: the

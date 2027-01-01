@@ -67,6 +67,8 @@ interface Shown {
   path?: string[];
   compareWith?: string | null;
   opening?: number;
+  comparison?: unknown;
+  entry?: string;
   highlight?: { id: string; path: string | null } | null;
 }
 
@@ -76,8 +78,25 @@ async function show(source: string, first: Shown = {}) {
   await fs.writeFile(ENTRY, source);
   const dispatch = vi.fn<(action: AppAction) => void>();
   const hook = renderHook(
-    ({ path = DB, compareWith = null, opening = 0, highlight = null }: Shown) => {
-      const view = useSystemView(ENTRY, fs, path, "shape", compareWith, null, undefined, opening);
+    ({
+      path = DB,
+      compareWith = null,
+      opening = 0,
+      highlight = null,
+      comparison = null,
+      entry = ENTRY,
+    }: Shown) => {
+      const view = useSystemView(
+        entry,
+        fs,
+        path,
+        "shape",
+        compareWith,
+        null,
+        undefined,
+        opening,
+        comparison,
+      );
       useUnfoldHighlighted({
         nodeId: highlight?.id ?? null,
         nodePath: highlight?.path ?? null,
@@ -244,6 +263,55 @@ describe("a highlighted table in a folded group (#4540)", () => {
   });
 });
 
+describe("what hides a highlighted table, and no more (#4540)", () => {
+  const withExternal = model(
+    80,
+    "table ext [external] {}\nt0 -> ext\nboundary c { contains ext\ncontains t5 }",
+  );
+  const has = (svg: string, id: string) => svg.includes(`data-node-id="${id}"`);
+
+  it("waits for a picture without errors", async () => {
+    const page = await show(model(80));
+    const { svg } = page.view();
+    await page.edit(ENTRY, model(80, "table"));
+    await page.go({ highlight: { id: "t5", path: null } });
+    expect(page.view().svg).toBe(svg);
+    await page.edit(ENTRY, model(80));
+    await settle();
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+  });
+
+  it("opens the folded category of an external table too", async () => {
+    const page = await show(withExternal);
+    await page.press(() => page.view().onCollapseAllToggle());
+    await page.press(() => page.view().toggleCategory("external"));
+    expect(has(page.view().svg, "ext")).toBe(false);
+    await page.go({ highlight: { id: "ext", path: null } });
+    await settle();
+    expect(has(page.view().svg, "ext")).toBe(true);
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+  });
+
+  it("opens one group of two, and leaves a category that does not hold the table", async () => {
+    const page = await show(withExternal);
+    await page.press(() => page.view().toggleCategory("external"));
+    await page.go({ highlight: { id: "t5", path: null } });
+    await settle();
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+    expect([...page.view().collapsedCategories]).toEqual(["external"]);
+  });
+
+  it("offers to expand all, whatever is expanded on the levels above", async () => {
+    const page = await show(model(80), { path: ["Shop"] });
+    await page.press(() => page.view().toggleExpand("App"));
+    await page.go({});
+    expect(page.view().allCollapsed).toBe(true);
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    expect([...page.view().expandedContainers]).toEqual(["App"]);
+  });
+});
+
 describe("Export SVG of a database canvas (#4540)", () => {
   it("has every table, as after “Expand all”, and changes nothing on screen", async () => {
     const page = await show(model(80));
@@ -306,6 +374,32 @@ describe("a database canvas in compare mode (#4540)", () => {
     await page.go({});
     expect(cardsIn(page.view().svg)).toHaveLength(3);
     expect(cardsIn(page.view().svg)).not.toContain("t0");
+  });
+
+  it("decides again when the same path is compared with once more", async () => {
+    const page = await show(model(80));
+    await page.edit(BEFORE, model(80));
+    await page.go({ compareWith: BEFORE, comparison: { paste: 1 } });
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    await page.go({});
+    await page.edit(ENTRY, withChange);
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    await page.go({ compareWith: BEFORE, comparison: { paste: 2 } });
+    expect(cardsIn(page.view().svg)).toEqual(["t0", "t4", "t8"]);
+    // Another paste without leaving the compare.
+    await page.edit(BEFORE, withChange.replace("t1 -> t5\n", ""));
+    await page.go({ compareWith: BEFORE, comparison: { paste: 3 } });
+    await page.press(() => page.view().recompile());
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+  });
+
+  it("keeps what the reader did when the sides are swapped", async () => {
+    const page = await show(model(80));
+    await page.edit(BEFORE, model(80));
+    await page.go({ compareWith: BEFORE });
+    await page.press(() => page.view().setGroupBy("domain"));
+    await page.go({ entry: BEFORE, compareWith: ENTRY });
+    expect(page.view().groupBy).toBe("domain");
   });
 
   it("exports an edit of the other side that only a hidden table shows", async () => {

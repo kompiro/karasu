@@ -16,7 +16,7 @@ import {
   type SystemCompileResult,
   type DatabaseView,
 } from "@karasu-tools/core";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useFoldControls, useFolds, type DatabaseDrawing, type FoldControls } from "./useFolds.js";
 import { useLastEntityView } from "./useEntityView.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -120,8 +120,31 @@ const databaseDrawingOf = ({
   groupBy,
   foldedGroups,
   groupsOf,
+  categoryOf,
   hasDomainAxis,
-}: DatabaseView): DatabaseDrawing => ({ groupBy, foldedGroups, groupsOf, hasDomainAxis });
+}: DatabaseView): DatabaseDrawing => ({
+  groupBy,
+  foldedGroups,
+  groupsOf,
+  categoryOf,
+  hasDomainAxis,
+});
+
+/** The picture to export for the one on screen: a `database` canvas with nothing folded (#4540). */
+function useExportSvg() {
+  // By the SVG it goes with: the last one stays on screen while the source has errors.
+  const unfolded = useRef<{ svg: string; render: () => string } | null>(null);
+  return useMemo(
+    () => ({
+      remember: (svg: string, view: DatabaseView | undefined): void => {
+        unfolded.current = view ? { svg, render: view.renderUnfolded } : null;
+      },
+      of: (svg: string): string =>
+        unfolded.current?.svg === svg ? unfolded.current.render() : svg,
+    }),
+    [],
+  );
+}
 
 export function useSystemView(
   entryPath: string | null,
@@ -137,6 +160,8 @@ export function useSystemView(
    * (ADR-4289).
    */
   opening = 0,
+  /** What the reader took to compare with: a path alone also names older content (#4540). */
+  comparison: unknown = null,
 ): SystemViewState &
   FoldControls & {
     recompile: () => void;
@@ -167,13 +192,12 @@ export function useSystemView(
   // pending keeps resetting the 300ms timer and never renders an SVG. See #1171.
   const viewPathKey = viewPath.join("/");
   const foldState = useFolds({
-    canvas: [entryPath, opening, viewPath],
-    comparedWith: compareEntryPath,
+    // Not the entry path, which a swap of the compared sides changes.
+    canvas: [opening, viewPath],
+    comparedWith: [comparison, compareEntryPath],
   });
   const { foldsKey, expandKey } = foldState;
-  // The drawing on screen with nothing folded, by the SVG it goes with: the last one
-  // stays there while the source has errors.
-  const unfolded = useRef<{ svg: string; render: () => string } | null>(null);
+  const exported = useExportSvg();
   const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
 
   const lastEntityView = useLastEntityView();
@@ -269,7 +293,7 @@ export function useSystemView(
         lastEntityView.remember(currentKey, sysBase);
         if (diagnostics.some((d) => d.severity === "error")) return;
         foldState.remember(databaseView);
-        unfolded.current = databaseView ? { svg, render: databaseView.renderUnfolded } : null;
+        exported.remember(svg, databaseView);
       },
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
@@ -331,10 +355,6 @@ export function useSystemView(
     ],
   });
   const foldControls = useFoldControls(foldState, result, viewPath);
-  const getExportSvg = useCallback(
-    () => (unfolded.current?.svg === result.svg ? unfolded.current.render() : result.svg),
-    [result.svg],
-  );
   // Self-cleaning selection (TPL-1032): a facet edited out of the `.krs` must
   // not linger in the selection, where it would keep a legend row alive for a
   // facet the model no longer has. Intersecting on read rather than syncing on
@@ -346,7 +366,7 @@ export function useSystemView(
   return {
     ...result,
     ...foldControls,
-    getExportSvg,
+    getExportSvg: useCallback(() => exported.of(result.svg), [exported, result.svg]),
     selectedFacets: liveSelectedFacets,
     toggleFacet,
   };

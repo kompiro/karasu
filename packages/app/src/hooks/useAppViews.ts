@@ -221,9 +221,22 @@ function comparedSides(
   compareEntryPath: string | null,
   compareFs: FileSystemProvider | null,
 ) {
+  // `compile*Diff` takes a single FS that must resolve BOTH the before- and
+  // after-side entry paths. For a snapshot compare source, `compareFs` is a
+  // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
+  // delegates every other read to the base `fs` — a strict superset of `fs`.
+  // The base `fs` cannot serve the virtual snapshot path, so the diff must
+  // always run on the overlay regardless of swap direction. Swapping this to
+  // the base `fs` broke the swapped render for snapshot sources (Issue #1402).
+  const effCompareFs = compareFs;
   return swapped && compareEntryPath !== null && compareFs !== null
-    ? { effEntryPath: compareEntryPath, effFs: compareFs, effCompareEntryPath: entryPath }
-    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath };
+    ? {
+        effEntryPath: compareEntryPath,
+        effFs: compareFs,
+        effCompareEntryPath: entryPath,
+        effCompareFs,
+      }
+    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath, effCompareFs };
 }
 
 /**
@@ -266,15 +279,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const sides = comparedSides(args, compareEntryPath, compareFs);
-  const { effEntryPath, effFs, effCompareEntryPath } = sides;
-  // `compile*Diff` takes a single FS that must resolve BOTH the before- and
-  // after-side entry paths. For a snapshot compare source, `compareFs` is a
-  // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
-  // delegates every other read to the base `fs` — a strict superset of `fs`.
-  // The base `fs` cannot serve the virtual snapshot path, so the diff must
-  // always run on the overlay regardless of swap direction. Swapping this to
-  // the base `fs` broke the swapped render for snapshot sources (Issue #1402).
-  const effCompareFs = compareFs;
+  const { effEntryPath, effFs, effCompareEntryPath, effCompareFs } = sides;
 
   const {
     compiledEntryPath: systemCompiledEntryPath,
@@ -309,6 +314,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     effCompareFs,
     theme,
     viewResets,
+    compareSource,
   );
   useUnfoldHighlighted({
     nodeId: highlightedNodeId,

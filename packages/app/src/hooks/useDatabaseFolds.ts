@@ -8,10 +8,10 @@ import type {
 import type { GroupByMode } from "../state/group-by-mode.js";
 
 interface DatabaseFoldsArgs {
-  /** The file as it was opened, and the level in it. The reader's choices are kept for each. */
+  /** Which opening of a file, and the level in it. The reader's choices are kept for each. */
   canvas: readonly unknown[];
-  /** What it is compared with: the first picture is decided again for another one. */
-  comparedWith: string | null;
+  /** What it is compared with, by identity: with another one, all is decided again. */
+  comparedWith: readonly unknown[];
 }
 
 const UNTOUCHED: DatabaseReader = {};
@@ -26,11 +26,10 @@ const UNTOUCHED: DatabaseReader = {};
  */
 export function useDatabaseFolds({ canvas, comparedWith }: DatabaseFoldsArgs) {
   const canvasKey = JSON.stringify(canvas);
-  const openingKey = JSON.stringify([canvas, comparedWith]);
   const [readers, setReaders] = useState<ReadonlyMap<string, DatabaseReader>>(new Map());
   const reader = readers.get(canvasKey) ?? UNTOUCHED;
   // Not state: a picture that decides it is already drawn with it.
-  const openings = useRef(new Map<string, DatabaseOpening>());
+  const openings = useRef({ comparedWith, byCanvas: new Map<string, DatabaseOpening>() });
 
   const change = useCallback(
     (update: (prev: DatabaseReader) => DatabaseReader) => {
@@ -65,10 +64,17 @@ export function useDatabaseFolds({ canvas, comparedWith }: DatabaseFoldsArgs) {
       [reader],
     ),
     /** What to compile with. Read when compiling, not when rendering. */
-    options: (): DatabaseFoldOptions => ({ opening: openings.current.get(openingKey), reader }),
+    options: (): DatabaseFoldOptions => {
+      // Not a key beside the canvas: the same path can name other content later, as it
+      // does for each pasted model.
+      if (comparedWith.some((part, i) => part !== openings.current.comparedWith[i])) {
+        openings.current = { comparedWith, byCanvas: new Map() };
+      }
+      return { opening: openings.current.byCanvas.get(canvasKey), reader };
+    },
     /** Takes note of how the canvas opened, from a picture without errors. */
     remember: (view: DatabaseView | undefined): void => {
-      if (view) openings.current.set(openingKey, view.opening);
+      if (view) openings.current.byCanvas.set(canvasKey, view.opening);
     },
     /** Whether `group` is folded in `view` once what the reader did is drawn. */
     isFolded: useCallback(

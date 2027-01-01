@@ -55,11 +55,23 @@ type: product
 
   > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `ends the highlight when the reader folds the group again`
 
+- [x] External の折り畳みに隠れた table も出る。開くのは、その table を隠している折り畳みだけで、ほかは畳んだまま残る
+
+  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the folded category of an external table too`、`opens one group of two, and leaves a category that does not hold the table`
+
+- [x] パースエラーの間に移っても前の図は消えず、エラーが無くなると group が開く
+
+  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `waits for a picture without errors`
+
 ### AC-4: 比較モードで、変更が隠れない
 
 - [x] 変更のある table か、中だけの関連の変更を含む group が最初から開いていて、読み手が閉じられる
 
   > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `opens the group of a changed table`、`opens the group that a removed table was in`、`opens a group with a changed relation inside it, and lets the reader fold it`、`packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the group with the change, and is decided again on the way in and out`
+
+- [x] 比較に入るたびに判定し直す。同じ場所に別の内容を貼り付けて比べ直したときも同じ。比較の左右を入れ替えても、読み手が選んだ分け方は残る
+
+  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `decides again when the same path is compared with once more`、`keeps what the reader did when the sides are swapped`
 
 ### AC-5: 書き出したファイルに、全部の table がある
 
@@ -86,6 +98,12 @@ type: product
 - [x] 複数のビューをまとめた書き出しと、CLI の出力は、全部の table を含む
 
   > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `writes every table to the files of several views`、`draws every table when it is not asked to fold, as the CLI does`
+
+### AC-6: 図のほかの結果は変わらない
+
+- [x] `karasu coverage` が報告する、記録した関連と entity の関連の突き合わせは、この変更の前と同じである
+
+  > ✅ Automated — `packages/core/src/view/coverage-extract.test.ts` › `reports a recorded relation the logical model lacks, separately from the reverse (TC-C1, TPL-999)`、`reads a recorded relation written as a whole path, as the canvas does (#4038)`（この変更でテストは変えていない）
 
 ## 手動確認
 

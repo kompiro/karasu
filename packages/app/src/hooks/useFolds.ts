@@ -4,6 +4,7 @@ import {
   type CategoryId,
   type CompileOptions,
   type DatabaseView,
+  type Diagnostic,
 } from "@karasu-tools/core";
 import { groupByAxis, type GroupByMode, type ModelGroupByMode } from "../state/group-by-mode.js";
 import { extractCollapsibles } from "../utils/collapsibles.js";
@@ -12,7 +13,10 @@ import { useDatabaseFolds } from "./useDatabaseFolds.js";
 
 /** The groups and categories folded in the system view, as one value (#4479). */
 export interface Folds {
-  /** False while a change of the folds, or of what the view groups by, is not drawn yet. */
+  /**
+   * False while a change of the folds, or of what the view groups by, is not drawn yet,
+   * and while the source has errors: folds changed then would blank the last picture.
+   */
   readonly areDrawn: boolean;
   /**
    * Opens what can hold a node that is not drawn: the groups of a table on a `database`
@@ -70,7 +74,7 @@ export interface FoldControls {
 /** What the view publishes of a `database` canvas: all but how it opened and the function. */
 export type DatabaseDrawing = Pick<
   DatabaseView,
-  "groupBy" | "foldedGroups" | "groupsOf" | "hasDomainAxis"
+  "groupBy" | "foldedGroups" | "groupsOf" | "categoryOf" | "hasDomainAxis"
 >;
 
 /** The drawing on screen, as far as the folds go. */
@@ -78,6 +82,7 @@ interface FoldedDrawing {
   svg: string;
   svgViewPath: readonly string[];
   svgFoldsKey: string;
+  diagnostics: readonly Diagnostic[];
   database?: DatabaseDrawing;
 }
 
@@ -144,6 +149,73 @@ export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
   };
 }
 
+interface FoldsValueArgs {
+  areDrawn: boolean;
+  database: DatabaseDrawing | undefined;
+  /** The level on screen. */
+  level: readonly string[];
+  isGroupFolded: (group: string) => boolean;
+  setTablesFolded: (groups: readonly string[], isFolded: boolean) => void;
+  categories: ReturnType<typeof useCollapsibleSet<CategoryId>>;
+  replaceGroups: () => void;
+}
+
+/** What hides a node, and how to open it. */
+function useFoldsValue({
+  areDrawn,
+  database,
+  level,
+  isGroupFolded,
+  setTablesFolded,
+  categories,
+  replaceGroups,
+}: FoldsValueArgs): Folds {
+  const {
+    set: collapsedCategories,
+    toggle: toggleCategory,
+    replace: replaceCategories,
+  } = categories;
+  return useMemo<Folds>(
+    () => ({
+      areDrawn,
+      unfold: (nodeId) => {
+        const holders = database?.groupsOf.get(nodeId) ?? [];
+        const category = database?.categoryOf.get(nodeId);
+        if (holders.length === 0 && category === undefined) {
+          replaceGroups();
+          replaceCategories();
+          return;
+        }
+        // One open group is enough to show a table that several hold.
+        if (holders.length > 0 && holders.every(isGroupFolded))
+          setTablesFolded([holders[0]], false);
+        if (category !== undefined && collapsedCategories.has(category)) toggleCategory(category);
+      },
+      tableState: (nodeId, nodePath) => {
+        const holders = database?.groupsOf.get(nodeId) ?? [];
+        const category = database?.categoryOf.get(nodeId);
+        if (holders.length === 0 && category === undefined) return undefined;
+        if (nodePath !== null && nodePath !== nodePathRefId([...level, nodeId])) return undefined;
+        const isHidden =
+          (holders.length > 0 && holders.every(isGroupFolded)) ||
+          (category !== undefined && collapsedCategories.has(category));
+        return isHidden ? "folded" : "drawn";
+      },
+    }),
+    [
+      areDrawn,
+      replaceGroups,
+      database,
+      setTablesFolded,
+      isGroupFolded,
+      replaceCategories,
+      collapsedCategories,
+      toggleCategory,
+      level,
+    ],
+  );
+}
+
 /** The controls over those folds, for the drawing on screen and the level it is of. */
 export function useFoldControls(
   {
@@ -204,14 +276,13 @@ export function useFoldControls(
   // services count as well (#1955): even an un-grouped view with no frames/bands
   // but expandable services offers the toggle, so its Expand-all direction can
   // open them all at once.
+  // None of them is on a `database` canvas: what is open on the levels above stays so (#4540).
+  const hasExpanded = !database && expandedContainers.size > 0;
   const anyCollapsible =
-    groupIds.length > 0 ||
-    categoryIds.length > 0 ||
-    expandedContainers.size > 0 ||
-    serviceIds.length > 0;
+    groupIds.length > 0 || categoryIds.length > 0 || hasExpanded || serviceIds.length > 0;
   const allCollapsed =
     anyCollapsible &&
-    expandedContainers.size === 0 &&
+    !hasExpanded &&
     groupIds.every(isGroupFolded) &&
     categoryIds.every((c) => collapsedCategories.has(c));
   const replaceGroups = groups.replace;
@@ -219,50 +290,27 @@ export function useFoldControls(
     (ids?: readonly string[]) => (database ? foldAllTables(ids !== undefined) : replaceGroups(ids)),
     [database, foldAllTables, replaceGroups],
   );
-  const replaceCategories = categories.replace;
-  const collapseCategoriesAll = replaceCategories;
+  const collapseCategoriesAll = categories.replace;
   const replaceExpansions = expansions.replace;
-  const areDrawn = drawing.svgFoldsKey === foldsKey;
-  const folds = useMemo<Folds>(
-    () => ({
-      areDrawn,
-      unfold: (nodeId) => {
-        const holders = database?.groupsOf.get(nodeId);
-        if (!holders) {
-          replaceGroups();
-          replaceCategories();
-          return;
-        }
-        setTablesFolded(holders, false);
-        // The category of an external table hides it before its group does.
-        replaceCategories();
-      },
-      tableState: (nodeId, nodePath) => {
-        const holders = database?.groupsOf.get(nodeId);
-        if (!holders || (nodePath !== null && nodePath !== nodePathRefId([...svgViewPath, nodeId])))
-          return undefined;
-        return holders.every(isGroupFolded) ? "folded" : "drawn";
-      },
-    }),
-    [
-      areDrawn,
-      replaceGroups,
-      database,
-      setTablesFolded,
-      isGroupFolded,
-      replaceCategories,
-      svgViewPath,
-    ],
-  );
+  const folds = useFoldsValue({
+    areDrawn:
+      drawing.svgFoldsKey === foldsKey && !drawing.diagnostics.some((d) => d.severity === "error"),
+    database,
+    level: svgViewPath,
+    isGroupFolded,
+    setTablesFolded,
+    categories,
+    replaceGroups,
+  });
   const onCollapseAllToggle = useCallback(() => {
     if (allCollapsed) {
       collapseGroupsAll();
       collapseCategoriesAll();
-      replaceExpansions(serviceIds); // expand every drillable service in place (#1955)
+      if (!database) replaceExpansions(serviceIds); // expand every drillable service in place (#1955)
     } else {
       collapseGroupsAll(groupIds);
       collapseCategoriesAll(categoryIds);
-      replaceExpansions(); // fold every expanded container back to the overview
+      if (!database) replaceExpansions(); // fold every expanded container back to the overview
     }
   }, [
     allCollapsed,
@@ -272,6 +320,7 @@ export function useFoldControls(
     collapseGroupsAll,
     collapseCategoriesAll,
     replaceExpansions,
+    database,
   ]);
 
   return {

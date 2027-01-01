@@ -48,7 +48,7 @@ interface GroupedLayerBands {
  * read a node whose own id carries a dot (`service "a.b"`) as an entry one
  * level deeper, and dropped it from every team and boundary frame.
  */
-function projectPathIndexOntoCanvas<V>(
+export function projectPathIndexOntoCanvas<V>(
   index: ReadonlyMap<string, V>,
   scopePath: readonly string[],
 ): Map<string, V> {

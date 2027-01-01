@@ -13,7 +13,8 @@ import type {
 } from "./database-fold-types.js";
 import { groupingOptions } from "./grouping-options.js";
 import { canvasEdgesOf } from "../renderer/card-edge.js";
-import { canvasMembershipFor } from "../renderer/layout-grouping.js";
+import { categoryOf } from "../renderer/category-collapse.js";
+import { canvasMembershipFor, projectPathIndexOntoCanvas } from "../renderer/layout-grouping.js";
 import type { LayoutOptions } from "../renderer/layout-types.js";
 import type { RenderOptions } from "../renderer/render-options.js";
 import { edgeDiffKey } from "../view/edge-key.js";
@@ -52,6 +53,18 @@ function changedGroups(
   return [...changed];
 }
 
+/** A table that a team owns is a finding (`invalid-owns`), but it is framed, and can fold. */
+function teamsOf(
+  tables: ReadonlySet<string>,
+  slice: ViewSlice,
+  { ownerIndex }: Pick<LayoutOptions, "ownerIndex">,
+): Membership {
+  const teams = ownerIndex && projectPathIndexOntoCanvas(ownerIndex, canvasScopeOf(slice));
+  return new Map(
+    [...(teams ?? [])].filter(([id]) => tables.has(id)).map(([id, team]) => [id, [team]]),
+  );
+}
+
 /** Boundary when there are enough of them, else domain; the other one where that has too few groups. */
 function foldingAxis(boundaries: number, domains: number): DatabaseAxis | undefined {
   if (boundaries >= MIN_BOUNDARIES_TO_FOLD_BY) return "boundary";
@@ -60,7 +73,8 @@ function foldingAxis(boundaries: number, domains: number): DatabaseAxis | undefi
 }
 
 /**
- * The axis and the folds of a `database` canvas; `undefined` for any other.
+ * The axis and the folds of a `database` canvas; `undefined` for any other, and without
+ * `options`, as the CLI compiles.
  *
  * `groupBy` is the axis chosen on the other levels. A canvas that opened folded does not
  * take it: a team chosen at the root would put every line back.
@@ -70,9 +84,10 @@ export function resolveDatabaseFolds(
   domains: StoreDomains,
   groupBy: "team" | "boundary" | undefined,
   layout: LayoutOptions,
-  { opening: known, reader = {} }: DatabaseFoldOptions,
+  options: DatabaseFoldOptions | undefined,
 ): (Omit<DatabaseView, "renderUnfolded"> & { domains: StoreDomains }) | undefined {
-  if (slice.containerNode?.kind !== "database") return undefined;
+  if (!options || slice.containerNode?.kind !== "database") return undefined;
+  const { opening: known, reader = {} } = options;
   const tables = new Set(slice.childNodes.map((n) => n.id));
   const boundaryAxis = canvasMembershipFor(canvasScopeOf(slice), {
     ...layout,
@@ -98,9 +113,13 @@ export function resolveDatabaseFolds(
 
   const chosen = reader.groupBy ?? opening.axis ?? groupBy;
   const axis = chosen === "none" ? undefined : chosen;
-  const foldable = axis === "boundary" || axis === "domain" ? axis : undefined;
-  const groupsOf: Membership = foldable ? byAxis[foldable] : new Map();
-  const opened = foldable ? opening.opened[foldable] : [];
+  const groupsOf: Membership =
+    axis === undefined
+      ? new Map()
+      : axis === "team"
+        ? teamsOf(tables, slice, layout)
+        : byAxis[axis];
+  const opened = axis === undefined || axis === "team" ? [] : opening.opened[axis];
   const isFolded = (group: string): boolean =>
     reader.groups?.get(group) ??
     reader.foldsAll ??
@@ -110,6 +129,12 @@ export function resolveDatabaseFolds(
     ...(axis ? { groupBy: axis } : {}),
     foldedGroups: [...groupsIn(groupsOf)].filter(isFolded),
     groupsOf,
+    categoryOf: new Map(
+      slice.childNodes.flatMap((node) => {
+        const category = categoryOf(node);
+        return category === null ? [] : [[node.id, category] as const];
+      }),
+    ),
     hasDomainAxis: domains.labels.size > 0,
     domains,
   };
@@ -125,7 +150,6 @@ function foldedOptions({ domains, groupBy, foldedGroups }: Resolved): RenderOpti
     ...(groupBy === "domain"
       ? {
           storeDomains: domains,
-          declaredGroupOrder: [...domains.labels.keys()],
           groupLabels: { model: new Map(domains.labels), scoped: new Map() },
         }
       : {}),
@@ -166,7 +190,7 @@ export function drawCanvas(
       slice,
       storeDomains(slice.containerNode, systems),
       groupBy,
-      krsFile,
+      { ...krsFile, ownerIndex: krsFile.ownerTeamKeys },
       databaseFolds,
     );
   if (!folds) return { svg: draw(groupingOptions(krsFile, groupBy, collapsedGroups)) };
