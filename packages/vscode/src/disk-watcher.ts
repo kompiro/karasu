@@ -6,6 +6,17 @@ export function isPreviewedUri(uri: vscode.Uri): boolean {
   return uri.scheme === "file" && (isKarasuSourcePath(uri.fsPath) || isDocumentPath(uri.fsPath));
 }
 
+/** Reports what changes directly in a folder, which can lie outside the workspace. */
+export function watchFolder(folder: string, onChange: (path: string) => void): vscode.Disposable {
+  const pattern = new vscode.RelativePattern(vscode.Uri.file(folder), "*");
+  const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+  const report = (uri: vscode.Uri) => onChange(uri.fsPath);
+  watcher.onDidChange(report);
+  watcher.onDidCreate(report);
+  watcher.onDidDelete(report);
+  return watcher;
+}
+
 /** Reports a change on disk that no editor made: a pull, a generator, another tool. */
 export function watchDisk(onChange: (path: string) => void): vscode.Disposable {
   const report = (uri: vscode.Uri) => {

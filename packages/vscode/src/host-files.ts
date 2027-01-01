@@ -200,7 +200,9 @@ export async function decideDocumentRead(
     return { kind: "refused", reason: "Only documents of the project are read." };
   }
   if (!isDocumentPath(place, deps.platform)) return { kind: "notFound" };
-  const isThere = real === null ? deps.hasBuffer(path) : await deps.isFile(real).catch(noteFailure);
+  // Where a path leads is unknown after a failure, so not even an editor's text is handed over.
+  const isHeld = (real !== null || failure === undefined) && deps.hasBuffer(path);
+  const isThere = isHeld || (real !== null && (await deps.isFile(real).catch(noteFailure)));
   if (!isThere) {
     return failure === undefined
       ? { kind: "notFound" }
@@ -245,7 +247,7 @@ export async function namesOf(
   path: string,
   roots: readonly string[],
   deps: DocumentFileDeps,
-): Promise<string[]> {
+): Promise<{ names: string[]; real: string }> {
   const real = await realpathOfExisting(path, deps);
   const names = [path, real];
   for (const root of roots) {
@@ -254,7 +256,13 @@ export async function namesOf(
       names.push(nodePath.join(root, nodePath.relative(realRoot, real)));
     }
   }
-  return [...new Set(names)];
+  return { names: [...new Set(names)], real };
+}
+
+/** The folders of `names` that no workspace folder holds, whose changes VS Code does not report. */
+export function foldersOutside(names: readonly string[], folders: readonly string[]): string[] {
+  const parents = new Set(names.map((name) => nodePath.dirname(name)));
+  return [...parents].filter((parent) => !isWithinRoots(parent, folders));
 }
 
 /** What the viewer is told of a document: the decision its read would get, if there is one. */

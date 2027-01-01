@@ -24,8 +24,12 @@ export interface JudgedFile<Decision> {
  * Kept free of any `vscode` import, like `host-files.ts`.
  */
 export class PreviewFiles {
-  /** The names of each file on disk, by the path the viewer asks with. */
-  private asked = new Map<string, string[]>();
+  /**
+   * The names of each file on disk, by the path the viewer asks with, and the turn of the
+   * request that found them: requests overlap, and the last one to start is right.
+   */
+  private asked = new Map<string, { names: string[]; turn: number }>();
+  private turn = 0;
   private readonly platform: NodeJS.Platform;
 
   constructor(private readonly deps: DocumentFileDeps) {
@@ -47,25 +51,22 @@ export class PreviewFiles {
 
   /** Follows a file or a folder, of which nothing is judged. Returns its names. */
   async follow(path: string, roots: readonly string[]): Promise<string[]> {
-    this.expect(path);
-    const { asked } = this;
-    const names = await namesOf(path, roots, this.deps);
-    asked.set(path, names);
+    const keep = this.expect(path);
+    const { names } = await namesOf(path, roots, this.deps);
+    keep(names);
     return names;
   }
 
   /** Judges a document of the project at `root`. */
   async judgeDocument(path: string, root: string): Promise<JudgedFile<DocumentReadDecision>> {
     // One that leads outside may become a file of the project; one written outside is not ours.
-    if (isWithinRoots(path, [root])) this.expect(path);
-    const { asked } = this;
-    let names = await namesOf(path, [root], this.deps);
-    const decision = await decideDocumentRead(path, root, this.depsFor(names));
+    const keep = this.expect(path, isWithinRoots(path, [root]));
+    const found = await namesOf(path, [root], this.deps);
+    const decision = await decideDocumentRead(path, root, this.depsFor(found.names));
     // A symlink that changed in the meantime: the names are of a file that was not judged.
-    if (decision.kind === "read" && !names.includes(decision.diskPath)) {
-      names = [path, decision.diskPath];
-    }
-    if (decision.kind !== "refused") asked.set(path, names);
+    const isSame = decision.kind !== "read" || decision.diskPath === found.real;
+    const names = isSame ? found.names : [path, decision.diskPath];
+    if (decision.kind !== "refused") keep(names);
     return { decision, names };
   }
 
@@ -73,16 +74,24 @@ export class PreviewFiles {
   affectedBy(changed: string): string[] {
     const root = this.comparable(changed);
     const affected = [...this.asked]
-      .filter(([, names]) => names.some((name) => isWithinRoots(this.comparable(name), [root])))
+      .filter(([, { names }]) => names.some((name) => isWithinRoots(this.comparable(name), [root])))
       .map(([path]) => path);
     // A model file nobody asked for yet can still be one that a listed folder gains.
     const isSource = isKarasuSourcePath(changed, this.platform);
     return [...new Set(isSource ? [changed, ...affected] : affected)];
   }
 
-  /** Follows `path` from before it is judged, so that a change in the meantime counts. */
-  private expect(path: string): void {
-    if (!this.asked.has(path)) this.asked.set(path, [path]);
+  /**
+   * Takes a turn for `path`, and follows it from before it is judged, so that a change in
+   * the meantime counts. Returns what keeps the names, unless a later turn has.
+   */
+  private expect(path: string, follows = true): (names: string[]) => void {
+    const { asked } = this;
+    const turn = ++this.turn;
+    if (follows && !asked.has(path)) asked.set(path, { names: [path], turn });
+    return (names) => {
+      if ((asked.get(path)?.turn ?? 0) <= turn) asked.set(path, { names, turn });
+    };
   }
 
   private depsFor(names: readonly string[]): DocumentFileDeps {

@@ -8,6 +8,7 @@ import {
   decideFileWrite,
   documentRoot,
   documentStatusOf,
+  foldersOutside,
   isDocumentPath,
   isKarasuSourcePath,
   isRealPathWithinRoots,
@@ -298,6 +299,20 @@ describe("decideDocumentRead (#4481, TPL-168)", () => {
     const inside = `${ROOT}/notes/new.md`;
     expect((await decide(inside, [inside])).kind).toBe("read");
     expect((await decide("/other/new.md", ["/other/new.md"])).kind).toBe("refused");
+  });
+
+  it("takes an open editor's text over a file without read permission", async () => {
+    const closed = `${ROOT}/private.md`;
+    expect((await decide(closed, [closed])).kind).toBe("read");
+    // Where this one leads cannot be told.
+    const hidden = `${ROOT}/locked/A.md`;
+    expect((await decide(hidden, [hidden])).kind).toBe("unreadable");
+  });
+
+  it("names the folders that no workspace folder holds", () => {
+    const names = [`${ROOT}/a/x.md`, "/other/x.md", "/other/y.md"];
+    expect(foldersOutside(names, [ROOT])).toEqual(["/other"]);
+    expect(foldersOutside([`${ROOT}/x.md`], [])).toEqual([ROOT]);
   });
 
   it("judges the extension as the file system does", () => {

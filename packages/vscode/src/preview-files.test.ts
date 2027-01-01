@@ -149,6 +149,49 @@ describe("PreviewFiles (#4481)", () => {
     expect(names).toEqual([at("ws/link.md"), at("ws/notes/A.md")]);
   });
 
+  it("takes no name of a symlink that became a file", async () => {
+    await fs.writeFile(at("secret.md"), "");
+    await fs.symlink(at("secret.md"), at("ws/link.md"));
+    let asked = 0;
+    files = new PreviewFiles({
+      realpath: async (path) => {
+        const target = await fs.realpath(path);
+        if (path === at("ws/link.md") && asked++ === 0) {
+          await fs.rm(path);
+          await fs.writeFile(path, "# Mine");
+        }
+        return target;
+      },
+      readlink: (path) => fs.readlink(path),
+      isFile: async () => true,
+      hasBuffer: () => false,
+    });
+    const { names } = await files.judgeDocument(at("ws/link.md"), at("ws"));
+    expect(new Set(names)).toEqual(new Set([at("ws/link.md")]));
+  });
+
+  it("keeps what the later of two requests found", async () => {
+    await fs.symlink("notes/A.md", at("ws/link.md"));
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let judged = 0;
+    files = new PreviewFiles({
+      realpath: (path) => fs.realpath(path),
+      readlink: (path) => fs.readlink(path),
+      isFile: async () => (judged++ === 0 ? held.then(() => true) : true),
+      hasBuffer: () => false,
+    });
+    const first = files.judgeDocument(at("ws/link.md"), at("ws"));
+    await expect.poll(() => judged).toBe(1);
+    await fs.rm(at("ws/link.md"));
+    await fs.symlink("notes/B.md", at("ws/link.md"));
+    await files.judgeDocument(at("ws/link.md"), at("ws"));
+    release();
+    await first;
+    expect(files.affectedBy(at("ws/notes/B.md"))).toEqual([at("ws/link.md")]);
+    expect(files.affectedBy(at("ws/notes/A.md"))).toEqual([]);
+  });
+
   it("forgets them for another entry, and what is judged at the time", async () => {
     await statusOf("ws/notes/A.md");
     const judging = [

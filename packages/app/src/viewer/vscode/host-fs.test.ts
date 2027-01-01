@@ -82,6 +82,11 @@ describe("HostFileSystem (#3312)", () => {
     expect(await ask("found")).toBe("found");
     expect(fs.reset()).toEqual(["/p/notes/A.md"]);
     expect(await ask("outside")).toBe("outside");
+
+    const write = fs.writeFile("/p/index.krs", "system S {}");
+    answer(requests.at(-1)!, true);
+    await write;
+    expect(await ask("found")).toBe("found");
   });
 
   it("cannot tell about a document when the host fails (#4481)", async () => {
