@@ -324,10 +324,14 @@ no group, instead of taking a row each. No relation is lost in the fold:
   every relation it stands for, with its label and its mark.
 - The line has the untagged colour only when every relation in it is confirmed.
   With a `[projected]` one among them it is drawn as `[projected]`, otherwise
-  with an `[inferred]` one as `[inferred]`. A rule for `edge#<id>` names one
-  relation, so it does not apply to the line.
+  with an `[inferred]` one as `[inferred]`. In a `.krs.style` sheet, `edge`,
+  `edge[async]` and `edge[projected]` reach the line; a rule for `edge#<id>` or for
+  a tag of your own is about one relation, so it does not apply to the line.
 - The relations between two tables of the same group are not drawn. The tooltip
   of the card tells how many there are.
+
+The card of the folded `[external]` tables keeps its relations in the same way,
+grouped or not.
 
 **The diff is reported, not only drawn.** `karasu coverage` compares the two
 sets per `database` and reports four lists of ordered `{from, to}` leaf pairs

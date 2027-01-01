@@ -11,11 +11,17 @@ import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
 import { modelPathIn, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
-import { edgeOwnStyleKey, edgeStyleKey } from "../view/edge-key.js";
+import {
+  edgeOwnStyleKey,
+  edgeStyleKey,
+  mergedStyleKey,
+  UNCONFIRMED_MARKS,
+} from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
 import { assignEdgeCanonicalIds } from "./canonical-id.js";
+import { edgeSelectorMatches } from "./edge-selector.js";
 import { collectOrgNodes, orgNodeSelectorMatches, type OrgNodeDescriptor } from "./org-nodes.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
@@ -319,7 +325,7 @@ export function resolveStyles(
       ),
     ),
     defaultNodeStyle: { ...DEFAULT_NODE_STYLE },
-    defaultEdgeStyle: resolveDefaultEdgeStyle(allRules),
+    ...resolveSharedEdgeStyles(allRules),
     layoutHints,
     layoutHintsByPath,
     orgNodesByPath,
@@ -382,6 +388,20 @@ function mergeMatchingPropertiesForOrg(
   rules: StyleRule[],
 ): Record<string, string> {
   return mergeInCascadeOrder(rules.filter((rule) => orgNodeSelectorMatches(node, rule.selector)));
+}
+
+/** The edge styles that belong to no edge of the model. */
+function resolveSharedEdgeStyles(
+  rules: StyleRule[],
+): Pick<ResolvedStyles, "defaultEdgeStyle" | "mergedEdges"> {
+  const mergedEdges = new Map<string, ResolvedEdgeStyle>();
+  for (const kind of ["sync", "async"] as const) {
+    for (const mark of [undefined, ...UNCONFIRMED_MARKS]) {
+      const edge = { from: "", to: "", kind, tags: mark ? [mark] : [] } as unknown as KrsEdge;
+      mergedEdges.set(mergedStyleKey(kind, mark), resolveEdgeStyle(edge, rules));
+    }
+  }
+  return { defaultEdgeStyle: resolveDefaultEdgeStyle(rules), mergedEdges };
 }
 
 /** Only a bare `edge` rule: one that names some edges says nothing about the others (#4095). */
@@ -575,38 +595,6 @@ function nodeSelectorMatches(node: KrsNode, selector: StyleSelector): boolean {
     !selector.id
   ) {
     return false;
-  }
-  return true;
-}
-
-function edgeSelectorMatches(edge: KrsEdge, selector: StyleSelector, cyclicTag: boolean): boolean {
-  // Edge selectors require the explicit `edge` type; tag-only selectors
-  // (nodeType === undefined) never match edges.
-  if (selector.nodeType !== "edge") return false;
-  // `[facets=<id>]` on an edge (#2544), read the same way as on a node: straight
-  // off the element that declares the membership, and ANDed when repeated —
-  // `edge[facets=pii][facets=gdpr]` wants both.
-  if (selector.facets.length > 0) {
-    const facets = edge.facets;
-    if (!facets) return false;
-    if (!selector.facets.every((f) => facets.includes(f))) return false;
-  }
-  if (selector.edgeId !== undefined) {
-    if (edge.canonicalId === undefined) return false;
-    if (edge.canonicalId !== selector.edgeId) return false;
-  }
-  // `edge[from=<id>]` / `edge[to=<id>]` match by endpoint id. `edge.from` /
-  // `edge.to` hold the same id form (bare, or dot-notation for synthesized
-  // usecase→resource edges) that the canonical base id is built from, so the
-  // comparison stays consistent with `edge#<from>-><to>`.
-  if (selector.edgeFrom !== undefined && edge.from !== selector.edgeFrom) return false;
-  if (selector.edgeTo !== undefined && edge.to !== selector.edgeTo) return false;
-  if (selector.tags.length > 0) {
-    const edgeTags = [...edge.tags];
-    if (edge.kind === "async") edgeTags.push("async");
-    if (edge.kind === "sync") edgeTags.push("sync");
-    if (cyclicTag && edge.cyclic) edgeTags.push("cyclic");
-    if (!selector.tags.every((t) => edgeTags.includes(t))) return false;
   }
   return true;
 }

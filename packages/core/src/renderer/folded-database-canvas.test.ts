@@ -221,6 +221,34 @@ describe("a database canvas with folded groups (#4539)", () => {
     expect(named[0]).toContain("configures");
   });
 
+  it("takes no rule about one relation, whatever their order", () => {
+    const sheet = `edge#orders->customers { color: #00FF00; stroke-style: dashed; }
+edge[inferred] { stroke-style: dotted; }
+edge[projected] { color: #123456; }`;
+    const lineOf = (...relations: string[]) => {
+      const result = compile(model(relations), {
+        diagramType: "system",
+        viewPath: PATH,
+        groupBy: "boundary",
+        collapsedGroups: new Set(GROUPS),
+        styleSource: sheet,
+      });
+      const [edge] = edgesIn(result.svg);
+      const [line] = edge.match(/<(?:line|path|polyline)[^>]* stroke="#[^>]*>/)!;
+      const color = line.match(/ stroke="([^"]+)"/)![1];
+      const arrow = line.match(/url\(#([^)]+)\)/)![1];
+      expect(result.svg).toContain(`<marker id="${arrow}"`);
+      return [color, line.match(/stroke-dasharray="([^"]+)"/)?.[1]];
+    };
+    const plain = lineOf("refunds -> addresses");
+    expect(lineOf("orders -> customers", "refunds -> addresses")).toEqual(plain);
+    expect(lineOf("refunds -> addresses", "orders -> customers")).toEqual(plain);
+    expect(lineOf("orders -> customers [projected]")).toEqual(["#123456", undefined]);
+    const inferred = lineOf("refunds -> addresses [inferred]", "orders -> customers");
+    expect(inferred[1]).toBeDefined();
+    expect(lineOf("orders -> customers", "refunds -> addresses [inferred]")).toEqual(inferred);
+  });
+
   it("is a button that names its group, and tells how many relations are inside (AC-5)", () => {
     const svg = svgOf(model(), new Set(GROUPS));
     expect(groupsIn(svg)).toEqual(new Set(GROUPS));
@@ -414,5 +442,27 @@ describe("a canvas that is no database", () => {
     expect(svg).toContain("two (2)");
     expect(svg).not.toContain("data-folded-relations");
     expect(svg).not.toContain("krs-group-stub");
+  });
+
+  it("takes a line of a row round the card between its ends too, outside every frame", () => {
+    const src = `system Shop {
+  ${["a", "b", "c", "x", "y", "z", "w"].map((id) => `service ${id} {}`).join(" ")}
+  x -> w
+  z -> x
+  x -> z
+  x -> x
+  w -> w
+  boundary g { contains a contains b contains c }
+}`;
+    const file = Parser.parse(src).value;
+    const { nodes, edges } = layout(extractView(file.systems, ["Shop"]), {
+      groupBy: "boundary",
+      scopedBoundaryMembership: file.scopedBoundaryMembership,
+    });
+    for (const edge of edges) {
+      const path = [edge.fromPoint, ...(edge.waypoints ?? []), edge.toPoint];
+      const others = [...nodes.values()].filter((n) => n.id !== edge.from && n.id !== edge.to);
+      expect(countPolylinePenetrations(path, others)).toBe(0);
+    }
   });
 });

@@ -23,6 +23,10 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/folded-database-canvas.test.ts` › `stands the folded cards below an open group, among the tables of no group (AC-1)`
 
+- [x] 枠の外にあるカード 2 枚が同じ行にあるとき、間の線は、途中のカードを通り抜けずに迂回する（group で分けた図のどれでも）
+
+  > ✅ Automated — `packages/core/src/renderer/folded-database-canvas.test.ts` › `takes a line of a row round the card between its ends, with one group open`、`takes a line of a row round the card between its ends too, outside every frame`
+
 ### AC-2: 関連の数が合う
 
 - [x] まとめた線の内訳、group の中だけの関連、まとめなかった線の本数を足すと、畳む前の線の数になる（group のどの組み合わせを畳んでも）
@@ -44,6 +48,10 @@ type: product
 - [x] 確認済みと投影、`[inferred]` と投影が混ざった線は投影の色に、確認済みと `[inferred]` が混ざった線は `[inferred]` の色になる
 
   > ✅ Automated — `packages/core/src/renderer/folded-database-canvas.test.ts` › `draws a line as its least confirmed relation, and as confirmed only when all are (AC-4)`
+
+- [x] `edge#<id>` と、自分で付けたタグの規則は、まとめた線に当たらない
+
+  > ✅ Automated — `packages/core/src/renderer/folded-database-canvas.test.ts` › `takes no rule about one relation, whatever their order`
 
 ### AC-5: 全部を畳んだ状態からも開ける
 

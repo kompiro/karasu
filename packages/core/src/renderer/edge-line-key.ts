@@ -17,25 +17,31 @@ import type { LayoutEdge } from "./layout-types.js";
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<
-    LayoutEdge,
-    "from" | "to" | "writtenTo" | "kind" | "styleKey" | "lineStyleKey" | "markStyleKey"
-  >,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey" | "mergedStyleKey">,
 ): ResolvedEdgeStyle {
+  const merged =
+    edge.mergedStyleKey === undefined ? undefined : styles.mergedEdges.get(edge.mergedStyleKey);
+  if (merged) return merged;
   const to = edge.writtenTo ?? edge.to;
-  const style =
+  return (
     (edge.styleKey === undefined ? undefined : styles.edges.get(edge.styleKey)) ??
     styles.edges.get(edgeStyleKey(edge.from, to, edge.kind)) ??
     styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
-    styles.defaultEdgeStyle;
-  if (edge.lineStyleKey === undefined) return style;
-  // A merged line (#4539): its dashes say its kind, and its colour how sure it is.
-  const mark = edge.markStyleKey === undefined ? undefined : styles.edges.get(edge.markStyleKey);
-  return {
-    ...style,
-    strokeStyle: styles.edges.get(edge.lineStyleKey)?.strokeStyle ?? style.strokeStyle,
-    ...(mark ? { color: mark.color, strokeWidth: mark.strokeWidth } : {}),
-  };
+    styles.defaultEdgeStyle
+  );
+}
+
+/** Every look a line of the canvas can have, for the arrowheads to be defined in. */
+export function lineStylesOf(
+  styles: ResolvedStyles,
+  edges: readonly LayoutEdge[],
+): ResolvedEdgeStyle[] {
+  const merged = edges.filter((edge) => edge.mergedStyleKey !== undefined);
+  return [
+    styles.defaultEdgeStyle,
+    ...styles.edges.values(),
+    ...merged.map((edge) => resolvedEdgeStyle(styles, edge)),
+  ];
 }
 
 /**

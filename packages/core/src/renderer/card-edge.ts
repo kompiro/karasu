@@ -1,10 +1,13 @@
 import type { EdgeDirection } from "../types/style.js";
 import type { EdgeKind } from "../types/ast.js";
-import { edgeDiffKey, edgeKey, edgeOwnStyleKey, edgeStyleKey } from "../view/edge-key.js";
+import {
+  edgeDiffKey,
+  edgeKey,
+  edgeOwnStyleKey,
+  edgeStyleKey,
+  type UnconfirmedMark,
+} from "../view/edge-key.js";
 import type { RespelledEdge, ViewSlice } from "../view/view-slice.js";
-
-/** The marks that say a relation is not confirmed, strongest first (ADR-2585). */
-export const UNCONFIRMED_MARKS = ["projected", "inferred"] as const;
 
 /** One relation that a merged line stands for, as the detail panel lists it (#4539). */
 export interface FoldedRelation {
@@ -15,7 +18,7 @@ export interface FoldedRelation {
   kind: EdgeKind;
   label?: string;
   /** Empty on a confirmed relation. */
-  marks: (typeof UNCONFIRMED_MARKS)[number][];
+  marks: UnconfirmedMark[];
   /** Set only in compare mode. */
   diffState?: string;
 }
@@ -24,10 +27,8 @@ export interface FoldedRelation {
 export interface MergedLine {
   /** Every relation the line stands for. */
   foldedRelations?: FoldedRelation[];
-  /** The style entry the line is solid or dashed by: that of its first relation. */
-  lineStyleKey?: string;
-  /** The entry it has its colour and width from. Unset when every relation is confirmed. */
-  markStyleKey?: string;
+  /** The entry of `ResolvedStyles.mergedEdges` the line is drawn with. */
+  mergedStyleKey?: string;
 }
 
 /** What a folded card of a `database` canvas stands for (#4539). */

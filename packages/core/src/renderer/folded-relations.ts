@@ -1,17 +1,15 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
-import { edgeDiffKey } from "../view/edge-key.js";
+import { edgeDiffKey, mergedStyleKey, UNCONFIRMED_MARKS } from "../view/edge-key.js";
 import {
-  cardEdgeStyleKey,
   edgeDiffStateOf,
   foldedEdge,
-  UNCONFIRMED_MARKS,
   type CardEdge,
   type FoldedGroup,
   type FoldedRelation,
 } from "./card-edge.js";
 import { foldEdgeDiffStates, type SwallowedEdges } from "./collapse-stub.js";
 
-/** A card of the canvas; `folded` on the one that stands for a group. */
+/** A card of the canvas; `folded` on one that stands for a group or a category. */
 export type FoldedCard = KrsNode & { folded?: FoldedGroup };
 
 const marksOf = (edge: CardEdge) => UNCONFIRMED_MARKS.filter((mark) => edge.tags.includes(mark));
@@ -19,7 +17,7 @@ const marksOf = (edge: CardEdge) => UNCONFIRMED_MARKS.filter((mark) => edge.tags
 /**
  * The one line drawn for `edges`, which fold onto the same two cards (#4539). It says how
  * many relations it stands for, or what the only one says. It looks confirmed only when
- * every relation is: otherwise it has the colour of the first with the strongest mark.
+ * every relation is: otherwise it has the strongest mark among them.
  */
 function mergedLine(
   stub: CardEdge,
@@ -40,20 +38,17 @@ function mergedLine(
       ...(diffState === undefined ? {} : { diffState }),
     };
   });
-  const look = UNCONFIRMED_MARKS.map((mark) => edges.find((e) => e.tags.includes(mark))).find(
-    (edge) => edge !== undefined,
-  );
+  const mark = UNCONFIRMED_MARKS.find((m) => edges.some((edge) => edge.tags.includes(m)));
   const own = edges.length === 1 ? edges[0].label : undefined;
   return {
     // `facets` of the stub is already the union over `edges`.
     ...foldedEdge(stub, stub.from, stub.to),
     label: own || String(edges.length),
     syntheticLabel: !own,
-    // A rule for `edge#<id>` names one relation, and this is not it.
+    // An id names one relation, and this is not it.
     canonicalId: undefined,
     foldedRelations,
-    lineStyleKey: cardEdgeStyleKey(edges[0]),
-    ...(look ? { markStyleKey: cardEdgeStyleKey(look) } : {}),
+    mergedStyleKey: mergedStyleKey(stub.kind, mark),
   };
 }
 

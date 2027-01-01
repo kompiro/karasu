@@ -4,7 +4,7 @@ import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
 import { renderArrowMarkers } from "./arrow-markers.js";
-import { edgeLineKeyOf } from "./edge-line-key.js";
+import { edgeLineKeyOf, lineStylesOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
@@ -251,7 +251,7 @@ export function renderFromLayout(
   const parts: string[] = [];
 
   // Defs: arrow markers
-  const arrowMarkers = renderArrowMarkers([styles.defaultEdgeStyle, ...styles.edges.values()]);
+  const arrowMarkers = renderArrowMarkers(lineStylesOf(styles, layoutResult.edges));
   parts.push(el("defs", {}, ...arrowMarkers));
 
   // Background
