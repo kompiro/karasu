@@ -112,8 +112,8 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
 
 - 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD を書く。
   2 回目と 3 回目は、修正で触れたファイルを添える
-- High で `packages/` を変える PR では、PR を作る前の 1 回目の依頼と同じ HEAD に、`/code-review high origin/main...HEAD` を自分で
-  1 回当てる（`review-<N>` には頼まない。差し戻しの修正には当てない。`review.md`「手順 8 で組み込みの `/code-review` も当てる PR」）。両方の指摘が揃ってから直す
+- High で `packages/` を変える PR では、最初の依頼（`k=1`。差し戻しで数え直した `k=1` は除く）と同じ HEAD に、
+  `/code-review high origin/main...HEAD` を自分で 1 回当てる（`review-<N>` には頼まない。`review.md`「手順 8 で組み込みの `/code-review` も当てる PR」）。両方の指摘が揃ってから直す
 - 手順 8 を終えたと決めたら（指摘が無くなった、残りを却下した、3 回目の指摘を直した）、CLI を
   `review-request cli head=<sha>` で 1 回だけ頼む
 - 送ったら kompiro に 1 行で知らせてターンを終える。返事を待つあいだは、このブランチにコミットしない
