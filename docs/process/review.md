@@ -313,9 +313,10 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
   指摘は同じに扱い、`Reviewers:` に `/code-review high (inline)` と書く
 - **記録**：レビュアーは `code-review`。指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。重大度は、
-  `/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` は `Major`、`nit` は `Minor` で、
-  名前を写すだけで重さは付け替えない。`render` の既定の `Reviewers:` に `/code-review high` は入らないので、指摘が 0 件でも
-  次の `--reviewers` を渡す（CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` にする）
+  `/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、重大度の名前が無い指摘は
+  `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。`render` の既定の `Reviewers:` に `/code-review high` は入らないので、指摘が 0 件でも
+  次の `--reviewers` を渡す（fork で動かなかったときは `/code-review high (inline)` に、CLI を飛ばしたときは最後を
+  `coderabbit CLI skipped: <理由>` に書き換える）
 
   ```
   --reviewers "/engineering:code-review (fresh subagent), /code-review high, coderabbit CLI --deep"
