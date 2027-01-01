@@ -1482,7 +1482,7 @@ service Web { Web -> Api "s" }`;
 
     // The neighbours and the lanes are buttons; the node itself is not.
     const teams = root.querySelector('.focus-canvas [data-focus-node="Teams"]')!;
-    expect(teams.getAttribute("tabindex")).toBe("0");
+    expect(teams.getAttribute("tabindex")).not.toBeNull();
     expect(teams.getAttribute("role")).toBe("button");
     expect(teams.getAttribute("aria-label")).toBe("Teams");
     expect(
@@ -1794,14 +1794,14 @@ system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
     expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]]]);
   });
 
-  it.each(["{Enter}", " "])("is a stop after its card, and the key %j presses it", async (key) => {
+  it.each(["{Enter}", " "])("is right of its card, and the key %j presses it", async (key) => {
     const onDrillDown = vi.fn<(path: string[]) => void>();
     const { container: root } = render(drillPane(compile(MODEL).svg, onDrillDown));
     await openPill(root, '[data-node-id="Orders"]');
     const user = userEvent.setup();
     const card = root.querySelector<SVGGElement>('.focus-canvas [data-focus-node="Web"]')!;
     act(() => card.focus());
-    await user.tab();
+    await user.keyboard("{ArrowRight}");
     const button = drillOf(root, "Web");
     expect(document.activeElement).toBe(button);
     expect(button.getAttribute("role")).toBe("button");
@@ -1809,5 +1809,29 @@ system Admin { service Api { domain B {} } service Ui {} Ui -> Api "a" }`;
     await user.keyboard(key);
     expect(onDrillDown.mock.calls).toEqual([[["Shop", "Web"]]]);
     expect(canvas(root)).toBeNull();
+  });
+
+  it("is one Tab stop, with the arrow keys between its cards, lines and buttons (#4523)", async () => {
+    const { container: root } = render(drillPane(compile(MODEL).svg, vi.fn<() => void>()));
+    await openPill(root, '[data-node-id="Orders"]');
+    const body = root.querySelector(".focus-canvas__body")!;
+    const all = [...body.querySelectorAll('[role="button"]')];
+    const stops = () => all.filter((el) => el.getAttribute("tabindex") === "0");
+    expect(stops()).toEqual([all[0]]);
+    const user = userEvent.setup();
+    act(() => root.querySelector<HTMLElement>(".focus-canvas__close")!.focus());
+    await user.tab();
+    expect(document.activeElement).toBe(all[0]);
+    // ↓ and → together reach every one of them.
+    const seen = new Set<Element | null>();
+    for (let row = 0; row < all.length; row++) {
+      for (let nth = 0; nth < 3; nth++) {
+        seen.add(document.activeElement);
+        await user.keyboard("{ArrowRight}");
+      }
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(seen).toEqual(new Set(all));
+    expect(stops()).toEqual([document.activeElement]);
   });
 });

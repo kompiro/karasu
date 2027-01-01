@@ -201,11 +201,14 @@ The three dimensions behind System / Deploy / Org are explained in
   diagram does. Without a mouse: on a touch screen, tap a node's ⓘ and press
   **⇄ Relations** in its panel; from the keyboard, select the node in the
   **Outline** and run **Show Relations of Highlighted Node** from the command
-  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes, their
-  ⓘ and **↓ Drill down**, and the edges and their ⓘ, and **Enter** or **Space** presses the one in focus.
+  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** goes to the drawing, and
+  the arrow keys move in it as in the diagram (below): **↑** and **↓** between the nodes and edges, **←** and
+  **→** to their ⓘ and **↓ Drill down**. **Enter** or **Space** presses the one in focus.
 - **Buttons on a node** — **ⓘ**, **D**, the document button, the link count, the team
-  name and ⊕/⊖ work without a mouse too: **Tab** moves between them, and **Enter** or
-  **Space** presses the one in focus. A screen reader reads what each does and to which node.
+  name and ⊕/⊖ work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
+  **←** and **→** move along the buttons of a node, **↑** and **↓** to the previous and next node, and
+  **Home** and **End** to the first and last button. **Enter** or **Space** presses the one in focus.
+  The diagram moves when that one is out of sight. A screen reader reads what each does and to which node.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.

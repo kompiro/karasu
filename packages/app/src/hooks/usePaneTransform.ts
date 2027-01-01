@@ -7,7 +7,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
-import { useRevealNode } from "../state/preview-reveal.js";
+import { useKeepInView, useRevealNode } from "../state/preview-reveal.js";
 import {
   FITTED,
   keepDrawnSize,
@@ -40,6 +40,8 @@ interface PaneTransformState {
   /** Ends the drag. True when the press and release were a click on the diagram. */
   endDrag: (e: MouseEvent) => boolean;
   cancelDrag: () => void;
+  /** Pans until `control`, which the keyboard has gone to, can be seen. */
+  keepInView: (control: Element) => void;
 }
 
 const sizeOf = (el: HTMLElement): Size => ({ width: el.clientWidth, height: el.clientHeight });
@@ -71,6 +73,7 @@ export function usePaneTransform({
   }
 
   useRevealNode(containerRef, layerRef, setTransform, svg, diagramKey, transform.scale);
+  const keepInView = useKeepInView(containerRef, setTransform);
 
   // A redraw of the same diagram can change how far the pane shrinks it. What
   // is remembered is the diagram's size, not the shrink: both shrinks are then
@@ -166,5 +169,5 @@ export function usePaneTransform({
     [cancelDrag],
   );
 
-  return { transform, isDragging, startDrag, drag, endDrag, cancelDrag };
+  return { transform, isDragging, startDrag, drag, endDrag, cancelDrag, keepInView };
 }

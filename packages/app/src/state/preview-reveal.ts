@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { findNodeCards } from "../utils/node-card.js";
 
 /**
@@ -192,4 +192,31 @@ export function useRevealNode(
     // redraw of the same diagram can change it after this has measured (#3883).
     // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [reveal, svg, diagramKey, scale, containerRef, svgRef, setTransform]);
+}
+
+/**
+ * Returns what pans a control of the diagram into `container` when any of it is outside
+ * (#4523): the browser scrolls to what takes focus, but the diagram does not scroll.
+ */
+export function useKeepInView(
+  containerRef: RefObject<HTMLElement | null>,
+  setTransform: (update: (prev: Pan) => Pan) => void,
+): (control: Element) => void {
+  const [asked, setAsked] = useState<{ control: Element } | null>(null);
+  // Not at once: the redraw that gave the control focus may move the diagram too.
+  useLayoutEffect(() => {
+    if (!asked || !containerRef.current) return;
+    const box = asked.control.getBoundingClientRect();
+    const pane = clearRect(containerRef.current);
+    const isInside =
+      box.left >= pane.left &&
+      box.right <= pane.right &&
+      box.top >= pane.top &&
+      box.bottom <= pane.bottom;
+    if (isInside) return;
+    dismissReveal();
+    const d = revealDelta(box, pane);
+    setTransform((prev) => ({ ...prev, x: prev.x + d.x, y: prev.y + d.y }));
+  }, [asked, containerRef, setTransform]);
+  return (control) => setAsked({ control });
 }

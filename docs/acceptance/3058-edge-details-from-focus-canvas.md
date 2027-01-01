@@ -96,7 +96,7 @@ type: product
 
 ### AC-4: キーボードだけで開いて戻れる
 
-- [x] Tab は線のすぐ後に、その `ⓘ` で止まる。Enter でパネルに focus が移り、Esc で `ⓘ` に戻る
+- [x] 線から → で、その `ⓘ` に移る。Enter でパネルに focus が移り、Esc で `ⓘ` に戻る
 
   > ✅ Automated — `packages/e2e/tests/at-3058-edge-details-from-focus-canvas.spec.ts` › `the keyboard opens the details of a line and comes back to its ⓘ (AC-4)`
 

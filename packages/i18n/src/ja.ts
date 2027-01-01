@@ -125,6 +125,8 @@ export const ja: Partial<Translations> = {
   "focusCanvas.close": "✕ 閉じる",
   "focusCanvas.smaller": "− 縮小",
   "focusCanvas.larger": "＋ 拡大",
+  "preview.controls": "図。矢印キーでボタンの間を動けます。",
+  "focusCanvas.controls": "ノードと線。矢印キーでその間を動けます。",
   "focusCanvas.region": "フォーカスキャンバス",
   "focusCanvas.drillDown": "↓ 下の階層へ",
   "focusCanvas.details": ({ name }) => `${name} の詳細`,

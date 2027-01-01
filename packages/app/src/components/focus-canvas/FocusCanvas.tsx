@@ -12,6 +12,8 @@ import { parseNodePathRefId } from "@karasu-tools/core";
 import { Button } from "@/components/ui/button";
 import { InjectedHtml } from "../InjectedHtml.js";
 import { useTranslation } from "../../i18n/index.js";
+import { useArrowKeys } from "../../hooks/useArrowKeys.js";
+import { canvasRows } from "../../keyboard/control-rows.js";
 import { keepReturnPlace, returnFocusTo, returnPlaceOf } from "../../keyboard/return-place.js";
 import { buildFocusCanvas } from "./build.js";
 import type { Focus, FocusEdge, FocusSource } from "./focus-types.js";
@@ -19,6 +21,20 @@ import { useCanvasScale } from "./use-canvas-scale.js";
 
 /** Text on the canvas that a press selects instead of panning: edge labels and what the cards say. */
 const SELECTABLE = ".focus-canvas__label, .focus-canvas__card text";
+
+/** What a control of the canvas is, whatever the drawing it is on. */
+const IDENTITY = [
+  "data-focus-node",
+  "data-focus-drill",
+  "data-focus-from",
+  "data-focus-to",
+  "data-focus-info",
+  "data-focus-side",
+];
+const counterpartOf = (control: Element, layer: Element) =>
+  canvasRows(layer)
+    .flat()
+    .find((el) => IDENTITY.every((name) => el.getAttribute(name) === control.getAttribute(name)));
 
 /** Movement under which a press is a click, as on the main canvas (`PreviewPane`). */
 const CLICK_THRESHOLD = 3;
@@ -313,14 +329,11 @@ export function FocusCanvas({
     activate(e.target as Element, false);
   };
 
-  // A card, its drill-down button, a lane or an ⓘ is a button (`role="button"`, `tabindex="0"`): Enter and
-  // Space press it, as a click does (#3057).
+  // Enter and Space press a control, as a click does (#3057); the arrow keys go to the next.
+  const arrows = useArrowKeys({ layerRef: bodyRef, svg, rowsOf: canvasRows, counterpartOf });
   const onBodyKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const control = (e.target as Element).closest('[role="button"]');
-    if (!control || !bodyRef.current?.contains(control)) return;
-    e.preventDefault();
-    activate(control, true);
+    const control = arrows.pressedBy(e);
+    if (control) activate(control, true);
   };
 
   return (
@@ -388,13 +401,16 @@ export function FocusCanvas({
         <InjectedHtml
           ref={bodyRef}
           className="focus-canvas__body"
+          role="group"
+          aria-label={t("focusCanvas.controls")}
           // The drawing's own colour, for the room beside one that is narrower than the panel.
           style={{ ...shown.sizeStyle, backgroundColor: source.background ?? undefined }}
           data-panning={panning ? "" : undefined}
           onMouseDown={onBodyMouseDown}
           onClick={onBodyClick}
           onKeyDown={onBodyKeyDown}
-          onFocus={() => {
+          onFocus={(e) => {
+            arrows.takeStop(e);
             focusInDrawing.current = true;
           }}
           onBlur={(e) => {

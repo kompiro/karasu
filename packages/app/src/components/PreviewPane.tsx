@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect, useLayoutEffect, type MouseEvent } from "react";
+import { useRef, useState, useCallback, type MouseEvent } from "react";
 import type {
   Diagnostic,
   EdgeDirection,
@@ -12,6 +12,7 @@ import { pressCanvasToggle } from "../utils/canvas-toggle.js";
 import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
 import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
 import { readerFocus } from "../keyboard/palette-origin.js";
+import { useNodeFocus } from "../hooks/useNodeFocus.js";
 import { useDetailPanel } from "../hooks/useDetailPanel.js";
 import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { useControlKeys } from "../hooks/useControlKeys.js";
@@ -24,11 +25,6 @@ import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
 import type { Focus } from "./focus-canvas/focus-types.js";
 import { useFocusTrail } from "./focus-canvas/use-focus-trail.js";
 import { useCommand } from "../keyboard/use-command.js";
-import {
-  attachNodeFocus,
-  type NodeFocus,
-  type NodeFocusOptions,
-} from "./focus-canvas/node-focus.js";
 import { useTranslation } from "../i18n/index.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
@@ -218,14 +214,16 @@ export function PreviewPane({
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
-  const { transform, isDragging, startDrag, drag, endDrag, cancelDrag } = usePaneTransform({
-    containerRef,
-    clipRef,
-    layerRef: svgRef,
-    svg,
-    diagramKey,
-    fitRequest,
-  });
+  const { transform, isDragging, startDrag, drag, endDrag, cancelDrag, ...pane } = usePaneTransform(
+    {
+      containerRef,
+      clipRef,
+      layerRef: svgRef,
+      svg,
+      diagramKey,
+      fitRequest,
+    },
+  );
   const drawnLevel = svgViewPath === undefined ? viewPath : svgViewPath;
   useUnfoldForReveal({ svgRef, svg, svgViewPath: drawnLevel, folds });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
@@ -345,37 +343,13 @@ export function PreviewPane({
     },
   });
 
-  // Node focus and the Relations pill (#3031). Attached once; the options
-  // read the latest callbacks through a ref so a re-render never re-attaches.
-  const nodeFocusRef = useRef<NodeFocusOptions | null>(null);
-  useEffect(() => {
-    nodeFocusRef.current = {
-      relationsLabel: (count) => t("focusCanvas.relations", { count }),
-      onRelations: (id) => {
-        openFocus({ kind: "node", id });
-      },
-      isSuspended: () => focusOpen,
-    };
+  // Node focus and the Relations pill (#3031).
+  useNodeFocus({
+    clipRef,
+    transform,
+    onRelations: (id) => openFocus({ kind: "node", id }),
+    isSuspended: focusOpen,
   });
-  const nodeFocus = useRef<NodeFocus | null>(null);
-  useEffect(() => {
-    const el = clipRef.current;
-    if (!el) return;
-    const attached = attachNodeFocus(el, {
-      relationsLabel: (count) => nodeFocusRef.current!.relationsLabel(count),
-      onRelations: (id) => nodeFocusRef.current!.onRelations(id),
-      isSuspended: () => nodeFocusRef.current!.isSuspended(),
-    });
-    nodeFocus.current = attached;
-    return attached.detach;
-  }, []);
-  // A zoom or a pan moves the cards under a still pointer, and the browser
-  // sends no `mouseover` for that (#3883).
-  useLayoutEffect(() => {
-    nodeFocus.current?.refresh();
-    // `transform` is the trigger: `refresh` reads where the cards are drawn.
-    // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [transform]);
 
   // Radix Popover handles outside-click + Escape dismissal internally via
   // its DismissableLayer (see EdgeContextMenu — Popover migration, #1368).
@@ -556,7 +530,12 @@ export function PreviewPane({
     // Only a click acts on what is under it; the end of a pan does not.
     if (endDrag(e)) press(e.target as Element, e.metaKey || e.ctrlKey, false);
   };
-  const controlKeys = useControlKeys({ svgRef, svg, press: (c) => press(c, false, true) });
+  const controlKeys = useControlKeys({
+    svgRef,
+    svg,
+    press: (c) => press(c, false, true),
+    ...pane,
+  });
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
@@ -589,6 +568,8 @@ export function PreviewPane({
         <div ref={clipRef} className="preview-zoom-clip" inert={focusOpen}>
           <InjectedHtml
             className="preview-zoom-layer"
+            role="group"
+            aria-label={t("preview.controls")}
             style={{
               transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
               transformOrigin: "center center",
