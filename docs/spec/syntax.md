@@ -1614,9 +1614,9 @@ for an edge that starts or ends at a realized node outside every system. The sam
 the block of a service and in the one of its system is one line. An edge whose target is a path
 that ends below a service (`-> Shop.Order.Cart`) has no line there. One that names such a
 node in another service by its bare id (`Checkout -> Cart`) can have a line, when one container
-alone has that id. Where one container stands for nodes of several systems, edges with the same label that no style rule can tell apart are one line
-(or as many as the system that repeats the edge most). A line derived from a `resource` is
-drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
+alone has that id. Where one container stands for nodes of several systems, edges with the same
+label that no style rule can tell apart are one line (or as many as the system that repeats the
+edge most). A line derived from a `resource` is drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
 
 > Scope: this stays within `deploy`'s **runtime-contract** layer (which concrete form backs the store).
 > Infrastructure topology — regions, AZs, clusters, nodes — remains out of scope (see [concepts.md](../concepts.md)).
