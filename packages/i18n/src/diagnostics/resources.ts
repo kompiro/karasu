@@ -1,3 +1,4 @@
+import type { InfraLeafKind } from "@karasu-tools/core";
 import type { DiagnosticRenderers } from "../translator.js";
 
 /**
@@ -58,13 +59,21 @@ export type ResourceTranslations = {
     storageKind: string;
     name: string;
   }) => string;
-  /** `kind`: the leaf's, `table`, `queue-item` or `bucket`; absent when none is found. */
-  "nodeDetail.mappedTable.title": (params: { kind: string | undefined }) => string;
+  /** `kind`: absent when no leaf is found. */
+  "nodeDetail.mappedTable.title": (params: { kind: InfraLeafKind | undefined }) => string;
   "nodeDetail.mappedTable.missing": string;
 };
 
-const mappedLeafEn: Record<string, string> = { "queue-item": "Queue item", bucket: "Bucket" };
-const mappedLeafJa: Record<string, string> = { "queue-item": "キューの項目", bucket: "バケット" };
+const mappedLeafEn: Record<InfraLeafKind, string> = {
+  table: "Table",
+  "queue-item": "Queue item",
+  bucket: "Bucket",
+};
+const mappedLeafJa: Record<InfraLeafKind, string> = {
+  table: "テーブル",
+  "queue-item": "キューの項目",
+  bucket: "バケット",
+};
 
 export const resourcesEn: ResourceTranslations = {
   "diagnostic.infraPathTooLong.message": ({ property }) =>
@@ -97,7 +106,7 @@ export const resourcesEn: ResourceTranslations = {
   "nodeDetail.clientStorage.title": "📦 Client storage",
   "nodeDetail.clientStorage.value": ({ clientId, storageKind, name }) =>
     `${storageKind} "${name}" of client ${clientId}`,
-  "nodeDetail.mappedTable.title": ({ kind = "" }) => `🗄 ${mappedLeafEn[kind] ?? "Table"}`,
+  "nodeDetail.mappedTable.title": ({ kind = "table" }) => `🗄 ${mappedLeafEn[kind]}`,
   "nodeDetail.mappedTable.missing": "not found in the model",
 };
 
@@ -132,8 +141,7 @@ export const resourcesJa: ResourceTranslations = {
   "nodeDetail.clientStorage.title": "📦 client の storage",
   "nodeDetail.clientStorage.value": ({ clientId, storageKind, name }) =>
     `client ${clientId} の ${storageKind} "${name}"`,
-  "nodeDetail.mappedTable.title": ({ kind = "" }) =>
-    `🗄 対応する${mappedLeafJa[kind] ?? "テーブル"}`,
+  "nodeDetail.mappedTable.title": ({ kind = "table" }) => `🗄 対応する${mappedLeafJa[kind]}`,
   "nodeDetail.mappedTable.missing": "モデルに見つからない",
 };
 

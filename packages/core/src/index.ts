@@ -143,6 +143,7 @@ export {
   type DeclaredClient,
   type DeclaredClientStorage,
   type DeclaredInfraBlock,
+  type InfraLeafKind,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
 export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";

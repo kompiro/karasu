@@ -1,5 +1,9 @@
 import { nodePathRefId } from "../parser/node-path.js";
-import { resolvePhysicalRef, type PhysicalTargetIndex } from "../spec/infra-index.js";
+import {
+  resolvePhysicalRef,
+  type InfraLeafKind,
+  type PhysicalTargetIndex,
+} from "../spec/infra-index.js";
 import type { EntityNode, KrsNode } from "../types/ast.js";
 import type { LinkEntry } from "../types/common.js";
 
@@ -12,8 +16,8 @@ export interface MappedTable {
    * none has it, and the entity is `[external]`, whose store may be outside the model.
    */
   status: "found" | "missing" | "external";
-  /** `table`, `queue-item` or `bucket`. Only when found, as the two below. */
-  kind?: string;
+  /** Only when found, as the label. */
+  kind?: InfraLeafKind;
   /** The leaf's own label; absent when it declares none. */
   label?: string;
   /** What the leaf links to, without the documents that the entity links to itself. */

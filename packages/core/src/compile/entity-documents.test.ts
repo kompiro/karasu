@@ -118,6 +118,22 @@ describe("the table of an entity (#4532)", () => {
     expect(urls(table?.links)).toEqual(["https://example.com/i"]);
   });
 
+  it("lists the links of every declaration of the table, each once", () => {
+    const db = (links: string) => `database OrderDB { table orders { ${links} } }`;
+    const result = compile(
+      `system T { ${db(`link "https://example.com/t"  link "https://example.com/both"`)} }
+system S { ${db(`link "https://example.com/both"  link "https://example.com/s"`)}
+  service A { domain Sales { entity Order { table OrderDB.orders } } } }`,
+      { viewPath: VIEW },
+    );
+    if (result.diagramType !== "system") throw new Error("expected the system result");
+    expect(urls(result.entityView?.nodeMetadata.get("Order")?.mappedTable?.links)).toEqual([
+      "https://example.com/t",
+      "https://example.com/both",
+      "https://example.com/s",
+    ]);
+  });
+
   it("leaves a document that the entity links to itself to the entity", async () => {
     const { order } = await entityViewOf(
       `entity Order { table OrderDB.orders  link "./notes/table.md" "Mine" }`,

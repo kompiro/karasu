@@ -30,8 +30,14 @@ import type {
   ClientResource,
   ClientResourceKind,
   LinkEntry,
+  TableNode,
+  QueueItemNode,
+  BucketNode,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
+
+/** The kinds of what an infra block holds. */
+export type InfraLeafKind = (TableNode | QueueItemNode | BucketNode)["kind"];
 
 export interface DeclaredInfraBlock {
   infraId: string;
@@ -42,9 +48,12 @@ export interface DeclaredInfraBlock {
   leaves: Set<string>;
   /** Leaf label fallback, keyed by leaf id (`label ?? id`). */
   leafLabels: Map<string, string>;
-  /** Leaf kind (`table` / `queue-item` / `bucket`), keyed by leaf id. */
-  leafKinds: Map<string, string>;
-  /** What each leaf links to, keyed by leaf id. */
+  /** Leaf kind, keyed by leaf id. */
+  leafKinds: Map<string, InfraLeafKind>;
+  /**
+   * What each leaf links to, keyed by leaf id: the links of every declaration of it,
+   * each once. Two systems may each declare the block, and both mean this leaf.
+   */
   leafLinks: Map<string, readonly LinkEntry[]>;
 }
 
@@ -75,12 +84,13 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
         index.set(node.id, entry);
       }
       for (const sub of node.children) {
+        const links = entry.leafLinks.get(sub.id) ?? [];
+        entry.leafLinks.set(sub.id, withLinks(links, sub.properties.links));
         if (entry.leaves.has(sub.id)) continue;
         entry.leaves.add(sub.id);
         entry.leafIds.push(sub.id);
         entry.leafLabels.set(sub.id, sub.label ?? sub.id);
-        entry.leafKinds.set(sub.id, sub.kind);
-        entry.leafLinks.set(sub.id, sub.properties.links);
+        entry.leafKinds.set(sub.id, sub.kind as InfraLeafKind);
       }
       // Infra blocks do not nest, so there is nothing further down this branch.
       return;
@@ -90,6 +100,13 @@ function indexDeclaredInfra(roots: readonly KrsNode[]): Map<string, DeclaredInfr
 
   for (const root of roots) visit(root);
   return index;
+}
+
+/** `links` and those of `more` that lead elsewhere: one import may arrive by several routes. */
+function withLinks(links: readonly LinkEntry[], more: readonly LinkEntry[]): readonly LinkEntry[] {
+  const target = ({ document, url }: LinkEntry) => document?.path ?? url;
+  const known = new Set(links.map(target));
+  return [...links, ...more.filter((link) => !known.has(target(link)))];
 }
 
 /** Fully-qualified leaf key (`<infraId>.<leafId>`) — the table-granular identity. */
