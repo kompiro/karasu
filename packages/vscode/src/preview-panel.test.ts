@@ -145,10 +145,17 @@ describe("PreviewPanel, for files outside the workspace (#4481)", () => {
     await fs.mkdir(at("out/icons"));
     await ask("readFile", "out/icons/pay.svg");
     await ask("readFile", "out/later/deep/team.svg");
+    await ask("readFile", "out/parts/api.krs");
+    await ask("readFile", "next/parts/api.krs");
     expect([...state.watchers.keys()].sort()).toEqual([at("out"), at("out/icons")]);
     state.watchers.get(at("out/icons"))!(at("out/icons/pay.svg"));
     state.watchers.get(at("out"))!(at("out/later"));
-    expect(changes()).toEqual([[at("out/icons/pay.svg")], [at("out/later/deep/team.svg")]]);
+    state.watchers.get(at("out"))!(at("out/parts"));
+    expect(changes()).toEqual([
+      [at("out/icons/pay.svg")],
+      [at("out/later/deep/team.svg")],
+      [at("out/parts/api.krs")],
+    ]);
   });
 
   it("stops watching for another entry, and for what was asked before it", async () => {

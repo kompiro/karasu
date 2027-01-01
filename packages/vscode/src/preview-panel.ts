@@ -27,11 +27,12 @@ import {
   shapesIn,
   type ProjectFileDeps,
   type ProjectFiles,
+  type ProjectReadDecision,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
 import type { PackagedAsset } from "./packaged-assets.js";
-import { PreviewFiles } from "./preview-files.js";
+import { PreviewFiles, type JudgedFile } from "./preview-files.js";
 import { minimalEdit } from "./text-edit.js";
 import { diagramThemeFromColorTheme } from "./theme-mapping.js";
 import { buildWebviewHtml, generateNonce } from "./webview-html.js";
@@ -187,12 +188,7 @@ export class PreviewPanel {
   private async _judgeProjectFile(path: string, files: ProjectFiles) {
     const entry = this._entryPath;
     const judged = await this._files.judgeProjectFile(path, files);
-    const { kind } = judged.decision;
-    if (kind === "read") this._watchOutside(judged.names, entry);
-    // One that is not there yet may come, and its folder with it.
-    if (kind === "notFound") {
-      this._watchOutside(await Promise.all(judged.names.map(firstMissing)), entry);
-    }
+    await this._watchJudged(judged, files.roots, entry);
     return judged;
   }
 
@@ -205,9 +201,22 @@ export class PreviewPanel {
 
   private async _judgeSource(path: string) {
     const entry = this._entryPath;
-    const judged = await this._files.judgeSource(path, this.listableRoots());
-    if (judged.decision.kind === "read") this._watchOutside(judged.names, entry);
+    const roots = this.listableRoots();
+    const judged = await this._files.judgeSource(path, roots);
+    await this._watchJudged(judged, roots, entry);
     return judged;
+  }
+
+  /** Watches for changes of a file, or for one inside `roots` to come, its folder with it. */
+  private async _watchJudged(
+    { decision, names }: JudgedFile<ProjectReadDecision>,
+    roots: readonly string[],
+    entry: string,
+  ): Promise<void> {
+    if (decision.kind === "read") this._watchOutside(names, entry);
+    if (decision.kind !== "notFound") return;
+    const inside = names.filter((name) => isWithinRoots(name, roots));
+    this._watchOutside(await Promise.all(inside.map(firstMissing)), entry);
   }
 
   /** `entry` is the one that the names were asked for. */

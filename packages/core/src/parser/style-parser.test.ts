@@ -764,6 +764,12 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     ["icons/3d-支払い.svg", "icons/3d-支払い.svg"],
     ["database", "database"],
     ["'client-web'", "client-web"],
+    ["../my icons/pay.svg", "../my icons/pay.svg"],
+    ["'my icon'", "my icon"],
+    ["https://example.com/a b.svg", "https://example.com/a b.svg"],
+    ["../pay.svg /* v2 */", "../pay.svg"],
+    ["database /* v1.0 */", "database"],
+    ['"a.svg" /* v2 */', "a.svg"],
     ["", ""],
   ])("keeps a url() argument without double quotes as written: %j", (written, argRaw) => {
     const source = `#A { shape: url(${written}); color: #fff; }\n#B { shape: box; }`;
@@ -773,6 +779,11 @@ describe("StyleParser ValueNode AST (Phase 3 / step 1)", () => {
     expect(value.rules[0].properties).toEqual({ shape: `url("${argRaw}")`, color: "#fff" });
     const { loc } = value.rules[0].valueNodes!.shape;
     expect(source.slice(loc.start.offset, loc.end.offset)).toBe(`url(${written})`);
+  });
+
+  it("keeps a backslash in a url() argument without double quotes", () => {
+    const { value } = StyleParser.parse(String.raw`#A { shape: url(.\icons\pay.svg); }`);
+    expect(value.rules[0].valueNodes!.shape).toMatchObject({ argRaw: String.raw`.\icons\pay.svg` });
   });
 
   it("ends a url() atom at its closing parenthesis", () => {

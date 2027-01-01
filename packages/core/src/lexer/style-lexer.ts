@@ -7,12 +7,6 @@ import {
   wordPartAt,
 } from "./lexer.js";
 
-/**
- * A path written without double quotes, up to the `)` (#4501). Only one with a `.` or a
- * `/`: those are dropped between tokens, and the rest of the path would name another file.
- */
-const UNQUOTED_PATH = /\s*(?:'([^'\n]*[./][^'\n]*)'|([^\s"'()\\]*[./][^\s"'()\\]*))\s*(?=\))/y;
-
 export class StyleLexer {
   private source: string;
   private pos = 0;
@@ -310,16 +304,23 @@ export class StyleLexer {
     return value;
   }
 
-  /** The argument of a `url(` just read, as CSS reads one without double quotes. */
+  /**
+   * The argument of a `url(` just read, up to the `)`, when it has no double quotes (#4501):
+   * in single quotes, or a path with a `.`, a slash or a backslash. Those are dropped between
+   * tokens, and the rest of the path would name another file.
+   */
   private readUnquotedPath(): Token | null {
-    UNQUOTED_PATH.lastIndex = this.pos;
-    const match = UNQUOTED_PATH.exec(this.source);
-    if (!match) return null;
+    const end = this.source.indexOf(")", this.pos);
+    if (end === -1) return null;
+    const inside = this.source.slice(this.pos, end);
+    const comment = inside.search(/\s\/\*/);
+    const written = (comment === -1 ? inside : inside.slice(0, comment)).trim();
+    const isQuoted = /^'[^'\n]*'$/.test(written);
+    if (!isQuoted && (!/[./\\]/.test(written) || /["'(\n]/.test(written))) return null;
     while (isWhitespace(this.peek())) this.advance();
     const loc = this.loc();
-    const value = match[1] ?? match[2];
-    const length = match[1] === undefined ? value.length : value.length + 2;
-    while (this.pos < loc.offset + length) this.advance();
+    while (this.pos < loc.offset + written.length) this.advance();
+    const value = isQuoted ? written.slice(1, -1) : written;
     return { type: TokenType.StringLiteral, value, loc, end: this.loc(), leadingTrivia: [] };
   }
 
