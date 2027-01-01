@@ -218,6 +218,17 @@ describe("useOutline — onShowDetails (#3083)", () => {
     expect(askForDetails).toHaveBeenCalledWith({ nodeId, nodePath, level });
   });
 
+  it("asks for an entity in the entity view of its domain (#4532)", () => {
+    const { result, askForDetails } = setup("system", { systems: SYSTEMS });
+    act(() => result.current.onShowDetails("Order", ["Sys", "App", "Ord"]));
+    expect(askForDetails).toHaveBeenCalledWith({
+      nodeId: "Order",
+      nodePath: "Sys.App.Ord.Order",
+      level: ["Sys", "App", "Ord"],
+      inEntityView: true,
+    });
+  });
+
   it("matrix: goes to the system view, which has the panel", () => {
     const { result, dispatch, askForDetails } = setup("matrix", { systems: SYSTEMS });
     act(() => result.current.onShowDetails("App", ["Two"]));
@@ -229,8 +240,6 @@ describe("useOutline — onShowDetails (#3083)", () => {
 
   it.each([
     ["system", "Sys", []],
-    // The card of its path on the domain's level is a resource named after it.
-    ["system", "Order", ["Sys", "App", "Ord"]],
     ["deploy", "unit", ["Prod"]],
     ["org", "T", ["A"]],
   ] as const)("%s: only highlights %s, which has no panel", (view, nodeId, ancestors) => {

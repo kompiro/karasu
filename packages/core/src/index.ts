@@ -80,6 +80,7 @@ export type { ViewPath, ViewSlice, DomainEdgeDetail } from "./view/view-slice.js
 export type { ResolvedContainerChain } from "./view/view-path.js";
 export { resolveContainerChain } from "./view/view-path.js";
 export { extractEntityView } from "./view/entity-relations.js";
+export type { MappedTable } from "./view/mapped-table.js";
 export { extractView } from "./view/view-extract.js";
 export type {
   CrudMatrix,
@@ -142,6 +143,7 @@ export {
   type DeclaredClient,
   type DeclaredClientStorage,
   type DeclaredInfraBlock,
+  type InfraLeafKind,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
 export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";

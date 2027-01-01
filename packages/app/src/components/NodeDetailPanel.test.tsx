@@ -663,3 +663,56 @@ describe("NodeDetailPanel — pictogram icon", () => {
     });
   });
 });
+
+describe("NodeDetailPanel: the table of an entity (#4532)", () => {
+  const loc = { start: { line: 1, column: 1, offset: 0 }, end: { line: 1, column: 1, offset: 0 } };
+  const sectionOf = (mappedTable: NodeMetadata["mappedTable"], locale: "en" | "ja" = "en") => {
+    const { container } = render(
+      <NodeDetailPanel {...baseProps({ kind: "entity", mappedTable })} />,
+      locale,
+    );
+    return container.querySelector(".node-detail-mapped-table");
+  };
+
+  it("names the table and lists its documents and URLs", () => {
+    const section = sectionOf({
+      ref: "OrderDB.orders",
+      status: "found",
+      kind: "table",
+      label: "Orders",
+      links: [
+        { url: "./t.md", label: "Definition", document: { path: "/t.md", status: "found" }, loc },
+        { url: "https://example.com/t", loc },
+      ],
+    });
+    expect(section?.querySelector(".node-detail-section-title")?.textContent).toBe("🗄 Table");
+    expect(section?.querySelector(".node-detail-prop")?.textContent).toBe("OrderDB.orders Orders");
+    expect(section?.querySelector("button")?.textContent).toBe("📖 Definition");
+    expect(section?.querySelector("a")?.getAttribute("href")).toBe("https://example.com/t");
+  });
+
+  it("is not there without a `table`", () => {
+    expect(sectionOf(undefined)).toBeNull();
+  });
+
+  it.each([
+    ["found", "Db.t"],
+    ["missing", "Db.t (not found in the model)"],
+    ["external", "Db.t"],
+  ] as const)("a reference that is %s reads %j", (status, text) => {
+    const section = sectionOf({ ref: "Db.t", status, links: [] });
+    expect(section?.querySelector(".node-detail-prop")?.textContent).toBe(text);
+    expect(section?.querySelector("ul")).toBeNull();
+  });
+
+  it.each([
+    ["queue-item", "🗄 Queue item", "🗄 対応するキューの項目"],
+    ["bucket", "🗄 Bucket", "🗄 対応するバケット"],
+  ] as const)("is headed by the kind: %s", (kind, en, ja) => {
+    const table = { ref: "Files.in", status: "found", kind, links: [] } as const;
+    const title = ".node-detail-section-title";
+    expect(sectionOf(table)?.querySelector(title)?.textContent).toBe(en);
+    cleanup();
+    expect(sectionOf(table, "ja")?.querySelector(title)?.textContent).toBe(ja);
+  });
+});

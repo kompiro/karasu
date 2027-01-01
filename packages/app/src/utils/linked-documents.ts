@@ -1,4 +1,4 @@
-import { isSafeLinkUrl, type LinkEntry } from "@karasu-tools/core";
+import { isSafeLinkUrl, type LinkEntry, type NodeMetadata } from "@karasu-tools/core";
 import { displayPath } from "./diagnostic-location.js";
 
 export interface ReadableDocument {
@@ -22,6 +22,15 @@ export function readableDocumentsOf(
       ? [{ path: document.path, title: label || displayPath(document.path, displayRoot) }]
       : [],
   );
+}
+
+/** The documents that the 📖 of a card stands for: its own and its table's, a file once. */
+export function readableDocumentsOfCard({
+  links,
+  mappedTable,
+}: Pick<NodeMetadata, "links" | "mappedTable">): ReadableDocument[] {
+  const all = readableDocumentsOf([...links, ...(mappedTable?.links ?? [])]);
+  return [...new Map(all.map((document) => [document.path, document])).values()];
 }
 
 /** What a document that does not open is shown as: its name and its path as written. */
