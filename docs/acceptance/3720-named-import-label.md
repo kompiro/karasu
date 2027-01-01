@@ -66,9 +66,11 @@ type: feature
   >
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `at the top level, two in one file`
 
-- [ ] AT-9: `assembled.krs` が `import { S.A.P } from "part.krs"` と `import "d.krs"` で `service A` を組み立て、`index.krs` が `import { S.A.D } from "assembled.krs"` と書くと、`A` の `label` / `description` は `assembled.krs` を開いたときと同じ `d.krs` のものになる。`part.krs` のものにはならず、`part.krs` に無くても空にならない。`d.krs` の定義を `import { S }`・`import { S.A }`・素の id（`import { A }`、どちらの行が先でも）で取り込んでも、`index.krs` に中身の無い `service A {}` があっても、もう 1 つファイルを挟んでも同じ（#4547）
+- [ ] AT-9: `assembled.krs` が `import { S.A.P } from "part.krs"` と `import "d.krs"` で `service A` を組み立て、`index.krs` が `import { S.A.D } from "assembled.krs"` と書くと、`A` の `label` / `description` は `assembled.krs` を開いたときと同じ `d.krs` のものになる。`part.krs` のものにはならず、`part.krs` に無くても空にならない。`d.krs` の定義を `import { S }`・`import { S.A }`・素の id（`import { A }`、どちらの行が先でも）で取り込んでも、`index.krs` に中身の無い `service A {}` があっても、もう 1 つファイルを挟んでも（そのファイルを path import で通っても、丸ごと取り込んでも）同じ（#4547）
 
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › a part, then the definition by the whole file: the definition's, on its own`（ほかの取り込み方と、中身の無い `service A {}` へ入る形・もう 1 つファイルを挟む形も同じ describe にある）
+  >
+  > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › into a service without content, by import a file whose path import goes through a service put together from two files`（`import { S }`・`import { S.A }` で取り込む形も同じ describe にある）
   >
   > ✅ Automated — `packages/core/src/fs/service-stub-texts.test.ts` › `a path import through a service put together from two files (#4547) › the part writes neither: the definition's, not none`
   >

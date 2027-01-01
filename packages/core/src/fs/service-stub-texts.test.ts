@@ -187,7 +187,8 @@ describe("a path import through a service put together from two files (#4547)", 
     "a path to the service": `${toPart}import { S.A } from "./d.krs"\n`,
     "a bare id in a system": `${toPart}import { A } from "./d.krs"\n`,
     "a bare id at the top level": `${toPart}import { A } from "./top.krs"\n`,
-    "a bare id, on the line before": `import { A } from "./top.krs"\n${toPart}`,
+    "a bare id in a system, on the line before": `import { A } from "./d.krs"\n${toPart}`,
+    "a bare id at the top level, on the line before": `import { A } from "./top.krs"\n${toPart}`,
   };
   const through = `import { S.A.D } from "./mid.krs"\n`;
   const entries: Record<string, Record<string, string>> = {
@@ -203,6 +204,26 @@ describe("a path import through a service put together from two files (#4547)", 
     for (const [name, entry] of Object.entries(entries)) {
       it(`a part, then the definition by ${how}: the definition's, ${name}`, async () => {
         const { a, diagnostics } = await resolveA({ ...sources, ...entry, "mid.krs": mid });
+        expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+        expect(a.children.map((c) => c.id)).toEqual(["D"]);
+        expect(diagnostics).toEqual([]);
+      });
+    }
+  }
+
+  // The service arrives whole, but there it is only what path imports reached.
+  for (const [name, mid] of Object.entries({
+    "the definition": `import { S.A.D } from "./d.krs"\n`,
+    "a service put together from two files": `import { S.A.D } from "./assembled.krs"\n`,
+  })) {
+    for (const line of ["import ", "import { S } from ", "import { S.A } from "]) {
+      it(`into a service without content, by ${line}a file whose path import goes through ${name}`, async () => {
+        const { a, diagnostics } = await resolveA({
+          ...sources,
+          "assembled.krs": middles["the whole file"],
+          "mid.krs": mid,
+          "index.krs": `${inSystem(stub())}${line}"./mid.krs"\n`,
+        });
         expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
         expect(a.children.map((c) => c.id)).toEqual(["D"]);
         expect(diagnostics).toEqual([]);
@@ -248,14 +269,15 @@ describe("a path import through a service put together from two files (#4547)", 
       `import { A } from "./top.krs"\n`,
     ];
     const differ: string[] = [];
-    let together = 0;
+    let partFirst = 0;
     for (const first of imports) {
       for (const second of imports) {
         // The edge asks for a top-level `A`, so each form puts one into `S`.
         const mid = `${first}${second}system S {\nA -> B\nservice B {}\n}\n`;
         const shown = (await resolveA({ ...sources, "index.krs": mid })).a;
         expect(shown.children).not.toHaveLength(0);
-        if (shown.children.length === 2 && shown.label === "Def") together++;
+        const ids = shown.children.map((c) => c.id).join();
+        if (ids === "P,D" && shown.label === "Def") partFirst++;
         for (const { id } of shown.children) {
           const index = `import { S.A.${id} } from "./mid.krs"\n`;
           const { a } = await resolveA({ ...sources, "mid.krs": mid, "index.krs": index });
@@ -265,7 +287,8 @@ describe("a path import through a service put together from two files (#4547)", 
       }
     }
     expect(differ).toEqual([]);
-    // The shape of #4547 is among them: a part, and the definition it shows.
-    expect(together).toBeGreaterThan(0);
+    // The shape of #4547 is among them: the part arrived first, and the
+    // service shows the definition.
+    expect(partFirst).toBeGreaterThan(0);
   });
 });
