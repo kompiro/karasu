@@ -2170,7 +2170,7 @@ service S2 { domain B { usecase v {} } }
       // The SVG path wraps orphans into the `__unassigned__` pseudo-system…
       const wrapped = withUnassignedSystem(parsed);
       expect(spellings(extractView(wrapped, []))).toContain("S1->S2");
-      // …and the drawio path passes them alongside an empty systems list.
+      // …and a caller may pass them alongside an empty systems list.
       expect(spellings(extractView([], [], parsed.services))).toContain("S1->S2");
     });
 

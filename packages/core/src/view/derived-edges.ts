@@ -334,8 +334,8 @@ export function deriveDeliversEdges(children: KrsNode[]): KrsEdge[] {
  *
  * `canvasChildren` is the node set the frame places and `anchorChildren` the
  * subset whose blocks may contribute child-anchored edges — they differ only for
- * the primary frame, which splices top-level orphans in beside the system's own
- * children (an orphan is not a declared peer, ADR-2223).
+ * the primary frame, which splices in beside the system's own children the
+ * top-level orphans a caller passes (an orphan is not a declared peer, ADR-2223).
  */
 export function deriveCanvasEdges(opts: {
   /** The frame's own scope edges (`system X { A -> B }`). */

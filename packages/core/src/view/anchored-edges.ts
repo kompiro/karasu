@@ -126,7 +126,7 @@ export function peerEdge(
   return withTarget(edge, to);
 }
 
-/** A top-level block drawn beside the children of a system (draw.io splices them in). */
+/** A top-level block a caller of `extractView` places beside the children of a system. */
 function orphanEnd(edge: KrsEdge): string | undefined {
   return edge.target?.length === 1 ? edge.target[0] : undefined;
 }

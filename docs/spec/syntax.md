@@ -1143,8 +1143,9 @@ beside the edge, and a path names a system and descends into it.
 
 Write `peers(C)` for the nodes standing beside a block `C`:
 
-- inside a `system` block — that block's own children (plus top-level
-  `domain`s, which the root view splices in beside them);
+- inside a `system` block — that block's own children, plus top-level
+  `domain`s, which count as peers although the system's frame does not hold them
+  (see the exception below);
 - inside any other block — that block and its siblings.
 
 Then:
@@ -1240,9 +1241,19 @@ domain Ordering {
 
 Every edge whose target exists is therefore either drawn on some view or reported
 as `edge-endpoint-not-at-scope`, whichever block declares it and however the
-target is spelled. One edge is outside this rule: from a `system` block to a
-top-level `domain`, which only the draw.io export draws and nothing reports. The
-hint names a change that gets the edge drawn:
+target is spelled. Edges written in a `system` block `C` that start or end at a
+top-level `domain` are outside this rule in two cases:
+
+- both ends are in `peers(C)`;
+- the top-level `domain` is the source, and the target is the whole path of any
+  node below a `system`.
+
+Nothing reports such an edge, and the system view does not draw it, in the SVG or
+in the draw.io export. Only the deploy view can draw it, when units of one
+`deploy` block realize both ends.
+
+The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn,
+unless the change makes it one of these edges:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
