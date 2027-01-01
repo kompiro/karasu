@@ -1,7 +1,7 @@
 import { boundaryScopeKey } from "../types/ast.js";
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import { rootPrefixIn } from "../view/unassigned-system.js";
-import { scopedBoundaryGroupId, forEachTeam, teamKey } from "../types/group-key.js";
+import { scopedBoundaryGroupId, forEachTeam, teamKey, type GroupAxis } from "../types/group-key.js";
 
 /**
  * Group id → declared `label` for the active "Group by" axis (#2133).
@@ -31,7 +31,7 @@ export interface GroupLabelIndex {
 
 export function buildGroupLabelIndex(
   krsFile: KrsFile,
-  groupBy: "team" | "boundary" | undefined,
+  groupBy: GroupAxis | undefined,
 ): GroupLabelIndex | undefined {
   if (groupBy === "team") {
     return { model: buildTeamLabelMap(krsFile), scoped: new Map() };
@@ -67,10 +67,7 @@ export function groupLabelsFor(
  * (#2178) — `assignGroupedLayers` still needs a member to give it a band, which
  * placement owes it (#2176).
  */
-export function declaredGroupOrderOf(
-  krsFile: KrsFile,
-  groupBy: "team" | "boundary" | undefined,
-): string[] {
+export function declaredGroupOrderOf(krsFile: KrsFile, groupBy: GroupAxis | undefined): string[] {
   const ids: string[] = [];
   const push = (id: string): void => {
     if (!ids.includes(id)) ids.push(id);

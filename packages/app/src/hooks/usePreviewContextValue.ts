@@ -51,6 +51,8 @@ interface UsePreviewContextValueArgs {
     | "facetOverview"
     | "hasTeamAxis"
     | "hasBoundaryAxis"
+    | "hasDomainAxis"
+    | "getExportSvg"
     | "anyCollapsible"
     | "allCollapsed"
     | "expansionOverload"
@@ -212,6 +214,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         facetOverview: system.facetOverview,
         hasTeamAxis: system.hasTeamAxis,
         hasBoundaryAxis: system.hasBoundaryAxis,
+        hasDomainAxis: system.hasDomainAxis,
+        getExportSvg: system.getExportSvg,
         anyCollapsible: system.anyCollapsible,
         allCollapsed: system.allCollapsed,
         expansionOverload: system.expansionOverload,
@@ -320,6 +324,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       system.facetOverview,
       system.hasTeamAxis,
       system.hasBoundaryAxis,
+      system.hasDomainAxis,
+      system.getExportSvg,
       system.anyCollapsible,
       system.allCollapsed,
       system.expansionOverload,

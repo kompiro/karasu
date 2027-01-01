@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { renderHook, act, cleanup } from "@testing-library/react";
+import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import type { AppAction } from "../state/app-reducer.js";
+import { useSystemView } from "./useSystemView.js";
+import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
+
+// A `database` canvas with many lines opens folded, and the reader's folds are kept (#4540).
+
+const ENTRY = "/project/index.krs";
+const BEFORE = "/project/before.krs";
+const STYLE = "/project/index.krs.style";
+const DB = ["Shop", "Db"];
+const TABLES = Array.from({ length: 12 }, (_, i) => `t${i}`);
+
+/** Twelve tables in four boundaries and three domains, with `lines` lines. */
+function model(lines: number, extra = ""): string {
+  const pairs = TABLES.flatMap((from) =>
+    TABLES.filter((to) => to !== from).map((to) => [from, to]),
+  );
+  const dealt = (count: number, i: number) => TABLES.filter((_, t) => t % count === i);
+  return `@import "./index.krs.style"
+system Shop {
+  database Db {
+    ${TABLES.map((t) => `table ${t} {}`).join("\n")}
+    ${pairs
+      .slice(0, lines)
+      .map(([from, to]) => `${from} -> ${to}`)
+      .join("\n")}
+    ${[0, 1, 2, 3]
+      .map(
+        (i) =>
+          `boundary b${i} {\n${dealt(4, i)
+            .map((t) => `contains ${t}`)
+            .join("\n")}\n}`,
+      )
+      .join("\n")}
+    ${extra}
+  }
+  service App {
+    ${[0, 1, 2]
+      .map(
+        (i) =>
+          `domain D${i} {\n${dealt(3, i)
+            .map((t) => `entity E${t} { table Db.${t} }`)
+            .join("\n")}\n}`,
+      )
+      .join("\n")}
+  }
+  App -> Db
+}
+organization Org { team Ops { owns App } }
+`;
+}
+
+const cardsIn = (svg: string) =>
+  [...svg.matchAll(/data-node-id="(t\d+)"/g)].map((match) => match[1]).sort();
+const groupsIn = (svg: string) =>
+  [...svg.matchAll(/class="krs-group-stub" data-collapse-group="([^"]+)"/g)].map((m) =>
+    m[1].replaceAll("&quot;", '"'),
+  );
+
+const settle = () => act(() => vi.advanceTimersByTimeAsync(300));
+
+interface Shown {
+  path?: string[];
+  compareWith?: string | null;
+  opening?: number;
+  highlight?: { id: string; path: string | null } | null;
+}
+
+async function show(source: string, first: Shown = {}) {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile(STYLE, "");
+  await fs.writeFile(ENTRY, source);
+  const dispatch = vi.fn<(action: AppAction) => void>();
+  const hook = renderHook(
+    ({ path = DB, compareWith = null, opening = 0, highlight = null }: Shown) => {
+      const view = useSystemView(ENTRY, fs, path, "shape", compareWith, null, undefined, opening);
+      useUnfoldHighlighted({
+        nodeId: highlight?.id ?? null,
+        nodePath: highlight?.path ?? null,
+        folds: view.folds,
+        isSystemView: true,
+        dispatch,
+      });
+      return view;
+    },
+    { initialProps: first },
+  );
+  const view = () => hook.result.current;
+  await settle();
+  return {
+    view,
+    dispatch,
+    go: async (next: Shown) => {
+      hook.rerender(next);
+      await settle();
+    },
+    edit: async (path: string, text: string) => {
+      await fs.writeFile(path, text);
+      act(() => view().recompile());
+      await settle();
+    },
+    press: async (action: () => void) => {
+      act(action);
+      await settle();
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("a database canvas in the app (#4540)", () => {
+  it("opens with every table at 60 lines, and folded at 61", async () => {
+    const few = await show(model(60));
+    expect(cardsIn(few.view().svg)).toHaveLength(12);
+    expect(few.view().groupBy).toBe("none");
+    cleanup();
+    const many = await show(model(61));
+    expect(cardsIn(many.view().svg)).toEqual([]);
+    expect(many.view()).toMatchObject({ groupBy: "boundary", allCollapsed: true });
+  });
+
+  it("keeps an opened group while the reader goes to another level and back", async () => {
+    const page = await show(model(80));
+    const [group] = groupsIn(page.view().svg);
+    await page.press(() => page.view().toggleGroup(group));
+    const opened = cardsIn(page.view().svg);
+    expect(opened).toHaveLength(3);
+    await page.go({ path: ["Shop"] });
+    expect(page.view()).toMatchObject({ groupBy: "none", hasDomainAxis: false });
+    await page.go({});
+    expect(cardsIn(page.view().svg)).toEqual(opened);
+    // The file opened again starts over.
+    await page.go({ opening: 1 });
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("opens and folds all, and folds one again", async () => {
+    const page = await show(model(80));
+    const groups = groupsIn(page.view().svg);
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    expect(page.view().allCollapsed).toBe(false);
+    await page.press(() => page.view().toggleGroup(groups[0]));
+    expect(cardsIn(page.view().svg)).toHaveLength(9);
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("keeps the axis chosen here to this canvas", async () => {
+    const page = await show(model(80));
+    await page.press(() => page.view().setGroupBy("domain"));
+    expect(page.view()).toMatchObject({ groupBy: "domain", modelGroupBy: "none" });
+    expect(groupsIn(page.view().svg)).toHaveLength(3);
+    await page.press(() => page.view().setGroupBy("none"));
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    await page.go({ path: [] });
+    expect(page.view().groupBy).toBe("none");
+  });
+
+  it("frames the boundaries chosen at the root, folding nothing, at 60 lines", async () => {
+    const page = await show(model(60), { path: [] });
+    await page.press(() => page.view().setGroupBy("boundary"));
+    await page.go({});
+    expect(page.view()).toMatchObject({ groupBy: "boundary", allCollapsed: false });
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    expect(page.view().svg).toContain("data-collapse-group");
+  });
+
+  it("does not take the team chosen at the root when it has more lines", async () => {
+    const page = await show(model(80), { path: [] });
+    await page.press(() => page.view().setGroupBy("team"));
+    await page.go({});
+    expect(page.view()).toMatchObject({ groupBy: "boundary", modelGroupBy: "team" });
+  });
+
+  it("does not fold what is on screen when an edit adds the 61st line", async () => {
+    const page = await show(model(60));
+    await page.edit(ENTRY, model(61));
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    await page.go({ path: ["Shop"] });
+    await page.go({});
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    await page.go({ opening: 1 });
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("decides from the first picture without errors", async () => {
+    const page = await show(model(20, "table"));
+    await page.edit(ENTRY, model(80));
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+});
+
+describe("a highlighted table in a folded group (#4540)", () => {
+  it.each([null, "Shop.Db.t5"])("opens its group alone, named by the path %s", async (path) => {
+    const page = await show(model(80));
+    await page.go({ highlight: { id: "t5", path } });
+    await settle();
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+  });
+
+  it("opens the group on a canvas that is reached with the highlight", async () => {
+    const page = await show(model(80), { path: ["Shop"] });
+    await page.go({ highlight: { id: "t5", path: "Shop.Db.t5" } });
+    await settle();
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+  });
+
+  it("leaves the group of a table that shares its id with the node named", async () => {
+    const page = await show(model(80));
+    await page.go({ highlight: { id: "t5", path: "Shop.Other.t5" } });
+    await settle();
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("ends the highlight when the reader folds the group again", async () => {
+    const highlight = { id: "t5", path: null };
+    const page = await show(model(80));
+    await page.go({ highlight });
+    await settle();
+    expect(page.dispatch).not.toHaveBeenCalled();
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(page.dispatch).toHaveBeenCalledWith({
+      type: "SET_HIGHLIGHTED_NODE",
+      nodeId: null,
+    });
+    expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("opens the group of a table that a document asks for", async () => {
+    const page = await show(model(80));
+    await page.press(() => page.view().folds.unfold("t5"));
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+  });
+});
+
+describe("Export SVG of a database canvas (#4540)", () => {
+  it("has every table, as after “Expand all”, and changes nothing on screen", async () => {
+    const page = await show(model(80));
+    const before = page.view();
+    const exported = before.getExportSvg();
+    expect(cardsIn(exported)).toHaveLength(12);
+    expect(page.view()).toBe(before);
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(exported).toBe(page.view().svg);
+  });
+
+  it("has every table of a small database that the reader folded", async () => {
+    const page = await show(model(20));
+    await page.press(() => page.view().setGroupBy("boundary"));
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    expect(cardsIn(page.view().getExportSvg())).toHaveLength(12);
+  });
+
+  it("has an edit that only a hidden table shows", async () => {
+    const page = await show(model(80));
+    const { svg } = page.view();
+    await page.edit(STYLE, "#t5 { background-color: #123456; }");
+    expect(page.view().svg).toBe(svg);
+    expect(page.view().getExportSvg()).toContain("#123456");
+  });
+
+  it("is the picture on screen while the source has errors", async () => {
+    const page = await show(model(80));
+    await page.edit(ENTRY, model(80, "table"));
+    const { diagnostics } = page.view();
+    expect(diagnostics.some((d) => d.severity === "error")).toBe(true);
+    const findings = [...diagnostics];
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    expect(cardsIn(page.view().getExportSvg())).toHaveLength(12);
+    expect(page.view().diagnostics).toEqual(findings);
+  });
+
+  it("keeps a team folded at the root as it is on screen", async () => {
+    const page = await show(model(20), { path: [] });
+    await page.press(() => page.view().setGroupBy("team"));
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(page.view().svg).toContain("data-collapsed");
+    expect(page.view().getExportSvg()).toBe(page.view().svg);
+  });
+});
+
+describe("a database canvas in compare mode (#4540)", () => {
+  const withChange = model(80).replace("t0 -> t4\n", "");
+
+  it("opens the group with the change, and is decided again on the way in and out", async () => {
+    const page = await show(withChange);
+    await page.edit(BEFORE, model(80));
+    await page.go({ compareWith: BEFORE });
+    expect(cardsIn(page.view().svg)).toEqual(["t0", "t4", "t8"]);
+    const [other] = groupsIn(page.view().svg);
+    await page.press(() => page.view().toggleGroup(other));
+    expect(cardsIn(page.view().svg)).toHaveLength(6);
+    // What the reader opened stays; what the compare opened does not.
+    await page.go({});
+    expect(cardsIn(page.view().svg)).toHaveLength(3);
+    expect(cardsIn(page.view().svg)).not.toContain("t0");
+  });
+
+  it("exports an edit of the other side that only a hidden table shows", async () => {
+    const page = await show(model(80));
+    await page.edit(BEFORE, model(80));
+    await page.go({ compareWith: BEFORE });
+    const { svg } = page.view();
+    await page.edit(BEFORE, model(80).replace("table t5 {}", 'table t5 { label "Old" }'));
+    expect(page.view().svg).toBe(svg);
+    expect(page.view().getExportSvg()).toContain('data-diff-state="changed"');
+  });
+});

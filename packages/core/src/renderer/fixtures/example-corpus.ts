@@ -25,12 +25,13 @@ export interface ExampleEntry {
   styleSheets: StyleSheet[];
 }
 
-export type GroupByMode = NonNullable<LayoutOptions["groupBy"]> | "none";
+export type GroupByMode = Exclude<NonNullable<LayoutOptions["groupBy"]>, "domain"> | "none";
 
 /**
  * Every "Group by" mode a viewer can pick. A `Record` over the option's type,
  * so a new axis does not typecheck until it is listed here, and every corpus
- * guard that walks the modes picks it up.
+ * guard that walks the modes picks it up. `domain` is left out: only a `database`
+ * canvas has it, with the tables' domains beside it (`database-folds.test.ts`).
  */
 const MODES: Record<GroupByMode, true> = { none: true, team: true, boundary: true };
 export const GROUP_BY_MODES = Object.keys(MODES) as GroupByMode[];

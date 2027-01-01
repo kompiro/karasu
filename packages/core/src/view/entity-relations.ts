@@ -169,11 +169,7 @@ export function unionProjectedRelations(
 export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[]): KrsEdge[] {
   if (store.kind !== "database") return [];
   const leafIds = new Set(store.children.map(nodeId));
-  const leafOf = (entity: KrsNode): string | undefined => {
-    const ref = entity.kind === "entity" ? entity.tableRef : undefined;
-    if (!ref || ref.parent !== store.id || !leafIds.has(ref.child)) return undefined;
-    return ref.child;
-  };
+  const leafOf = (entity: KrsNode) => storeLeafOf(entity, store, leafIds);
   const seen = new Set<string>();
   const projected: KrsEdge[] = [];
   for (const system of systems) {
@@ -197,6 +193,48 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
     }
   }
   return projected;
+}
+
+/** The one domain of each table of a store, and what each domain is called, by its key. */
+export interface StoreDomains {
+  axis: ReadonlyMap<string, string>;
+  labels: ReadonlyMap<string, string>;
+}
+
+/**
+ * The domain whose entities map to each table of `store` (#4540), keyed by the domain's
+ * path. A table that entities of several domains map to has none: to pick one would say
+ * that this domain owns it, which the model does not.
+ */
+export function storeDomains(store: KrsNode | null, systems: readonly KrsNode[]): StoreDomains {
+  if (store?.kind !== "database") return { axis: new Map(), labels: new Map() };
+  const leafIds = new Set(store.children.map(nodeId));
+  const entriesOf = new Map<string, Set<DomainEntityEntry>>();
+  for (const entry of systems.flatMap(buildDomainEntityIndex)) {
+    for (const entity of entry.entities.values()) {
+      const leaf = storeLeafOf(entity, store, leafIds);
+      if (leaf === undefined) continue;
+      entriesOf.set(leaf, (entriesOf.get(leaf) ?? new Set()).add(entry));
+    }
+  }
+  const single = [...entriesOf].flatMap(([leaf, entries]) =>
+    entries.size === 1 ? [{ leaf, entry: [...entries][0] }] : [],
+  );
+  const drawn = [...new Set(single.map(({ entry }) => entry))];
+  return {
+    axis: new Map(single.map(({ leaf, entry }) => [leaf, nodePathRefId(entry.path)])),
+    labels: new Map(drawn.map((e) => [nodePathRefId(e.path), ghostDomainLabel(e, drawn)])),
+  };
+}
+
+/** The leaf of `store` that an entity is recorded in. */
+function storeLeafOf(
+  entity: KrsNode,
+  store: KrsNode,
+  leafIds: ReadonlySet<string>,
+): string | undefined {
+  const ref = entity.kind === "entity" ? entity.tableRef : undefined;
+  return ref?.parent === store.id && leafIds.has(ref.child) ? ref.child : undefined;
 }
 
 /** The entity an edge's `target` names, among the domains of one system. */

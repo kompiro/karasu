@@ -6,8 +6,16 @@ import { useCollapsibleSet } from "./useCollapsibleSet.js";
 export interface Folds {
   /** False while a change of the folds, or of what the view groups by, is not drawn yet. */
   readonly areDrawn: boolean;
-  /** Unfolds every one of them, drawn or not. */
-  readonly clear: () => void;
+  /**
+   * Opens what can hold a node that is not drawn: the groups of a table on a `database`
+   * canvas (#4540), else every fold, drawn or not.
+   */
+  readonly unfold: (nodeId: string) => void;
+  /**
+   * Whether a table is drawn on the `database` canvas on screen or is in a folded group;
+   * `undefined` for a node that no group of that canvas holds, and on any other canvas.
+   */
+  readonly tableState: (nodeId: string, nodePath: string | null) => "drawn" | "folded" | undefined;
 }
 
 /**

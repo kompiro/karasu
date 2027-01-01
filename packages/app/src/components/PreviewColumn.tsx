@@ -224,7 +224,7 @@ export function PreviewColumn() {
     } else if (showAllLayersIframe && activeAllLayersSvg) {
       onExportSvg(activeAllLayersSvg, exportFilename.replace(/\.svg$/, "-all-layers.svg"));
     } else {
-      onExportSvg(svg, exportFilename);
+      onExportSvg(view.getExportSvg?.() ?? svg, exportFilename);
     }
   }
 

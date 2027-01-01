@@ -158,6 +158,7 @@ export function render(
     edgeDirections,
     collapsedCategories: options?.collapsedCategories,
     groupBy: options?.groupBy,
+    storeDomains: options?.storeDomains,
     collapsedGroups: options?.collapsedGroups,
     edgeDiffState: options?.edgeDiffState,
     // Diff state reaches the layout so a removed node cannot be claimed by a

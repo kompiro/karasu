@@ -1,3 +1,5 @@
+import type { GroupAxis } from "../types/group-key.js";
+import type { StoreDomains } from "../view/entity-relations.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import type { Diagnostic, LegendBlock, LegendViewScope } from "../types/ast.js";
 import type { StyleSheet } from "../types/style.js";
@@ -97,7 +99,12 @@ export interface RenderOptions {
    * team; `"boundary"` (#1822, P2b) bands by declared `boundary`. Omit for the
    * default un-grouped kind-tier layout.
    */
-  groupBy?: "team" | "boundary";
+  groupBy?: GroupAxis;
+  /**
+   * The domain of each table of a `database` canvas, and the domains' names (#4540).
+   * Consumed only when `groupBy === "domain"`, which no other canvas is given.
+   */
+  storeDomains?: StoreDomains;
   /**
    * Declared-boundary axis (node id → every boundary it is declared in, #2178).
    * Sourced from `krsFile.boundaryMembership`; consumed by layout only when

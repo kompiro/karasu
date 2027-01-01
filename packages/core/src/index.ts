@@ -407,6 +407,13 @@ export type {
   OrgCompileResult,
   CompileResult,
 } from "./compile/compile.js";
+export type {
+  DatabaseAxis,
+  DatabaseFoldOptions,
+  DatabaseOpening,
+  DatabaseReader,
+  DatabaseView,
+} from "./compile/database-folds.js";
 export {
   compile,
   compileProject,

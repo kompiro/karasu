@@ -215,7 +215,7 @@ export function resolveCanvasAxis(
   bandOrder: readonly string[] | undefined;
   groupIndex: Map<string, string> | undefined;
 } {
-  const { declaredGroupOrder, groupBy, ownerIndex } = options;
+  const { declaredGroupOrder, groupBy, ownerIndex, storeDomains } = options;
   const placement =
     membership !== undefined
       ? resolvePlacementAxis(membership, declaredGroupOrder, presentIds)
@@ -226,7 +226,8 @@ export function resolveCanvasAxis(
     placement?.axis ??
     (groupBy === "team" && ownerIndex !== undefined
       ? projectPathIndexOntoCanvas(ownerIndex, scopePath)
-      : undefined);
+      : undefined) ??
+    (groupBy === "domain" && storeDomains ? new Map(storeDomains.axis) : undefined);
   return {
     bandOrder: placement?.groupOrder ?? declaredGroupOrder,
     groupIndex: axis !== undefined && axis.size > 0 ? axis : undefined,
@@ -258,6 +259,7 @@ export function collapseAndAssignGroupLayers({
   bandOrder,
   membership,
   packsFolded = false,
+  stubLabels,
 }: {
   nodes: readonly KrsNode[];
   edges: readonly KrsEdge[];
@@ -286,6 +288,8 @@ export function collapseAndAssignGroupLayers({
    * a band each. A canvas with nothing folded keeps its tiers.
    */
   packsFolded?: boolean;
+  /** As `collapseGroups` takes it. */
+  stubLabels?: ReadonlyMap<string, string>;
 }): {
   nodes: KrsNode[];
   edges: KrsEdge[];
@@ -328,6 +332,7 @@ export function collapseAndAssignGroupLayers({
     // here is collapsed (#2180). The team axis passes nothing and keeps its 1:1
     // predicate.
     onCanvasMembership,
+    stubLabels,
   );
   // A node that survived the collapse did so because one of its boundaries is
   // still expanded — so that is the frame it belongs in. Without this it keeps

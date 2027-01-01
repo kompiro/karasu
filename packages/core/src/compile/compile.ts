@@ -7,7 +7,6 @@
 
 import { resolveDeployStyles } from "../renderer/deploy-styles.js";
 import type { ParseResult, KrsFile, Diagnostic } from "../types/ast.js";
-import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet, ResolvedStyles } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import { Parser } from "../parser/parser.js";
@@ -19,11 +18,7 @@ import {
 import { resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import { render, legendScopeForLogicalSlice } from "../renderer/svg-renderer.js";
-import {
-  buildGroupLabelIndex,
-  buildTeamLabelIndex,
-  declaredGroupOrderOf,
-} from "../renderer/group-labels.js";
+import { buildTeamLabelIndex } from "../renderer/group-labels.js";
 import {
   buildDrillDownSvg as _buildDrillDownSvg,
   buildDrillDownSvgOrg as _buildDrillDownSvgOrg,
@@ -82,6 +77,10 @@ export type {
 import type { CompileOptions, CompileResult } from "./compile-types.js";
 import { buildNodeMetadata } from "./system-node-metadata.js";
 import { compileEntityView } from "./entity-view.js";
+import { groupingOptions } from "./grouping-options.js";
+import { drawDatabase, resolveDatabaseFolds } from "./database-folds.js";
+import { storeDomains } from "../view/entity-relations.js";
+import type { RenderOptions } from "../renderer/render-options.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
@@ -95,26 +94,6 @@ interface PreparedCompileInput {
   diagnostics: Diagnostic[];
   sheets: StyleSheet[];
   fileIndexes: NodeFileIndexes;
-}
-
-/** What `render` needs to frame the groups of `groupBy` and fold the collapsed ones. */
-function groupingOptions(
-  krsFile: KrsFile,
-  groupBy: CompileOptions["groupBy"],
-  collapsedGroups: CompileOptions["collapsedGroups"],
-) {
-  const declaredGroupOrder = declaredGroupOrderOf(krsFile, groupBy);
-  return {
-    groupBy,
-    boundaryMembership: krsFile.boundaryMembership,
-    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-    declaredGroupOrder,
-    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
-    collapsedGroups:
-      groupBy === "team" && collapsedGroups
-        ? collapsedTeamKeys(collapsedGroups, declaredGroupOrder)
-        : collapsedGroups,
-  };
 }
 
 /** Every facet the model knows, with its label where one is declared. */
@@ -148,6 +127,7 @@ function _compileFromPreparedInput(
     selectedFacets,
     collapsedGroups,
     expandedContainers,
+    databaseFolds,
   } = opts;
 
   // Project-wide edge author-id uniqueness. Runs once before view extraction
@@ -287,7 +267,16 @@ function _compileFromPreparedInput(
     krsFile.nodePathRanking,
   );
   mergeResolvedStyleWarnings(styles);
-  const svg = render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
+  const folds =
+    databaseFolds &&
+    resolveDatabaseFolds(
+      viewSlice,
+      storeDomains(viewSlice.containerNode, effectiveSystems),
+      groupBy,
+      krsFile,
+      databaseFolds,
+    );
+  const options: RenderOptions = {
     emptyLabels: emptyStateLabels,
     legends: krsFile.legends,
     styleSheets: resolveSheets,
@@ -299,13 +288,19 @@ function _compileFromPreparedInput(
     collapsedCategories,
     interactive,
     nodeControls,
-    ...groupingOptions(krsFile, groupBy, collapsedGroups),
+    ...groupingOptions(krsFile, folds ? folds.groupBy : groupBy, collapsedGroups),
     teamLabels,
     // A membership the banded view could not frame is only knowable after
     // layout, so `render` reports it here rather than the parser (#2179).
     diagnosticSink: diagnostics,
     facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
-  });
+  };
+  const draw = (over?: RenderOptions) =>
+    render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
+      ...options,
+      ...over,
+    });
+  const { svg, ...ofDatabase } = folds ? drawDatabase(folds, draw) : { svg: draw() };
   const clientStorage = storageMeta.buildClientStorageContext(krsFile, physicalTargets);
   const metadataOf = (slice: ViewSlice) =>
     buildNodeMetadata(
@@ -325,6 +320,7 @@ function _compileFromPreparedInput(
     diagnostics,
     nodeMetadata,
     nodeMetadataByPath,
+    ...ofDatabase,
     entityView: compileEntityView(
       { krsFile, systems: effectiveSystems, sheets: resolveSheets, projectDiagnostics },
       opts,

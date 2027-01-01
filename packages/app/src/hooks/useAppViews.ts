@@ -18,7 +18,7 @@ import type {
   EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
-import type { GroupByMode } from "../state/preview-context.js";
+import type { GroupByMode, ModelGroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
 import { useHasEntityView } from "./useEntityView.js";
 import type { Folds } from "./useFolds.js";
@@ -33,6 +33,7 @@ import {
   shouldAutoSwitchToDeploy,
   shouldAutoSwitchToOrg,
 } from "./useAutoSwitchView.js";
+import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
 import { useRecompile } from "./useRecompile.js";
 import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
@@ -50,6 +51,7 @@ interface UseAppViewsArgs {
   autoSwitches: number;
   selectedDeployBlockId: string | null;
   highlightedNodeId: string | null;
+  highlightedNodePath?: string | null;
   displayMode: DisplayMode;
   /** Effective diagram theme; the org-tree view follows it (Issue #1479). */
   theme: DiagramTheme;
@@ -138,6 +140,8 @@ export interface SystemViewBundle {
   onCollapseAllToggle: () => void;
   /** System-view grouping axis and its setter (Issue #1858). */
   groupBy: GroupByMode;
+  /** The axis of every level but a `database` that has its own (#4540). */
+  modelGroupBy: ModelGroupByMode;
   setGroupBy: (mode: GroupByMode) => void;
   /** Facets selected for the overlay, and the toggle (#2174). */
   selectedFacets: readonly string[];
@@ -155,6 +159,10 @@ export interface SystemViewBundle {
   hasTeamAxis: boolean;
   /** Whether the boundary axis has data (a `boundary` block) — gates the "boundary" option (#1822 P2b). */
   hasBoundaryAxis: boolean;
+  /** Whether this is a `database` canvas whose tables have a domain (#4540). */
+  hasDomainAxis: boolean;
+  /** The picture to export: that of a folded `database` canvas has every table. */
+  getExportSvg: () => string;
 }
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
@@ -234,6 +242,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
+    highlightedNodePath = null,
     displayMode,
     theme,
     currentFilePath,
@@ -290,7 +299,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     collapsedCategories,
     toggleCategory,
     groupBy,
+    modelGroupBy,
     setGroupBy,
+    hasDomainAxis,
+    getExportSvg,
     selectedFacets,
     toggleFacet,
     facets,
@@ -315,6 +327,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     theme,
     viewResets,
   );
+  useUnfoldHighlighted({
+    nodeId: highlightedNodeId,
+    nodePath: highlightedNodePath,
+    folds,
+    isSystemView: activeView === "system",
+    dispatch,
+  });
   const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
   const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 
@@ -487,6 +506,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       collapsedCategories,
       toggleCategory,
       groupBy,
+      modelGroupBy,
       setGroupBy,
       selectedFacets,
       toggleFacet,
@@ -494,6 +514,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       facetOverview,
       hasTeamAxis: hasOrgDiagram,
       hasBoundaryAxis: hasBoundaries,
+      hasDomainAxis,
+      getExportSvg,
       toggleGroup,
       folds,
       expandedContainers,

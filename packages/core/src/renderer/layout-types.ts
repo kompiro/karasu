@@ -1,3 +1,5 @@
+import type { GroupAxis } from "../types/group-key.js";
+import type { StoreDomains } from "../view/entity-relations.js";
 import type { FoldedGroup, FrameEnd, MergedLine } from "./card-edge.js";
 import type {
   LogicalNodeKind,
@@ -12,7 +14,6 @@ import type { EdgeDirection, ResolvedLayoutHints } from "../types/style.js";
 import type { CategoryId } from "./category-collapse.js";
 import type { GroupLabelIndex } from "./group-labels.js";
 import type { CrossingMarks } from "./crossing-mark-types.js";
-
 export type { HopMark, JunctionMark, TrunkBand, CrossingMarks } from "./crossing-mark-types.js";
 import type { RealizedNode } from "./realized-node.js";
 import type { WithheldLabel } from "./withheld-label.js";
@@ -586,7 +587,9 @@ export interface LayoutOptions {
   layoutHintsByPath?: Map<string, ResolvedLayoutHints>;
   edgeDirections?: Map<string, EdgeDirection>;
   collapsedCategories?: ReadonlySet<CategoryId>;
-  groupBy?: "team" | "boundary";
+  groupBy?: GroupAxis;
+  /** What `groupBy: "domain"` groups by: each table of a `database` canvas (#4540). */
+  storeDomains?: StoreDomains;
   collapsedGroups?: ReadonlySet<string>;
   /**
    * Per-edge diff state keyed by `edgeKey` (compare/diff mode). Passed

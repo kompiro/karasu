@@ -36,6 +36,10 @@ export const GROUP_BY_AXES = {
     label: (t) => t("preview.groupBy.boundary"),
     available: (view) => view.hasBoundaryAxis === true,
   },
+  domain: {
+    label: (t) => t("preview.groupBy.domain"),
+    available: (view) => view.hasDomainAxis === true,
+  },
 } satisfies Record<Exclude<GroupByMode, "none">, GroupByAxisOption>;
 
 /**

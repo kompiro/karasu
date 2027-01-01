@@ -195,6 +195,7 @@ export function AppShell({
     autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
+    highlightedNodePath,
     displayMode,
     theme: effectiveTheme,
     currentFilePath,
@@ -368,7 +369,7 @@ export function AppShell({
     // design. `groupByAxis` is the shared conversion, so a new axis value
     // passes through without editing this site (TPL-219 — the old
     // `=== "team"` hardcode here silently dropped the boundary axis).
-    groupByAxis(views.system.groupBy),
+    groupByAxis(views.system.modelGroupBy),
     // Same reason, same trap: an export that silently drops the overlay shows a
     // different diagram than the one the reader is looking at (#2174).
     views.system.selectedFacets,

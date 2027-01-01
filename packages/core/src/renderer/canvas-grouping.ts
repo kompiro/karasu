@@ -115,6 +115,7 @@ export function prepareCanvasGrouping(
       bandOrder,
       membership: canvasMembership,
       packsFolded: isDatabase,
+      stubLabels: groupBy === "domain" ? options.storeDomains?.labels : undefined,
     });
     allNodes = collapsed.nodes;
     allEdges = collapsed.edges;
