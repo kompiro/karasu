@@ -29,7 +29,7 @@
 | 観点 | 現状 |
 | --- | --- |
 | エンティティビューの生成 | app の `useViewSvg.ts` が core の `renderEntityView(文字列, …)` を呼ぶ。1 本を parse するだけで、`import` の解決も、文書の有無の確認（`documentStatus`）も通らない |
-| ほかのキャンバス | `compileProject` が、`import` を解決したモデルから SVG とメタデータを返す。例外は「全レイヤー」の表示と、ドリルダウンや全ビューをまとめた書き出しで、これらも開いているファイルだけから作る |
+| ほかのキャンバス | `compileProject` が、`import` を解決したモデルから SVG とメタデータを返す。例外は app の「全レイヤー」の表示と、ドリルダウンや全ビューをまとめた app の書き出しで、これらも開いているファイルだけから作る |
 | ペイン | `PreviewColumn` が `PreviewPane` に空の `nodeMetadata` を渡す。usecase ビューの地図を渡すと、`resource Order` と entity `Order` が同じ id と同じパスを持つので、別のノードのパネルが開くため |
 | カード | `data-node-path` を持つ。押下はパネルを開く処理まで届き、メタデータが無いので何も出ない。`nodeControls` を渡していないので、ⓘ、🔗、📖 は押せるボタンにならない |
 | 関連の線 | SVG が説明と `link` を持ち、線を押すと `EdgeDetailPanel` が読む。**パネルはすでにある。** spec の「関連の `link` を出すパネルは無い」という説明は、実態と合わない |
@@ -105,12 +105,18 @@
 
 - `compileProject` と `compile` の system の結果に `entityView` を足す。`viewPath` が、entity を持つドメインを指すときだけ入る。中身は SVG、診断、id とパスで引く 2 つのメタデータ
 - `groupBy`、facet、表示モード、テーマは、同じコンパイルの値を使う。**カテゴリとグループの折り畳みは渡さない。** 今のエンティティビューと同じで、枠だけを描く
-- **図は、コンパイル結果を 1 組として切り替える。** 階層を移ってから次の結果が届くまでは、usecase ビューと同じく、前の結果の図をそのまま残す。今のエンティティビューは移った瞬間に描き直すが、これからはコンパイルを待つ。待つ間に usecase ビューへ切り替えると、ghost を押すたびに別の図が挟まるので、そうしない
-- **切り替えボタンと共有リンクは、図ではなくモデルで決める。** コンパイル結果の `systems` で今の `viewPath` のドメインを引き、entity を持つかを見る。モデルは階層を移っても同じなので、待つ間もボタンが消えず、共有リンクも entity を指したままになる
+- **条件を 2 つに分ける。** 今は `hasEntityView` の 1 つで、ペインの図とボタンの両方を決めている
+
+  | 決めること | 条件 |
+  | --- | --- |
+  | ペインにエンティティビューを出すか | 切り替えが入っていて、**画面に出している結果**に `entityView` の図がある |
+  | 切り替えボタン、共有リンク、`AppShell.tsx` の判定 | コンパイル結果の `systems` で、**今の `viewPath`** のドメインが entity を持つ。または、覚えておいたエンティティビューを出している |
+
+- **図は、コンパイル結果を 1 組として切り替える。** 階層を移ってから次の結果が届くまでは、usecase ビューと同じく、前の結果の図をそのまま残す。今のエンティティビューは移った瞬間に描き直すが、これからはコンパイルを待つ。待つ間に usecase ビューへ切り替えると、ghost を押すたびに別の図が挟まるので、そうしない。ボタンと共有リンクはモデルで決めるので、待つ間も変わらない
 - エンティティビューを開いたままにする状態は、今と同じく階層を移っても保つ
-- 構文エラーの間は、最後に描けたエンティティビューと切り替えボタンを残す。`useDebouncedCompile.ts` が最後の図として覚えるのは今は SVG 1 つなので、`entityView` も一緒に覚える。エラーで entity がモデルから消えても、usecase ビューへ戻さない
-- 診断は、ペインと一覧にそのまま出せる完成した一覧を `entityView` が持つ。プロジェクトの構文、`import`、スタイルの診断に、エンティティビューを描いて出たものを足す。usecase ビューを描いて出たもの（枠に入れられなかった boundary など）は含めない。app では 2 つの一覧をつなげない
-- 比較モードでは、今と同じく、差分の色の無い「今のファイル」側の図を出す
+- **コンパイルにエラーがある間は、usecase ビューと同じ規則に従う。** その階層で最後に描けた図があれば残し、無ければ空にする。構文エラーだけでなく、`import` 先が見つからないなどのエラーも含む。`useDebouncedCompile.ts` が最後の図として覚えるのは今は SVG 1 つなので、`entityView` の SVG とメタデータも一緒に覚える。エラーで entity がモデルから消えても、usecase ビューへ戻さない
+- **診断は覚えず、いつも最新のコンパイルのものを出す。** `entityView` があればその一覧、無ければ system の結果の一覧を使う。`entityView` の一覧は、そのまま出せる完成したものにする。プロジェクトの構文、`import`、スタイルの診断に、エンティティビューを描いて出たものを足し、usecase ビューだけの警告（枠に入れられなかった boundary など）は含めない。app では 2 つの一覧をつなげない
+- 比較モードでは、差分の色の無い「後」の側の図を出す。usecase ビューのメタデータと同じコンパイルから取る。前と後を入れ替えたときは、今は開いているファイルの図のままだが、後の側の図に変わる。前の側だけにエラーがあるときは、後の側の図を出す
 - 文字列を受け取る `renderEntityView` は、公開 API なので残す。app は使うのをやめる
 
 ### D2. 押したときに開くもの
@@ -175,8 +181,8 @@ Outline の経路は、キーボードのために要る。パスだけでは `r
 
 ### 実装の指針
 
-1. **G の core**: `compile-types.ts` の system の結果に `entityView` を足す。`drill-down-svg.ts` の `renderEntityView` を、parse 済みのモデルと用意済みのスタイルシートを受け取る部分に分け、`_compileFromPreparedInput` から呼ぶ。診断の一覧は usecase ビューを描く前に写しておき、それにエンティティビューの診断を足す（D1）
-2. **G の app**: `useSystemView.ts` が `entityView` を状態と `result-fingerprint.ts` に含める。`useViewSvg.ts` からエンティティビューを外す。書き出しと「全レイヤー」は残る。`PreviewColumn` と `useShareDialog` の `hasEntityView` をモデルから求める。`useDebouncedCompile.ts` が最後の `entityView` も覚える
+1. **G の core**: `compile-types.ts` の system の結果に `entityView` を足す。`drill-down-svg.ts` の `renderEntityView` を、parse 済みのモデルと用意済みのスタイルシートを受け取る部分に分け、`_compileFromPreparedInput` から呼ぶ。診断の一覧は、`validateProjectEdgeIdUniqueness` の直後、`extractView` と `assignEdgeCanonicalIds` より前に写しておき、それにエンティティビューの診断を足す。後で写すと usecase ビューの線の警告が混ざる
+2. **G の app**: `useSystemView.ts` が `entityView` を状態と `result-fingerprint.ts` に含める。`useViewSvg.ts` からエンティティビューを外す。書き出しと「全レイヤー」は残る。`hasEntityView` を D1 の 2 つの条件に分け、ペインは前者、`PreviewViewControls`、`useShareDialog`、`AppShell` は後者を使う。`useDebouncedCompile.ts` が最後の `entityView` の SVG とメタデータも覚える
 3. **F の core**: `block-contents.ts` の 3 か所の `kind !== "entity"` を外す。`infra-index.ts` の葉の索引に `link` を足し、`entityView` のメタデータに `mappedTable`（参照、種類、ラベル、`link`、見つかったか）を付ける。ghost の entity もパスで引く地図に入れ、`mappedTable` も付ける。`extractEntityView` がカードごとの文書の一覧を渡し、`corner-buttons.ts` は 📖 と場所の計算でその一覧を見る
 4. **F の app**: `PreviewColumn` のエンティティビューのペインに `entityView` のメタデータと、今は渡していない `viewPath`、`svgViewPath`、`systemIds`、`detailsRequest`、`onJumpToEditor` を渡す。`NodeDetailPanel` にテーブルの節を足し、`link` は `LinkList` で出す。`useCardButton.ts` の 1 本か 2 本以上かの判定に、テーブルの文書を含める。Outline の依頼には答えるビューを持たせ、今それを止めている 3 か所を直す: entity の行を除く `useOutline.ts`、依頼で階層が開くとエンティティビューを閉じる `AppShell.tsx`、サブモードの間は依頼を終わらせる `PreviewColumn.tsx`（`useEndUnanswerable`）。文言は i18n に置く
 5. **spec**: `syntax.md` / `syntax.ja.md` の「Documents of the project」から entity と関連の例外を外し、`entity` の節に対応するテーブルの文書のことを書く。`docs/tools/` の app の説明も直す
@@ -185,6 +191,7 @@ Outline の経路は、キーボードのために要る。パスだけでは `r
    - G: 別のファイルの entity への関連に ghost が出る。1 ファイルのモデルでは、今と同じ図になる
    - G: `#krs-entity-…` の共有リンクを、複数ファイルのモデルで開ける
    - G: エンティティビューで ghost を押して移る間に、usecase ビューが挟まらず、切り替えボタンも消えない
+   - G: エンティティビューからサービスの階層へ、またその逆へ移っても、別の図や空の図が挟まらない
    - G: 構文エラーを入れても最後の図が残り、エラーがエンティティビューの一覧に出る。usecase ビューだけの警告は出ない
    - F: entity を押すとパネルが開き、別のファイルに書いた `table` の文書を図の横に開ける
    - F: entity と、関連に書いた文書が開く。無いファイルは `link-file-not-found` になり、📖 が出ない
@@ -200,12 +207,14 @@ Outline の経路は、キーボードのために要る。パスだけでは `r
 ### 影響範囲・マイグレーション
 
 - `import` を使うモデルでは、これまで無かった切り替えボタンと ghost が出る
+- エラーのあるプロジェクトでは、エンティティビューも usecase ビューと同じく、最後の図を残すか空になる。今は `import` のエラーがあっても、開いているファイルだけで描いている
+- 比較モードで前と後を入れ替えると、エンティティビューも後の側の図になる
 - エンティティビューのカードに、app、`serve`、VS Code で ⓘ、🔗、📖 のボタンが出る。場所は今も空けてあるので、文書の無い図のカードの大きさと線の経路は変わらない
 - entity に相対パスの `.md` を `link` しているモデルは、KRS111 の代わりに、文書が開けるか `link-file-not-found` が出る。🔗 の数からも外れる
 
 ## 未解決の問い / 決めないこと
 
-- **書き出しと「全レイヤー」の `import` 対応。** どちらも、開いているファイルだけから作っている。対象がすべてのビューに及ぶので、ここでは扱わない
+- **app の書き出しと「全レイヤー」の `import` 対応。** どちらも、開いているファイルだけから作っている。対象がすべてのビューに及ぶので、ここでは扱わない
 - **usecase ビューの `resource Order` から entity の文書を開くこと。** 論理参照なので意味は通るが、まず entity 側を出してから要るかを見る
 - **パネルから `database` のキャンバスへ移るボタン。** 文書に届くことが目的なので、今回は足さない
 - **organization、team、member の文書。** 親の設計と同じく、先にパネルが要る
