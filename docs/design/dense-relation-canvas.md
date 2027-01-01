@@ -4,7 +4,7 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#2728](https://github.com/kompiro/karasu/issues/2728)（[#3804](https://github.com/kompiro/karasu/issues/3804) の範囲を含む）
-  - 関連 ADR: [ADR-2585](../adr/2585-store-scoped-er-view.md)（ストアスコープの ER ビュー）、[ADR-1858](../adr/1858-system-view-group-by-team.md)（Group by と折り畳み）、[ADR-2036](../adr/2036-scoped-boundary-declaration.md)（スコープ付き boundary）、[ADR-1983](../adr/1983-boundary-drilldown-grouping.md)（ドリルダウンでのグルーピング）、[ADR-2823](../adr/2823-ghost-band-layout.md)（ghost の帯）、[ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas）、[ADR-1870](../adr/1870-domain-entity-modeling.md)
+  - 関連 ADR: [ADR-2585](../adr/2585-store-scoped-er-view.md)（ストアスコープの ER ビュー）、[ADR-1858](../adr/1858-system-view-group-by-team.md)（Group by と折り畳み）、[ADR-2036](../adr/2036-scoped-boundary-declaration.md)（スコープ付き boundary）、[ADR-1983](../adr/1983-boundary-drilldown-grouping.md)（ドリルダウンでのグルーピング）、[ADR-2823](../adr/2823-ghost-band-layout.md)（ghost の帯）、[ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas）、[ADR-1870](../adr/1870-domain-entity-modeling.md)、[ADR-1821](../adr/1821-layer-toggles.md)（Export SVG の元の決定）
   - 関連 TPL: [TPL-1223](../test-perspectives/TPL-1223-scoped-glance-drill-down.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)、[TPL-2585](../test-perspectives/TPL-2585-partial-mapping-view-states-its-denominator.md)、[TPL-1738](../test-perspectives/TPL-1738-relayout-into-group-preserves-placement-and-edges.md)、[TPL-1983](../test-perspectives/TPL-1983-view-state-gate-parity-across-surfaces.md)、[TPL-1886](../test-perspectives/TPL-1886-rekey-transform-preserves-per-element-decoration.md)
   - コード: `packages/core/src/renderer/layout-grouping.ts`、`packages/core/src/renderer/group-collapse.ts`、`packages/core/src/renderer/ghost-band.ts`、`packages/app/src/hooks/useSystemView.ts`、`packages/app/src/hooks/useFolds.ts`
 
@@ -36,7 +36,7 @@ ADR-2585 で、`database` のキャンバスに table 間の関連を描くよ�
 | 畳んだ結果 | `collapseGroups` が group を `<名前> (N)` のカード 1 枚に替え、線をそのカードへ付け替えて、同じ端点と種類（`->` / `-->`）ごとに 1 本にまとめる。まとめた線からはラベルと説明が消え、何本をまとめたかは分からない |
 | 畳んだときの配置 | 畳んだカードも group ごとの帯に置くので、1 枚で 1 行を使い、縦 1 列になる |
 | エンティティビュー | 外部ドメインごとの枠（`ghost-band.ts`）はあるが、畳む操作は無い。`renderEntityView` は折り畳みの状態を受け取らない |
-| 書き出し | 複数のビューをまとめる書き出しは、枠は描くが畳まない（ADR-1858 決定 7）。「Export SVG」は画面の SVG をそのまま書くので、今も畳んだ図は畳んだまま出る（ADR-1821） |
+| 書き出し | 複数のビューをまとめる書き出しは、枠は描くが畳まない（ADR-1858 決定 7）。「Export SVG」は画面の SVG をそのまま書くので、今は畳んだ図が畳んだまま出る（ADR-1821）。例外は org の Tree View で、画面で閉じた team も開いて書く |
 
 ## 制約・前提
 
@@ -44,7 +44,8 @@ ADR-2585 で、`database` のキャンバスに table 間の関連を描くよ�
 - 畳んで見えなくなった関連には、同じ画面から届く（TPL-3022）。畳んだ数はカードと線に出す（TPL-2585）
 - 畳んでも開いても、どのテーブルもちょうど 1 か所に現れる（TPL-1738）
 - `.krs` と `.krs.style` の構文は変えない
-- 複数のビューをまとめる書き出しと CLI の `render` は、今と同じ出力にする。「Export SVG」は今と同じく画面に合わせるので、畳んで開いた database では畳んだ図が出る
+- 複数のビューをまとめる書き出しと CLI の `render` は、今と同じ出力にする
+- 「Export SVG」は、database のキャンバスとエンティティビューでは、画面で畳んでいても全部のテーブル（entity）と線を書く
 - 「ちょうど 1 つを指す参照」の記法（#4448）は範囲外とする
 
 ## 検討した選択肢
@@ -72,7 +73,7 @@ boundary の粗いモデルでは、boundary で畳むと中身が消える。�
 | `WorkspaceDB` | カード 2 | カード 9、線 11、1290 × 834 |
 | `WpDB` | カード 3 | カード 9、線 25 |
 
-`WpDB` の行は、複数のドメインにまたがるテーブルを最初のドメインに入れて測った。下の「決めた範囲の外にある場合」の提案どおりカードのまま残すと、カード 14、線 37 になる。
+`WpDB` の行は、複数のドメインにまたがるテーブルを最初のドメインに入れて測った。下の「決めた範囲の外にある場合」のとおりカードのまま残すと、カード 14、線 37 になる。
 
 エンティティビューでは次のようになる。
 
@@ -146,9 +147,9 @@ ADR-1858 の決定 4 を変えずに済む。ただし最初に見えるのは 2
 
 ### 決めた範囲の外にある場合
 
-4 つの決定だけでは決まらない場合を、次のように扱うことを提案する。
+4 つの決定だけでは決まらない場合を、次のように扱う。
 
-| 場合 | 提案 | 理由 |
+| 場合 | 扱い | 理由 |
 | --- | --- | --- |
 | 1 つのテーブルに、複数のドメインの entity が対応する | どのドメインにも入れず、カードのまま残す。線はそのカードに引く | 1 つを選ぶと、そのドメインが持ち主だという、モデルに無い主張になる。測った中では `WpDB` の 9 件だけで、60 本を超える database には無い |
 | 1 つのテーブルが複数の boundary に入る | 今の規則のまま。入っている boundary が全部畳まれたときだけ畳む | ADR-1858 の後に決めた規則（#2180）があり、変える理由が無い |
@@ -161,6 +162,8 @@ ADR-1858 の決定 4 を変えずに済む。ただし最初に見えるのは 2
 | 比較モード | 変更前と後を合わせたモデルで、軸と本数を判定して畳む。セレクタにもその軸を出す。追加・削除・変更のあるテーブルか、中だけの関連に追加・削除・変更がある group は、最初から開く。最初の状態を決めるだけで、読み手は閉じられる。比較モードに入ったときと出たときに判定し直すが、読み手が選んだ軸と開閉は残す | 畳むと変更が隠れる。今の折り畳みは、中だけの関連の差分を捨てる。group をまたぐ線の変更は、まとめた線の色に出る（TPL-1886）。ADR-1983 は差分のグルーピングを system の root だけとしたので、これも例外になる |
 | 比較モードで、アノテーションだけが変わったテーブル | group は開かない | 今の差分の判定が、このテーブルを「変更なし」と数える。判定を変えるのは別の決定になる |
 | 複数のビューをまとめる書き出しの軸 | root で読み手が選んだ軸を、今と同じように全体に渡す。database だけで選んだ軸は渡さない | 書き出しはモデル全体に軸を 1 つしか取らない。database ごとの選択を渡すと、どれを使うかが決まらない |
+| 畳んだ database かエンティティビューで「Export SVG」を押した | 同じ図を、group と外部ドメインの枠を全部開いて描き直して書く。軸、枠、facet、テーマ、比較モードの色は画面と同じで、「すべて展開」を押してから書き出した結果と一致する。画面は畳んだまま変えない。自動で畳んだか、読み手が畳んだかは問わない | 受け取った人はファイルの中のカードを開けないので、畳んだ図を渡すとテーブルと線が失われる（kompiro の決定） |
+| system、service、usecase のビューで、読み手が畳んでから「Export SVG」を押した | 今のまま、画面の図を書く。team、boundary、external、infra のどの折り畳みも同じ | 最初は開いていて、畳むのは読み手が選んだときだけなので、畳んだ図を渡す意図と読める。今の動作を変えるのは別の決定になる |
 | 畳んだ図での focus canvas | 畳んだカードも普通のカードと同じに扱う。まとめた線は、本数と、まとめた関連の一覧を出す | focus canvas は画面の SVG だけから作るので、描いていないテーブルは出せない |
 | VS Code のプレビューと `karasu serve` | app と同じにする | どちらも app の画面を使う。別の既定を持たせない（TPL-1983） |
 | エンティティビューで、同じドメインの枠が上と下の両方にある | 枠ごとに畳み、カードも上と下に 1 枚ずつ残す | 上は「参照してくる」、下は「参照される」を表す（ADR-2823） |
@@ -185,36 +188,43 @@ C は [#4533](https://github.com/kompiro/karasu/issues/4533) の後に入れる�
 5. **B: 比較モード。** `compile-diff.ts` が同じ判定を通り、変更を含む group を、最初に開く group として返す。core は開いたままに固定しない。`collapseGroups` が中だけの線を捨てる前に、その差分の状態を読む。app は比較モードの結果を、変更後だけの compile の結果より優先してセレクタに出す。
 6. **C: 枠を畳む。** `ghost-band.ts` の上下の判定を済ませた後、枠の中のカードを 1 枚に替え、線をまとめる。先に畳むと、上下の向きが元の entity ごとの判定と変わる。開いた枠は、#4533 が先に入っていれば usecase ビューの折り畳みと同じ経路でコンパイルに渡す。C が先なら `useViewSvg.ts` が持って `renderEntityView` に渡し、#4533 がその状態も移す。`useShowModelNode.ts` は、entity のカードが画面に無ければ、その entity のドメインへ移る。畳んだ枠に入っている entity は、移る前に枠を開いて示すので、枠が持つ entity の id を画面側で読めるようにする。`PreviewViewControls.tsx` の「すべて展開」は今、system のビューの折り畳みだけを操作するので、表示中のビューに効くようにする。
 7. **書き出し。** 複数のビューをまとめる書き出しには、root で読み手が選んだ `groupBy` だけを渡す。自動で選んだ軸と、開閉の状態は渡さない。
-8. **文書。** `docs/spec/syntax.md` / `syntax.ja.md` の「Store-scoped ER view」「エンティティビュー」「システムビューのグルーピング」と、`docs/tools/app.md` / `app.ja.md` を直す。文面は実装の PR で書くので、その PR は High になる。
-9. **AT。** `docs/acceptance/` に新しいファイルを置く。どれも自動テストで判定する。
-   - A: 畳んだカードが複数、同じ行に並ぶ。どのテーブルも、カードか畳んだ group のどちらか 1 か所に数えられる
-   - A: まとめた線の内訳の本数の合計と、group の中だけの関連の本数と、畳まれなかった線の本数を足すと、畳む前の線の数になる
-   - A: 線のラベルを押すと、まとめた関連が全部、省略なしで出る
-   - B: 60 本の database は開いて、61 本の database は畳んで開く
-   - B: boundary が 4 つなら boundary、3 つならドメインで畳む。group が無ければ畳まない
-   - B: 1 つの group を開き、別の階層へ移って戻っても、開いたままになる
-   - B: 畳まれたテーブルへ、文書の中のリンク、Outline、ghost のクリックから移ると、その group だけが開いてハイライトされる
-   - B: root で boundary を選んでから 60 本以下の database に入ると、今と同じ枠を描き、畳まない
-   - B: 共有リンクと VS Code のカーソルが畳まれたテーブルを指すと、その group が開いてハイライトされる
-   - B: 比較モードで、変更のあるテーブルか、中だけの関連の変更を含む group が最初から開いていて、読み手が閉じられる
-   - A: 全部を畳んだ状態でも、カードを押すとその group が開き、「すべて展開」も使える
-   - A: まとめた線は、全部が確認済みのときだけ無印の色になる。確認済みと投影、`[inferred]` と投影が混ざった線は、どちらも投影の色になる
-   - B: 畳んで開いた database でも、複数のビューをまとめた書き出しは全部のテーブルと線を含む
-   - B: `karasu coverage` の結果が、この変更の前と同じである
-   - C: 外部の entity が 19 件なら開いて、20 件なら畳んで描く。カードを押すと、その枠だけが開く。「すべて展開」を押すと全部の枠が開く
-10. **ADR 昇格。** 実装が終わったら `docs/adr/2728-dense-relation-canvas.md` に昇格する。ADR-1858 決定 4 と、ADR-1983（エンティティビューに折り畳みを渡さない、差分のグルーピングは root だけ、対話の画面と書き出しで同じ軸を使う）の例外であることを書く。既存の ADR の本文は変えず、frontmatter の `related_to` でつなぐ。
+8. **B・C: 「Export SVG」。** 畳んだ図を返す結果に、同じモデルと設定で全部を開いて描く関数を添える。呼ばれるまで描かないので、編集のたびに 2 回描くことは無い（#2758）。database は `compileProject` と、比較モードの `compileSystemDiff` の両方に B で付け、エンティティビューには C で付ける（#4533 が先なら `compileProject` の結果のエンティティビューに、C が先なら `renderEntityView` に付け、#4533 がそれも移す）。`PreviewColumn.tsx` の `exportCurrentSvg` は、その関数があれば結果を、無ければ今と同じ画面の SVG を `downloadSvg` に渡す。操作用のボタンは今と同じく `downloadSvg` が除く。気を付ける点は 3 つある。
+   - パースエラーの間は前の図が画面に残る。`useDebouncedCompile.ts` は直前の SVG の文字列だけを覚えているので、この関数も同じキーで一緒に覚え、画面の図と組にする
+   - 畳んで隠れた部分だけの編集では、SVG の文字列が変わらない。`.krs` の編集は `result-fingerprint.ts` の比較に入っているが、隠れたテーブルの `.krs.style` と、比較モードの変更前の側は入っていないので、足す。足さないと古い図を書き出す
+   - 描画は診断を、渡された配列に書き足す。書き出しの描画には別の配列を渡し、画面に出ている診断を変えない
+9. **文書。** `docs/spec/syntax.md` / `syntax.ja.md` の「Store-scoped ER view」「エンティティビュー」「システムビューのグルーピング」と、`docs/tools/app.md` / `app.ja.md` を直す。文面は実装の PR で書くので、その PR は High になる。
+10. **AT。** `docs/acceptance/` に新しいファイルを置く。どれも自動テストで判定する。
+    - A: 畳んだカードが複数、同じ行に並ぶ。どのテーブルも、カードか畳んだ group のどちらか 1 か所に数えられる
+    - A: まとめた線の内訳の本数の合計と、group の中だけの関連の本数と、畳まれなかった線の本数を足すと、畳む前の線の数になる
+    - A: 線のラベルを押すと、まとめた関連が全部、省略なしで出る
+    - B: 60 本の database は開いて、61 本の database は畳んで開く
+    - B: boundary が 4 つなら boundary、3 つならドメインで畳む。group が無ければ畳まない
+    - B: 1 つの group を開き、別の階層へ移って戻っても、開いたままになる
+    - B: 畳まれたテーブルへ、文書の中のリンク、Outline、ghost のクリックから移ると、その group だけが開いてハイライトされる
+    - B: root で boundary を選んでから 60 本以下の database に入ると、今と同じ枠を描き、畳まない
+    - B: 共有リンクと VS Code のカーソルが畳まれたテーブルを指すと、その group が開いてハイライトされる
+    - B: 比較モードで、変更のあるテーブルか、中だけの関連の変更を含む group が最初から開いていて、読み手が閉じられる
+    - A: 全部を畳んだ状態でも、カードを押すとその group が開き、「すべて展開」も使える
+    - A: まとめた線は、全部が確認済みのときだけ無印の色になる。確認済みと投影、`[inferred]` と投影が混ざった線は、どちらも投影の色になる
+    - B: 畳んで開いた database でも、複数のビューをまとめた書き出しは全部のテーブルと線を含む
+    - B: 畳んで開いた database で「Export SVG」を押すと、ファイルに全部のテーブルと線があり、操作用のボタンは無い。「すべて展開」の後に書き出した結果と一致し、画面は畳んだまま残る。読み手が手で畳んだ 60 本以下の database と、比較モードでも同じ
+    - B: 隠れたテーブルの `.krs.style` だけを変えた後と、比較モードで変更前の側の隠れたテーブルだけを変えた後の「Export SVG」に、その変更が入る
+    - B: パースエラーで前の図が残っている間の「Export SVG」は、その図を全部開いて書く。書き出しても、画面の診断は増えない
+    - B: system のビューで畳んだ team は、「Export SVG」でも今と同じく畳んだまま出る
+    - B: `karasu coverage` の結果が、この変更の前と同じである
+    - C: 外部の entity が 19 件なら開いて、20 件なら畳んで描く。カードを押すと、その枠だけが開く。「すべて展開」を押すと全部の枠が開く
+    - C: 畳んだエンティティビューで「Export SVG」を押すと、ファイルに外部の entity と線が全部ある
+11. **ADR 昇格。** 実装が終わったら `docs/adr/2728-dense-relation-canvas.md` に昇格する。ADR-1858 決定 4 と、ADR-1983（エンティティビューに折り畳みを渡さない、差分のグルーピングは root だけ、対話の画面と書き出しで同じ軸を使う）の例外であることを書く。ADR-1821 の「Export SVG はライブの SVG を流用する」も、database のキャンバスとエンティティビューでは例外になると書く。既存の ADR の本文は変えず、frontmatter の `related_to` でつなぐ。
 
 ### 影響範囲・マイグレーション
 
 - 既存ユーザーへの影響: 線が 60 本を超える database と、外部の entity が 20 件以上のエンティティビューは、開いたときの図が変わる。database は Group by の「なし」、エンティティビューは「すべて展開」で今の図に戻せる
-- `.krs`、CLI の `render`、複数のビューをまとめる書き出し、`coverage`: 変わらない。「Export SVG」は画面に合わせるので、畳んで開いた図は畳んだまま出る
+- `.krs`、CLI の `render`、複数のビューをまとめる書き出し、`coverage`: 変わらない。「Export SVG」は、database のキャンバスとエンティティビューでは畳んでいても開いた図を書くので、読み手が手で畳んだ database の書き出しは今と変わる。ほかのビューは画面のまま
 - テスト: database の fixture に、60 本の前後と、boundary 3 つと 4 つの境目を足す
 
 ## 未解決の問い / 決めないこと
 
-kompiro に聞きたいこと:
-
-1. **比較モードで、変更を含む group を最初から開いてよいか。** 提案は「開く」。変更が見える代わりに、多くの group に変更があると図は開いた状態に近くなる。もう 1 つの案は、比較モードでは畳まず、今のまま全部開くこと。
+kompiro に聞く問いは残っていない。比較モードで変更を含む group を最初から開くことと、「Export SVG」が畳む前の図を書くことは、[#4534](https://github.com/kompiro/karasu/pull/4534#issuecomment-8281730231) で決まった。
 
 決めないこと:
 
