@@ -48,10 +48,11 @@ karasu は問題を 2 つのレイヤーの語彙で報告する。
   database、領域分散など）を、誤りと断じずに surface する。これが *事実 vs 流派*
   の register 区別である — [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md) を参照。
 
-karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う。未解決の関係は
-落とすが、参照元の node は保存し、レンダー全体を失敗させずに warning として報告
-する。これは参照についての方針であり、構文の書き方を受理するかどうかは別の問題で
-ある。言語が拒否する書き方は `error` になる
+karasu は未解決参照に対し **warn-don't-error**（spec §S6）に従う。未解決の関係は、
+レンダー全体を失敗させずに warning として報告し、参照元の node は保存する。その
+関係は論理ビューには描かれないが、両端が realize されているエッジは deploy ビュー
+が描くことがある。これは参照についての方針であり、構文の書き方を受理するかどうか
+は別の問題である。言語が拒否する書き方は `error` になる
 （[ADR-2208](../adr/2208-positional-label-error-promotion.md)、
 [ADR-2501](../adr/2501-errored-edge-declaration-renders-nowhere.md)）。
 

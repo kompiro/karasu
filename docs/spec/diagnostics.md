@@ -55,8 +55,10 @@ A diagnostic has a **severity**: `error`, `warning`, or `info`.
   style_ register split — see [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md).
 
 karasu also follows **warn-don't-error** for unresolved references (spec §S6):
-an unresolved relation is dropped while the node it points from is preserved,
-and the drop is reported as a warning rather than failing the whole render.
+an unresolved relation is reported as a warning rather than failing the whole
+render, and the node it points from is preserved. The logical views leave the
+relation out; the deploy view can still draw an edge whose two ends are both
+realized.
 This covers references only. Whether a form of syntax is accepted is a
 separate question, and a form the language rejects is an `error`
 ([ADR-2208](../adr/2208-positional-label-error-promotion.md),
