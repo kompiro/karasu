@@ -60,6 +60,8 @@ flowchart TD
     ADR_4075["ADR-4075<br/>別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差..."]
     ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
     ADR_4478["ADR-4478<br/>別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに..."]
+    ADR_4495["ADR-4495<br/>文字の場所が無いカードと線の操作だけを、アイコンだけで表示する"]
+    ADR_4523["ADR-4523<br/>図と focus canvas は Tab で 1 回だけ止まり、中は矢印キーで動く"]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -168,6 +170,8 @@ flowchart TD
   class ADR_4075 accepted
   class ADR_4289 accepted
   class ADR_4478 accepted
+  class ADR_4495 accepted
+  class ADR_4523 accepted
   class ADR_9009 accepted
   class ADR_9010 accepted
   class ADR_9011 accepted

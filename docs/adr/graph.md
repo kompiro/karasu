@@ -79,6 +79,8 @@ flowchart TD
     ADR_4075["ADR-4075<br/>別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差..."]
     ADR_4289["ADR-4289<br/>自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う"]
     ADR_4478["ADR-4478<br/>別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに..."]
+    ADR_4495["ADR-4495<br/>文字の場所が無いカードと線の操作だけを、アイコンだけで表示する"]
+    ADR_4523["ADR-4523<br/>図と focus canvas は Tab で 1 回だけ止まり、中は矢印キーで動く"]
     ADR_9009["ADR-9009<br/>ツールバーボタンはアイコン+テキストラベル必須"]
     ADR_9010["ADR-9010<br/>MemoryMode と ProjectMode の統一 — Reducer + `Karas..."]
     ADR_9011["ADR-9011<br/>Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ"]
@@ -257,6 +259,7 @@ flowchart TD
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
     ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
+    ADR_4194["ADR-4194<br/>packages/ を変える High の PR では、手順 8 で組み込みの /code-r..."]
     ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
     ADR_4257["ADR-4257<br/>core は TypeScript のままにし、Rust / wasm への移植は spike..."]
     ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
@@ -1375,6 +1378,7 @@ flowchart TD
   class ADR_4138 accepted
   class ADR_4160 accepted
   class ADR_4164 accepted
+  class ADR_4194 accepted
   class ADR_4230 accepted
   class ADR_4234 accepted
   class ADR_4237 accepted
@@ -1397,7 +1401,9 @@ flowchart TD
   class ADR_4474 accepted
   class ADR_4478 accepted
   class ADR_4493 accepted
+  class ADR_4495 accepted
   class ADR_4497 accepted
+  class ADR_4523 accepted
   class ADR_9001 accepted
   class ADR_9002 accepted
   class ADR_9003 accepted
