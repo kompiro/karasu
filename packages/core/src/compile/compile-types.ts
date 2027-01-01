@@ -182,6 +182,26 @@ export interface CompileOptions {
   comparedWith?: { entryPath: string; fs: FileSystemProvider };
 }
 
+/**
+ * The entity view of the domain that `viewPath` names (#4533): the other drawing
+ * of that level, from the same model as the usecase view in `svg`.
+ */
+export interface EntityViewCompileResult {
+  svg: string;
+  /**
+   * The whole list to show under this drawing: the project's own findings and
+   * those of this view, without those of the usecase view.
+   */
+  diagnostics: Diagnostic[];
+  /** Keyed as {@link SystemCompileResult.nodeMetadata}, for the entities of the domain. */
+  nodeMetadata: Map<string, NodeMetadata>;
+  /**
+   * Keyed by `data-node-path`. Not merged into the usecase view's map: `resource
+   * Order` there and `entity Order` here have one path (TPL-2818).
+   */
+  nodeMetadataByPath: Map<string, NodeMetadata>;
+}
+
 export interface SystemCompileResult {
   diagramType: "system";
   svg: string;
@@ -196,6 +216,8 @@ export interface SystemCompileResult {
    * `viewPath` that drills to exactly that node.
    */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** Present when `viewPath` names a domain that owns entities. */
+  entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;
   /**
    * Whether the project has at least one `organization` block. Mirrors

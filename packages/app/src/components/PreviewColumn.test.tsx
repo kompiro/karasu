@@ -65,6 +65,13 @@ const orgWarning: Warning = {
   params: { domainId: "org-domain", services: ["org-a", "org-b"] },
 };
 
+function entityViewOf(
+  svg: string,
+  diagnostics: Diagnostic[] = [],
+): NonNullable<PreviewContextValue["entityView"]> {
+  return { svg, diagnostics, nodeMetadata: new Map(), nodeMetadataByPath: new Map() };
+}
+
 function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContextValue {
   return {
     activeView: "system" as const,
@@ -125,7 +132,6 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
     isEntityViewOpen: false,
     onEntityViewToggle: vi.fn<() => void>(),
     hasEntityView: false,
-    entityViewDiagnostics: emptyDiagnostics,
     orgTreeSvg: undefined,
     onTeamToggle: vi.fn<() => void>(),
     orgTreeExportSvg: undefined,
@@ -346,7 +352,11 @@ describe("PreviewColumn", () => {
 
     it("shows the Entities toggle when the drilled domain has an entity view", () => {
       const { getByRole } = renderPreview(
-        makeProps({ activeView: "system", hasEntityView: true, entityViewSvg: entitySvg }),
+        makeProps({
+          activeView: "system",
+          hasEntityView: true,
+          entityView: entityViewOf(entitySvg),
+        }),
       );
       const btn = getByRole("button", { name: /toggle entity view/i });
       expect(btn.getAttribute("aria-pressed")).toBe("false");
@@ -354,7 +364,7 @@ describe("PreviewColumn", () => {
 
     it("does not show the Entities toggle outside the system view", () => {
       const { queryByRole } = renderPreview(
-        makeProps({ activeView: "org", hasEntityView: true, entityViewSvg: entitySvg }),
+        makeProps({ activeView: "org", hasEntityView: true, entityView: entityViewOf(entitySvg) }),
       );
       expect(queryByRole("button", { name: /toggle entity view/i })).toBeNull();
     });
@@ -366,7 +376,7 @@ describe("PreviewColumn", () => {
         makeProps({
           activeView: "system",
           hasEntityView: true,
-          entityViewSvg: entitySvg,
+          entityView: entityViewOf(entitySvg),
           onEntityViewToggle,
         }),
       );
@@ -380,7 +390,7 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
         systemView: { ...makeProps().systemView, svg: sysSvg },
       });
       const { container } = renderPreview(props);
@@ -394,12 +404,48 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: false,
-        entityViewSvg: undefined,
+        entityView: undefined,
         systemView: { ...makeProps().systemView, svg: sysSvg },
       });
       const { container } = renderPreview(props);
       expect(container.querySelector('[data-testid="sys"]')).toBeTruthy();
       expect(container.querySelector('[data-testid="entity"]')).toBeNull();
+    });
+
+    // #4533: the flag of the toggle is about the level on the view path, and the
+    // drawing may still be the level before it.
+    it("keeps the entity view on screen while the next level compiles, whatever that has", () => {
+      const sysSvg = '<svg xmlns="http://www.w3.org/2000/svg" data-testid="sys"></svg>';
+      const waiting = (hasEntityView: boolean, entityView?: PreviewContextValue["entityView"]) => {
+        cleanup();
+        const { container } = renderPreview(
+          makeProps({
+            activeView: "system",
+            isEntityViewOpen: true,
+            hasEntityView,
+            entityView,
+            systemView: { ...makeProps().systemView, svg: sysSvg },
+          }),
+        );
+        return [...container.querySelectorAll("[data-testid=entity], [data-testid=sys]")].map((e) =>
+          e.getAttribute("data-testid"),
+        );
+      };
+      // From a domain up to its service, and from a service down to a domain.
+      expect(waiting(false, entityViewOf(entitySvg))).toEqual(["entity"]);
+      expect(waiting(true, undefined)).toEqual(["sys"]);
+    });
+
+    it("has nothing to export from an entity view that an error left empty", () => {
+      const { getByRole } = renderPreview(
+        makeProps({
+          activeView: "system",
+          isEntityViewOpen: true,
+          hasEntityView: true,
+          entityView: entityViewOf(""),
+        }),
+      );
+      expect(getByRole("button", { name: "Export SVG" }).hasAttribute("disabled")).toBe(true);
     });
 
     // #2800: the entity pane used to inject its SVG into a bare
@@ -412,7 +458,7 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
       });
       const { container } = renderPreview(props);
       const pane = container.querySelector(".preview-pane--entity");
@@ -430,7 +476,7 @@ describe("PreviewColumn", () => {
       const base = {
         activeView: "system" as const,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
         systemView: { ...makeProps().systemView, svg: sysSvg },
       };
       const tree = (isEntityViewOpen: boolean) => (
@@ -462,15 +508,14 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
-        // The real #2179 report `renderEntityView` feeds its diagnostic sink.
-        entityViewDiagnostics: [
+        // The real #2179 report the entity view feeds its diagnostic sink.
+        entityView: entityViewOf(entitySvg, [
           {
             severity: "info",
             code: "boundary-membership-not-drawn",
             params: { nodeId: "Order", boundaryId: "core_data" },
           },
-        ],
+        ]),
       });
       const { container } = renderPreview(props);
       await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
@@ -793,7 +838,7 @@ describe("PreviewColumn", () => {
     const SUB_MODES: [string, Partial<PreviewContextValue>][] = [
       [
         "the entity view",
-        { isEntityViewOpen: true, hasEntityView: true, entityViewSvg: "<svg></svg>" },
+        { isEntityViewOpen: true, hasEntityView: true, entityView: entityViewOf("<svg></svg>") },
       ],
       ["the org tree", { activeView: "org", isOrgTreeViewOpen: true, orgTreeSvg: "<svg></svg>" }],
       [

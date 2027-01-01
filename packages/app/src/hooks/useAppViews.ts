@@ -15,10 +15,12 @@ import type {
   NodeDiffMeta,
   CategoryId,
   FacetOverviewEntry,
+  EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
+import { useHasEntityView } from "./useEntityView.js";
 import type { Folds } from "./useFolds.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
@@ -102,6 +104,14 @@ export interface SystemViewBundle {
   nodeMetadata: Map<string, NodeMetadata>;
   /** The same metadata keyed by a card's `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** The entity view of the level `svg` draws, when that is a domain with entities (#4533). */
+  entityView?: EntityViewCompileResult;
+  /**
+   * The level the view path names has an entity view. The model says so, and not
+   * the drawing, which is behind while that level compiles; or an error has taken
+   * the entities out of the model and the last drawing is still on screen.
+   */
+  hasEntityView: boolean;
   hasDeployDiagram: boolean;
   resolvedSystems: SystemNode[];
   physicalTargets?: PhysicalTargetIndex;
@@ -195,6 +205,21 @@ interface UseAppViewsResult {
 }
 
 /**
+ * The "after" side to draw and the "before" side to set it against. The swap
+ * applies only once the compare source has resolved: while it resolves, the
+ * un-swapped pair keeps the after side on screen.
+ */
+function comparedSides(
+  { entryPath, fs, swapped = false }: Pick<UseAppViewsArgs, "entryPath" | "fs" | "swapped">,
+  compareEntryPath: string | null,
+  compareFs: FileSystemProvider | null,
+) {
+  return swapped && compareEntryPath !== null && compareFs !== null
+    ? { effEntryPath: compareEntryPath, effFs: compareFs, effCompareEntryPath: entryPath }
+    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath };
+}
+
+/**
  * Bundles the three view hooks (system / deploy / org), their derived path indices,
  * and history navigation + combined recompile into a single hook.
  *
@@ -203,7 +228,6 @@ interface UseAppViewsResult {
  */
 export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const {
-    entryPath,
     fs,
     viewPath,
     activeView,
@@ -223,7 +247,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     compareSource = null,
     snapshotManager = null,
     projectRoot = null,
-    swapped = false,
     onFileChange,
   } = args;
 
@@ -234,12 +257,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     projectRoot,
   );
 
-  // Apply swap only once the compare source has resolved. While resolving,
-  // fall through to the un-swapped pair so the after-side keeps rendering.
-  const canSwap = swapped && compareEntryPath !== null && compareFs !== null;
-  const effEntryPath = canSwap ? compareEntryPath : entryPath;
-  const effFs = canSwap ? (compareFs as FileSystemProvider) : fs;
-  const effCompareEntryPath = canSwap ? entryPath : compareEntryPath;
+  const sides = comparedSides(args, compareEntryPath, compareFs);
+  const { effEntryPath, effFs, effCompareEntryPath } = sides;
   // `compile*Diff` takes a single FS that must resolve BOTH the before- and
   // after-side entry paths. For a snapshot compare source, `compareFs` is a
   // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
@@ -260,6 +279,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     diagnostics: systemDiagnostics,
     nodeMetadata: systemNodeMetadata,
     nodeMetadataByPath: systemNodeMetadataByPath,
+    entityView,
     hasDeployDiagram,
     hasOrgDiagram,
     hasBoundaries,
@@ -296,6 +316,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     theme,
     viewResets,
   );
+  const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
+  const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 
   const {
     settledEntryPath: deploySettledEntryPath,
@@ -449,11 +471,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     system: {
       settledEntryPath: openEntryOf(systemSettledEntryPath),
       svg: systemSvg,
-      svgViewPath: systemCompiledEntryPath === effEntryPath ? svgViewPath : null,
+      svgViewPath: drawnLevel,
       warnings: systemWarnings,
       diagnostics: systemDiagnostics,
       nodeMetadata: systemNodeMetadata,
       nodeMetadataByPath: systemNodeMetadataByPath,
+      entityView,
+      hasEntityView,
       hasDeployDiagram,
       resolvedSystems,
       physicalTargets,

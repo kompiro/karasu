@@ -1,0 +1,12 @@
+import "./crm.krs"
+
+system Shop {
+  service Web {
+    domain Local {
+      usecase Browse {}
+      entity Cart {
+        Cart -> Customers.Customer "owned by"
+      }
+    }
+  }
+}

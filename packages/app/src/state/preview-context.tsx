@@ -11,6 +11,7 @@ import type {
   SystemNode,
   PhysicalTargetIndex,
   FacetOverviewEntry,
+  EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "./app-reducer.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -218,14 +219,13 @@ export interface PreviewContextValue {
   /** Entity sub-mode: show the drilled domain's entity view (mirrors Org Tree View). */
   isEntityViewOpen: boolean;
   onEntityViewToggle: () => void;
-  /** Rendered entity view SVG for the currently drilled domain. */
-  entityViewSvg?: string;
   /**
-   * Diagnostics from rendering that entity view. The list under the diagram
-   * shows them in place of the system view's (#2800).
+   * The entity view that goes with the system view's drawing, so of the level
+   * before while the next one compiles. The list under the diagram shows its
+   * diagnostics in place of the system view's (#2800).
    */
-  entityViewDiagnostics: Diagnostic[];
-  /** Whether the drilled domain has an entity view (gates the toggle). */
+  entityView?: EntityViewCompileResult;
+  /** Whether the level on the view path has an entity view (gates the toggle and the link). */
   hasEntityView: boolean;
 
   /**

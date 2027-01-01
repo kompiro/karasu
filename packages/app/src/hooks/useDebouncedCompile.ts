@@ -23,6 +23,12 @@ export interface CompileOutcome<TState> {
    */
   fingerprint: string;
   /**
+   * Called once when the result is going to be shown, before the state is built,
+   * and never for one that a newer input has overtaken. For what a view remembers
+   * beside the SVG that the scaffold keeps (#4533).
+   */
+  onAccepted?: () => void;
+  /**
    * Build the view state on the error path. Receives the SVG to show (the last
    * valid SVG for this key, or "" when the key changed) and the previous state
    * (some views keep prior fields like warnings on error). Fresh diagnostics
@@ -186,6 +192,7 @@ export function useDebouncedCompile<TState>(
         // drop this result so it can't overwrite a newer compile's state.
         if (cancelled) return;
         if (!outcome) return;
+        outcome.onAccepted?.();
 
         // Build the success state once and read svg/diagnostics back out of it
         // via the outcome's selectors — one source of truth shared with what

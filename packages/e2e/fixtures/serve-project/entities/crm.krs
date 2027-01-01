@@ -1,0 +1,8 @@
+system Shop {
+  service Crm {
+    domain Customers {
+      usecase Register {}
+      entity Customer {}
+    }
+  }
+}

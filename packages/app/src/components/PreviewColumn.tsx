@@ -68,8 +68,7 @@ export function PreviewColumn() {
     teamDependencySvg,
     hasTeamDependencyView,
     isEntityViewOpen,
-    entityViewSvg,
-    entityViewDiagnostics,
+    entityView,
     hasEntityView,
     onExportDrawio,
     hasKrsSource,
@@ -155,10 +154,11 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
-  // Entity sub-mode: only while drilled into a domain that actually has an
-  // entity view (mirrors org Tree View, but scoped to the system view).
-  const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
-  const listedDiagnostics = showEntityView ? entityViewDiagnostics : view.diagnostics;
+  // Entity sub-mode: only while drilled into a domain that has an entity view. It follows the
+  // drawing, not `hasEntityView`, so no usecase view flashes on the way to another level (#4533).
+  const shownEntityView = activeView === "system" && isEntityViewOpen ? entityView : undefined;
+  const showEntityView = shownEntityView !== undefined;
+  const listedDiagnostics = shownEntityView?.diagnostics ?? view.diagnostics;
   const diagnosticsList = useDiagnosticsOpen(
     view.settledEntryPath,
     listedDiagnostics,
@@ -194,8 +194,8 @@ export function PreviewColumn() {
   // `handleExport` picks the entity/tree-view SVG or the all-layers SVG over
   // `svg` when those modes are active; keep the button's disabled state aligned
   // with what the click handler would actually export.
-  const exportAvailable = showEntityView
-    ? !!entityViewSvg
+  const exportAvailable = shownEntityView
+    ? !!shownEntityView.svg
     : showOrgTreeView
       ? !!orgTreeExportSvg
       : showTeamDependencies
@@ -212,8 +212,8 @@ export function PreviewColumn() {
   }
 
   function exportCurrentSvg() {
-    if (showEntityView && entityViewSvg) {
-      onExportSvg(entityViewSvg, exportFilename.replace(/\.svg$/, "-entity.svg"));
+    if (shownEntityView) {
+      onExportSvg(shownEntityView.svg, exportFilename.replace(/\.svg$/, "-entity.svg"));
       return;
     }
     if (showOrgTreeView && orgTreeExportSvg) {
@@ -353,7 +353,7 @@ export function PreviewColumn() {
         <PreviewViewControls onOpenFacetOverview={() => setFacetOverviewOpen(true)} />
       </div>
       <DocumentSplit>
-        {showEntityView ? (
+        {shownEntityView ? (
           /* The entity sub-mode goes through `PreviewPane` like every other
            diagram (#2800). It used to inject its SVG into a bare
            `overflow: auto` div, which left it the one view with no
@@ -383,8 +383,8 @@ export function PreviewColumn() {
             diagramKey={diagramKey}
             fitRequest={fitRequest}
             className="preview-pane--entity"
-            svg={entityViewSvg ?? ""}
-            diagnostics={entityViewDiagnostics}
+            svg={shownEntityView.svg}
+            diagnostics={shownEntityView.diagnostics}
             nodeMetadata={NO_NODE_METADATA}
             onGhostClick={view.onGhostClick}
             highlightedNodeId={view.highlightedNodeId}
