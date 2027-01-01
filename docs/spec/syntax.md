@@ -457,9 +457,9 @@ domain Gallery {
   Write spaces and other characters of the file name as they are. The path is
   relative to the `.krs` file that contains the line, as an `import` path is,
   and may use `..`.
-- It works on every node except `entity`, on an edge and in a `facet` block. On
-  an `entity` or a relation written in one, an `organization`, `team`, `member`
-  or `boundary`, whose links no panel shows, the path gets `link-url-scheme-not-allowed`.
+- It works on every node, on an edge and in a `facet` block. On an `organization`,
+  `team`, `member` or `boundary`, whose links no panel shows, the path gets
+  `link-url-scheme-not-allowed`.
 - The app opens the file beside the diagram, from a button on the card, the
   detail panel, the breadcrumb or the file tree. The file must be inside the
   project: a path that leads out of it, or to a file that is not there, gets a
@@ -961,6 +961,32 @@ sub-resource with dot notation (`table OrderDB.orders`). The mapping is optional
 Only the dot form is accepted in v1; a bare `table orders` raises
 `expected-id-after`, and a path that goes past the leaf (`table OrderDB.orders.extra`,
 or a dot after `orders`) raises `infra-path-too-long`. Either way no mapping is recorded.
+
+The detail panel of an entity names its table and lists the `link`s of the table, so a
+document that describes the table is written once, on the `table`, and is read from the
+entity too:
+
+```krs
+system Shop {
+  service OrderService {
+    domain Ordering {
+      entity Order {
+        table OrderDB.orders
+      }
+    }
+  }
+  database OrderDB {
+    table orders {
+      link "./notes/orders-table.md" "orders definition"
+    }
+  }
+}
+```
+
+The document button on the card of the entity counts [the documents](#documents-of-the-project)
+of both. A document that both link to is listed once, as the entity's own. The panel
+shows neither the description nor the columns of the table. When the reference finds no
+table the panel says so, except for an `[external]` entity.
 
 **Relations — one association, one edge.** Relations between entities use the
 existing edge syntax (`->` sync, `-->` async) declared inside the

@@ -428,9 +428,8 @@ domain Gallery {
 - URL は `.md` で終わる相対パスで、`?`・`#`・`%`・`\` を含まない。空白や日本語の
   ファイル名はそのまま書く。`import` のパスと同じく、その行を書いた `.krs` ファイルからの
   相対パスで、`..` も使える。
-- `entity` を除くすべてのノード、エッジ、`facet` ブロックで使える。`entity` とその中に
-  書いた関連、`organization`・`team`・`member`・`boundary` の `link` を出すパネルは無いので、そこに
-  書いたパスは `link-url-scheme-not-allowed` になる。
+- すべてのノード、エッジ、`facet` ブロックで使える。`organization`・`team`・`member`・`boundary` の
+  `link` を出すパネルは無いので、そこに書いたパスは `link-url-scheme-not-allowed` になる。
 - app は、カードのボタン、詳細パネル、パンくず、ファイルツリーから、ファイルを図の横に
   開く。ファイルはプロジェクトの中になければならない。外に出るパスと、ファイルが無い
   パスは `link-file-not-found` 警告になり、ボタンは出ない。カードの 🔗 の数は文書を数えない。
@@ -914,6 +913,30 @@ dot 記法で対応づけられる（`table OrderDB.orders`）。対応は任意
 entity は前向き設計・ボトムアップの正当な中間状態。v1 では dot 形式のみ受け付け、
 bare な `table orders` は `expected-id-after` を、leaf より先に続くパス（`table OrderDB.orders.extra`、
 または `orders` の後のドット）は `infra-path-too-long` を出す。どちらも対応は記録しない。
+
+entity の詳細パネルは、対応するテーブルの名前と、そのテーブルの `link` を出す。テーブルを説明する
+文書は `table` に 1 回だけ書けば、entity からも読める:
+
+```krs
+system Shop {
+  service OrderService {
+    domain Ordering {
+      entity Order {
+        table OrderDB.orders
+      }
+    }
+  }
+  database OrderDB {
+    table orders {
+      link "./notes/orders-table.md" "orders のテーブル定義"
+    }
+  }
+}
+```
+
+entity のカードにある文書のボタンは、両方の[文書](#プロジェクト内の文書)を数える。両方が同じ文書を
+`link` していれば、entity 自身のものとして 1 回だけ出す。テーブルの説明とカラムは出さない。参照の指す
+テーブルが無ければパネルにそう書く。`[external]` の entity では書かない。
 
 **関連 — 関連 1 つ = edge 1 本。** entity 間の関連は既存の edge 構文
 （`->` 同期 / `-->` 非同期）を、参照を保持する側の entity ブロック内で宣言する。
