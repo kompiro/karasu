@@ -419,6 +419,12 @@ export type {
   DatabaseReader,
   DatabaseView,
 } from "./compile/database-fold-types.js";
+export type {
+  EntityViewFoldOptions,
+  EntityViewFolds,
+  EntityViewOpening,
+  EntityViewReader,
+} from "./compile/entity-fold-types.js";
 export {
   compile,
   compileProject,

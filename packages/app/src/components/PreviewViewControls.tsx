@@ -14,6 +14,29 @@ import { availableGroupByAxes, isGroupByMode } from "./preview-group-by.js";
 import { useContext } from "react";
 import { PreviewToolbarSlotContext } from "./preview-toolbar-slot.js";
 
+interface BulkFold {
+  anyCollapsible?: boolean;
+  allCollapsed?: boolean;
+  onCollapseAllToggle?: () => void;
+}
+
+/** Folds or opens all that `of` can fold; not there when that is nothing. */
+function BulkFoldToggle({ of: bulk }: { of: BulkFold | undefined }) {
+  const { t } = useTranslation();
+  if (!bulk?.anyCollapsible) return null;
+  const label = t(bulk.allCollapsed ? "preview.groupBy.expandAll" : "preview.groupBy.collapseAll");
+  return (
+    <Button
+      variant="actionable"
+      aria-pressed={bulk.allCollapsed}
+      onClick={() => bulk.onCollapseAllToggle?.()}
+      aria-label={label}
+    >
+      {bulk.allCollapsed ? "⊕" : "⊖"} {label}
+    </Button>
+  );
+}
+
 /**
  * The controls that change the drawn diagram, sharing the drill path's row
  * directly above the diagram (#2317).
@@ -38,8 +61,11 @@ import { PreviewToolbarSlotContext } from "./preview-toolbar-slot.js";
  * half was empty, so this placement costs no extra height.
  */
 export function PreviewViewControls({
+  showsEntities = false,
   onOpenFacetOverview,
 }: {
+  /** Whether the entity view is the drawing on screen, for the bulk fold to act on. */
+  showsEntities?: boolean;
   /** Opens the facet audit panel — its state belongs to `PreviewColumn`. */
   onOpenFacetOverview: () => void;
 }) {
@@ -56,6 +82,7 @@ export function PreviewViewControls({
     isEntityViewOpen,
     onEntityViewToggle,
     hasEntityView,
+    entityFolds,
   } = usePreview();
   const view = useActiveViewData();
   const { t } = useTranslation();
@@ -139,20 +166,7 @@ export function PreviewViewControls({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {activeView === "system" && view.anyCollapsible && (
-        <Button
-          variant="actionable"
-          aria-pressed={view.allCollapsed}
-          onClick={() => view.onCollapseAllToggle?.()}
-          aria-label={
-            view.allCollapsed ? t("preview.groupBy.expandAll") : t("preview.groupBy.collapseAll")
-          }
-        >
-          {view.allCollapsed
-            ? `⊕ ${t("preview.groupBy.expandAll")}`
-            : `⊖ ${t("preview.groupBy.collapseAll")}`}
-        </Button>
-      )}
+      {activeView === "system" && <BulkFoldToggle of={showsEntities ? entityFolds : view} />}
       {activeView === "org" && (
         <Button
           variant="actionable"

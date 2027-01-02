@@ -170,7 +170,7 @@ system Shop {
 
     // A document asks for the card (#4479): the folds open, and are not drawn at once.
     expect(result.current.folds.areDrawn).toBe(true);
-    act(() => result.current.folds.unfold("Billing"));
+    act(() => result.current.folds.unfold("Billing", null));
     expect(result.current.folds.areDrawn).toBe(false);
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.folds.areDrawn).toBe(true);

@@ -104,7 +104,7 @@ async function show(source: string, first: Shown = {}) {
         nodeId: highlight?.id ?? null,
         nodePath: highlight?.path ?? null,
         folds: view.folds,
-        isSystemView: true,
+        isShown: true,
         dispatch,
       });
       useUnfoldForReveal({
@@ -382,7 +382,7 @@ describe("a highlighted table in a folded group (#4540)", () => {
 
   it("opens the group of a table that a document asks for", async () => {
     const page = await show(model(80));
-    await page.press(() => page.view().folds.unfold("t5"));
+    await page.press(() => page.view().folds.unfold("t5", null));
     expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
   });
 });

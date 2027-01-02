@@ -9,7 +9,7 @@ import type {
 import { usePreview, type PreviewContextValue } from "./preview-context.js";
 import { type GroupByMode } from "./group-by-mode.js";
 import type { HighlightAttribute } from "./app-reducer.js";
-import type { Folds } from "../hooks/useFolds.js";
+import type { Folds } from "../hooks/fold-types.js";
 
 type BreadcrumbItem = { id: string; label: string };
 

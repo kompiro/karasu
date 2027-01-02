@@ -161,6 +161,7 @@ export function render(
     groupBy: options?.groupBy,
     storeDomains: options?.storeDomains,
     collapsedGroups: options?.collapsedGroups,
+    collapsedGhostFrames: options?.collapsedGhostFrames,
     edgeDiffState: options?.edgeDiffState,
     // Diff state reaches the layout so a removed node cannot be claimed by a
     // band-less boundary (#2176); it must stay in the frame ADR-1886 returns it to.
@@ -407,8 +408,11 @@ export function renderFromLayout(
           layoutResult.shapeInsetsApplied ?? false,
           cardControlNames(options?.nodeControls, options?.emptyLabels),
         );
+    // A folded card says a domain's name as its frame did, which is not dimmed either.
     const isDimmedGhost =
-      layoutNode.ghost && (diffState === undefined || diffState === "unchanged");
+      layoutNode.ghost &&
+      !layoutNode.folded &&
+      (diffState === undefined || diffState === "unchanged");
     if (isDimmedGhost) {
       ghostNodeParts.push(rendered);
     } else {
@@ -428,12 +432,7 @@ export function renderFromLayout(
   if (options?.interactive) {
     const categoryControls = renderCategoryControls(layoutResult, palette, options.emptyLabels);
     if (categoryControls) parts.push(categoryControls);
-    const groupControls = renderGroupControls(
-      layoutResult,
-      palette,
-      options.collapsedGroups,
-      options.emptyLabels,
-    );
+    const groupControls = renderGroupControls(layoutResult, palette, options);
     if (groupControls) parts.push(groupControls);
     // In-place expansion is orthogonal to Group by and targets the ungrouped root
     // (view extraction only derives expansion there, #1921), so the ⊕/⊖ controls

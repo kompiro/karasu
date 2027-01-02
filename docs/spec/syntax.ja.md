@@ -993,6 +993,14 @@ service も書かれる（`Web › Account`）。トップレベルの domain �
 **bare** な id は、別の domain の entity には解決**されず**、entity ビューに描かれない（描くには
 限定子付きで書く）。
 
+**別の domain の entity が多いビューは、アプリでは畳んで開く。** アプリ、`karasu serve`、VS Code の
+プレビューでは、別の domain の entity が 20 件以上ある entity ビューは、別の domain の枠をそれぞれ 1 枚のカード
+`名前（entity の数）` に畳んで開く。枠が上と下の両方にある domain は、カードも上と下に 1 枚ずつになる。枠に入らない
+ghost はそのまま残る。畳んだカードへの線は `database` のキャンバスと同じようにまとめるので
+（[ストアスコープの ER ビュー](#ストアスコープの-er-ビューdatabase-キャンバスへの-entity-関連の投影)の
+「畳んだ group」）、失われる関連は無い。ファイルには別の domain の entity をすべて描く。CLI の出力、複数のビューを
+まとめた書き出し、**Export SVG** のどれも同じである。
+
 **配置。** `entity` は `domain` の子としてのみ有効。それ以外の場所で宣言すると
 `entity-not-in-domain` を出し、その entity は破棄される。
 

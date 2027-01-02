@@ -44,6 +44,23 @@ const ALL_VIEWS_BLOB_REVOKE_DELAY_MS = 10_000;
 // axis-addition guard (TPL-1094) have always reached for.
 export { GROUP_BY_AXES } from "./preview-group-by.js";
 
+function openInNewTab(svg: string): void {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  window.open(url, "_blank", "noopener");
+  // Revoke after a grace period so we don't pin a full multi-diagram SVG for
+  // the tab's whole lifetime (#1529).
+  setTimeout(() => URL.revokeObjectURL(url), ALL_VIEWS_BLOB_REVOKE_DELAY_MS);
+}
+
+/**
+ * The draw.io export bundles every karasu view, so a single project-wide name is
+ * clearer than the per-view SVG filename.
+ */
+function drawioFilenameOf(svgFilename: string): string {
+  const base = svgFilename.replace(/\.svg$/, "").replace(/^(system|deploy|org)-/, "");
+  return `${base || "project"}.drawio`;
+}
+
 export function PreviewColumn() {
   const {
     activeView,
@@ -72,6 +89,7 @@ export function PreviewColumn() {
     isEntityViewOpen,
     entityView,
     hasEntityView,
+    entityFolds,
     onExportDrawio,
     hasKrsSource,
     getShareBundle,
@@ -217,7 +235,10 @@ export function PreviewColumn() {
 
   function exportCurrentSvg() {
     if (shownEntityView) {
-      onExportSvg(shownEntityView.svg, exportFilename.replace(/\.svg$/, "-entity.svg"));
+      onExportSvg(
+        entityFolds?.getExportSvg() ?? shownEntityView.svg,
+        exportFilename.replace(/\.svg$/, "-entity.svg"),
+      );
       return;
     }
     if (showOrgTreeView && orgTreeExportSvg) {
@@ -249,11 +270,8 @@ export function PreviewColumn() {
 
   function handleExportDrawio() {
     if (!onExportDrawio) return;
-    // Drawio export bundles every karasu view, so a single project-wide name
-    // is clearer than the per-view SVG filename.
-    const base = exportFilename.replace(/\.svg$/, "").replace(/^(system|deploy|org)-/, "");
     setExportError(null);
-    onExportDrawio(`${base || "project"}.drawio`).catch((err: unknown) => {
+    onExportDrawio(drawioFilenameOf(exportFilename)).catch((err: unknown) => {
       const detail = err instanceof Error ? err.message : String(err);
       setExportError(t("preview.export.drawio.failed", { detail }));
     });
@@ -262,12 +280,7 @@ export function PreviewColumn() {
   function handleOpenAllViews() {
     const allViewsSvg = getAllViewsSvg?.();
     if (!allViewsSvg) return;
-    const blob = new Blob([allViewsSvg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener");
-    // Revoke after a grace period so we don't pin a full multi-diagram SVG for
-    // the tab's whole lifetime (#1529).
-    setTimeout(() => URL.revokeObjectURL(url), ALL_VIEWS_BLOB_REVOKE_DELAY_MS);
+    openInNewTab(allViewsSvg);
   }
 
   if (activeView === "matrix") {
@@ -354,7 +367,10 @@ export function PreviewColumn() {
             onNavigate={orgView.onBreadcrumbNavigate}
           />
         )}
-        <PreviewViewControls onOpenFacetOverview={() => setFacetOverviewOpen(true)} />
+        <PreviewViewControls
+          showsEntities={showEntityView}
+          onOpenFacetOverview={() => setFacetOverviewOpen(true)}
+        />
       </div>
       <DocumentSplit>
         {shownEntityView ? (

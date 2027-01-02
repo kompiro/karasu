@@ -27,7 +27,7 @@ export function EntityViewPane({
   fitRequest,
   systemIds,
 }: EntityViewPaneProps) {
-  const { detailsRequest, onJumpToEditor, readOnly } = usePreview();
+  const { detailsRequest, entityFolds, onJumpToEditor, readOnly } = usePreview();
   const view = useActiveViewData();
   return (
     <PreviewPane
@@ -43,6 +43,7 @@ export function EntityViewPane({
       systemIds={systemIds}
       detailsRequest={detailsRequest?.inEntityView ? detailsRequest : null}
       onGhostClick={view.onGhostClick}
+      onGroupToggle={entityFolds?.toggleGroup}
       highlightedNodeId={view.highlightedNodeId}
       highlightAttribute={view.highlightAttribute}
       highlightedNodePath={view.highlightedNodePath}

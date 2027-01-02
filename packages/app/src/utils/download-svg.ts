@@ -31,7 +31,9 @@ const LISTING_BUTTON = /data-(?:domain-edges|folded-relations)="[^"]*" role="but
  * card stay, and the label of a line, as they are text, and are no buttons there (#4495).
  *
  * The ⊕ stub of an already-collapsed category is content, not chrome, so it is
- * kept. So is a folded card of a `database` canvas, which is no button there (#4539). SVGs with no chrome at all are returned untouched (no re-serialize).
+ * kept. So is the card of a folded group, which is no button there (#4539); a `database`
+ * canvas and an entity view come here with every group open (#4540, #4541). SVGs with no
+ * chrome at all are returned untouched (no re-serialize).
  */
 export function stripInteractiveChrome(svg: string): string {
   const hasChrome =

@@ -17,7 +17,14 @@ import {
   type DatabaseView,
 } from "@karasu-tools/core";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useFoldControls, useFolds, type DatabaseDrawing, type FoldControls } from "./useFolds.js";
+import {
+  isDrawingOf,
+  useFoldControls,
+  useFolds,
+  type DatabaseDrawing,
+  type FoldControls,
+} from "./useFolds.js";
+import { useEntityFoldControls, type EntityFoldControls } from "./useEntityFolds.js";
 import { useLastEntityView } from "./useEntityView.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
@@ -150,6 +157,29 @@ function useLastDatabase() {
   );
 }
 
+/** Before the first compile. */
+const NOTHING_DRAWN: SystemViewState = {
+  svg: "",
+  svgViewPath: [],
+  svgFoldsKey: "",
+  warnings: [],
+  diagnostics: [],
+  nodeMetadata: new Map(),
+  nodeMetadataByPath: new Map(),
+  hasDeployDiagram: false,
+  hasOrgDiagram: false,
+  hasBoundaries: false,
+  facets: [],
+  facetOverview: [],
+  systems: [],
+  nodeFileIndex: new Map(),
+  nodeFileIndexByPath: new Map(),
+  compiledEntryPath: null,
+  compiledOpening: -1,
+  settledEntryPath: null,
+  settledOpening: -1,
+};
+
 export function useSystemView(
   entryPath: string | null,
   fs: FileSystemProvider | null,
@@ -174,6 +204,8 @@ export function useSystemView(
     toggleFacet: (facetId: string) => void;
     /** The picture to export: that of a folded `database` canvas has every table. */
     getExportSvg: () => string;
+    /** Those of the entity view, the other drawing of the level (#4541). */
+    entityFolds: EntityFoldControls;
   } {
   const emptyStateLabels = useEmptyStateLabels();
   const annotationBadgeLabels = useAnnotationBadgeLabels();
@@ -294,7 +326,9 @@ export function useSystemView(
         },
       )}`,
       onAccepted: () => {
-        lastEntityView.remember(currentKey, sysBase);
+        if (lastEntityView.remember(currentKey, sysBase)) {
+          foldState.entityFolds.remember(sysBase.entityView?.folds);
+        }
         if (diagnostics.some((d) => d.severity === "error")) return;
         foldState.remember(databaseView);
         lastDatabase.remember(svg, databaseView);
@@ -309,27 +343,7 @@ export function useSystemView(
   const result = useDebouncedCompile<SystemViewState>({
     active: !!entryPath && !!fs,
     currentKey,
-    initialState: {
-      svg: "",
-      svgViewPath: [],
-      svgFoldsKey: "",
-      warnings: [],
-      diagnostics: [],
-      nodeMetadata: new Map(),
-      nodeMetadataByPath: new Map(),
-      hasDeployDiagram: false,
-      hasOrgDiagram: false,
-      hasBoundaries: false,
-      facets: [],
-      facetOverview: [],
-      systems: [],
-      nodeFileIndex: new Map(),
-      nodeFileIndexByPath: new Map(),
-      compiledEntryPath: null,
-      compiledOpening: -1,
-      settledEntryPath: null,
-      settledOpening: -1,
-    },
+    initialState: NOTHING_DRAWN,
     compile,
     onError: (prev) => ({
       ...prev,
@@ -359,6 +373,13 @@ export function useSystemView(
     ],
   });
   const foldControls = useFoldControls(foldState, result, { viewPath, entryPath, opening });
+  const entityFolds = useEntityFoldControls(foldState.entityFolds, {
+    view: result.entityView,
+    isLive:
+      isDrawingOf(result, { entryPath, opening }) && result.svgViewPath.join("/") === viewPathKey,
+    isSettled: result.svgFoldsKey === foldsKey,
+    exportOf: lastEntityView.exportOf,
+  });
   // Self-cleaning selection (TPL-1032): a facet edited out of the `.krs` must
   // not linger in the selection, where it would keep a legend row alive for a
   // facet the model no longer has. Intersecting on read rather than syncing on
@@ -371,6 +392,7 @@ export function useSystemView(
     ...result,
     ...foldControls,
     getExportSvg: useCallback(() => lastDatabase.exportOf(result.svg), [lastDatabase, result.svg]),
+    entityFolds,
     selectedFacets: liveSelectedFacets,
     toggleFacet,
   };

@@ -23,6 +23,7 @@ export function useShowModelNode(
     onAllLayersToggle,
     isEntityViewOpen,
     onEntityViewToggle,
+    entityFolds,
   } = usePreview();
   const { onGhostClick } = systemView;
   return useCallback(
@@ -30,11 +31,17 @@ export function useShowModelNode(
       const nodeId = path.at(-1);
       const diagram = diagramRef.current;
       if (nodeId === undefined || !diagram) return;
+      // In a folded domain of the entity view: the highlight opens it (`useUnfoldHighlighted`).
+      const isFoldedHere =
+        kind === "entity" &&
+        isEntityViewOpen &&
+        entityFolds?.folds.cardState(nodeId, ref)?.startsWith("folded") === true;
       const onScreen =
         activeView === "system" &&
-        findNodeCards(diagram, nodeId, "data-node-id", ref).some(
-          (card) => isEntityCard(card) === (kind === "entity"),
-        );
+        (isFoldedHere ||
+          findNodeCards(diagram, nodeId, "data-node-id", ref).some(
+            (card) => isEntityCard(card) === (kind === "entity"),
+          ));
       if (onScreen) {
         endDeepLinkRestore();
         dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath: ref });
@@ -57,6 +64,7 @@ export function useShowModelNode(
       onAllLayersToggle,
       isEntityViewOpen,
       onEntityViewToggle,
+      entityFolds,
     ],
   );
 }

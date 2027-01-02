@@ -19,7 +19,7 @@ const marksOf = (edge: CardEdge) => UNCONFIRMED_MARKS.filter((mark) => edge.tags
  * many relations it stands for, or what the only one says. It looks confirmed only when
  * every relation is: otherwise it has the strongest mark among them.
  */
-function mergedLine(
+export function mergedLine(
   stub: CardEdge,
   edges: readonly CardEdge[],
   labelOf: (id: string) => string,

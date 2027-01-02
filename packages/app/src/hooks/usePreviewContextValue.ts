@@ -53,6 +53,7 @@ interface UsePreviewContextValueArgs {
     | "hasBoundaryAxis"
     | "hasDomainAxis"
     | "getExportSvg"
+    | "entityFolds"
     | "anyCollapsible"
     | "allCollapsed"
     | "expansionOverload"
@@ -184,6 +185,24 @@ function useGroupingProps(system: UsePreviewContextValueArgs["system"]) {
   );
 }
 
+/** The entity view and its toggle. */
+function useEntityViewProps({
+  system: { entityView, hasEntityView, entityFolds },
+  isEntityViewOpen,
+  toggleEntityView,
+}: UsePreviewContextValueArgs) {
+  return useMemo(
+    () => ({
+      isEntityViewOpen,
+      onEntityViewToggle: toggleEntityView,
+      entityView,
+      hasEntityView,
+      entityFolds,
+    }),
+    [isEntityViewOpen, toggleEntityView, entityView, hasEntityView, entityFolds],
+  );
+}
+
 /**
  * Assembles the {@link PreviewContextValue} consumed by `PreviewColumn`. This
  * is the 35-property object with the wide dependency array that previously
@@ -222,8 +241,6 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     toggleOrgTreeView,
     isTeamDependenciesOpen,
     toggleTeamDependencies,
-    isEntityViewOpen,
-    toggleEntityView,
     styleTargetPath,
     onPickEdgeDirection,
     readOnly,
@@ -237,6 +254,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
 
   const highlight = useNodeHighlightProps(args);
   const grouping = useGroupingProps(system);
+  const entities = useEntityViewProps(args);
   return useMemo<PreviewContextValue>(
     () => ({
       activeView,
@@ -315,10 +333,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       onTeamDependenciesToggle: toggleTeamDependencies,
       teamDependencySvg: org.teamDependencySvg,
       hasTeamDependencyView: org.hasTeamDependencyView,
-      isEntityViewOpen,
-      onEntityViewToggle: toggleEntityView,
-      entityView: system.entityView,
-      hasEntityView: system.hasEntityView,
+      ...entities,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,
@@ -387,10 +402,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       onJumpToEditor,
       isOrgTreeViewOpen,
       toggleOrgTreeView,
-      isEntityViewOpen,
-      toggleEntityView,
-      system.entityView,
-      system.hasEntityView,
+      entities,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,

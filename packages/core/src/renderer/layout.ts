@@ -1,6 +1,5 @@
 import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
-import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { splicedPath, type ViewSlice } from "../view/view-slice.js";
 import { canvasScopeOf, cardPathIn, isUnassignedSystem } from "../view/unassigned-system.js";
@@ -25,9 +24,10 @@ import {
   normalizeCoordinates,
 } from "./layout-geometry.js";
 import { computeLayoutEdges, drawLoops, portResolver, runRoutingChain } from "./layout-edges.js";
+import { ghostEntityBand } from "./ghost-fold.js";
 import { bandGapReservations, placeGhosts } from "./ghost-layout.js";
 import {
-  canvasFacetMembership,
+  foldCardFacets,
   canvasLayoutHints,
   canvasMembershipFor,
   containerLayoutHints,
@@ -462,7 +462,8 @@ function layoutInner(
   }
 
   // Place ghost nodes; the ghost band (#2823) reports a row the width budget cut.
-  const ghostBand = { remap: remapGhostEndpoint, widthBudget, bandGaps };
+  const entities = ghostEntityBand(viewSlice, options);
+  const ghostBand = { entities, remap: remapGhostEndpoint, widthBudget, bandGaps };
   const bandBound = placeGhosts(viewSlice, layoutNodes, containers, ownerOf, measureCtx, ghostBand);
 
   // Move [external] services to side columns before edges are computed, so
@@ -494,6 +495,7 @@ function layoutInner(
     sideExternals,
     remapGhostEndpoint,
     expandedFrameRects,
+    entities.edges,
   );
 
   // Shared routing candidate chain (#2362): ports → straight/channel-L →
@@ -553,12 +555,10 @@ function layoutInner(
       height: totalHeight,
       widthBound: placed.widthBound || bandBound,
       foldedEdgeDiffState: foldedEdgeDiffState.size > 0 ? foldedEdgeDiffState : undefined,
-      foldedFacetMembership: foldFacetMembership(
-        viewSlice.childNodes,
-        remapGhostEndpoint,
-        canvasFacetMembership(options, canvasPathOf),
-        options.facetOrder ?? [],
-      ),
+      // An entity view folds its ghosts, and every other canvas its own cards.
+      foldedFacetMembership:
+        entities.facets ??
+        foldCardFacets(viewSlice.childNodes, options, remapGhostEndpoint, canvasPathOf),
       degradedMemberships,
     },
     // A side-placed external (#1728) left its row for a side column, so its y

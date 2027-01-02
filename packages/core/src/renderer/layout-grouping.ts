@@ -10,6 +10,7 @@ import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassign
 import { boundaryScopeKey } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import type { SwallowedEdges } from "./collapse-stub.js";
+import { foldFacetMembership } from "./facet-overlay.js";
 import { collapseGroups } from "./group-collapse.js";
 import {
   assignGroupedLayers,
@@ -447,7 +448,7 @@ export function canvasLayoutHints(
  * the path-keyed membership (#2934), so a stub folds what its members declared.
  * `undefined` when no overlay is active.
  */
-export function canvasFacetMembership(
+function canvasFacetMembership(
   options: Pick<LayoutOptions, "facetMembership" | "facetMembershipByPath">,
   pathOf: (id: string) => readonly string[],
 ): ((id: string) => readonly string[] | undefined) | undefined {
@@ -455,6 +456,17 @@ export function canvasFacetMembership(
   if (facetMembership === undefined) return undefined;
   if (facetMembershipByPath === undefined) return (id) => facetMembership.get(id);
   return (id) => facetMembershipByPath.get(nodePathRefId(pathOf(id)));
+}
+
+/** The selected facets that each folded card of a canvas has from its members, by its id. */
+export function foldCardFacets(
+  cards: readonly { id: string }[],
+  options: Pick<LayoutOptions, "facetMembership" | "facetMembershipByPath" | "facetOrder">,
+  foldOf: (id: string) => string,
+  pathOf: (id: string) => readonly string[],
+): Map<string, string[]> | undefined {
+  const facetsOf = canvasFacetMembership(options, pathOf);
+  return foldFacetMembership(cards, foldOf, facetsOf, options.facetOrder ?? []);
 }
 
 /** One container's hints (`grid-columns`) by its full path, else by its bare id (#2934). */

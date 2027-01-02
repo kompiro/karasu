@@ -31,7 +31,7 @@ import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
 import { useUnfoldForReveal } from "../hooks/useUnfoldForReveal.js";
-import type { Folds } from "../hooks/useFolds.js";
+import type { Folds } from "../hooks/fold-types.js";
 
 interface PreviewPaneProps {
   svg: string;

@@ -468,6 +468,66 @@ describe("PreviewColumn", () => {
       expect(done).toHaveBeenCalledTimes(ended);
     });
 
+    describe("with foreign domains that fold (#4541)", () => {
+      const foldable = (isEntityViewOpen: boolean) =>
+        makeProps({
+          activeView: "system",
+          isEntityViewOpen,
+          hasEntityView: true,
+          entityView: entityViewOf(entitySvg),
+          entityFolds: {
+            toggleGroup: vi.fn<() => void>(),
+            folds: {
+              areDrawn: true,
+              axis: undefined,
+              unfold: vi.fn<() => void>(),
+              cardState: () => undefined,
+            },
+            anyCollapsible: true,
+            allCollapsed: true,
+            onCollapseAllToggle: vi.fn<() => void>(),
+            getExportSvg: () => "<svg>every entity</svg>",
+          },
+          systemView: {
+            ...makeProps().systemView,
+            anyCollapsible: true,
+            allCollapsed: false,
+            onCollapseAllToggle: vi.fn<() => void>(),
+          },
+        });
+
+      it("expands all of the drawing on screen, and not of the other one", () => {
+        const entities = foldable(true);
+        renderPreview(entities);
+        fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+        expect(entities.entityFolds!.onCollapseAllToggle).toHaveBeenCalledOnce();
+        expect(entities.systemView.onCollapseAllToggle).not.toHaveBeenCalled();
+        cleanup();
+        const usecases = foldable(false);
+        renderPreview(usecases);
+        fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+        expect(usecases.systemView.onCollapseAllToggle).toHaveBeenCalledOnce();
+        expect(usecases.entityFolds!.onCollapseAllToggle).not.toHaveBeenCalled();
+      });
+
+      it("offers no bulk toggle for what only the usecase view folds", () => {
+        const props = foldable(true);
+        props.entityFolds!.anyCollapsible = false;
+        renderPreview(props);
+        expect(screen.queryByRole("button", { name: /Collapse all|Expand all/ })).toBeNull();
+      });
+
+      it("exports the picture with every domain open", () => {
+        const props = foldable(true);
+        renderPreview(props);
+        fireEvent.click(screen.getByRole("button", { name: "Export SVG" }));
+        expect(props.onExportSvg).toHaveBeenCalledExactlyOnceWith(
+          "<svg>every entity</svg>",
+          expect.stringMatching(/-entity\.svg$/),
+        );
+      });
+    });
+
     it("has nothing to export from an entity view that an error left empty", () => {
       const { getByRole } = renderPreview(
         makeProps({

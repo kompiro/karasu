@@ -9,6 +9,8 @@ import type { OutsideEvent } from "../fs/tab-store.js";
 import { LocaleProvider } from "../i18n/index.js";
 import { AppProvider, useAppContext } from "../state/app-context.js";
 import { closeDocument, keepDocumentFor, openDocument } from "../state/open-document.js";
+import type { EntityFoldControls } from "../hooks/useEntityFolds.js";
+import type { Folds } from "../hooks/fold-types.js";
 import { PreviewProvider, type PreviewContextValue } from "../state/preview-context.js";
 import { DocumentSplit } from "./DocumentPane.js";
 import { LevelDocuments } from "./LevelDocuments.js";
@@ -248,6 +250,21 @@ describe("DocumentPane (#4479)", () => {
     await user.click(await screen.findByRole("link", { name: "Invoice" }));
     expect(preview.onEntityViewToggle).toHaveBeenCalledOnce();
     expect(preview.onGhostClick).toHaveBeenCalledWith("Shop.Orders.Billing.Invoice");
+  });
+
+  it("stays on an entity view that has the entity in a folded domain (#4541)", async () => {
+    const user = userEvent.setup();
+    const cardState = vi.fn<Folds["cardState"]>(() => "folded");
+    show({
+      isEntityViewOpen: true,
+      entityFolds: { folds: { cardState } } as unknown as EntityFoldControls,
+    });
+    act(() => openDocument(A));
+    await user.click(await screen.findByRole("link", { name: "Invoice" }));
+    expect(cardState).toHaveBeenCalledWith("Invoice", "Shop.Orders.Billing.Invoice");
+    expect(app.state.highlightedNodePath).toBe("Shop.Orders.Billing.Invoice");
+    expect(preview.onGhostClick).not.toHaveBeenCalled();
+    expect(preview.onEntityViewToggle).not.toHaveBeenCalled();
   });
 
   it("goes to the level of a node that is not on screen", async () => {

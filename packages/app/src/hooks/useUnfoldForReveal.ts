@@ -3,7 +3,7 @@ import { useEffect, type RefObject } from "react";
 import { takeUnfold, useRevealRequest } from "../state/preview-reveal.js";
 import { findNodeCards } from "../utils/node-card.js";
 import { levelOfNode } from "./useCrossNavigation.js";
-import type { Folds } from "./useFolds.js";
+import type { Folds } from "./fold-types.js";
 
 interface UnfoldForRevealArgs {
   svgRef: RefObject<HTMLElement | null>;
@@ -36,6 +36,6 @@ export function useUnfoldForReveal({ svgRef, svg, svgViewPath, folds }: UnfoldFo
     if (!drawsLevel(svgViewPath, levelOfNode(parseNodePathRefId(reveal.nodePath)))) return;
     if (!takeUnfold(reveal)) return;
     if (findNodeCards(root, reveal.nodeId, "data-node-id", reveal.nodePath).length > 0) return;
-    folds.unfold(reveal.nodeId);
+    folds.unfold(reveal.nodeId, reveal.nodePath);
   }, [reveal, svg, svgRef, svgViewPath, folds]);
 }
