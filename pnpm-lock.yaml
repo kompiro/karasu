@@ -14,11 +14,9 @@ overrides:
   diff: ^8.0.3
   dompurify: ^3.5.0
   esbuild: ^0.28.1
-  glob@10: ^15.0.14
   glob@13: ^15.0.14
-  js-yaml@4: ^4.3.2
+  js-yaml@4: ^4.3.3
   launch-editor: ^2.14.2
-  minimatch@9: ^11.0.25
   minimatch@10: ^11.0.25
   minimatch@11: ^11.0.25
   nanoid: ^3.3.18
@@ -38,7 +36,7 @@ overrides:
   undici@8: ^8.12.2
   uuid: ^14.0.0
   vite@8: ^8.3.3
-  ws: ^8.23.0
+  ws: ^8.23.4
 
 importers:
 
@@ -4266,8 +4264,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   js-yaml@5.4.3:
@@ -5983,18 +5981,6 @@ packages:
     resolution: {integrity: sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==}
     engines: {node: '>=18'}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.4:
     resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
@@ -7000,13 +6986,13 @@ snapshots:
 
   '@kompiro/adr-tools@0.0.14(@karasu-tools/core@packages+core)':
     dependencies:
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
     optionalDependencies:
       '@karasu-tools/core': link:packages/core
 
   '@kompiro/tpl-tools@0.1.0':
     dependencies:
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
 
   '@manypkg/find-root@3.1.0':
     dependencies:
@@ -9695,7 +9681,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -10251,7 +10237,7 @@ snapshots:
       sharp: 0.35.6(@types/node@26.6.12)
       undici: 8.14.1
       workerd: 1.20261217.1
-      ws: 8.23.1
+      ws: 8.23.4
       youch: 4.1.0-beta.10
       zod: 4.6.6
     transitivePeerDependencies:
@@ -11586,8 +11572,6 @@ snapshots:
       ansi-styles: 6.2.3
       string-width: 7.2.0
       strip-ansi: 7.2.0
-
-  ws@8.23.1: {}
 
   ws@8.23.4: {}
 
