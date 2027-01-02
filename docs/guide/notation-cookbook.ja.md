@@ -128,6 +128,23 @@ system Shop {
 }
 ```
 
+```krs
+system Shop {
+  client PartnerApp [external] {
+    label "パートナーのアプリ"
+  }
+
+  service Ordering {
+    domain Cart {
+      usecase Checkout {
+        resource CrmDB.customers [external] { operations read }  // CrmDB はこのモデルに無い
+      }
+      entity Customer [external] { table CrmDB.customers }
+    }
+  }
+}
+```
+
 **Why** — `[external]` はノードを破線の枠とグレー系の塗りで描き、読者が即座に
 システム境界を見て取れる。外部ストアは `shared-infra-fan-in` 診断（idiom #4）の
 対象からも除外される — ベンダー API を複数サービスで共有するのは想定内であって

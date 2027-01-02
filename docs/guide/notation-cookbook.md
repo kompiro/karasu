@@ -134,6 +134,23 @@ database AnalyticsDB [external] {  // a managed third-party store
 }
 ```
 
+```krs
+system Shop {
+  client PartnerApp [external] {
+    label "Partner's app"
+  }
+
+  service Ordering {
+    domain Cart {
+      usecase Checkout {
+        resource CrmDB.customers [external] { operations read }  // this model declares no CrmDB
+      }
+      entity Customer [external] { table CrmDB.customers }
+    }
+  }
+}
+```
+
 **Why** — `[external]` draws the node with a dashed border and a gray-toned fill so a
 reader instantly sees the system boundary. External stores are also excluded from the
 `shared-infra-fan-in` diagnostic (idiom #4) — sharing a vendor API across services
