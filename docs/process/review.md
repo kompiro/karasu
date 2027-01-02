@@ -301,9 +301,12 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 #### 手順 8 の 1 回目に足すレビュアー
 
 **到達状態**: 手順 8 を行ったどの PR でも、記録の `Reviewers:` に `/branch-review` がある。手順 8 に入る時点の段階が High で、
-そのときの差分（`git diff --name-only origin/main...HEAD`）に `packages/` の下のファイルがある PR では、`/code-review high` もある。
+そのときの base との差分（`git diff --name-only origin/main...HEAD`）に `packages/` の下のファイルがある PR では、`/code-review high` もある。
 それぞれの指摘は `branch-review`・`code-review` の行として対応つきで入っている（0 件なら `Reviewers:` だけ）。決定は
 [ADR-3684](../adr/3684-branch-review-beside-engineering-review.md) と [ADR-4194](../adr/4194-code-review-in-step-8.md)。
+
+この節の `origin/main` は PR の base を指す。base が `main` でなければ、上の差分と `/code-review` の範囲では `origin/<base>` に替え、
+`tier.ts classify` には `--base origin/<base>` を、`/branch-review` にはブランチ名の後に `base=origin/<base>` を付ける。
 
 | 当てる PR | 呼び方 |
 | --- | --- |
@@ -317,8 +320,7 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   頼まない）。2 つは 1 つずつ動く。fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、
   応答を分けると、ほかのレビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
   2 回目以降が見る）。PR を作ったあとに足したコミットにも当てない
-- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が
-  `main` でなければ、`/branch-review <作業ブランチ名> base=origin/<base>` とし、`/code-review` の範囲の `origin/main` も替える。
+- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。
   `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
 - **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
   origin より遅れていると、`/branch-review` だけが origin のコミットを読む。そのときはブランチを origin に揃え、古い HEAD を

@@ -66,8 +66,9 @@ fetch する（上の表）。
 ブランチ名の後に `base=<ref>` があれば（base が `main` でないブランチ）、`BASE` を決めるときの `origin/main` をその ref に替え、
 先に fetch する。
 
-`BASE` と `HEAD_REV` が同じコミットなら、レビューする差分が無い。「指摘なし」とは書かず、対象を読み違えた可能性があると
-報告して止まる（`main` のチェックアウトから引数なしで呼んだときなど）。
+差分が空なら（`git diff --quiet $BASE $HEAD_REV` が成功する）、レビューするものが無い。「指摘なし」とは書かず、差分が空だったことを
+`BASE` と `HEAD_REV` を添えて報告して止まる。2 つが同じコミットなら、対象を読み違えた可能性があるとも書く（`main` のチェックアウトから
+引数なしで呼んだときなど）。
 
 差分は `git diff $BASE $HEAD_REV`、ファイルの一覧は `git diff --name-status $BASE $HEAD_REV`。
 `HEAD_REV` が作業ツリーと違うときは、ファイルを `git show $HEAD_REV:<path>` で、検索を
