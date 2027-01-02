@@ -1,37 +1,51 @@
 import * as vscode from "vscode";
 import { promises as nodeFs } from "node:fs";
 import * as nodePath from "node:path";
+import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag } from "@karasu-tools/i18n";
 import type {
   HostMessage,
-  WebviewHighlightAttribute,
+  DeclaredAt,
   WebviewMessage,
 } from "@karasu-tools/app/vscode-webview-protocol";
+import { watchFolder } from "./disk-watcher.js";
+import type { ExtensionAssets } from "./extension-assets.js";
 import {
+  ALLOWED_PLACES,
   allowedRoots,
   checkRequestedPath,
   decideExists,
-  decideFileRead,
   decideFileWrite,
+  documentRoot,
+  documentsIn,
+  documentStatusOf,
+  foldersOutside,
+  isDocumentPath,
   isRealPathWithinRoots,
+  isShapePath,
   isWithinRoots,
   readThroughBuffers,
-  type HostFileDeps,
+  shapesIn,
+  type ProjectFileDeps,
+  type ProjectFiles,
+  type ProjectReadDecision,
 } from "./host-files.js";
 import { isAllowedExternalUrl, parseWebviewMessage } from "./message-validation.js";
 import { coalesce } from "./message-queue.js";
+import type { PackagedAsset } from "./packaged-assets.js";
+import { PreviewFiles, type JudgedFile } from "./preview-files.js";
 import { minimalEdit } from "./text-edit.js";
 import { diagramThemeFromColorTheme } from "./theme-mapping.js";
-import { WEBVIEW_DIR, WEBVIEW_SCRIPT, WEBVIEW_STYLESHEET } from "./webview-assets.js";
 import { buildWebviewHtml, generateNonce } from "./webview-html.js";
 
 type FsRequest = Extract<WebviewMessage, { type: "fs" }>;
 
 /** What the panel needs from the extension that the panel itself does not own. */
 export interface PreviewPanelHost {
-  extensionUri: vscode.Uri;
+  /** Where the preview bundle is (TPL-1024). */
+  assets: ExtensionAssets;
   /** Jump the editor to `nodeId`, defined in `filePath` (already checked to be readable). */
-  onRevealNode(nodeId: string, filePath: string): void;
+  onRevealNode(nodeId: string, filePath: string, path?: DeclaredPath): void;
   onDispose(): void;
 }
 
@@ -53,6 +67,9 @@ export class PreviewPanel {
   private _theme: "light" | "dark";
   /** Messages posted before the webview's listener is up, sent once it says `ready`. */
   private _queue: HostMessage[] | null = [];
+  private readonly _files = new PreviewFiles(HOST_FILE_DEPS);
+  /** Watchers of the folders outside the workspace that files were read from. */
+  private readonly _outside = new Map<string, vscode.Disposable>();
   private readonly _disposables: vscode.Disposable[] = [];
   private _disposed = false;
 
@@ -80,13 +97,12 @@ export class PreviewPanel {
     );
 
     const webview = this._panel.webview;
-    const asset = (name: string) =>
-      webview.asWebviewUri(vscode.Uri.joinPath(host.extensionUri, ...WEBVIEW_DIR, name)).toString();
+    const asset = (name: PackagedAsset) => webview.asWebviewUri(host.assets.uri(name)).toString();
     webview.html = buildWebviewHtml({
       cspSource: webview.cspSource,
       nonce: generateNonce(),
-      scriptUri: asset(WEBVIEW_SCRIPT),
-      styleUri: asset(WEBVIEW_STYLESHEET),
+      scriptUri: asset("webviewScript"),
+      styleUri: asset("webviewStylesheet"),
       init: {
         entryPath,
         theme: this._theme,
@@ -106,7 +122,7 @@ export class PreviewPanel {
         enableScripts: true,
         retainContextWhenHidden: true,
         // The page loads only the staged bundle (#2996 decision 2).
-        localResourceRoots: [vscode.Uri.joinPath(host.extensionUri, ...WEBVIEW_DIR)],
+        localResourceRoots: [host.assets.uri("webviewDir")],
       },
     );
     return new PreviewPanel(panel, host, entry.uri.fsPath);
@@ -133,20 +149,24 @@ export class PreviewPanel {
       return;
     }
     this._entryPath = path;
+    this._files.clear();
+    this._unwatchOutside();
     this._post({ type: "setEntry", path });
   }
 
-  /** These files changed: an edit, a closed buffer, or a change on disk. */
+  /** These files changed, or folders came or went: an edit, a closed buffer, or the disk. */
   filesChanged(paths: string[]): void {
-    if (paths.length > 0) this._post({ type: "filesChanged", paths });
+    const read = [...new Set(paths.flatMap((path) => this._files.affectedBy(path)))];
+    if (read.length > 0) this._post({ type: "filesChanged", paths: read });
   }
 
   /**
-   * Light the element that stands for `nodeId`. `attribute` names the id space
-   * the caller hands over (#2818); the editor cursor names the source's own ids.
+   * Light the element that stands for `nodeId`. `declaredAt` is where the editor
+   * cursor found it, which tells it from others of its id (#2935). The id is the
+   * source's own, so the message names no other id space (#2818).
    */
-  highlight(nodeId: string | null, attribute?: WebviewHighlightAttribute): void {
-    this._post({ type: "highlight", nodeId, attribute });
+  highlight(nodeId: string | null, declaredAt?: DeclaredAt): void {
+    this._post({ type: "highlight", nodeId, declaredAt });
   }
 
   /**
@@ -155,21 +175,76 @@ export class PreviewPanel {
    * contents are not bound to these (`decideFileRead`).
    */
   listableRoots(): string[] {
-    const folders = (vscode.workspace.workspaceFolders ?? [])
-      .filter((folder) => folder.uri.scheme === "file")
-      .map((folder) => folder.uri.fsPath);
-    return allowedRoots(folders, this._entryPath);
+    return allowedRoots(workspaceFolderPaths(), this._entryPath);
+  }
+
+  /** Whether the document at a checked path may be read, and from where (#4481). */
+  private _judgeDocument(path: string) {
+    return this._judgeProjectFile(
+      path,
+      documentsIn(documentRoot(workspaceFolderPaths(), this._entryPath)),
+    );
+  }
+
+  private async _judgeProjectFile(path: string, files: ProjectFiles) {
+    const entry = this._entryPath;
+    const judged = await this._files.judgeProjectFile(path, files);
+    await this._watchJudged(judged, files.roots, entry);
+    return judged;
+  }
+
+  /** Whether the file at a checked path may be read, by the rule for its kind. */
+  private _judgeRead(path: string) {
+    if (isDocumentPath(path)) return this._judgeDocument(path);
+    if (isShapePath(path)) return this._judgeProjectFile(path, shapesIn(this.listableRoots()));
+    return this._judgeSource(path);
+  }
+
+  private async _judgeSource(path: string) {
+    const entry = this._entryPath;
+    const roots = this.listableRoots();
+    const judged = await this._files.judgeSource(path, roots);
+    await this._watchJudged(judged, roots, entry);
+    return judged;
+  }
+
+  /** Watches for changes of a file, or for one inside `roots` to come, its folder with it. */
+  private async _watchJudged(
+    { decision, names, isInside }: JudgedFile<ProjectReadDecision>,
+    roots: readonly string[],
+    entry: string,
+  ): Promise<void> {
+    if (decision.kind === "read") this._watchOutside(names, entry);
+    if (decision.kind !== "notFound" || !isInside) return;
+    const inside = names.filter((name) => isWithinRoots(name, roots));
+    this._watchOutside(await Promise.all(inside.map((name) => firstMissing(name, roots))), entry);
+  }
+
+  /** `entry` is the one that the names were asked for. */
+  private _watchOutside(names: readonly string[], entry: string): void {
+    if (this._disposed || entry !== this._entryPath) return;
+    for (const folder of foldersOutside(names, workspaceFolderPaths())) {
+      if (this._outside.has(folder)) continue;
+      const watcher = watchFolder(folder, (path) => this.filesChanged([path]));
+      this._outside.set(folder, watcher);
+    }
+  }
+
+  private _unwatchOutside(): void {
+    for (const watcher of this._outside.values()) watcher.dispose();
+    this._outside.clear();
   }
 
   /**
    * The checked path of a `.krs` / `.krs.style` the preview may read, or
-   * `null`. Shared by file reads and jump targets, so both draw the same line.
+   * `null`, for a jump. It is the name an editor holds the file under, if one does.
    */
   async readableSourcePath(value: unknown): Promise<string | null> {
     const path = checkRequestedPath(value);
     if (!path) return null;
-    const decision = await decideFileRead(path, HOST_FILE_DEPS);
-    return decision.kind === "read" ? path : null;
+    const { decision, names } = await this._judgeSource(path);
+    if (decision.kind !== "read") return null;
+    return names.find((name) => openBuffer(name) !== undefined) ?? path;
   }
 
   reveal(): void {
@@ -208,7 +283,7 @@ export class PreviewPanel {
         break;
       case "revealNode":
         void this.readableSourcePath(message.filePath).then((path) => {
-          if (path && !this._disposed) this._host.onRevealNode(message.nodeId, path);
+          if (path && !this._disposed) this._host.onRevealNode(message.nodeId, path, message.path);
         });
         break;
       case "openExternal":
@@ -231,12 +306,20 @@ export class PreviewPanel {
     try {
       switch (request.op) {
         case "readFile": {
-          const decision = await decideFileRead(path, HOST_FILE_DEPS);
+          const { decision, names } = await this._judgeRead(path);
           if (decision.kind === "notFound") return fail(`No such file: ${path}`, true);
-          if (decision.kind === "refused") return fail(decision.reason);
+          if (decision.kind !== "read") return fail(decision.reason);
           return reply(
-            await readThroughBuffers(decision.path, openBuffer, () => readDisk(decision.diskPath)),
+            await readThroughBuffers(
+              decision.path,
+              () => firstOpenBuffer(names),
+              () => readDisk(decision.diskPath),
+            ),
           );
+        }
+        case "documentStatus": {
+          const status = documentStatusOf((await this._judgeDocument(path)).decision);
+          return status ? reply(status) : fail("The document cannot be read.");
         }
         case "exists":
           return reply(await decideExists(path, this.listableRoots(), HOST_FILE_DEPS));
@@ -252,8 +335,9 @@ export class PreviewPanel {
             !isWithinRoots(path, roots) ||
             !(await isRealPathWithinRoots(path, roots, nodeFs.realpath))
           ) {
-            return fail("Directories are listed only inside the workspace.");
+            return fail(`Directories are listed only inside ${ALLOWED_PLACES}.`);
           }
+          await this._files.follow(path, roots);
           return reply(await listDirectory(path));
         }
       }
@@ -267,6 +351,7 @@ export class PreviewPanel {
     if (this._disposed) return;
     this._disposed = true;
     this._host.onDispose();
+    this._unwatchOutside();
     this._panel.dispose();
     for (const d of this._disposables) d.dispose();
     this._disposables.length = 0;
@@ -283,10 +368,41 @@ function openBuffer(path: string): string | undefined {
     ?.getText();
 }
 
-const HOST_FILE_DEPS: HostFileDeps = {
+/** An editor may hold a file under any of the names it goes by. */
+function firstOpenBuffer(names: readonly string[]): string | undefined {
+  return names.map(openBuffer).find((text) => text !== undefined);
+}
+
+function workspaceFolderPaths(): string[] {
+  return (vscode.workspace.workspaceFolders ?? [])
+    .filter((folder) => folder.uri.scheme === "file")
+    .map((folder) => folder.uri.fsPath);
+}
+
+const HOST_FILE_DEPS: ProjectFileDeps = {
   realpath: (path) => nodeFs.realpath(path),
   hasBuffer: (path) => openBuffer(path) !== undefined,
+  isFile: async (path) => {
+    if (!(await nodeFs.stat(path)).isFile()) return false;
+    await nodeFs.access(path, nodeFs.constants.R_OK);
+    return true;
+  },
+  readlink: (path) => nodeFs.readlink(path),
 };
+
+/**
+ * `path`, or the topmost folder above it that is not there: what is created first. Its
+ * parent is to be watched, so that lies inside `roots` too.
+ */
+async function firstMissing(path: string, roots: readonly string[]): Promise<string> {
+  const parent = nodePath.dirname(path);
+  if (!isWithinRoots(nodePath.dirname(parent), roots)) return path;
+  const isThere = await nodeFs.stat(parent).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
+  return isThere ? path : firstMissing(parent, roots);
+}
 
 async function readDisk(path: string): Promise<string> {
   const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path));

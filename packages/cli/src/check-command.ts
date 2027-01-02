@@ -26,8 +26,9 @@ with parse errors without saying where they are.
 \`lint-style\` checks .krs.style files, not .krs.
 
 Each diagnostic line starts with its severity and ID (\`Warning[KRS041]: ...\`);
-look the ID up in the diagnostics catalog. The line is for people: a script or
-an agent reads \`--format json\`, whose \`code\` does not depend on the locale.
+look the ID up in the diagnostics catalog. An indented line is another place
+the diagnostic above it points at. The lines are for people: a script or an
+agent reads \`--format json\`, whose \`code\` does not depend on the locale.
 
 Examples:
   # Validate a project entry file

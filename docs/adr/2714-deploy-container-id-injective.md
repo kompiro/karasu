@@ -12,6 +12,7 @@ related_to:
   - ADR-927
   - ADR-1566
   - ADR-2818
+  - ADR-4237
 scope:
   packages: [core]
 assumptions:

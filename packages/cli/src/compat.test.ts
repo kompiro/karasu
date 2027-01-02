@@ -12,6 +12,7 @@ const { program } = await import("./index.js");
 const { applyDeprecations, DEPRECATIONS, notice } = await import("./deprecations.js");
 const { buildCapabilities, CAPABILITIES_SCHEMA_VERSION } = await import("./capabilities.js");
 const { cliPackageVersion } = await import("./version.js");
+const { findReferenceTopic, REFERENCE_TOPICS } = await import("./reference-topics.js");
 
 type Deprecation = import("./deprecations.js").Deprecation;
 
@@ -252,6 +253,13 @@ describe("agent-facing surface baseline (agent-surface.json)", () => {
     }
     // A new name joins the compatibility promise: add it to agent-surface.json.
     expect(missing).toEqual([]);
+  });
+
+  it("every recorded reference topic still prints, and every topic is recorded (#3015)", () => {
+    // To rename a topic, keep its old name in `aliases` (reference-topics.ts).
+    expect(surface.referenceTopics.filter((name) => !findReferenceTopic(name))).toEqual([]);
+    const current = REFERENCE_TOPICS.map((t) => t.topic);
+    expect(current.filter((name) => !surface.referenceTopics.includes(name))).toEqual([]);
   });
 });
 

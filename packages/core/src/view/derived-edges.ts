@@ -11,7 +11,7 @@ import {
   peerEdge,
   withTarget,
 } from "./anchored-edges.js";
-import type { DomainEdgeDetail, SystemFrameEdges } from "./view-slice.js";
+import type { DomainEdgeDetail, RespelledEdge, SystemFrameEdges } from "./view-slice.js";
 import { edgeKey, edgeKindKey } from "./edge-key.js";
 import { withoutUnassignedSegment } from "./unassigned-system.js";
 
@@ -50,6 +50,50 @@ export function domainsByPath(
   return ({ target }) => target && byPath.get(nodePathIdentityKey(target));
 }
 
+/** An edge from a domain to a domain, each with the service that declares it. */
+export interface DomainEdge {
+  edge: KrsEdge;
+  from: DomainEdgeTarget;
+  to: DomainEdgeTarget;
+}
+
+/** The edges between the domains of `services`, those within one service included. */
+function domainEdgesOf(services: KrsNode[], systemPath: NodeIdPath): DomainEdge[] {
+  const targetOf = domainsByPath(services, systemPath);
+  const found: DomainEdge[] = [];
+  for (const service of services) {
+    if (service.kind !== "service") continue;
+    for (const domain of service.children) {
+      if (domain.kind !== "domain") continue;
+      for (const edge of anchoredEdgesOf(domain)) {
+        const to = targetOf(edge);
+        if (to) found.push({ edge, from: { service, domain }, to });
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * The domain edges that stand for a dependency between two of `services`: those
+ * into another service, unless an edge between the two services is written in the
+ * same direction (`explicitKeys`, the {@link edgeKey} of every authored pair). The
+ * view gathers these into lines, and the search for cycles counts these, so that a
+ * warning never speaks of a line the view leaves out (#4417).
+ */
+export function gatheredDomainEdges(
+  services: KrsNode[],
+  explicitKeys: ReadonlySet<string>,
+  /** The path of the frame these services stand in; empty for top-level ones. */
+  systemPath: NodeIdPath,
+): DomainEdge[] {
+  return domainEdgesOf(services, systemPath).filter(
+    ({ from, to }) =>
+      from.service.id !== to.service.id &&
+      !explicitKeys.has(edgeKey({ from: from.service.id, to: to.service.id })),
+  );
+}
+
 /**
  * Derive implicit service→service edges from domain-level edges that cross service boundaries.
  * When a domain in serviceA has `-> domainInServiceB`, and no explicit serviceA→serviceB edge
@@ -64,7 +108,7 @@ export function domainsByPath(
  *
  * `explicitKeys` holds the {@link edgeKey} of every authored pair. Returns both the
  * synthesized edges and a detail map keyed by {@link edgeKindKey} of each synthesized
- * edge, containing the constituent domain edges for each aggregated pair.
+ * edge, containing its constituent domain edges (one for a single passthrough).
  */
 export function deriveImplicitServiceEdges(
   services: KrsNode[],
@@ -80,83 +124,89 @@ export function deriveImplicitServiceEdges(
    * returned via `internalEdges` (not implicit-tagged, not aggregated).
    */
   expanded?: ReadonlySet<string>,
+  /** The id of the card of a domain of an expanded service (#4383). */
+  domainCardIdOf: (service: KrsNode, domain: KrsNode) => string = (_, domain) => domain.id,
 ): {
-  edges: KrsEdge[];
+  edges: RespelledEdge[];
   details: Map<string, DomainEdgeDetail[]>;
-  internalEdges: KrsEdge[];
+  internalEdges: RespelledEdge[];
 } {
-  const targetOf = domainsByPath(services, systemPath);
-
   // The visible cross-boundary endpoint for a domain: its own id when its owning
   // service is expanded in place, otherwise the aggregated owning-service id.
-  const endpointOf = (domainId: string, ownerServiceId: string): string =>
-    expanded?.has(ownerServiceId) ? domainId : ownerServiceId;
+  const endpointOf = (domain: KrsNode, service: KrsNode): string =>
+    expanded?.has(service.id) ? domain.id : service.id;
+  // The same end by the id of its card, which is a key where the domain's id is taken.
+  const cardOf = (domain: KrsNode, service: KrsNode): string =>
+    expanded?.has(service.id) ? domainCardIdOf(service, domain) : service.id;
+  /** `edge` with its ends on those cards; styles still match it as `edge` spells it. */
+  const between = (edge: KrsEdge, from: string, to: string): RespelledEdge =>
+    edge.from === from && edge.to === to ? edge : { ...edge, from, to, written: edge };
 
   // Collect all cross-boundary domain edges grouped by (endpoint pair, kind)
   const grouped = new Map<
     string,
     {
-      edge: KrsEdge;
+      edge: RespelledEdge;
       count: number;
       details: DomainEdgeDetail[];
       /** Union over the constituents, for the aggregate's overlay membership (#2544). */
       facets: string[] | undefined;
     }
   >();
-  // Real domain→domain edges internal to an expanded service (both ends inside
-  // the same expanded service): shown as first-class edges, not aggregated.
-  const internalEdges: KrsEdge[] = [];
-
-  for (const service of services) {
-    if (service.kind !== "service") continue;
-    for (const domain of service.children) {
-      if (domain.kind !== "domain") continue;
-      for (const edge of anchoredEdgesOf(domain)) {
-        const target = targetOf(edge);
-        if (!target) continue;
-        const targetServiceId = target.service.id;
-        const targetDomainId = target.domain.id;
-        if (targetServiceId === service.id) {
-          // Same-service domain edge: only surfaced when that service is
-          // expanded in place (otherwise it stays hidden inside the box).
-          if (expanded?.has(service.id)) internalEdges.push(withTarget(edge, targetDomainId));
-          continue;
-        }
-        // Suppression stays keyed on the *service* pair even under expansion:
-        // an authored explicit serviceA→serviceB edge should still hide the
-        // derived edge, whichever granularity the endpoints render at (#1921).
-        const servicePairKey = edgeKey({ from: service.id, to: targetServiceId });
-        if (explicitKeys.has(servicePairKey)) continue;
-        const fromEndpoint = endpointOf(domain.id, service.id);
-        const toEndpoint = endpointOf(targetDomainId, targetServiceId);
-        const bothExpanded = !!expanded?.has(service.id) && expanded.has(targetServiceId);
-        const groupKey = edgeKindKey({ from: fromEndpoint, to: toEndpoint, kind: edge.kind });
-        const detail: DomainEdgeDetail = {
-          fromDomainId: domain.id,
-          fromDomainLabel: domain.label ?? domain.id,
-          toDomainId: targetDomainId,
-          toDomainLabel: target.domain.label ?? targetDomainId,
-          label: edge.label,
-        };
-        const existing = grouped.get(groupKey);
-        if (existing) {
-          existing.count += 1;
-          existing.details.push(detail);
-          existing.facets = unionEdgeFacets(existing.facets, edge.facets);
-        } else {
-          grouped.set(groupKey, {
-            // Between two expanded services the line is the authored edge itself.
-            edge: bothExpanded
-              ? withTarget(edge, toEndpoint)
-              : derivedEdge(edge, fromEndpoint, toEndpoint, ["implicit"]),
-            count: 1,
-            details: [detail],
-            facets: unionEdgeFacets(undefined, edge.facets),
-          });
-        }
-      }
+  // Suppression stays keyed on the *service* pair even under expansion: an
+  // authored explicit serviceA→serviceB edge should still hide the derived edge,
+  // whichever granularity the endpoints render at (#1921).
+  for (const { edge, from, to } of gatheredDomainEdges(services, explicitKeys, systemPath)) {
+    const fromEndpoint = endpointOf(from.domain, from.service);
+    const toEndpoint = endpointOf(to.domain, to.service);
+    const fromCard = cardOf(from.domain, from.service);
+    const toCard = cardOf(to.domain, to.service);
+    const bothExpanded = !!expanded?.has(from.service.id) && expanded.has(to.service.id);
+    const groupKey = edgeKindKey({ from: fromCard, to: toCard, kind: edge.kind });
+    const detail: DomainEdgeDetail = {
+      fromDomainId: from.domain.id,
+      fromDomainLabel: from.domain.label ?? from.domain.id,
+      toDomainId: to.domain.id,
+      toDomainLabel: to.domain.label ?? to.domain.id,
+      label: edge.label,
+    };
+    const existing = grouped.get(groupKey);
+    if (existing) {
+      existing.count += 1;
+      existing.details.push(detail);
+      existing.facets = unionEdgeFacets(existing.facets, edge.facets);
+    } else {
+      grouped.set(groupKey, {
+        // Between two expanded services the line is the authored edge itself.
+        edge: between(
+          bothExpanded
+            ? withTarget(edge, toEndpoint)
+            : derivedEdge(edge, fromEndpoint, toEndpoint, ["implicit"]),
+          fromCard,
+          toCard,
+        ),
+        count: 1,
+        details: [detail],
+        facets: unionEdgeFacets(undefined, edge.facets),
+      });
     }
   }
+
+  // Real domain→domain edges internal to an expanded service (both ends inside
+  // the same expanded service): shown as first-class edges, not aggregated. In a
+  // service that is not expanded they stay hidden inside the box.
+  const internalEdges = domainEdgesOf(
+    services.filter((s) => expanded?.has(s.id)),
+    systemPath,
+  )
+    .filter(({ from, to }) => from.service.id === to.service.id)
+    .map(({ edge, from, to }) =>
+      between(
+        withTarget(edge, to.domain.id),
+        cardOf(from.domain, from.service),
+        cardOf(to.domain, to.service),
+      ),
+    );
 
   const edges = Array.from(grouped.entries()).map(([, { edge, count, facets }]) => {
     // A single passthrough *is* the authored edge, re-anchored to the service
@@ -170,7 +220,7 @@ export function deriveImplicitServiceEdges(
     // Membership goes the other way: it is a set, so the union *is* true of the
     // bundle, and dropping it would leave a folded edge dim while a folded node
     // in the same facet lights up (#2544).
-    const aggregated: KrsEdge = {
+    const aggregated: RespelledEdge = {
       ...edge,
       label: `${count} domain edges`,
       syntheticLabel: true,
@@ -182,13 +232,13 @@ export function deriveImplicitServiceEdges(
     return aggregated;
   });
 
-  // Only include detail map entries for aggregated (multi-edge) pairs
+  // Every group's constituents, a single passthrough's included: compare mode
+  // reads them to tell a renamed or replaced domain edge, or a second one,
+  // behind a line whose identity leaves out its label (#4179). Which lines
+  // list them is the reader's call (`listedDomainEdges`): a revision that
+  // aggregates and one that does not must both have rows to set-diff.
   const details = new Map<string, DomainEdgeDetail[]>();
-  for (const [key, { count, details: d }] of grouped) {
-    if (count > 1) {
-      details.set(key, d);
-    }
-  }
+  for (const [key, { details: d }] of grouped) details.set(key, d);
 
   return { edges, details, internalEdges };
 }
@@ -284,8 +334,8 @@ export function deriveDeliversEdges(children: KrsNode[]): KrsEdge[] {
  *
  * `canvasChildren` is the node set the frame places and `anchorChildren` the
  * subset whose blocks may contribute child-anchored edges — they differ only for
- * the primary frame, which splices top-level orphans in beside the system's own
- * children (an orphan is not a declared peer, ADR-2223).
+ * the primary frame, which splices in beside the system's own children the
+ * top-level orphans a caller passes (an orphan is not a declared peer, ADR-2223).
  */
 export function deriveCanvasEdges(opts: {
   /** The frame's own scope edges (`system X { A -> B }`). */
@@ -296,8 +346,10 @@ export function deriveCanvasEdges(opts: {
   anchorChildren: KrsNode[];
   /** Model-wide entity resolver, so `resource` refs resolve in one namespace. */
   entityResolver: EntityResolver;
-  /** Services expanded in place (#1921); unset on every frame but the primary. */
+  /** Services expanded in place (#1921); unset where this frame has none. */
   expandedSet: ReadonlySet<string> | undefined;
+  /** The card ids of the domains of those services (#4383). */
+  domainCardIdOf?: (service: KrsNode, domain: KrsNode) => string;
   /** The system this frame draws, which a whole path into it starts at. */
   system: KrsNode;
 }): SystemFrameEdges {
@@ -327,6 +379,7 @@ export function deriveCanvasEdges(opts: {
     explicitKeys,
     systemPath,
     expandedSet,
+    opts.domainCardIdOf,
   );
   const deliversEdges = deriveDeliversEdges(canvasChildren);
 

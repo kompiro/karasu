@@ -1,5 +1,8 @@
 // Generate the machine-derived tables in `docs/spec/*.md` (and the `.ja.md`
-// counterparts) from `packages/core/src/builtins/reference-data.ts`.
+// counterparts) from `packages/core/src/builtins/reference-data.ts` — or from
+// the module a table's `source` names. A new input goes into the triggers too:
+// lefthook's `reference-docs-check` glob and the path lists of
+// `reference-docs-check.yml` and its skip twin (TPL-1480).
 //
 // Each generated table lives between a pair of HTML-comment markers:
 //
@@ -22,6 +25,7 @@ import {
   REFERENCE_DATA,
   SELECTOR_SPECIFICITY,
 } from "../../packages/core/src/builtins/reference-data.ts";
+import { getReference } from "../../packages/core/src/builtins/reference.ts";
 import { OWNS_TARGET_KINDS, REALIZES_TARGET_KIND_SET } from "../../packages/core/src/types/ast.ts";
 
 export type Locale = "en" | "ja";
@@ -102,6 +106,13 @@ export const TABLES: TableSpec[] = [
     },
     rows: (locale) =>
       REFERENCE_DATA.shapes.map((s) => [code(s.name), s.description[locale], s.typicalUse[locale]]),
+  },
+  {
+    id: "builtin-icons",
+    file: { en: "docs/spec/style.md", ja: "docs/spec/style.ja.md" },
+    source: "packages/core/src/shapes/builtin-icons.generated.ts",
+    headers: { en: ["Icon name", "Written as"], ja: ["アイコン名", "書き方"] },
+    rows: (locale) => getReference(locale).builtinIcons.map((i) => [code(i.name), code(i.example)]),
   },
   {
     id: "selector-specificity",

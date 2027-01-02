@@ -21,7 +21,9 @@ system Example {
 違いは 2 つ（[#3140](https://github.com/kompiro/karasu/issues/3140)）:
 
 - 語は `-` も含められる（`font-size`、`[team-1]`）。`.` の後に語が続くと、ドット記法の id としてつながる（`OrderDB.OrderTable`）。
-- `-` は数字の前では符号付きの数（`-20px`）を、`->` / `-->` では矢印を始める。それ以外の `-` や `--` は、語を始めない非 ASCII 文字と同じく、どの位置も受け付けないトークンになる。値の中では `style-token-type-mismatch` として報告され、その宣言は効かない（`label-offset: - 20px` は `20px` として読まれず、拒否される）。
+- `-` は数字の前では符号付きの数（`-20px`）を、`->` / `-->` では矢印を始める。値の中では、すぐ後に語が続く `-` はその語の先頭になる。CSS と同じである（`font-family: -apple-system`、[#3430](https://github.com/kompiro/karasu/issues/3430)）。それ以外の `-` や `--` は、語を始めない非 ASCII 文字と同じく、どの位置も受け付けないトークンになる。値の中では `style-token-type-mismatch` として報告され、その宣言は効かない（`label-offset: - 20px` は `20px` として読まれず、拒否される）。selector では `-` で語を始められない（`[-x]` や `#-x` は拒否される）。
+
+文字列は二重引用符で囲み、`.krs` の文字列と同じに読む（[syntax.ja.md § 文字列値とエスケープ](syntax.ja.md#文字列値とエスケープ)）: `\n` は改行、`\"` は二重引用符、`\\` はバックスラッシュで、それ以外の `\X` は `X` になる。そのため、モデルから写した引用符つきの id や値は、シートでも同じ意味になる（`edge#"a\nb"->c` は `"a\nb"` から出るエッジを指す）。`karasu fmt` は文字列の値を、このエスケープを使って 1 行に書き戻す（[#3523](https://github.com/kompiro/karasu/issues/3523)）。`url()` の引数は、CSS と同じく引用符無しでも一重引用符でも書け、そのときエスケープは無い（`url(database)`、`url('database')`）。
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md)（lexer が捨てた文字は拒否できない）、[TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md)（名前の位置はすべて 1 つの字句規則で名前を読む）
 
@@ -245,14 +247,25 @@ edge#A->B { color: #00FF00; }
 /* async の base 形式 */
 edge#A-->B { stroke-width: 2px; }
 
+/* 別の system や、service から別の service の中へのエッジ。target は `.krs` に書いたとおりに書く */
+edge#Order->Bank.Pay { color: #0000FF; }
+
 /* dot-notation を含む base id（usecase→resource 合成エッジなど） */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
 
+1 つの system の 2 つの service の domain を結ぶエッジの base は、2 つの domain の id になる
+（`edge#Cart->Item`）。どちらの service のページでも、モデルが target を全体のパスで書いていても同じである。
+2 つの domain の entity を結ぶエッジでは、target にその domain も付く（`edge#Order->Billing.Invoice`）。
+どちらの entity のページでも同じである。
+
 同じ base id を持つエッジが 2 本以上あって両方に author id が無い場合、
 パーサが `ambiguous-edge-base` warning を出し、`edge#<base>` セレクタは
 **どちらにも一致しない**。区別したい場合は `.krs` 側でいずれかに `#<id>` を
-付ける。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
+付ける。片方の端がビューの外にあるエッジ（別の system へのもの、service のページの ghost に
+届くもの）は、ビューの中の 2 枚のカードを結ぶエッジから base を奪わない。セレクタは中のエッジに
+一致したままで、warning は外へのエッジにだけ出る。外へのエッジどうしが同じ base を持つときは、上と同じく
+両方に warning が出て、どちらにも一致しない。詳細は [`docs/spec/syntax.md`](syntax.md#edge-declaration) と
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md) を参照。
 
 ### 識別子 1 つで書けない端点
@@ -286,9 +299,7 @@ edge#"a-"->c   { stroke-style: dashed; } /* sync。async の a-->c とは別 */
 ```
 
 `"a->b" -> c` と `a -> "b->c"` は別々の base（`"a->b"->c` と `a->"b->c"`）になるので、
-この組に warning は出なくなった。ただし [#3481](https://github.com/kompiro/karasu/issues/3481)
-が直るまでは、2 本が同じビューにあると解決済みのスタイルを 1 つ共有するので、片方への rule が
-両方に描かれる。
+この組に warning は出ず、片方への rule はそのエッジだけに効く。
 
 パーサも同じ規則で base を正規化するので、不要な引用符（`edge#"a"->c`）は
 `edge#a->c` と同じセレクタになり、空白を挟んだ `edge#a- -> c` は
@@ -360,7 +371,8 @@ badge-label:      "非推奨";
 要る。ただし `0` はどの単位でも同じなので単位なしでよい（`border-width: 0`）。カンマの
 無いまま複数の部分を持つ値（`opacity: 0.5 0.2`）は拒否する。例外は 2 つの部分を取る
 プロパティ（`label-offset`）と、複数語のフォント名（`font-family: Noto Sans,
-sans-serif`）だけである。
+sans-serif`）だけである。引用符の無いフォント名は `-` で始めてよい
+（`font-family: -apple-system, sans-serif`）。
 
 > Related TPLs: [TPL-3141](../test-perspectives/TPL-3141-style-diagnostic-describes-drawing.md) — 値の範囲はスキーマ 1 か所にだけ置き、無効な宣言は cascade で 1 回だけ外すので、診断が描画を説明する。
 
@@ -403,12 +415,19 @@ edge { border-style: dotted; stroke-style: dashed; }  /* → dashed */
 | キーワード | 形状 | 主な用途 |
 |------------|------|----------|
 | `box` | 角丸長方形 | service, domain（デフォルト） |
-| `user` | 人型（頭+体） | user |
-| `cylinder` | 円柱 | db系 |
-| `queue` | 横向き円柱 | queue系 |
+| `user` | 人型が載ったカード | user |
+| `cylinder` | 円柱が載ったカード | db系 |
+| `queue` | 横向き円柱が載ったカード | queue系 |
 | `hexagon` | 六角形 | マイクロサービス |
-| `cloud` | 雲形 | 外部クラウド |
+| `cloud` | 雲が載ったカード | 外部クラウド |
 <!-- /gen:reference:shapes -->
+
+`user`・`cylinder`・`queue`・`cloud` は同じ描き方をします。角丸カードの上辺の中央に、小さな絵の入った円
+（メダリオン）が載ります。絵の大きさと比率は、カードの幅によらず変わりません（高さがおよそ 72px より低いカードでは、
+全体が同じ比率で小さくなります）。絵はノードの `color` で描き、カードとメダリオンには `background-color` と `border-*` を
+使います。ただし角の半径は固定です。見た目は、この形状を描くどのビューでも同じです。
+システムビューとそのドリルダウンのビューでは、上辺の中央かその近くに届くエッジはメダリオンに、それ以外は
+カードの枠線に接続します。
 
 カスタム形状 — `url(...)` で名前を指定する SVG アイコン：
 
@@ -418,10 +437,9 @@ service[external] {
 }
 ```
 
-引数はファイルへのパスではなく、**登録済みアイコンの名前**です。組み込みのセット
-（マニフェスト `packages/core/icons/icons.json` にある `service`、`database`、
-`cloud-node`、`client-web`、`table`、`oci` など。アイコンモードが描くものと同じ
-アイコンです）は core 自身が登録するので、ブラウザ app、`karasu render`、VS Code
+引数はファイルへのパスではなく、**登録済みアイコンの名前**です。
+[組み込みアイコン](#組み込みアイコン)（アイコンモードが描くものと同じアイコンです）は
+core 自身が登録するので、ブラウザ app、`karasu render`、VS Code
 プレビュー、LSP のどの描画面でも同じ名前が同じアイコンに解決されます。ホストは
 独自のアイコンを追加できます（`resolveIconManifest` / `loadAndRegisterIcon`）。
 どの登録済みアイコンにも一致しない `url()` は宣言位置に `style-unknown-icon`
@@ -432,6 +450,50 @@ warning を出し、ノードは `box` にフォールバックします。
 そのホストのプロセスにしかありません。言語サーバと `karasu lint-style` は別プロセス
 で動くため、ホストが登録済みの名前を未登録として報告します（ホスト側の描画は正しい
 ままです）。アイコンを足す埋め込み利用者は、compile / validate より前に登録します。
+
+### 組み込みアイコン
+
+karasu が同梱するアイコンの名前の一覧です：
+
+<!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
+| アイコン名 | 書き方 |
+|------------|--------|
+| `service` | `shape: url("service")` |
+| `client` | `shape: url("client")` |
+| `client-mobile` | `shape: url("client-mobile")` |
+| `client-web` | `shape: url("client-web")` |
+| `client-desktop` | `shape: url("client-desktop")` |
+| `client-cli` | `shape: url("client-cli")` |
+| `client-device` | `shape: url("client-device")` |
+| `client-extension` | `shape: url("client-extension")` |
+| `client-embed` | `shape: url("client-embed")` |
+| `user-card` | `shape: url("user-card")` |
+| `domain` | `shape: url("domain")` |
+| `resource` | `shape: url("resource")` |
+| `team` | `shape: url("team")` |
+| `member` | `shape: url("member")` |
+| `database` | `shape: url("database")` |
+| `queue-node` | `shape: url("queue-node")` |
+| `queue-card` | `shape: url("queue-card")` |
+| `cloud-node` | `shape: url("cloud-node")` |
+| `cloud-card` | `shape: url("cloud-card")` |
+| `usecase` | `shape: url("usecase")` |
+| `table` | `shape: url("table")` |
+| `api` | `shape: url("api")` |
+| `oci` | `shape: url("oci")` |
+| `lambda` | `shape: url("lambda")` |
+| `jar` | `shape: url("jar")` |
+| `war` | `shape: url("war")` |
+| `function` | `shape: url("function")` |
+| `assets` | `shape: url("assets")` |
+| `job` | `shape: url("job")` |
+| `artifact` | `shape: url("artifact")` |
+<!-- /gen:reference:builtin-icons -->
+
+> Related TPLs:
+> [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)
+> — この表、アプリの reference、レジストリは同じ生成モジュールを読むので、ここに
+> 載る名前は必ず `url()` で解決できる。
 
 ### `url()` アイコンの描かれ方
 
@@ -453,8 +515,16 @@ service[external] {
 
 テキストスロット（`krs-label` / `krs-description`）を持つアイコンは**カードの
 デザイン**です。本体自体がカードで、ラベルと説明の置き場所を自分で持っています。
-**アイコンモード**ではノードをそのカードの上に描くので、本体はまるごと使われ、
-スロットがノードのテキストを受け取ります。**シェイプモード**ではカードをノード
+**アイコンモード**では本体がまるごと使われ、スロットがノードのテキストを受け取り
+ます。本体は `viewBox` の縦横比を保った幅 160 px で、カードの左上から描かれます。
+カードに合わせて引き伸ばされることはないので、ピクトグラムとラベルの見え方は、
+説明の無い低いカードでも説明のある高いカードでも同じです。組み込みアイコンは
+どれも幅 160 なので、原寸になります。カードの高さは絵に合わせて変わり
+ません。独自のデザインがカードより下に描いたものは枠の外に出て、図の端では
+切れます。そのため独自のデザインでは、絵を上のほうに収め、スロットを組み込み
+アイコンと同じ位置に置きます。幅 160 px で描いたときに、ラベルは (30, 19)、説明は
+(8, 44) で、どちらも `text-anchor="start"` です。そこに置いた文字はどのカードにも
+収まります。**シェイプモード**ではカードをノード
 自身のテキストから測るので、アイコンからはピクトグラム（`<g class="krs-pictogram">`）
 だけを取り、カード左上の padding 帯に原寸で描きます。テキストは他のシェイプと
 同じスタック — ラベル、説明、`role`、client のリソース / ケーパビリティチップ、
@@ -464,12 +534,18 @@ service[external] {
 でも通常のスタックとしてその上に描かれます。絵の置かれ方はモードで違います。
 **シェイプモード**ではカードに内接して `viewBox` の縦横比を保ち（テキストから測った
 カードに合わせて引き伸ばされることはありません）、余った領域の中央に置かれます。
-**アイコンモード**では、そのモードが全ノードに与える固定カードを満たします。
+**アイコンモード**では、ノードのカードを満たします。
+
+アイコンモードではラベルの幅が決まっていて、それより長いラベルは「…」で切られます。
+ラベルは、カードの右上にあるアノテーションのチップやボタンとも重なりません。1 行に
+収まらないときは、まずチップが `badge-label` を省いて `badge-icon` だけになり、それでも
+足りないときにラベルが切られます。`badge-icon` の無いチップは `badge-label` を残します。
+ラベルのスロットをその角の下に置いた独自のデザインは、そのまま描かれます。
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)
-> — カード枠はノードの箱に置かれたままなので、本体を内接させてもエッジや
-> クロームは描かれた輪郭に付く。
+> — カード枠はノードの箱に置かれたままで、その上のアイコンがどの大きさで
+> 描かれても、エッジやクロームはその枠に付く。
 > [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md)
 > — 表示モードは全描画面で点検する。枠はどちらのモードでも描かれ、モード間で
 > 違うのはカードの寸法と、アイコンのスロットを読むかどうか。
@@ -714,6 +790,12 @@ edge#criticalWrite { direction: down; }
   **last-wins** で、cascade 規約と一貫する。詳細は
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md)
 
+ヒントは edge が結ぶ 2 枚のカードの置き方を決めるので、同じカードから同じカードへの
+edge が複数あるとき、ヒントは 1 つを共有する。`direction` が `auto` でない edge のうち、
+最後のもののヒントが効く。順は、system の直下に書いた edge、service の中に書いた edge、
+相手のカードの中をパスで指す edge（`A -> Shop.B.Cart`）である。
+system が複数ある図では、system の枠ごとに、その枠の edge だけを読む。
+
 #### サイクル / forced-layer フォールバック
 
 `up` は absolute 指定ではなくヒント。以下のケースでエンジンは反転を
@@ -747,6 +829,10 @@ edge#criticalWrite { label-position: 0.25; }
 の中点」ヒューリスティクスを保持し、既存図の出力は byte-stable のまま。
 著者がいずれかを設定した時点で、polyline 全長を辿って `position ×
 totalLength` の点をアンカーにする経路に切り替わる。
+カード間の edge を描くどのビューでも、カードから自分自身への edge は、位置が `0.5` のあいだは
+例外で、label は輪の横の線に沿って輪の外側に置かれ、`label-offset` だけを設定したときは
+その位置から動く。ほかの `label-position` では、同じように輪の線を辿った位置になる。
+カードの下の角を回る輪では、どの位置でも label は線の上ではなく下に置かれる。
 
 不正な値（未知のキーワード、`[0, 1]` の外の数値）は報告され、ほかの不正な値と同じく
 破棄される: label は宣言が無いときの位置、つまり弱いルールの指定が無ければ `middle`
@@ -811,7 +897,7 @@ canvas に label を描くかどうか。デフォルトは `auto`。
 
 | 値 | canvas が label を描く条件 |
 | --- | --- |
-| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ |
+| `auto` | node card・他の label・他の edge の線に重ならず、太さを含む枠の線が label の箱の内部を横切らず、どの枠についても既定位置と同じ側（内か外か）に置けるときだけ（ghost edge の label の例外は下） |
 | `always` | 常に。重なる位置でも描く |
 | `hover` | 描かない。viewer が hover で出す |
 
@@ -827,6 +913,14 @@ edge[async] { label-display: hover; }      /* hover するまで出さない */
 canvas から外す。外した label の場所は、
 後から置く label が使える。全部の label が重ならずに置ける canvas は、
 `auto` でも `always` でも同じ出力になる。
+
+ghost edge（いまの view の範囲の外にある card と結ぶ edge）の label は、
+ほかの ghost edge の線も避ける。ghost edge の線が、ghost でない edge の
+label を動かすことはない。自分の線の近くに空いた位置が無いか、あっても
+別の edge の線のほうが近いときに限り、自分の線が横切る枠の線を越えてよい。
+どの線の label かが分かる位置に留めるためである。それでもよい位置が無ければ、
+ほかの ghost edge の線に重ねてよい。
+ghost edge の線だけを理由に、label を canvas から外すことはない。
 
 canvas から外した label には、同じ surface 上で必ず届く。edge は書いた
 文字列を `data-edge-label` と `<title>` に持ち、

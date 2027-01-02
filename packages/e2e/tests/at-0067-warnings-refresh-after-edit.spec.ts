@@ -1,20 +1,26 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
-import { expectNoWarningMatching, replaceEditorContent } from "../fixtures/editor.js";
+import {
+  expectNoWarningMatching,
+  openDiagnostics,
+  replaceEditorContent,
+} from "../fixtures/editor.js";
 
 /**
- * AT-0067: the WarningPanel follows editor edits in both directions, and a
+ * AT-0067: the diagnostics list follows editor edits in both directions, and a
  * parse error marks the last good diagram as outdated until it is fixed.
  *
  * `useSystemView.test.tsx` fences the hook's state updates; this spec drives
  * the same edits through Monaco and the real compile debounce, and reads the
- * panel the user sees. Item assertions are scoped to `.warning-item--warning`
- * (TPL-1608): `info` items share `.warning-item` and are an open set.
+ * panel the user sees. Item assertions are scoped to
+ * `.diagnostics-panel__item--warning` (TPL-1608): `info` items share the list and
+ * are an open set.
  *
  * Every "it went away" assertion follows a "it is there" assertion on the
  * same item, so it waits for a real transition rather than sampling an empty
- * panel that has not rendered yet.
+ * panel that has not rendered yet. The list is opened once and stays open from
+ * there on, so an absent row is not a closed list.
  */
 
 const HANDLES_OK = `system S {
@@ -33,7 +39,7 @@ const STANDALONE_IN_SYSTEM = `system S {
 `;
 
 function warningItem(page: Page, text: RegExp) {
-  return page.locator(".warning-panel .warning-item--warning", { hasText: text });
+  return page.locator(".diagnostics-panel__item--warning", { hasText: text });
 }
 
 const OUTDATED_BADGE = "⚠ Diagram is outdated — fix errors to update";
@@ -52,6 +58,7 @@ test.describe("AT-0067 Warnings refresh after editor edits", () => {
     // The fixture confirms a paste by its first line, which all three buffers
     // share; confirm the edited line too, so a dropped paste fails here.
     await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("handles Ordr");
+    await openDiagnostics(page);
     await expect(warningItem(page, unresolved)).toHaveCount(1);
 
     await replaceEditorContent(page, HANDLES_OK);
@@ -62,6 +69,7 @@ test.describe("AT-0067 Warnings refresh after editor edits", () => {
     const unassigned = /Service "Standalone" is not assigned to any system/;
 
     await bootMemoryApp(page, opfs, STANDALONE);
+    await openDiagnostics(page);
     await expect(warningItem(page, unassigned)).toHaveCount(1);
 
     await replaceEditorContent(page, STANDALONE_IN_SYSTEM);
@@ -79,7 +87,7 @@ test.describe("AT-0067 Warnings refresh after editor edits", () => {
     const diagram = page.locator(".preview-container svg").first();
     await expect(diagram).toBeVisible();
     const lastGoodSvg = await diagram.innerHTML();
-    // The overlay is `aria-hidden` (the banner carries the error for assistive
+    // The overlay is `aria-hidden` (the list carries the error for assistive
     // tech), so it is found by text rather than by role.
     await expect(page.getByText(OUTDATED_BADGE)).toHaveCount(0);
 

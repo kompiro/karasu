@@ -45,7 +45,7 @@ Group by: team（P2a）の展開ビューのエッジを直交ルーティング
 
 - [x] チーム 1 つのモデルでも貫通ゼロ
 - [x] `groupBy` 未指定は option 無しと **byte 一致**（ungrouped は `routeOrthogonalEdges` のまま、`routeGroupedEdges` は `groupBands != null` の gate 内でのみ走る）
-- [x] ghost / cyclic エッジは従来どおり（本ルータはスキップ）
+- [x] ghost エッジは従来どおり（本ルータはスキップ）。cyclic エッジはふつうのエッジと同じく迂回する（[#4385](https://github.com/kompiro/karasu/issues/4385)）
 - [x] 既存 core スイート（2136 tests）が全通過（回帰なし）
 
 ## 手動検証

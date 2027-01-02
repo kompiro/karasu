@@ -85,7 +85,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --shadow-dialog: 0 10px 40px rgba(0, 0, 0, 0.5);
   --shadow-dropdown: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-banner: 0 8px 28px rgba(0, 0, 0, 0.55);
   --shadow-badge: 0 2px 8px rgba(0, 0, 0, 0.45);
   --shadow-reference-panel: -12px 0 40px rgba(0, 0, 0, 0.6);
   --shadow-diagram-color: rgba(0, 0, 0, 0.5);
@@ -215,7 +214,6 @@
     0 16px 48px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.1), inset 0 1px 0 transparent;
   --shadow-dialog: 0 10px 40px rgba(15, 23, 42, 0.18);
   --shadow-dropdown: 0 4px 12px rgba(15, 23, 42, 0.14);
-  --shadow-banner: 0 8px 28px rgba(15, 23, 42, 0.16);
   --shadow-badge: 0 2px 8px rgba(15, 23, 42, 0.12);
   --shadow-reference-panel: -12px 0 40px rgba(15, 23, 42, 0.16);
   --shadow-diagram-color: rgba(15, 23, 42, 0.22);

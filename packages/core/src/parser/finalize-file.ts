@@ -9,11 +9,11 @@ import {
   validateFacetDeclarations,
   buildFacetIndexByPath,
   facetUnionByBareId,
-  buildOwnerIndex,
   buildBoundaryMembership,
   buildScopedBoundaryMembership,
   buildNodePathIndex,
 } from "./reference-validation.js";
+import { indexOwners } from "./owner-index.js";
 import { markCyclicEdges } from "./cyclic-dependencies.js";
 import { settleEdgeTargets } from "../resolver/edge-target.js";
 import type { ParseContext } from "./parse-context.js";
@@ -26,9 +26,7 @@ import type { ParseContext } from "./parse-context.js";
  * own diagnostics and in the order the checks run (#3441).
  */
 export function finalizeFile(ctx: ParseContext, file: KrsFile): void {
-  const ownerResult = buildOwnerIndex(file);
-  file.ownerIndex = ownerResult.membership;
-  ctx.pushDiagnostic(...ownerResult.diagnostics);
+  ctx.pushDiagnostic(...indexOwners(file));
   const topLevelMembership = buildBoundaryMembership(file);
   file.boundaryMembership = topLevelMembership.membership;
   ctx.pushDiagnostic(...topLevelMembership.diagnostics);
@@ -120,7 +118,7 @@ export function finalizeFile(ctx: ParseContext, file: KrsFile): void {
   // per scope rather than against the whole model (#2036).
   ctx.pushDiagnostic(...validateScopedContainsReferences(file));
   // Ambiguity for realizes path refs (#2088 slice C). Existence stays with
-  // resolver/warnings.ts; only the ambiguity verdict lives here, on the same
+  // resolver/realizes-owns-warnings.ts; only the ambiguity verdict lives here, on the same
   // import-coupled surface as owns / contains. `handles` has no ambiguity
   // twin, for the reason recorded in reference-validation.ts.
   ctx.pushDiagnostic(...validateRealizesReferences(file, declaredPaths));

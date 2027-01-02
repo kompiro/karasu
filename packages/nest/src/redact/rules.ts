@@ -35,6 +35,14 @@ export interface RedactionRule {
    * eating every string in the repository.
    */
   keyGroup?: number;
+  /** Whether a captured value is ordinary text, for a rule whose value is wide enough to hold it. */
+  isProse?: (value: string) => boolean;
+  /**
+   * For a rule whose value can hold a second assignment: finds each name, with
+   * its separator in group 2. The scan then looks inside the value of a name
+   * that does not read as a secret, instead of skipping past it.
+   */
+  names?: RegExp;
 }
 
 /**
@@ -68,7 +76,57 @@ export function isSecretKey(key: string): boolean {
  */
 // The optional quotes around the key are what let JSON (`"clientSecret": …`)
 // participate; without them the closing quote breaks the match.
-const ASSIGNMENT_KEY = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*[:=]\s*`;
+const ASSIGNMENT_NAME = String.raw`["']?([A-Za-z_][A-Za-z0-9_.\-]{0,63})["']?\s*`;
+const ASSIGNMENT_KEY = String.raw`${ASSIGNMENT_NAME}[:=]\s*`;
+
+/**
+ * Whether a separator inside another name's value starts an assignment there.
+ *
+ * Only `=` does (`note:TokenService/token=…`), and only up to the end of its
+ * line. A colon there is how ports, ARNs, URNs and image tags are written
+ * (`https://token-service:8080/health`), and with a space after it, how a
+ * sentence goes on (`Note: ApiKeySetup: OAuth2.0 flow`).
+ */
+export function separatesEmbedded(separator: string): boolean {
+  return /^=[^\S\n]*$/.test(separator);
+}
+
+/**
+ * Character-class ranges for the CJK scripts that put no space between words,
+ * as they appear in Japanese and Chinese prose: CJK punctuation, kana,
+ * ideographs and fullwidth forms (fullwidth letters, digits and `：` included,
+ * since Japanese text uses them). Written for a class without the `u` flag.
+ *
+ * CJK only, and BMP blocks only. Thai and Myanmar also go without spaces and
+ * are still read as one value, as are astral ideographs (`𠮟`) and U+3100 to
+ * U+33FF (Bopomofo, `㈱`, `㍉`), which prose rarely runs eight of.
+ */
+const UNSPACED_SCRIPTS = String.raw`\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef`;
+
+/** Kana (halfwidth included) and ideographs: what makes text Japanese or Chinese. */
+const CJK_LETTERS = String.raw`\u3041-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f`;
+
+/** `UNSPACED_SCRIPTS` without the fullwidth digits and Latin letters. */
+const CJK_PROSE_CHAR = String.raw`(?![\uff10-\uff19\uff21-\uff3a\uff41-\uff5a])[${UNSPACED_SCRIPTS}]`;
+
+/**
+ * An identifier or word running straight into Japanese (`localStorageに保存する`).
+ *
+ * The value holds a kana or an ideograph and is otherwise ASCII letters and CJK
+ * punctuation only. A digit or an ASCII symbol keeps it a value, and so do an
+ * accented letter, a fullwidth digit or Latin letter, and having no kana or
+ * ideograph at all. What it gives up is an unquoted letters-only secret with
+ * Japanese directly after it.
+ *
+ * The first letter is one character, not a run: a run overlaps the class after
+ * it, and a failing match then tries every split (10 seconds at 80,000 letters).
+ */
+const LETTERS_INTO_CJK = new RegExp(
+  `^(?=.*[${CJK_LETTERS}])[A-Za-z](?:[A-Za-z]|${CJK_PROSE_CHAR})*$`,
+);
+
+/** What ends an unquoted value in every script, for use inside a class. */
+const BARE_VALUE_STOPS = String.raw`\s"'#;,}\]\[)`;
 
 /**
  * Every rule is written without the global flag. A shared stateful regex
@@ -208,9 +266,26 @@ export const REDACTION_RULES: readonly RedactionRule[] = [
     // Brackets are excluded from the value so a `[REDACTED:…]` placeholder
     // cannot be partially captured — that made `assertStructureOnly` refuse
     // output this module had itself produced.
-    pattern: new RegExp(`\\b${ASSIGNMENT_KEY}([^\\s"'\\n#;,}\\]\\[)]{8,})`),
+    // A value needs eight characters before any from `UNSPACED_SCRIPTS`
+    // (#3879). Japanese puts no space between words, so
+    // `ApiKeySetup: 保存されたキーがないとき、Chat` read as one long value and was
+    // refused, where the English sentence stops at its first space. Only those
+    // scripts: an accented, Cyrillic or Arabic password (`Sécurité2024!xyz`)
+    // is still a value. An unquoted value with one of these characters within
+    // its first eight is no longer caught; quoted, it still is, by
+    // `assigned-secret`.
+    // Past those eight the value runs to a real stop, whatever the script, so
+    // `isPlaceholder` judges all of it. Judging only the part before the first
+    // CJK character let `change_me９r7V2` pass as `change_me`. The cost is that
+    // a reference with Japanese right after it (`config.tokenから`) is refused;
+    // letters alone (`changemeです`) are let through by `isProse`.
+    pattern: new RegExp(
+      `\\b${ASSIGNMENT_KEY}([^${BARE_VALUE_STOPS}${UNSPACED_SCRIPTS}]{8,}[^${BARE_VALUE_STOPS}]*)`,
+    ),
     secretGroup: 2,
     keyGroup: 1,
+    isProse: (value) => LETTERS_INTO_CJK.test(value),
+    names: new RegExp(`\\b${ASSIGNMENT_NAME}([:=]\\s*)`),
   },
 ];
 
@@ -247,6 +322,40 @@ const REFERENCE_FORMS = [/^\$\{[^}]*\}$/, /^\{\{.*\}\}$/, /^<[^>]*>$/, /^\$[A-Z]
 
 /** `getSecret(name)` — a call, not a value. */
 const CALL_FORM = /^[A-Za-z_][A-Za-z0-9_]*\s*\(/;
+
+/** What a call starts with (`CALL_FORM`), read in place at the start of a value. */
+const OPENS_A_CALL = /[A-Za-z_][A-Za-z0-9_]*\s*\(/y;
+
+/**
+ * One parameter's value in a URL query, which `&` ends as well.
+ *
+ * It starts as the bare rule's value does. Measuring a value that rule then
+ * turns down, at every name, was quadratic (18 seconds for 320 KB of `?token=は`).
+ */
+const QUERY_VALUE = new RegExp(
+  `[^&${BARE_VALUE_STOPS}${UNSPACED_SCRIPTS}]{8,}[^&${BARE_VALUE_STOPS}]*`,
+  "y",
+);
+
+/** `{access_token}`, `${TOKEN}` in a URL template; the closing brace is a stop. */
+const OPEN_TEMPLATE = /^\$?\{[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Whether an assignment inside another name's value plainly holds no secret of
+ * its own, told from the start of its value without measuring all of it. A
+ * later name can then be read inside the same value, and the scan stays linear.
+ */
+export function isEmbeddedReference(text: string, nameAt: number, valueAt: number): boolean {
+  OPENS_A_CALL.lastIndex = valueAt;
+  if (OPENS_A_CALL.test(text)) return true;
+  if (!/[?&]/.test(text.charAt(nameAt - 1))) return false;
+  QUERY_VALUE.lastIndex = valueAt;
+  const value = QUERY_VALUE.exec(text)?.[0];
+  if (value === undefined) return true;
+  // One `<…>` holding another is left to the caller, which measures it once.
+  if (isPlaceholder(value)) return !value.includes("<", 1);
+  return OPEN_TEMPLATE.test(value) && text.charAt(QUERY_VALUE.lastIndex) === "}";
+}
 
 /** `config.token`, `process.env.API_KEY` — a path to a value, not the value. */
 const DOTTED_PATH_FORM = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$/;

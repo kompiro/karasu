@@ -1,5 +1,7 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
+import { linkKey } from "../parser/link-url.js";
 import { topLevelHomes } from "./merge-identity.js";
+import { StubTextRecord, type StubTexts } from "./stub-texts.js";
 import { Twins, type Twin } from "./twins.js";
 
 /**
@@ -61,6 +63,11 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
+  /** What decides the `label` and `description` of each block. */
+  readonly stubs = new StubTextRecord(
+    (node) => this.isBareDeclaration(node),
+    (node) => this.bodyOf(node),
+  );
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -144,6 +151,11 @@ export class BlockOwnership {
     return naming;
   }
 
+  /** {@link StubTextRecord.shown}. */
+  textsShown(node: KrsNode): StubTexts | undefined {
+    return this.stubs.shown(node);
+  }
+
   /** Whether a declaration of `node` arrived, and not only parts of one. */
   private isDeclared(node: KrsNode): boolean {
     return this.bodyOf(node) !== undefined || this.namingOf(node) !== undefined;
@@ -162,6 +174,7 @@ export class BlockOwnership {
     this.ownerOf.set(place, owner);
     this.bodies.set(place, null);
     if (declaration.kind === "service") this.placeFor.set(place, declaration);
+    this.stubs.copy(declaration, place);
     this.inheritTwin(place, declaration);
     this.inheritStanding(place, declaration);
     this.onCopy(place, declaration);
@@ -229,6 +242,7 @@ export class BlockOwnership {
     if (placeFor) this.placeFor.set(by, placeFor);
     const naming = this.namingOf(block);
     if (naming) this.namings.set(by, naming);
+    this.stubs.copy(block, by);
     // A record this merge made moves along. Wrapped in another for every block
     // that comes and goes at one position, none of them would ever be let go.
     if (naming?.from && naming.of === block && this.ownerOf.get(block) === owner) naming.of = by;
@@ -267,12 +281,13 @@ export class BlockOwnership {
 
   /**
    * Whether `incoming` is a declaration without content, and one that arrived at
-   * `held` before has every tag, annotation and facet it could give. There can be
-   * very many of those, and they can arrive again in every file, so `held` is not
-   * even copied for one.
+   * `held` before has every tag, annotation, facet, `label` and `description` it
+   * could give. There can be very many of those, and they can arrive again in
+   * every file, so `held` is not even copied for one.
    */
   saysNothingNew(held: KrsNode, incoming: KrsNode): boolean {
     if (incoming.children.length > 0 || this.bodyOf(incoming)) return false;
+    if (this.stubs.givesNew(held, incoming)) return false;
     const [mine, theirs] = [this.namingOf(held), this.namingOf(incoming)];
     return mine !== undefined && theirs !== undefined && !addsTo(mine, theirs);
   }
@@ -283,6 +298,7 @@ export class BlockOwnership {
    * content behind it.
    */
   isRestatedBy(held: KrsNode, node: KrsNode): boolean {
+    if (this.stubs.changesShown(held, node)) return true;
     const body = this.bodyOf(held) ? undefined : this.bodyOf(node);
     const [mine, arriving] = [this.namingOf(held), this.namingOf(node)];
     const theirs = arriving === mine ? undefined : arriving;
@@ -485,9 +501,9 @@ export class BlockOwnership {
   }
 
   /**
-   * Whether `incoming` colliding under `parent` is news, so a repeated import
-   * reports it once. `parent` is the merging file's own block, which keeps the
-   * same collision in another system or another file apart.
+   * Whether `incoming` colliding under `parent`, the merging file's own block, is
+   * news. It is kept for each block, since {@link hasCollided} asks what one file's
+   * model left out; `CollisionReports` makes one report of what several files met.
    */
   isNewCollision(parent: KrsNode, incoming: KrsNode): boolean {
     const declaration = this.bodyOf(incoming) ?? incoming;
@@ -537,7 +553,7 @@ function hasTextOfItsOwn(held: KrsNode, node: KrsNode): boolean {
     (properties.description !== undefined &&
       properties.description !== held.properties.description) ||
     properties.links.some(
-      (link) => !held.properties.links.some((l) => l.url === link.url && l.label === link.label),
+      (link) => !held.properties.links.some((l) => linkKey(l) === linkKey(link)),
     )
   );
 }

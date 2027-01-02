@@ -79,7 +79,7 @@ kind 別の帯へノードを動かす配置 post-pass を追加・変更する�
       すでに収まっている図のフレームは動かない） [guard: `packages/core/src/renderer/side-column-placement.test.ts`]
 - [ ] 関連 kind の境界ルール（infra は常に内側 = [ADR-1724]）が保たれることを確認した [guard: `packages/core/src/renderer/system-tier-placement.test.ts`]
 - [ ] サイド external へのエッジが内側の辺に着地し矢印が内向きであることを確認した（tier index ベースの上下アンカーに上書きが効いている）
-- [ ] サイド化の gate（益のある条件でのみ適用）が効き、単純な図が無駄に広がらないことを確認した
+- [ ] サイド化の gate（益のある条件でのみ適用）が効き、単純な図が無駄に広がらないことを確認した [judgment]
 - [ ] 既存の tier 配置テスト（#1724 / #823）と pull-up テスト（#974）が無変更で通ることを確認した [guard: `packages/core/src/renderer/layout.test.ts`]
 - [ ] container の bbox がサイド列を含むよう拡張され、はみ出し / クリップが無いことを確認した [guard: `packages/core/src/renderer/side-column-placement.test.ts`]
 

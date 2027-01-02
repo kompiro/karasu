@@ -10,13 +10,16 @@ related_to:
   - ADR-412
   - ADR-927
   - ADR-4048
+  - ADR-4047
 scope:
   packages: [core, app, cli]
 assumptions:
   - "file: packages/core/src/fs/import-resolver.ts"
   - "symbol: packages/core/src/fs/import-resolver.ts :: resolvedCache"
   - "symbol: packages/core/src/fs/import-resolver.ts :: loadingKrs"
-  - "symbol: packages/core/src/fs/import-resolver.ts :: reconcileLabel"
+  - "symbol: packages/core/src/fs/property-reconcile.ts :: reconcileLabel"
+  - "symbol: packages/core/src/fs/node-arrival.ts :: reconcileLabel"
+  - "symbol: packages/core/src/fs/deploy-org-merge.ts :: reconcileLabel"
   - "grep: packages/core/src/types/import-diagnostic-params.ts :: system-property-conflict"
   - "grep: docs/spec/syntax.md :: Multi-file import semantics"
   - "file: examples/ja/multi-file-system/index.krs"

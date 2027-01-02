@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+  barePermalinkCacheKey,
   bareTargetForLegacyPrefix,
+  canonicalPermalink,
   classifyResolveOutcome,
   decodePathname,
   errorCacheControl,
@@ -53,6 +55,8 @@ describe("matchBarePermalink", () => {
   it("declines a repo name outside GitHub's charset", () => {
     expect(matchBarePermalink("/kompiro/re po")).toBeNull();
     expect(matchBarePermalink("/kompiro/re:po")).toBeNull();
+    expect(matchBarePermalink("/kompiro/./x.krs")).toBeNull();
+    expect(matchBarePermalink("/kompiro/../x.krs")).toBeNull();
   });
 
   // The guard's whole job is to keep the catch-all from swallowing paths that
@@ -97,6 +101,62 @@ describe("guardBarePath", () => {
   it("declines malformed encoding and reserved segments", () => {
     expect(guardBarePath("/%ZZ/bad")).toBeNull();
     expect(guardBarePath("/%70rojects/x")).toBeNull();
+  });
+});
+
+describe("barePermalinkCacheKey", () => {
+  /** The key as the Cache API sees it: parsed, so dot segments would be folded. */
+  const key = (decoded: string) =>
+    new URL(barePermalinkCacheKey("https://a.example", canonicalPermalink(decoded))).href;
+
+  it("ignores the slashes around the path", () => {
+    expect(key("/o/r/")).toBe(key("/o/r"));
+    expect(key("//o/r//")).toBe(key("/o/r"));
+  });
+
+  it("folds what the resolver and GitHub fold: `//` and `./` in the file path, the case of owner, repo and a full SHA", () => {
+    const plain = key("/o/r/a/x.krs@main");
+    expect(key("/o/r/a//x.krs@main")).toBe(plain);
+    expect(key("/o/r/./a/./x.krs@main")).toBe(plain);
+    expect(key("/O/R/a/x.krs@main")).toBe(plain);
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    expect(key(`/o/r@${sha.toUpperCase()}`)).toBe(key(`/o/r@${sha}`));
+  });
+
+  it("gives every permalink that can have its own answer its own key", () => {
+    const paths = [
+      "/o/r",
+      "/o/r@HEAD",
+      "/o/r/X.krs@main",
+      "/o/r@main",
+      "/o/r@Main",
+      "/o/r@abc1234",
+      "/o/r@ABC1234",
+      "/o/r/x.krs@main",
+      "/o/r//x.krs@main",
+      "/o/r/.@main",
+      "/o/r/x.krs/.@main",
+      "/o/r/a/../x.krs@main",
+      "/o/r/a\\..\\x.krs@main",
+      "/o/r/%2e%2e/x.krs@main",
+      "/o/r/x%2Ekrs@main",
+      "/o/r/x.krs?y@main",
+      "/o/r/x.krs#y@main",
+      "/o/r/a b.krs@main",
+      "/o/r/a+b.krs@main",
+      "/o/r/a%20b.krs@main",
+      "/o/r/a\tb.krs@main",
+      "/o/r/ab.krs@main",
+      "/o/r/é.krs@main",
+      "/o/r/e\u0301.krs@main",
+    ];
+    expect(new Set(paths.map(key)).size).toBe(paths.length);
+  });
+
+  it("keeps origins apart, because the redirect target names the origin", () => {
+    expect(barePermalinkCacheKey("https://a.example", "o/r")).not.toBe(
+      barePermalinkCacheKey("https://b.example", "o/r"),
+    );
   });
 });
 

@@ -11,6 +11,8 @@ known_consumers:
   - import-resolver
 discovered_from:
   - issue: "#4048"
+  - issue: "#4183"
+  - issue: "#4547"
   - root_cause_adr: "ADR-1381"
 related_to:
   - TPL-1381
@@ -40,34 +42,42 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - 名指しの import だけが、別の宣言を診断なしに捨てるか、先にあった中身を置き換える。ファイル全体の import なら報告される（#4044）
 - 衝突するかどうかを、途中のファイルで何と出会ったかから決める。どちらとも関係の無いファイルの読まれる順序で、診断の有無が変わる（#4044）
 - 置き場所の無い `import { Api }` が、何も持ち込まないことを知らせない（#4047）
+- 置き場所をほかの入力から決める書き方が、その行を読んだ時点で決める。置き場所が後の行で届くと、ノードが入らないか、外に残る（#4047）
+- 衝突を報告しても、残らなかった宣言の位置を持たない。読む人は、どのファイルの宣言を直すのかを探すことになる（`deploy` のユニットと `organization` の team、#4183）
+- 衝突を、出会ったファイルの merge ごとに報告する。同じ衝突が何度も出て、ファイルによって残す側が違うと、エントリに残った宣言まで直すように読める（#4183）
 - 中身を置き換える経路が、ほかの経路の足した部分を捨てる。順序を入れ替えると残る（#4045）
 - 「定義は別にある」とだけ言う宣言を、中身のある宣言と同じに数える。定義が届くと衝突になるか、名指しなら定義のほうが診断なしに捨てられる（#4045）
+- 合わせたノードをさらに import した側が、どの宣言の `label` を見せるかを、背後にある宣言の並び（届いた順）から決め直す。import 元が自分で見せるものと違う値が、診断なしに出る（#4547）
 
 ## チェックリスト
 
 - [ ] 同じノードを持ち込む書き方を 2 つずつ、**両方の順序で**組み合わせ、単独で持ち込めるものがすべてそろい、同じ宣言が 2 つに増えない
 - [ ] 届いたのに結果に無いノードがあるとき、そのノードか祖先に診断がある
 - [ ] 順序を入れ替えても、衝突の有無が同じである。衝突が無ければ、ノードの集合（重複も数える）と、出る診断のコードと対象の id も同じである
-- [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る
+- [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る。そのノードを通るだけの import も、import 元が自分で見せるのと同じ `label` / `description` を見せる
 - [ ] 新しい書き方を足したら、上の組み合わせの一覧に入る
 
-置き場所と、そこで衝突するかどうかが行の順序で決まる `import { Api }` は、順序の項目からは [#4047](https://github.com/kompiro/karasu/issues/4047) が直るまで除く。減ったときに診断があることは、この形でも確かめる。2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
+2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
 
 ## 既知の対処パターン
 
+- 置き場所をほかの入力から決める書き方は、置き場所を作りうる入力をすべて合わせたあとで置く（`BareIdImports`、`packages/core/src/fs/bare-id-imports.ts`）。そうして置いたものがさらに置き場所を作るなら、作る側を先にする
 - 「既に同じ id がある」ときの処理を 1 つにまとめ、経路には「何をどこに置くか」だけを決めさせる
 - 一部を置くために作った親と、本体を持つノードを区別する。前者は本体が届いたら埋める
 - 中身の無い宣言は、本体とは別に記録する。タグのように、その宣言に書かれたものが勝つ項目は、届いた順序によらずその記録から決める
-- 合わせられない部分は、その場所で報告する
-- `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する。同じ id の別の宣言が並べるトップレベルでは、`TopLevelIndex` が「同じ宣言のノード」を探す
+- どの宣言の値を見せるかは、背後にある宣言の集まりとは別に記録し、そのノードから作ったノードへ引き継ぐ（`StubTextRecord`、`packages/core/src/fs/stub-texts.ts`）。集まりの並びから読み直さない
+- 合わせられない部分は、その場所で報告する。衝突は merge のあいだ集めておき、エントリのモデルができてから、そこに残らなかった宣言の `loc` で 1 回だけ報告する（`CollisionReports`、`packages/core/src/fs/collision-reports.ts`）
+- `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する。同じ id の別の宣言が並べるトップレベルでは、`TopLevelIndex` が「同じ宣言のノード」を探す。`deploy` のユニットと `organization` の team は `DeployOrgMerge`（`packages/core/src/fs/deploy-org-merge.ts`）が合わせ、衝突を同じ形で報告する
 
 ## 関連テスト
 
-- `packages/core/src/fs/import-arrival.test.ts`：import の形を 2 つずつ、両方の順序で組み合わせ、上の 3 つ（減らない、順序で変わらない、2 つに増えない）を確かめる。同じ宣言の 2 回の到着、別のファイルが再 export した一部、別々の宣言、中身の無い `service`、同じ id で kind の違うノード、同じ id を先に宣言している entry を含み、エッジも比べる。決めたとおりに破れる組は `BY_DESIGN` に書き、破れなくなれば落ちる。加えて、seed を固定して作った 3 つの import を全部の順序で比べる。2 つのファイルが同じ id を宣言し、それを名指す形も含む。形の一覧は手で持つ表で、新しい形を足しても登録は強制されない（#3942）ので、チェックリストに印は付けない
+- `packages/core/src/fs/import-arrival.test.ts`：import の形を 2 つずつ、両方の順序で組み合わせ、上の 3 つ（減らない、順序で変わらない、2 つに増えない）を確かめる。同じ宣言の 2 回の到着、別のファイルが再 export した一部、別々の宣言、中身の無い `service`、同じ id で kind の違うノード、同じ id を先に宣言している entry を含み、エッジも比べる。決めたとおりに破れる組は `BY_DESIGN` に書き、破れなくなれば落ちる。加えて、seed を固定して作った 3 つの import を全部の順序で比べる。2 つのファイルが同じ id を宣言し、それを名指す形も含む。形の一覧は手で持つ表で、resolver が switch する `ImportForm` を key にしておらず（ディレクトリの形も無い）、新しい形を足しても登録は強制されないので、チェックリストに印は付けない
+- `packages/core/src/fs/import-order-corpus.test.ts`：import 文を 2 つ以上書いた同梱の `.krs` ファイルすべてを、import 文が 5 つまでなら全部の順序で、6 つ以上ならどの文も 1 度は先頭に来る回転と 2 文ずつの入れ替えで解決し、衝突の有無が同じで、衝突が無ければノードとエッジの集合（重複も数える）と診断のコードと対象の id も同じであることを確かめる（3 つ目の項目）。文の範囲は parser の `nodeImports` と、その path の文字列トークンから取り、1 文まるごとでない範囲は落とす。corpus に、別々のファイルを指す 2 つの import が同じノードを持ち込む entry があることも確かめる（同じファイルを 2 回 import しても数えない）。`landSystem` が同じ system の 2 回目以降の到着を捨てるように変えると赤くなった。印は付けない。example が使う import の形は、ファイル全体の import と、system のある素の id の名指しだけで、path の名指しなど他の形の経路が順序で結果を変えても、その形を使う example が無ければ通る。新しい形を足しても、example を足すことは強制されない
 - `packages/core/src/fs/import-collision.test.ts`：衝突する形と、衝突したときにモデルに残るもの
 - `packages/core/src/fs/import-not-placed.test.ts`：素の id の行き先の `system` が無い形と、診断の出ない形。`import-arrival.test.ts` は、`system` の無い entry で、ノードが欠けたときにだけ診断が出ることを組み合わせで確かめる
 - `packages/core/src/fs/import-resolver.test.ts`：個別の形の回帰テスト。組み合わせを網羅してはいない
 - `packages/core/src/fs/import-merge-tables.test.ts`：再オープンの規則の表
+- `packages/core/src/fs/service-stub-texts.test.ts`：「a path import through a service put together from two files (#4547)」。2 つの import を組み合わせた中間のファイルを path import が通るとき、中間のファイルが自分で見せるのと同じ `label` / `description` になることを、形の全部の組で確かめる（4 つ目の項目の後半）。形の一覧は手で持つ表なので、印は付けない
 
 ## 派生元 spec
 

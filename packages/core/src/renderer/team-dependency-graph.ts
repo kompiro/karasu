@@ -21,8 +21,13 @@
 // this draws as two arcs and leaves at that.
 // ---------------------------------------------------------------------------
 
-import type { TeamDependency, TeamDependencyReport } from "../view/team-dependency-extract.js";
-import { el, escapeXml, truncateToWidth, DY_CENTER } from "./svg-builder.js";
+import type {
+  TeamDependency,
+  TeamDependencyReport,
+  TeamDependencyTeam,
+} from "../view/team-dependency-extract.js";
+import { teamDisplayNames, type TeamDisplayName } from "../view/team-dependency-names.js";
+import { el, escapeXml, truncateToWidth, wrapToWidth, DY_CENTER } from "./svg-builder.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
 import {
@@ -53,9 +58,25 @@ const EDGE_FAN = 14;
 const ARROW_SYNC = "krs-teamdep-arrow";
 const ARROW_MUTED = "krs-teamdep-arrow-muted";
 
+/** Width of a card's text, inside its side padding. */
+const TEXT_W = NODE_W - 20;
+/** Distance between the lines of a card that needs more than one. */
+const LINE_H = 15;
+const SUBLABEL_FONT_SIZE = 11;
+
+interface CardLine {
+  text: string;
+  fontSize: number;
+}
+
 interface Placed {
   id: string;
-  label: string;
+  /** What identifies the team: two organizations can each have one of this id (#4250). */
+  path: string;
+  /** What the card shows: the name where it fits, or it and its path. */
+  lines: CardLine[];
+  /** The whole name, on a card that shows its path on lines of its own. */
+  title?: string;
   x: number;
   y: number;
 }
@@ -69,6 +90,32 @@ function textWidth(text: string, fontSize: number): number {
   return Math.ceil(width);
 }
 
+const fit = (text: string): string =>
+  truncateToWidth(text, TEXT_W, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH);
+
+/**
+ * The lines of a card. A name that carries a path needs it to be told from another
+ * team's (#4250). Where the whole name does not fit, the path is wrapped below it in
+ * smaller type: cut anywhere, two of them could lose just the part that differs. A path
+ * longer than the two lines is still cut, and the `<title>` has the whole of it.
+ */
+function cardLines({ full, name, path }: TeamDisplayName): CardLine[] {
+  if (path === undefined || fit(full) === full) {
+    return [{ text: fit(full), fontSize: LABEL_FONT_SIZE }];
+  }
+  const scale = SUBLABEL_FONT_SIZE / LABEL_FONT_SIZE;
+  return [
+    { text: fit(name), fontSize: LABEL_FONT_SIZE },
+    ...wrapToWidth(
+      path,
+      TEXT_W,
+      ICON_LABEL_CHAR_WIDTH * scale,
+      2,
+      ICON_LABEL_CJK_WIDTH * scale,
+    ).map((text) => ({ text, fontSize: SUBLABEL_FONT_SIZE })),
+  ];
+}
+
 /**
  * Edges whose target already sits on the DFS stack — the ones that close a
  * cycle. Removing them leaves a DAG that can be layered without a cap.
@@ -78,13 +125,13 @@ function textWidth(text: string, fontSize: number): number {
  * function of the model rather than of `Map` iteration order.
  */
 function findBackEdges(
-  teamIds: readonly string[],
+  teamPaths: readonly string[],
   deps: readonly TeamDependency[],
 ): ReadonlySet<TeamDependency> {
   const outgoing = new Map<string, TeamDependency[]>();
   for (const dep of deps) {
-    const list = outgoing.get(dep.fromTeam);
-    if (list === undefined) outgoing.set(dep.fromTeam, [dep]);
+    const list = outgoing.get(dep.fromTeamPath);
+    if (list === undefined) outgoing.set(dep.fromTeamPath, [dep]);
     else list.push(dep);
   }
 
@@ -95,16 +142,16 @@ function findBackEdges(
   const visit = (id: string): void => {
     onStack.add(id);
     for (const dep of outgoing.get(id) ?? []) {
-      if (onStack.has(dep.toTeam)) {
+      if (onStack.has(dep.toTeamPath)) {
         back.add(dep);
         continue;
       }
-      if (!done.has(dep.toTeam)) visit(dep.toTeam);
+      if (!done.has(dep.toTeamPath)) visit(dep.toTeamPath);
     }
     onStack.delete(id);
     done.add(id);
   };
-  for (const id of teamIds) if (!done.has(id)) visit(id);
+  for (const id of teamPaths) if (!done.has(id)) visit(id);
   return back;
 }
 
@@ -117,20 +164,20 @@ function findBackEdges(
  * column of blank canvas the reader has to account for.
  */
 function assignLayers(
-  teamIds: readonly string[],
+  teamPaths: readonly string[],
   deps: readonly TeamDependency[],
   backEdges: ReadonlySet<TeamDependency>,
 ): Map<string, number> {
-  const layer = new Map<string, number>(teamIds.map((id) => [id, 0]));
+  const layer = new Map<string, number>(teamPaths.map((id) => [id, 0]));
   const forward = deps.filter((d) => !backEdges.has(d));
-  for (let round = 0; round <= teamIds.length; round++) {
+  for (let round = 0; round <= teamPaths.length; round++) {
     let changed = false;
     for (const dep of forward) {
-      const from = layer.get(dep.fromTeam);
-      const to = layer.get(dep.toTeam);
+      const from = layer.get(dep.fromTeamPath);
+      const to = layer.get(dep.toTeamPath);
       if (from === undefined || to === undefined) continue;
       if (from + 1 > to) {
-        layer.set(dep.toTeam, from + 1);
+        layer.set(dep.toTeamPath, from + 1);
         changed = true;
       }
     }
@@ -150,20 +197,23 @@ interface Layout {
 }
 
 function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDependency>): Layout {
-  const ids = report.teams.map((t) => t.id);
-  const layer = assignLayers(ids, report.dependencies, backEdges);
+  const layer = assignLayers(
+    report.teams.map((t) => t.path),
+    report.dependencies,
+    backEdges,
+  );
 
-  const columns = new Map<number, string[]>();
+  const columns = new Map<number, TeamDependencyTeam[]>();
   // Declaration order inside a column, so the graph and the org tree list the
   // same teams in the same order.
   for (const team of report.teams) {
-    const l = layer.get(team.id) ?? 0;
+    const l = layer.get(team.path) ?? 0;
     const column = columns.get(l);
-    if (column === undefined) columns.set(l, [team.id]);
-    else column.push(team.id);
+    if (column === undefined) columns.set(l, [team]);
+    else column.push(team);
   }
 
-  const labelOf = new Map(report.teams.map((t) => [t.id, t.label ?? t.id]));
+  const names = teamDisplayNames(report);
   const placed: Placed[] = [];
   const layerIndices = [...columns.keys()].sort((a, b) => a - b);
   const tallest = Math.max(1, ...[...columns.values()].map((c) => c.length));
@@ -174,10 +224,13 @@ function placeTeams(report: TeamDependencyReport, backEdges: ReadonlySet<TeamDep
     // Columns are centred against the tallest one so short columns do not all
     // hug the top edge, which reads as an accidental alignment.
     const offset = ((tallest - column.length) * (NODE_H + V_GAP)) / 2;
-    column.forEach((id, i) => {
+    column.forEach(({ id, path }, i) => {
+      const name = names.get(path) ?? { full: id, name: id };
       placed.push({
         id,
-        label: labelOf.get(id) ?? id,
+        path,
+        lines: cardLines(name),
+        title: name.path === undefined || fit(name.full) === name.full ? undefined : name.full,
         x,
         y: PADDING + offset + i * (NODE_H + V_GAP),
       });
@@ -328,11 +381,11 @@ export function renderTeamDependencyGraph(
   }
 
   const backEdges = findBackEdges(
-    report.teams.map((t) => t.id),
+    report.teams.map((t) => t.path),
     report.dependencies,
   );
   const { placed, gridWidth, gridHeight } = placeTeams(report, backEdges);
-  const byId = new Map(placed.map((p) => [p.id, p]));
+  const byPath = new Map(placed.map((p) => [p.path, p]));
 
   // Geometry before markup: a detour route leaves the node grid, so the canvas
   // has to be sized around the curves rather than around the cards alone. A
@@ -343,12 +396,12 @@ export function renderTeamDependencyGraph(
   // are fanned onto separate curves instead of one hiding the other.
   const rankOfPair = new Map<string, number>();
   const routed = report.dependencies.flatMap((dep) => {
-    const from = byId.get(dep.fromTeam);
-    const to = byId.get(dep.toTeam);
+    const from = byPath.get(dep.fromTeamPath);
+    const to = byPath.get(dep.toTeamPath);
     // A dependency naming a team the org no longer declares cannot be placed;
     // it also cannot happen, since both come from the same report.
     if (!from || !to) return [];
-    const pair = JSON.stringify([dep.fromTeam, dep.toTeam]);
+    const pair = JSON.stringify([dep.fromTeamPath, dep.toTeamPath]);
     const rank = rankOfPair.get(pair) ?? 0;
     rankOfPair.set(pair, rank + 1);
     return [{ dep, curve: edgeCurve(from, to, rank) }];
@@ -437,6 +490,8 @@ export function renderTeamDependencyGraph(
         // `-&gt;` and every reader would have to know that.
         "data-team-from": dep.fromTeam,
         "data-team-to": dep.toTeam,
+        "data-team-from-path": dep.fromTeamPath,
+        "data-team-to-path": dep.toTeamPath,
         "data-edge-kind": dep.kind,
         "data-relation": dep.relation,
       },
@@ -471,7 +526,8 @@ export function renderTeamDependencyGraph(
   const nodes = placed.map((p) =>
     el(
       "g",
-      { "data-team-node": p.id },
+      { "data-team-node": p.id, "data-team-path": p.path },
+      p.title === undefined ? "" : el("title", {}, escapeXml(p.title)),
       el("rect", {
         x: p.x,
         y: p.y,
@@ -482,19 +538,19 @@ export function renderTeamDependencyGraph(
         stroke: palette.mutedBorder,
         "stroke-width": 1,
       }),
-      el(
-        "text",
-        {
-          x: p.x + NODE_W / 2,
-          y: p.y + NODE_H / 2,
-          dy: DY_CENTER,
-          "text-anchor": "middle",
-          fill: palette.textPrimary,
-          "font-family": FONT,
-          "font-size": LABEL_FONT_SIZE,
-        },
-        escapeXml(
-          truncateToWidth(p.label, NODE_W - 20, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH),
+      ...p.lines.map(({ text, fontSize }, i) =>
+        el(
+          "text",
+          {
+            x: p.x + NODE_W / 2,
+            y: p.y + NODE_H / 2 + (i - (p.lines.length - 1) / 2) * LINE_H,
+            dy: DY_CENTER,
+            "text-anchor": "middle",
+            fill: palette.textPrimary,
+            "font-family": FONT,
+            "font-size": fontSize,
+          },
+          escapeXml(text),
         ),
       ),
     ),

@@ -1,14 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import { FileTreeView } from "./file-tree/FileTreeView.js";
-import { loadTree } from "../utils/file-tree-fs.js";
+import { loadTree, RenameConflictError } from "../utils/file-tree-fs.js";
 import { updateNode } from "../utils/file-tree-tree.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 import { useFileTreeOps, type FileRenamedHandler } from "../hooks/useFileTreeOps.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
+import { useTreeRefresh } from "../hooks/useTreeRefresh.js";
 import { useTranslation } from "../i18n/index.js";
 import { errorDetail } from "../utils/error-detail.js";
 import type { ContextMenuAction } from "./file-tree/ContextMenu.js";
+import { useDismissMenu } from "./file-tree/use-dismiss-menu.js";
 import type {
   ContextMenuState,
   FileTreeNode,
@@ -103,32 +105,12 @@ export function FileTree({
     };
   }, [reload]);
 
-  // Subscribe to fs change events so writes that bypass `useFileTreeOps`
-  // (GUI style bootstrap, AI translate output, snapshot writes, …) still
-  // refresh the sidebar. The wrapping `ObservableFileSystemProvider` filters
-  // events to descendants of `rootPath`, so any descendant create/change/delete
-  // triggers a full reload.
-  useEffect(() => {
-    const disposable = fs.watch?.(rootPath, () => {
-      reload();
-    });
-    return () => disposable?.dispose();
-  }, [fs, rootPath, reload]);
+  useTreeRefresh(fs, rootPath, reload);
 
-  // Close the context menu on outside click or Escape.
-  useEffect(() => {
-    if (!contextMenu) return;
-    const handleClick = () => setContextMenu(null);
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setContextMenu(null);
-    };
-    document.addEventListener("click", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("click", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [contextMenu]);
+  useDismissMenu(
+    contextMenu !== null,
+    useCallback(() => setContextMenu(null), []),
+  );
 
   const toggleDir = useCallback(
     (node: FileTreeNode) => {
@@ -162,10 +144,10 @@ export function FileTree({
   );
 
   const handleFileRenamed = useCallback(
-    (oldPath: string, newPath: string) => {
+    (oldPath: string, newPath: string, copied?: ReadonlyMap<string, string>) => {
       leavingRef.current.set(oldPath, newPath);
       updateExpanded((paths) => paths.map((path) => pathAfterMove(path, oldPath, newPath)));
-      return onFileRenamed?.(oldPath, newPath);
+      return onFileRenamed?.(oldPath, newPath, copied);
     },
     [updateExpanded, onFileRenamed],
   );
@@ -222,7 +204,11 @@ export function FileTree({
           refusal = await renameItem(targetPath, value, kind);
         }
       } catch (err) {
-        const params = { name: initialValue ?? value.trim(), detail: errorDetail(err) };
+        const detail =
+          err instanceof RenameConflictError
+            ? t("fileTree.error.changedUnderBothNames", { file: err.file })
+            : errorDetail(err);
+        const params = { name: initialValue ?? value.trim(), detail };
         reportError(t(`fileTree.error.${mode}`, params));
         // What a failed operation leaves behind takes its name, so it must show.
         void reload();

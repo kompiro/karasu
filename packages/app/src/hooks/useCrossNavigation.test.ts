@@ -8,11 +8,18 @@ afterEach(cleanup);
 function setup({
   teamPathIndex = new Map<string, string[]>(),
   orgNodePathIndex = new Map<string, string[]>(),
+  nodeFileIndexByPath = new Map<string, string>(),
 } = {}) {
   const dispatch = vi.fn<() => void>();
   const navigateViewPath = vi.fn<(path: string[]) => void>();
   const { result } = renderHook(() =>
-    useCrossNavigation({ dispatch, teamPathIndex, orgNodePathIndex, navigateViewPath }),
+    useCrossNavigation({
+      dispatch,
+      teamPathIndex,
+      orgNodePathIndex,
+      nodeFileIndexByPath,
+      navigateViewPath,
+    }),
   );
   return { result, dispatch, navigateViewPath };
 }
@@ -37,6 +44,18 @@ describe("useCrossNavigation", () => {
       type: "SET_ACTIVE_VIEW",
       activeView: "system",
       highlightNodeId: null,
+    });
+  });
+
+  it("handleContainerClick names the one node a container realizes (#2935)", () => {
+    const { result, dispatch } = setup();
+    // A qualified container carries no id, only the path.
+    act(() => result.current.handleContainerClick(null, "Admin.Api"));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_ACTIVE_VIEW",
+      activeView: "system",
+      highlightNodeId: "Api",
+      highlightNodePath: "Admin.Api",
     });
   });
 
@@ -66,6 +85,20 @@ describe("useCrossNavigation", () => {
       expect(navigateViewPath).toHaveBeenCalledWith(["platform"]);
     });
 
+    // #4237: two organizations each have a team `sub`; the button names which.
+    it("navigates by the team's own path when the button carries it", () => {
+      const teamPathIndex = new Map([["sub", ["A", "platform"]]]);
+      const { result, dispatch, navigateViewPath } = setup({ teamPathIndex });
+      act(() => result.current.handleTeamButtonClick("sub", ["B", "core", "sub"]));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "org",
+        highlightNodeId: "sub",
+        highlightNodePath: "B.core.sub",
+      });
+      expect(navigateViewPath).toHaveBeenCalledWith(["B", "core"]);
+    });
+
     it("dispatches only when team is at root (empty parent path)", () => {
       const teamPathIndex = new Map([["platform", []]]);
       const { result, dispatch, navigateViewPath } = setup({ teamPathIndex });
@@ -81,6 +114,19 @@ describe("useCrossNavigation", () => {
     });
   });
 
+  it.each([
+    ["a domain", "Shop.CRM.Customers", ["Shop", "CRM"], "Customers"],
+    ["a node outside any system", "Parked", [], "Parked"],
+    ["one with the id of a system", "__unassigned__.Mail", [], "Mail"],
+    ["a domain of such a service", "__unassigned__.Mail.In", ["__unassigned__", "Mail"], "In"],
+    ["an id with a dot in it", 'Shop."a.b"', ["Shop"], "a.b"],
+  ])("handleGhostClick opens the level of %s (#4366)", (_name, nodePath, level, nodeId) => {
+    const { result, dispatch, navigateViewPath } = setup();
+    act(() => result.current.handleGhostClick(nodePath));
+    expect(navigateViewPath).toHaveBeenCalledWith(level);
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath });
+  });
+
   describe("handleOwnedServiceClick", () => {
     it("navigates to resolved path when present", () => {
       const orgNodePathIndex = new Map([["api", ["Web", "api"]]]);
@@ -90,6 +136,7 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "api",
+        highlightNodePath: "Web.api",
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Web", "api"]);
     });
@@ -103,6 +150,7 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "Api",
+        highlightNodePath: "Shop.Api",
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Shop", "Api"]);
     });
@@ -120,8 +168,27 @@ describe("useCrossNavigation", () => {
         type: "SET_ACTIVE_VIEW",
         activeView: "system",
         highlightNodeId: "Shop.Api",
+        highlightNodePath: '"Shop.Api"',
       });
       expect(navigateViewPath).toHaveBeenCalledWith(["Shop.Api"]);
+    });
+
+    it("opens the node a qualified reference names when the index holds another (#2935)", () => {
+      const { result, dispatch, navigateViewPath } = setup({
+        orgNodePathIndex: new Map([["Api", ["Shop", "Api"]]]),
+        nodeFileIndexByPath: new Map([
+          ["Shop.Api", "/shop.krs"],
+          ["Admin.Api", "/admin.krs"],
+        ]),
+      });
+      act(() => result.current.handleOwnedServiceClick("Admin.Api"));
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "SET_ACTIVE_VIEW",
+        activeView: "system",
+        highlightNodeId: "Api",
+        highlightNodePath: "Admin.Api",
+      });
+      expect(navigateViewPath).toHaveBeenCalledWith(["Admin", "Api"]);
     });
 
     it("does not navigate when the indexed node is not the one the reference names", () => {

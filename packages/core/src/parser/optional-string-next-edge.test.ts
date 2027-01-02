@@ -108,10 +108,10 @@ describe("an optional string stops at an edge on a later line (#3752)", () => {
       expect(parsed.errors).toEqual(["team-property-removed", "edge-source-mismatch"]);
     });
 
-    it("still reads a link label on the next line that no arrow follows", () => {
+    it("keeps a string that no arrow follows as the link's label, on the wrong line (#3766)", () => {
       const parsed = parse(BLOCK(`    link "https://example.com"\n      "Docs"`));
       expect(parsed.links).toEqual(['https://example.com "Docs"']);
-      expect(parsed.errors).toEqual([]);
+      expect(parsed.errors).toEqual(["label-on-later-line"]);
     });
   });
 
@@ -129,24 +129,24 @@ describe("an optional string stops at an edge on a later line (#3752)", () => {
     });
   });
 
-  describe("what stays the same", () => {
+  describe("a string that opens no edge on its own line", () => {
     const PLAIN = (body: string) =>
       `system S {\n  service a {\n${body}\n  }\n  service b {}\n  service c {}\n}\n`;
 
-    it("reads a label written on the line after the target", () => {
+    it("keeps a string on the line after the target as the label, on the wrong line (#3766)", () => {
       const parsed = parse(
         `system S {\n  service a {}\n  service b {}\n  a -> b\n    "calls"\n}\n`,
       );
       expect(parsed.edges).toEqual(['a -> b "calls"']);
-      expect(parsed.errors).toEqual([]);
+      expect(parsed.errors).toEqual(["label-on-later-line"]);
     });
 
-    it("reads a next-line label before an implicit-source edge as a label", () => {
+    it("does not read a string before an implicit-source edge as that edge's source", () => {
       // The string is followed by an arrow, but on the line after, where it
       // opens the implicit-source edge `-> c`.
       const parsed = parse(PLAIN(`    -> b\n    "calls"\n    -> c`));
       expect(parsed.edges).toEqual(['a -> b "calls"', "a -> c"]);
-      expect(parsed.errors).toEqual([]);
+      expect(parsed.errors).toEqual(["label-on-later-line"]);
     });
 
     it("keeps a string and a stray arrow on one line a label and an error", () => {

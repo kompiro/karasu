@@ -13,14 +13,14 @@
  * the extension host.
  */
 
-import { isSafeLinkUrl } from "@karasu-tools/core";
+import { isSafeLinkUrl, type DeclaredPath } from "@karasu-tools/core";
 import {
   MAX_WRITE_LENGTH,
   type HostFsOp,
   type WebviewMessage,
 } from "@karasu-tools/app/vscode-webview-protocol";
 
-const FS_OPS: readonly HostFsOp[] = ["readFile", "readDir", "exists"];
+const FS_OPS: readonly HostFsOp[] = ["readFile", "readDir", "exists", "documentStatus"];
 
 /**
  * True when `url` is a well-formed string with a scheme allowed for
@@ -42,6 +42,21 @@ export function isAllowedExternalUrl(url: unknown): url is string {
  */
 export function isNodeId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
+}
+
+/**
+ * A node's full path (`DeclaredPath`): which tree it walks, and one id per
+ * step. A step may be empty, as the parser accepts `service ""`.
+ */
+function isDeclaredPath(value: unknown): value is DeclaredPath {
+  if (typeof value !== "object" || value === null) return false;
+  const { tree, segments } = value as Record<string, unknown>;
+  return (
+    (tree === "model" || tree === "org") &&
+    Array.isArray(segments) &&
+    segments.length > 0 &&
+    segments.every((segment) => typeof segment === "string")
+  );
 }
 
 /** A request id the host can echo back: a positive safe integer. */
@@ -88,7 +103,16 @@ export function parseWebviewMessage(data: unknown): WebviewMessage | null {
       return { type: "fs", id: m.id, op: m.op as HostFsOp, path: m.path };
     case "revealNode":
       if (!isNodeId(m.nodeId) || !isNonEmptyString(m.filePath)) return null;
-      return { type: "revealNode", nodeId: m.nodeId, filePath: m.filePath };
+      if (m.path === undefined) {
+        return { type: "revealNode", nodeId: m.nodeId, filePath: m.filePath };
+      }
+      if (!isDeclaredPath(m.path)) return null;
+      return {
+        type: "revealNode",
+        nodeId: m.nodeId,
+        filePath: m.filePath,
+        path: { tree: m.path.tree, segments: [...m.path.segments] },
+      };
     case "openExternal":
       if (!isAllowedExternalUrl(m.url)) return null;
       return { type: "openExternal", url: m.url };

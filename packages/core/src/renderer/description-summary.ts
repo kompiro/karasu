@@ -31,15 +31,11 @@ export function stripMarkdown(text: string): string {
  *
  * 1. 最初の1行のみを取得
  * 2. Markdown 記法を除去してプレーンテキストに
- * 3. maxLength 文字で打ち切り、超過時は "…" を付与
+ *
+ * ここでは長さを切らない。カードに収まらない分は、行数と幅を知っている
+ * 折り返し（`wrapToWidth`）が "…" で切る (#3035)。
  */
-export function summarizeDescription(markdown: string, maxLength = 50): string {
-  // 最初の1行を取得
+export function summarizeDescription(markdown: string): string {
   const firstLine = markdown.split(/\n/)[0] ?? "";
-  // Markdown 記法を除去
-  const plain = stripMarkdown(firstLine).trim();
-  // 文字数制限（Unicode 対応）
-  const chars = [...plain];
-  if (chars.length <= maxLength) return plain;
-  return chars.slice(0, maxLength).join("") + "…";
+  return stripMarkdown(firstLine).trim();
 }

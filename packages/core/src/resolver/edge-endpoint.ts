@@ -33,7 +33,11 @@
 // ---------------------------------------------------------------------------
 
 import type { KrsEdge, KrsFile, KrsNode, NodeIdPath } from "../types/ast.js";
-import { collectDeclaredNodePaths, type DeclaredNodePath } from "../parser/reference-validation.js";
+import {
+  collectDeclaredNodePaths,
+  type DeclaredNodePath,
+  type IndexedNodePath,
+} from "../parser/declared-node-paths.js";
 import {
   ambiguousNodePathCandidates,
   nodePathIdentityKey,
@@ -74,7 +78,7 @@ interface NodeSet {
 /** Pre-computed scope sets and path lookups for one merged {@link KrsFile}. */
 export interface EdgeEndpointIndex {
   /** Every declared node keyed by bare id, each entry carrying its full path. */
-  readonly declared: Map<string, DeclaredNodePath[]>;
+  readonly declared: Map<string, IndexedNodePath[]>;
   /** Node instance -> its full path: the first one, for a block that several systems share. */
   pathOf(node: KrsNode): NodeIdPath;
   /** The identity key of a path the index holds, made once: many nodes may share an id. */
@@ -161,12 +165,13 @@ export function buildEdgeEndpointIndex(file: KrsFile): EdgeEndpointIndex {
   }
   for (const node of topLevel) walk(node, [], false);
 
-  // Only top-level *domains* reach a real system's frame (the drawio exporter
-  // splices `krsFile.domains` in beside the system's children), and every other
-  // orphan is wrapped into the `__unassigned__` pseudo-system whose children are
-  // peers of one another (ADR-681 / #2223). Both sets are read from their own
-  // builders so the two definitions of "orphan peer" cannot drift — the same
-  // reason ADR-2075 gave for reading the wrap set rather than re-deriving it.
+  // Only top-level *domains* count as peers in a real system, although neither
+  // the SVG nor the drawio export draws them in its frame (the exception in
+  // docs/spec/syntax.md "Endpoint scope", #4051). Every orphan but a `client` is
+  // wrapped into the `__unassigned__` pseudo-system whose children are peers of
+  // one another (ADR-681 / #2223). Both sets are read from their own builders so
+  // the two definitions of "orphan peer" cannot drift — the same reason ADR-2075
+  // gave for reading the wrap set rather than re-deriving it.
   const orphanDomainKeys = file.domains.map((n) => slotOf(n.kind, [n.id]));
   const unassignedChildren = synthesizeUnassignedSystem(file)?.children ?? [];
   const kindAndId = (node: KrsNode) => kindAndKey(node.kind, node.id);
@@ -252,9 +257,9 @@ export interface EdgeEndpointResolution {
   /** The reference as segments. */
   ref: NodeIdPath;
   /** Every suffix match in the model, before the scope filter. */
-  matches: DeclaredNodePath[];
+  matches: IndexedNodePath[];
   /** The matches the declaring scope can actually reach. */
-  inScope: DeclaredNodePath[];
+  inScope: IndexedNodePath[];
   /**
    * Set when {@link inScope} holds 2+ matches that are NOT uniform in
    * (kind, depth) — the shared #2088 discriminator. A uniform multi-match is
@@ -339,9 +344,11 @@ function drawsBetweenChildren(
 }
 
 /**
- * Does some view draw an edge declared in `container` and pointing at `target`?
+ * Does some logical view draw an edge declared in `container` and pointing at `target`?
  * The one answer the diagnostic reads, stated per canvas the view side has
  * (TPL-2075): a target this accepts is drawn, and one it refuses is reported.
+ * It also accepts the exception in docs/spec/syntax.md "Endpoint scope", which
+ * is neither.
  *
  * - **entity**: the entity view, which resolves a qualified target by suffix
  *   against the domains of one system (`entity-relations.ts`) and draws

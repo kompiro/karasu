@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { synthesizeSharePayload } from "@karasu-tools/core";
+import { nodePathRefId, synthesizeSharePayload, type DeclaredPath } from "@karasu-tools/core";
 import { useEditorWidth } from "../hooks/useEditorWidth.js";
 import { useLatestRef } from "../hooks/useLatestRef.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -26,29 +26,28 @@ import { useSnapshotAutoCapture } from "../hooks/useSnapshotAutoCapture.js";
 import { useBreadcrumbs } from "../hooks/useBreadcrumbs.js";
 import { useJumpToEditor } from "../hooks/useJumpToEditor.js";
 import { useCrossNavigation } from "../hooks/useCrossNavigation.js";
+import { useHighlightedNodeCommands } from "../hooks/useHighlightedNodeCommands.js";
+import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
 import { useStyleSource } from "../hooks/useStyleSource.js";
 import { useEditorDocument } from "../hooks/useEditorDocument.js";
+import type { EditorSaves } from "../hooks/useEditorSaves.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
 import { useOutline } from "../hooks/useOutline.js";
+import { useEntityViewForDetails, useNodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import { usePreviewContextValue } from "../hooks/usePreviewContextValue.js";
 import { useOrgDisplayMode } from "../hooks/useOrgDisplayMode.js";
 import { DiffModeBanner } from "./DiffModeBanner.js";
 import { DiagramViewShortcuts } from "./DiagramViewShortcuts.js";
 import { PreviewFocusShortcut } from "./PreviewFocusShortcut.js";
 import { displayRootFor } from "../utils/diagnostic-location.js";
+import { declaredPathOfCard } from "../utils/node-card.js";
+import type { ViewerHostState } from "../viewer/viewer-controller.js";
 import type { NodeMetadata } from "@karasu-tools/core";
 import type { FileSelectionStatus } from "../hooks/useFileSelection.js";
 
 const NO_NODE_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
-
-export interface EditorSaves {
-  /** Saves the buffer as an edit of it would, after the saves asked for before. */
-  saveBuffer: () => Promise<void>;
-  /** Resolves once the saves under way have ended. */
-  settle: () => Promise<void>;
-}
 
 interface AppShellProps {
   entryPath: string | null;
@@ -64,6 +63,8 @@ interface AppShellProps {
   recompileRef?: RefObject<(() => void) | null>;
   /** Receives the editor's saves, for an operation that moves or removes files (#4082). */
   editorSavesRef?: RefObject<EditorSaves | null>;
+  /** Told of an edit, or a rule picked on the diagram, that could not be saved. */
+  onSaveFailed?: (path: string, error: unknown) => void;
   /**
    * When set, the diff banner renders a "View pasted" button that invokes
    * this callback to re-display the pasted blob (Issue #739).
@@ -80,8 +81,11 @@ interface AppShellProps {
    * node's definition: it gets the node and the file that defines it, and the
    * detail panel's "Jump to editor" and Cmd/Ctrl+click are offered. Without it,
    * the jump goes to the app's own editor, and an editor-less mode has none.
+   * `path` is there when the card names one node (#2935).
    */
-  onRevealNode?: (nodeId: string, filePath: string) => void;
+  onRevealNode?: (nodeId: string, filePath: string, path?: DeclaredPath) => void;
+  /** The node such a host asks to light, from its editor's cursor (#2935). */
+  hostHighlight?: ViewerHostState["highlight"];
   /** The host cannot write files yet: GUI writes (edge direction) are not offered. */
   readOnly?: boolean;
   /**
@@ -118,9 +122,11 @@ export function AppShell({
   hideEditor,
   recompileRef,
   editorSavesRef,
+  onSaveFailed,
   onViewPasted,
   onFileChange,
   onRevealNode,
+  hostHighlight,
   readOnly,
   sourceRevision,
   displayRoot: hostDisplayRoot,
@@ -128,11 +134,15 @@ export function AppShell({
   const { state, dispatch, fs } = useAppContext();
   const {
     fileContent,
+    loadedFile,
     viewPath,
     activeView,
+    viewResets,
+    autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
+    highlightedNodePath,
     displayMode,
     currentFilePath,
     documentKey,
@@ -162,9 +172,10 @@ export function AppShell({
   } = useOrgDisplayMode();
   // Entity sub-mode: while drilled into a domain in the system view, swap the
   // usecase view for the domain's entity view. Mirrors `isOrgTreeViewOpen`.
-  // Intentionally sticky across drills (like Org Tree View): the flag is a
+  // Intentionally sticky across drills (like Org Tree View), except to a level
+  // that a details request opens (below): the flag is a
   // display mode, and `PreviewColumn` gates the actual entity view on
-  // `hasEntityView`, so it is inert on domains/levels without an entity view.
+  // there being an entity view to draw, so it is inert on domains/levels without an entity view.
   // A sticky flag is also what lets the deep-permalink restore (`#krs-entity-…`)
   // set it independently of the drill path without a reset racing the restore.
   const [isEntityViewOpen, setIsEntityViewOpen] = useState(false);
@@ -180,6 +191,8 @@ export function AppShell({
     fs,
     viewPath,
     activeView,
+    viewResets,
+    autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
     displayMode,
@@ -219,72 +232,111 @@ export function AppShell({
     viewPath,
   });
 
-  const { handleEditorReady, handleJumpToEditor } = useJumpToEditor({
-    nodeFileIndex: views.system.nodeFileIndex,
+  // The defining file is looked up here, not by the host: the index is the
+  // compile's, and the open file is the fallback for a node the index lacks.
+  const nodeFileIndex = views.system.nodeFileIndex;
+  const nodeFileIndexByPath = views.system.nodeFileIndexByPath;
+  const orgFileIndexByPath = views.org.orgFileIndexByPath;
+  const fileOfNode = useCallback(
+    (nodeId: string, path?: DeclaredPath) => {
+      if (!path) return nodeFileIndex.get(nodeId);
+      const byPath = path.tree === "org" ? orgFileIndexByPath : nodeFileIndexByPath;
+      return byPath.get(nodePathRefId(path.segments));
+    },
+    [nodeFileIndex, nodeFileIndexByPath, orgFileIndexByPath],
+  );
+  const { handleEditorReady: onEditorReady, handleJumpToEditor } = useJumpToEditor({
+    fileOfNode,
     currentFilePath,
     fileContent,
     fs,
     dispatch,
   });
 
-  // The defining file is looked up here, not by the host: the index is the
-  // compile's, and the open file is the fallback for a node the index lacks.
-  const nodeFileIndex = views.system.nodeFileIndex;
-  const revealNode = useMemo(
-    () =>
-      onRevealNode
-        ? (nodeId: string) => {
-            const filePath = nodeFileIndex.get(nodeId) ?? currentFilePath;
-            if (filePath) onRevealNode(nodeId, filePath);
-          }
-        : undefined,
-    [onRevealNode, nodeFileIndex, currentFilePath],
+  const canJump = onRevealNode !== undefined || !hideEditor;
+  const jumpToDefinition = useCallback(
+    (nodeId: string, nodePath?: string | null) => {
+      const path = declaredPathOfCard({ activeView, nodePath }, nodeFileIndexByPath);
+      if (!onRevealNode) {
+        void handleJumpToEditor(nodeId, path);
+        return;
+      }
+      const filePath = fileOfNode(nodeId, path) ?? currentFilePath;
+      // The id of a ghost's card may be a key (#4038, #4345).
+      if (filePath) onRevealNode(path?.segments.at(-1) ?? nodeId, filePath, path);
+    },
+    [
+      activeView,
+      nodeFileIndexByPath,
+      onRevealNode,
+      handleJumpToEditor,
+      fileOfNode,
+      currentFilePath,
+    ],
   );
+
+  useHostHighlight({
+    highlight: hostHighlight,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    appResets: viewResets + autoSwitches,
+    nodeFileIndexByPath,
+    orgFileIndexByPath,
+    systems: views.system.resolvedSystems,
+    dispatch,
+  });
 
   const nav = useCrossNavigation({
     dispatch,
     teamPathIndex: views.teamPathIndex,
     orgNodePathIndex: views.org.nodePathIndex,
+    nodeFileIndexByPath,
     navigateViewPath,
   });
 
   const nodeMetadata =
     activeView === "deploy" ? views.deploy.nodeMetadata : views.system.nodeMetadata;
-  // Only logical canvases carry `data-node-path` (#2917); the deploy view's
-  // cards are addressed by their container key instead.
+  // The logical canvases and the org view's cards carry `data-node-path`
+  // (#2917, #4149, #4237); the deploy view's cards are addressed by their container key.
   const nodeMetadataByPath =
     activeView === "deploy" ? NO_NODE_METADATA_BY_PATH : views.system.nodeMetadataByPath;
 
+  const details = useNodeDetailsRequest(navigateViewPath);
   const outline = useOutline({
     activeView,
     deployTree: views.deploy.deployTree,
     organizations: views.org.organizations,
     resolvedSystems: views.system.resolvedSystems,
-    systemNodeMetadata: views.system.nodeMetadata,
-    orgPathIndex: views.orgPathIndex,
     dispatch,
     navigateViewPath,
+    askForDetails: details.ask,
+  });
+  useHighlightedNodeCommands({
+    activeView,
+    viewPath,
+    showsEntities: isEntityViewOpen && views.system.entityView !== undefined,
+    nodes: outline.nodes,
+    highlightedNodeId,
+    highlightedNodePath,
+    highlightAttribute,
+    onActivateNode: outline.onActivateNode,
+    onShowDetails: outline.onShowDetails,
   });
 
-  const { handleEditorChange, settleSaves, handleFormat, handleTidyStyle, isStyleFile } =
-    useEditorDocument({
-      fs,
-      currentFilePath,
-      fileContent,
-      dispatch,
-      recompile,
-    });
-
-  useEffect(() => {
-    if (!editorSavesRef) return;
-    editorSavesRef.current = {
-      saveBuffer: () => handleEditorChange(fileContent),
-      settle: settleSaves,
-    };
-    return () => {
-      editorSavesRef.current = null;
-    };
-  }, [editorSavesRef, handleEditorChange, settleSaves, fileContent]);
+  const editorDocument = useEditorDocument({
+    fs,
+    currentFilePath,
+    fileContent,
+    dispatch,
+    recompile,
+    loadedFile,
+    hideEditor,
+    onSaveFailed,
+    onEditorReady,
+    savesRef: editorSavesRef,
+  });
+  const { handleEditorChange, trackAfterSaves, isStyleFile } = editorDocument;
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 
@@ -295,6 +347,8 @@ export function AppShell({
     currentFilePath,
     fileContent,
     handleEditorChange,
+    trackAfterSaves,
+    onSaveFailed,
     recompile,
   });
 
@@ -305,28 +359,29 @@ export function AppShell({
     getOrgDrillDownSvg,
     getAllViewsSvg,
     exportAvailable,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
   } = useViewSvg(
     fileContent,
     displayMode,
     styleSource,
     effectiveTheme,
     // Carry the system view's Group-by axis into the export / all-layers SVGs
-    // and the live entity view, so group frames reach every surface for both
-    // axes (#1879, #2033). Exports keep the full structure (no collapse) by
+    // so that group frames reach every surface for both axes (#1879, #2033). Exports keep the full structure (no collapse) by
     // design. `groupByAxis` is the shared conversion, so a new axis value
     // passes through without editing this site (TPL-219 — the old
     // `=== "team"` hardcode here silently dropped the boundary axis).
     groupByAxis(views.system.groupBy),
-    viewPath,
     // Same reason, same trap: an export that silently drops the overlay shows a
     // different diagram than the one the reader is looking at (#2174).
     views.system.selectedFacets,
     // The All-layers panel's SVG is built only while the panel is open (#2758).
     { allLayersOpen: isAllLayersOpen },
   );
+
+  useEntityViewForDetails(details, [isEntityViewOpen, setIsEntityViewOpen], {
+    viewPath,
+    hasEntityView: views.system.hasEntityView,
+    isAllLayersOpen,
+  });
 
   const hasSidebar = !!(sidebarHeaderContent || sidebarContent);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -352,8 +407,7 @@ export function AppShell({
   const togglePreviewFocus = useCallback(() => setPreviewFocused((v) => !v), []);
   const toggleEntityView = useCallback(() => setIsEntityViewOpen((v) => !v), []);
 
-  // Stable identity so it doesn't bust the preview-context memo every render
-  // (the original kept this inside the memo, keyed on entryPath/fs).
+  // Stable identity so it doesn't bust the preview-context memo every render.
   const onExportDrawio = useMemo(
     () => (entryPath ? (filename: string) => downloadDrawio(entryPath, fs, filename) : undefined),
     [entryPath, fs],
@@ -394,8 +448,10 @@ export function AppShell({
     selectedDeployBlockId,
     highlightedNodeId,
     highlightAttribute,
+    highlightedNodePath,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest: details.request,
     // Passed straight through (#2015 point 8) — `usePreviewContextValue`'s arg
     // types are `Pick<...ViewBundle, ...>` slices of these same bundles, so
     // the extra fields each bundle carries (e.g. `nodeMetadata`) are simply
@@ -420,16 +476,13 @@ export function AppShell({
     exportBundlesAvailable: exportAvailable && !hasParseErrors,
     previewFocused,
     togglePreviewFocus,
-    onJumpToEditor: revealNode ?? (!hideEditor ? handleJumpToEditor : undefined),
+    onJumpToEditor: canJump ? jumpToDefinition : undefined,
     isOrgTreeViewOpen,
     toggleOrgTreeView,
     isTeamDependenciesOpen,
     toggleTeamDependencies,
     isEntityViewOpen,
     toggleEntityView,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
     styleTargetPath: readOnly ? undefined : styleTargetPath,
     onPickEdgeDirection: readOnly ? undefined : onPickEdgeDirection,
     readOnly,
@@ -462,8 +515,10 @@ export function AppShell({
               <OutlineView
                 nodes={outline.nodes}
                 highlightedNodeId={highlightedNodeId}
+                highlightedNodePath={highlightedNodePath}
                 onSelectNode={outline.onSelectNode}
                 onActivateNode={outline.onActivateNode}
+                onShowDetails={outline.onShowDetails}
               />
             ) : undefined
           }
@@ -473,9 +528,11 @@ export function AppShell({
               documentKey={documentKey}
               value={fileContent}
               onChange={handleEditorChange}
-              onEditorReady={handleEditorReady}
-              onFormat={isStyleFile ? undefined : handleFormat}
-              onTidyStyle={isStyleFile ? handleTidyStyle : undefined}
+              onEditorReady={editorDocument.handleEditorReady}
+              onFormat={isStyleFile ? undefined : editorDocument.handleFormat}
+              onTidyStyle={isStyleFile ? editorDocument.handleTidyStyle : undefined}
+              outsideChange={editorDocument.outsideChange}
+              focusEditor={editorDocument.focusEditor}
               hasParseErrors={hasParseErrors}
               displayMode={displayMode}
               onDisplayModeChange={nav.handleDisplayModeChange}

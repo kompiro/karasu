@@ -13,10 +13,11 @@ allowBuilds:
   # `@vscode/vsce-sign` / `keytar` arrive via `@vscode/vsce` and only matter for
   # signing and OS keychain access, neither of which we use.
   #
-  # `workerd` is not in our lockfile at all — `cloudflare/wrangler-action` runs
+  # `workerd` arrives via `wrangler` and `cf` in `packages/nest`. The Pages and
+  # karasu-mcp deploys also get it outside the lockfile: `cloudflare/wrangler-action` runs
   # its own `pnpm add wrangler@4` at deploy time, and that install reads this
-  # file. So this block has to cover packages that only ever appear in a CI-time
-  # install; a local `pnpm install` will never surface them.
+  # file. So this block also has to cover packages that only ever appear in a
+  # CI-time install.
   "@vscode/vsce-sign": false
   keytar: false
   workerd: false
@@ -35,17 +36,18 @@ overrides:
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
   cross-spawn: ^7.1.0
+  css-select@6: ^7.0.0
   css-what@7: ^8.1.0
   diff: ^8.0.3
   dompurify: ^3.5.0
   esbuild: ^0.28.1
-  glob@10: ^14.0.6
-  glob@13: ^14.0.6
+  glob@10: ^15.0.14
+  glob@13: ^15.0.14
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
-  minimatch@9: ^11.0.10
-  minimatch@10: ^11.0.10
-  minimatch@11: ^11.0.10
+  minimatch@9: ^11.0.25
+  minimatch@10: ^11.0.25
+  minimatch@11: ^11.0.25
   nanoid: ^3.3.18
   postcss: ^8.5.18
   postcss-nested@6: ^7.0.2

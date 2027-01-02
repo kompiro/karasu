@@ -1,4 +1,6 @@
+import type { KeyboardEvent } from "react";
 import { iconNameForNode, renderPictogram } from "@karasu-tools/core";
+import { modelPathRef } from "../utils/node-card.js";
 import { InjectedHtml } from "./InjectedHtml.js";
 
 /**
@@ -18,6 +20,8 @@ export interface OutlineNode {
    * Optional — AST shapes without tags (deploy / org nodes) omit it.
    */
   tags?: string[];
+  /** On the "Unassigned" row: the ids of the systems (`modelPathAmong`). */
+  systemIds?: ReadonlySet<string>;
   children: OutlineNode[];
 }
 
@@ -26,14 +30,18 @@ interface OutlineViewProps {
   nodes: OutlineNode[];
   /** Currently highlighted node id (shared with the preview). */
   highlightedNodeId: string | null;
-  /** Single click — highlight the node in the preview. */
-  onSelectNode: (nodeId: string) => void;
+  /** The highlighted node's path (`modelPathRef`), when known: of rows sharing its id, only that one is selected. */
+  highlightedNodePath?: string | null;
+  /** Single click or Space — highlight the node in the preview. */
+  onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   /**
-   * Double click — drill the preview down to reveal the node. `ancestorIds`
+   * Double click or Enter — drill the preview down to reveal the node. `ancestorIds`
    * is the chain of ancestor node ids (root first, parent last), used to
    * resolve a drill target for nodes without their own viewPath.
    */
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  /** Shift+Enter — open the node's detail panel (#3083). */
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
 /**
@@ -70,8 +78,10 @@ const ICON_SIZE = 16;
 export function OutlineView({
   nodes,
   highlightedNodeId,
+  highlightedNodePath = null,
   onSelectNode,
   onActivateNode,
+  onShowDetails,
 }: OutlineViewProps) {
   return (
     <div className="outline-view">
@@ -82,12 +92,15 @@ export function OutlineView({
           nodes.map((node) => (
             <OutlineItem
               key={node.id}
+              roots={nodes}
               node={node}
               ancestors={[]}
               depth={0}
               highlightedNodeId={highlightedNodeId}
+              highlightedNodePath={highlightedNodePath}
               onSelectNode={onSelectNode}
               onActivateNode={onActivateNode}
+              onShowDetails={onShowDetails}
             />
           ))
         )}
@@ -97,25 +110,43 @@ export function OutlineView({
 }
 
 interface OutlineItemProps {
+  /** The top rows of the tree, which say how a path is spelled. */
+  roots: readonly OutlineNode[];
   node: OutlineNode;
   /** Ancestor node ids (root first, parent last) — excludes this node. */
   ancestors: string[];
   depth: number;
   highlightedNodeId: string | null;
-  onSelectNode: (nodeId: string) => void;
+  highlightedNodePath: string | null;
+  onSelectNode: (nodeId: string, ancestorIds: string[]) => void;
   onActivateNode: (nodeId: string, ancestorIds: string[]) => void;
+  onShowDetails: (nodeId: string, ancestorIds: string[]) => void;
 }
 
 function OutlineItem({
+  roots,
   node,
   ancestors,
   depth,
   highlightedNodeId,
+  highlightedNodePath,
   onSelectNode,
   onActivateNode,
+  onShowDetails,
 }: OutlineItemProps) {
-  const selected = node.id === highlightedNodeId;
+  const selected =
+    node.id === highlightedNodeId &&
+    (highlightedNodePath === null ||
+      modelPathRef([...ancestors, node.id], roots) === highlightedNodePath);
   const label = node.label ?? node.id;
+  // Enter opens and Space selects, as in the WAI-ARIA tree pattern (#3082).
+  // Shift+Enter shows the details (#3083). Space is the button's own click.
+  // A held Enter acts once.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) (e.shiftKey ? onShowDetails : onActivateNode)(node.id, ancestors);
+  };
   // Shared `(kind, tags) → icon` resolution with the preview's Icon Mode,
   // so tag-driven variants (`client[mobile]`, `resource[table]`, …) match.
   const iconName = iconNameForNode(node.kind, node.tags ?? []) ?? INFRA_ITEM_ICON[node.kind];
@@ -127,8 +158,9 @@ function OutlineItem({
         type="button"
         className={`outline-item${selected ? " outline-item--selected" : ""}`}
         style={{ paddingLeft: 10 + depth * 14 }}
-        onClick={() => onSelectNode(node.id)}
+        onClick={() => onSelectNode(node.id, ancestors)}
         onDoubleClick={() => onActivateNode(node.id, ancestors)}
+        onKeyDown={onKeyDown}
         aria-current={selected ? "true" : undefined}
         title={`${label} (${node.kind})`}
       >
@@ -152,12 +184,15 @@ function OutlineItem({
         return (
           <OutlineItem
             key={[...childAncestors, child.id].join("/")}
+            roots={roots}
             node={child}
             ancestors={childAncestors}
             depth={depth + 1}
             highlightedNodeId={highlightedNodeId}
+            highlightedNodePath={highlightedNodePath}
             onSelectNode={onSelectNode}
             onActivateNode={onActivateNode}
+            onShowDetails={onShowDetails}
           />
         );
       })}

@@ -30,7 +30,7 @@ Group by: Team の system view に **Collapse all / Expand all** の一括操作
 
 > ✅ Automated by `packages/app/src/hooks/useSystemView.test.tsx` (suite-wide)
 
-- [x] `onCollapseAllToggle()` が全 team を stub に畳む（`__group_collapsed_<team>__` が全 team 分出る / 所有サービスカードが消える）→ `allCollapsed` が true
+- [x] `onCollapseAllToggle()` が全 team を stub に畳む（`__group_collapsed_["<org>","<team>"]__` が全 team 分出る / 所有サービスカードが消える）→ `allCollapsed` が true
 - [x] `onCollapseAllToggle()` が **external / infra カテゴリ帯も畳む**（`collapsedCategories` に external / infra が入り、カテゴリメンバーが消える）
 - [x] **ungrouped（Group by: None・org 無し）でも** external / infra だけで `anyCollapsible` が true になり、collapse-all がカテゴリを畳む（groups は関与しない）
 - [x] 全折り畳み状態でもう一度呼ぶと **両軸とも**展開に戻る（サービスカード・カテゴリメンバーが復帰、stub が消える、`collapsedCategories` が空）→ `allCollapsed` が false

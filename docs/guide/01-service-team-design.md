@@ -190,7 +190,7 @@ That last point is the rationale for co-location. By putting `Shipping` and `Ord
 
 karasu validates the boundaries you drew with two static signals. Both are "observations," not "prescriptions" — karasu draws and reports the structure, and leaves the judgment to the team (see "What karasu visualizes vs. what it doesn't prescribe" in [`docs/concepts.md`](../concepts.md)).
 
-**Circular dependencies (`[cyclic]`, red)** — karasu detects cycles over **sync edges (`->`) only**. A sync cycle crossing a service boundary directly threatens startup order, call chains, and deploy independence, so it is a strong signal to redraw the boundary. Async (`-->`) cycles, by contrast, are excluded as "intentional loose coupling." **If a sync cycle spans two services, read it as: those two services are still fused into one boundary.**
+**Circular dependencies (`[cyclic]`, red)** — karasu detects cycles over **sync edges (`->`) only**, and draws a cycle of edges written from service to service in red in the system view and the deploy view, also where the services stand outside every `system`. A sync cycle crossing a service boundary directly threatens startup order, call chains, and deploy independence, so it is a strong signal to redraw the boundary. Async (`-->`) cycles, by contrast, are excluded as "intentional loose coupling." A cycle between services that comes from edges between their domains, and one between the domains of one service, are reported as a warning and not drawn in red in any view. **If a sync cycle spans two services, read it as: those two services are still fused into one boundary.**
 
 **Domain dispersal (`domain-dispersal`, info)** — when the **same domain id appears in multiple services** within one system, an info diagnostic fires. DDD treats a domain spanning multiple services as a signal of low cohesion, so karasu reports it as a fact (it does not say "fix it"). This is an early warning for when you accidentally split one domain across two services mid-refactor. The detection key is `id`; `label` (display name) is not used.
 
@@ -362,7 +362,7 @@ The other teams (`discovery.krs` / `payments.krs` / `platform.krs`) take the sam
 Key merge rules (S3):
 
 - **Same-id systems merge into one.** Children (service / domain / edge) union by id.
-- **System body properties** (`label`, etc.) follow **root-entry-wins**: the file closer to the import-graph root wins. Above, `index.krs`'s `label "Online shop"` is adopted even if each slice writes a different label. The file you currently have open naturally becomes the source of truth for overview metadata.
+- **System body properties** (`label` / `description`) follow **root-entry-wins**: the file closer to the import-graph root wins. Above, `index.krs`'s `label "Online shop"` is adopted even if each slice writes a different label. The file you currently have open naturally becomes the source of truth for overview metadata.
 - `organization` / `deploy` blocks propagate through whole-file import too, and same-id ones union (S4). If each team writes its own `team` block in its own file, they consolidate into one org chart at `index.krs`.
 
 > **Mapping to CODEOWNERS**: this file split can be put in one-to-one correspondence with the repository's `CODEOWNERS`. Make `fulfillment.krs` owned by the Fulfillment team, and ownership in the model (`owns`) aligns with review rights in the repo — the inverse-Conway boundary rides straight into the PR flow.
@@ -371,7 +371,7 @@ Key merge rules (S3):
 
 When you open a team file by itself in the App, how are **edges pointing at other teams' domains** handled? `fulfillment.krs`'s `Ordering -> Catalog` has no `Catalog` in the same file, so the endpoint is unresolved when rendering standalone.
 
-In that case karasu drops the edge and emits an `unresolved-edge-endpoint` warning, but **does not drop the node that did resolve (`Ordering`)** (S6). So the diagram doesn't break even standalone; all that's missing is one outbound arrow. Merge via `index.krs` and that arrow comes back.
+In that case karasu leaves the edge out of the logical views and emits an `unresolved-edge-endpoint` warning, but **does not drop the node that did resolve (`Ordering`)** (S6). So the diagram doesn't break even standalone; all that's missing is one outbound arrow. Merge via `index.krs` and that arrow comes back.
 
 To resolve the external reference standalone, import the referenced slice. To named-import a nested node (a domain inside a service), use a **dotted path**:
 

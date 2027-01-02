@@ -9,6 +9,7 @@ related_to:
   - ADR-2939
   - ADR-3240
   - ADR-2940
+  - ADR-4020
 scope:
   packages: [cli, core, skills, vscode]
   concerns: [ci, deployment]

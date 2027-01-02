@@ -11,11 +11,11 @@ type: product
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`edge-endpoint-not-at-scope` の kind / params）
   - `packages/core/src/resolver/edge-scope-warnings.ts`（`detectEdgeEndpointsNotAtScope`）/ `edge-scope-hint.ts`（直し方）/ `edge-endpoint.ts`（描く範囲）
-  - `packages/i18n/src/edges.ts` / `render-warning.ts`（メッセージ）
+  - `packages/i18n/src/diagnostics/edges.ts`（メッセージ）
   - `docs/spec/syntax.md` / `syntax.ja.md`（§ Endpoint scope / §端点のスコープ）
   - `docs/spec/diagnostics.md` / `diagnostics.ja.md`（カタログ 1 行）
 
-> edge はそれを宣言したブロックを描画するビューにしか描かれない。endpoint がそのスコープの peer でない edge は全ビューから落ちるため、`edge-endpoint-not-at-scope`（warning）で報告する。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
+> 論理ビュー（system の図・その下のブロックの図・entity の図）は、edge を、それを宣言したブロックを描画するビューに描く。endpoint がそのスコープの peer でない edge は、このあとに挙げる配置を除いて、どの論理ビューにも描かれないため、`edge-endpoint-not-at-scope`（warning）で報告する。deploy の図は、そうした edge を描くことがある（AT-AA）。実際に描画される配置（cross-service の domain→domain / 限定子付き entity 関連 / 宣言したブロックの子どうし（AT-W）など。全体は `drawsEdgeTarget` が決める）では発火しない。
 
 ## 受け入れ条件
 
@@ -43,9 +43,9 @@ type: product
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a dispersed domain id makes a bare entity relation look local
 
-- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）が、orphan の domain は drawio 経路で描画されるため warning が出ない
+- [x] AT-D3: トップレベル orphan の service は peer ではない（warning が出る）。`system` ブロックに書いた、orphan の domain を端に持つエッジは、両端が peer であるか、その domain が起点で参照先が丸ごとの path であれば、システムビューに描画されず、warning も出ない（spec に書いた例外）。それ以外は warning が出る
 
-  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain
+  > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › warns when a system-scope edge names a top-level orphan service ／ does not warn when a system-scope edge names a top-level orphan domain ／ `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in a system, at a top-level domain
 
 - [x] AT-E: 描画される dotted ref では発火せず、モデルに存在しない id は `unresolved-edge-endpoint` のみが担当する（二重報告しない）
 
@@ -53,7 +53,7 @@ type: product
 
 - [x] AT-F: 既存の examples / spec の `.krs` が新たに警告しない（examples は実際の `ImportResolver` でマージしてから判定する）
 
-  > ✅ Automated — `packages/core/src/examples.test.ts` › examples: every shipped .krs is free of edge-endpoint-not-at-scope（78 entry files, 0 hits）／ `scripts/lint/krs-fences.test.ts`
+  > ✅ Automated — `packages/core/src/examples.test.ts` › examples: every shipped .krs is free of edge endpoint diagnostics／ `scripts/lint/krs-fences.test.ts`
 
 ### AC-3: 診断が全レイヤーに配線されている
 
@@ -73,13 +73,13 @@ type: product
 
   > ✅ Automated — `packages/lsp/src/diagnostics.test.ts` › surfaces edge-endpoint-not-at-scope when the endpoint resolves in this document ／ stays silent when the edge's endpoint lives in another file (import-coupled)
 
-### AC-4: 参照先のあるエッジは、描画されるか診断されるかのどちらかになる（#3655、#4038）
+### AC-4: 参照先のあるエッジは、論理ビューに描画されるか診断されるかのどちらかになる（#3655、#4038）
 
-- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかのビューに描画されるか、1 件だけ診断されるかのどちらか一方になる
+- [x] AT-K: すべてのノード種別のブロック × 参照先の綴り（bare・途中からの path・丸ごとの path・存在しない id）の組で、いずれかの論理ビューに描画されるか、1 件だけ診断されるかのどちらか一方になる。AT-D3 の例外は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › to … is drawn or reported, not both
 
-- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される
+- [x] AT-L: `edge-endpoint-not-at-scope` のヒントのとおりに直すと、エッジが描画される。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge declared in: … › is drawn after the hint is followed
 
@@ -111,11 +111,11 @@ type: product
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge between two children of the block that declares it
 
-- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）
+- [x] AT-X: 起点がよそのブロックにあるエッジを `system` / `client` / `database` / `usecase` に書いたとき、ヒントのとおりに 1 回直せば描画される。同じ id のブロックがいくつかあれば、書かれた起点のままエッジを持てるブロックを示す（#4052）。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with its id as the source
 
-- [x] AT-Y: 起点を引用符つきの path で書いたエッジ（`"Shop.Api" -> Web`）が描画されずに報告され、ヒントのとおりに直すと描画される（#4062）
+- [x] AT-Y: 起点を引用符つきの path で書いたエッジ（`"Shop.Api" -> Web`）が描画されずに報告され、ヒントのとおりに直すと描画される（#4062）。直した結果が AT-D3 の例外になる組は除く
 
   > ✅ Automated — `packages/core/src/view/edge-target-render-or-warn.test.ts` › an edge written in a …, outside its source block › with a path as the source
 
@@ -125,13 +125,17 @@ type: product
 
 ### AC-5: 診断の文面が図と一致する（#4036）
 
-- [x] AT-N: `cross-system-ref-unresolved` の文面が「どのビューにも描画されない」と伝え、実際の SVG にもエッジと参照先のノードが無い
+- [x] AT-N: `cross-system-ref-unresolved` の文面が「どの論理ビューにも描画されない」と伝え、実際の SVG にもエッジと参照先のノードが無い
 
   > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › cross-system-ref-unresolved says what the diagram shows
 
 - [x] AT-O: 別ファイルに宣言された dotted の参照先について、LSP の単一ドキュメント文脈では発火しない
 
   > ✅ Automated — `packages/lsp/src/diagnostics.test.ts` › stays silent when a dotted endpoint lives in another file (#3726)
+
+- [x] AT-AA: 論理ビューに描かれず、deploy ビューだけが描くエッジについて、診断の文面とヒントが en / ja とも「どのビューにも描画されない」とは言わず、論理ビューに限って言う（#4524）
+
+  > ✅ Automated — `packages/i18n/src/render-warning.test.ts` › an edge that only the deploy view draws ／ edge-endpoint-not-at-scope names the fix the detector chose › speaks of the logical views only
 
 ### AC-6: 両向きの矢印を片方向に読み替えない（#3655）
 
@@ -147,6 +151,6 @@ type: product
 
 - [ ] M-1: Issue の再現 `.krs`（`system T { service S { domain A … domain B … } A -> B }`）を `karasu render` にかけると warning が 2 件（endpoint ごと）出力され、exit code は 0 のまま（warn-don't-error）
 - [ ] M-2: 正準形（`domain A { -> B }`）では warning が出ず、service ドリルダウンに矢印が描画される
-- [ ] M-3: app の Warning パネルに当該 warning が表示され、詳細行に修正ヒント（source ブロックに書く／限定子を付ける）が出る
+- [ ] M-3: app の診断パネル（閉じていれば見出しを押して開く）に当該 warning が表示され、詳細行に修正ヒント（source ブロックに書く／限定子を付ける）が出る
 - [ ] M-4: locale を ja にしたとき、メッセージとヒントが日本語で表示され、識別子の前後の空白が崩れていない
 - [ ] M-5: VS Code 拡張（LSP 経由）で同じ warning が該当行に表示される

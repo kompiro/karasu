@@ -30,6 +30,19 @@ export function quoteString(value: string): string {
 }
 
 /**
+ * The value {@link quoteString} quoted, read back. Text that is not one quoted
+ * literal (a bare word such as a style keyword) is returned as it is.
+ *
+ * A `.krs.style` declaration keeps a string value in its quoted form, so
+ * `karasu fmt` can write it back; the resolver reads the value through here
+ * (#3523).
+ */
+export function unquoteString(text: string): string {
+  if (text.length < 2 || !text.startsWith('"') || !text.endsWith('"')) return text;
+  return text.slice(1, -1).replace(/\\(.)/gs, (_, ch: string) => (ch === "n" ? "\n" : ch));
+}
+
+/**
  * Whether `value` can be emitted inside a `"""` block.
  *
  * Triple-quoted strings are raw (`Lexer.readTripleQuoteString` performs no

@@ -105,11 +105,11 @@ id でノードを指す構文を新設・変更するとき:
 
 ## 既知の対処パターン
 
-`ImportIdPath = string[]`（[ADR-927](../adr/927-import-system-nested.md)）を汎用の
-`NodeIdPath` に置き直し、`Identifier (Dot Identifier)*` を読む parse ヘルパーを 1 つ、
-接尾辞一致の resolver を 1 つ用意して全サイトが引く。候補集合は
-`collectDeclaredIds`（`packages/core/src/parser/reference-validation.ts`）と同じ walk から
-`Map<id, Array<{ kind, path }>>` として派生させる — walk を 2 本に分けない
+path の型は `NodeIdPath`（[ADR-927](../adr/927-import-system-nested.md) の `ImportIdPath` を汎用に
+したもの）1 つにし、`Identifier (Dot Identifier)*` を読む parse ヘルパーを 1 つ、
+接尾辞一致の resolver を 1 つ用意して全サイトが引く。候補集合は `collectDeclaredNodePaths`
+（`packages/core/src/parser/reference-validation.ts`）が 1 回の walk で作る
+`Map<id, Array<{ kind, path }>>` を引く。walk を 2 本に分けない
 （[ADR-2442](../adr/2442-owns-existence-any-declared-node.md) が 1 本に畳んだ理由と同じ）。
 
 多重一致の切り分けは合成キー `${kind}:${path.length}` の集合サイズで行う。1 なら

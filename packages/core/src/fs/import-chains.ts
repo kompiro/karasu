@@ -31,3 +31,25 @@ export function importChainsOnce(importedFile: KrsFile): () => ImportChain[] {
     return cached;
   };
 }
+
+/**
+ * Where a path that matches no chain stops matching: narrowing right to left,
+ * the segment that left no candidate, and the one before it, which still had
+ * some.
+ */
+export function firstUnmatchedSegment(
+  path: readonly string[],
+  candidates: readonly ImportChain[],
+): { failedAt: number; lastResolvedId?: string } {
+  let pool = candidates.filter((c) => c.path[c.path.length - 1] === path[path.length - 1]);
+  if (pool.length > 0) {
+    for (let i = path.length - 2; i >= 0; i--) {
+      pool = pool.filter((c) => {
+        const offset = c.path.length - (path.length - i);
+        return offset >= 0 && c.path[offset] === path[i];
+      });
+      if (pool.length === 0) return { failedAt: i, lastResolvedId: path[i + 1] };
+    }
+  }
+  return { failedAt: path.length - 1 };
+}

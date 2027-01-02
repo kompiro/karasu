@@ -63,6 +63,29 @@ export function el(tag: string, attrs: Attrs, ...children: string[]): string {
   return `<${tag}${attrStr}>${children.join("\n")}</${tag}>`;
 }
 
+/** Declares the prefix {@link levelLink} writes. Belongs on the root of an svg with such links. */
+export const XLINK_NS_ATTR = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
+
+/**
+ * A link to a level of the same file. The target is written twice, because svgo's
+ * defaults delete a plain `href` from an `<a>` and keep `xlink:href` (#4286).
+ * Browsers follow either, and prefer `href`.
+ */
+export function levelLink(anchor: string, attrs: Attrs, ...children: string[]): string {
+  return el("a", { href: `#${anchor}`, "xlink:href": `#${anchor}`, ...attrs }, ...children);
+}
+
+/**
+ * The root of a drawing of this size. It declares the prefix of {@link levelLink}
+ * when a link is in it, without which the file is not XML. A label cannot look like
+ * a link here, because its quotes are escaped.
+ */
+export function svgRoot(width: number, height: number, ...children: string[]): string {
+  const content = children.join("\n");
+  const xlink = content.includes(' xlink:href="') ? ` ${XLINK_NS_ATTR}` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"${xlink}>${content}</svg>`;
+}
+
 export { escapeXml };
 
 /**
@@ -324,7 +347,7 @@ export function legendScopeMatches(
  * should skip the footer entirely in that case.
  *
  * Selector resolution mirrors the resolver's `legend-ref-unresolved`
- * detection (`resolver/warnings.ts`): the matching style rules are merged
+ * detection (`resolver/vocabulary-warnings.ts`): the matching style rules are merged
  * through the shared cascade (`style/cascade.ts`) and supply the swatch
  * color. Refs with no node usage *and* no matching rule are skipped so a
  * stale reference does not silently emit a colorless square. Refs that *are*

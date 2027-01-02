@@ -20,7 +20,17 @@ flowchart TD
     ADR_2442["ADR-2442<br/>owns の存在検査は kind を問わない（system は kind 拒否として報告し、i..."]
     ADR_2596["ADR-2596<br/>nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う"]
     ADR_2791["ADR-2791<br/>`KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけの..."]
+    ADR_3720["ADR-3720<br/>既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の..."]
+    ADR_3726["ADR-3726<br/>import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、..."]
+    ADR_3762["ADR-3762<br/>診断が指すほかの宣言は、役割の付いた場所の配列 related で持つ"]
+    ADR_3809["ADR-3809<br/>再オープンした system のタグ・アノテーション・facets・link は、どれかを選ば..."]
+    ADR_3847["ADR-3847<br/>import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える"]
+    ADR_4047["ADR-4047<br/>素の id の import は、ファイルのほかの import をすべて merge したあ..."]
     ADR_4048["ADR-4048<br/>import で届いたノードが既にある id と出会ったときの扱いを、import の形によら..."]
+    ADR_4234["ADR-4234<br/>再オープンした database / queue / storage の値は、system と..."]
+    ADR_4389["ADR-4389<br/>循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする"]
+    ADR_4404["ADR-4404<br/>循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間..."]
+    ADR_4417["ADR-4417<br/>循環の警告は domain の呼び出しと system の外の node も数え、赤く描くのは..."]
   end
   ADR_351["ADR-351<br/>[renderer] resource shape 自動推論とインフラノード Icon Mode 対応"]
   ADR_496["ADR-496<br/>[parser] ブロック内エッジの暗黙 source 簡略記法"]
@@ -70,7 +80,17 @@ flowchart TD
   class ADR_2442 accepted
   class ADR_2596 accepted
   class ADR_2791 accepted
+  class ADR_3720 accepted
+  class ADR_3726 accepted
+  class ADR_3762 accepted
+  class ADR_3809 accepted
+  class ADR_3847 accepted
+  class ADR_4047 accepted
   class ADR_4048 accepted
+  class ADR_4234 accepted
+  class ADR_4389 accepted
+  class ADR_4404 accepted
+  class ADR_4417 accepted
   class ADR_351 ghost
   class ADR_496 ghost
   class ADR_517 ghost

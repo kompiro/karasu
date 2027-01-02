@@ -5,10 +5,10 @@
 > `docs/process.md` と同じ規律で書く。「今どうするか」だけを書き、経緯は ADR / Issue に置く
 > （[ADR-2351](../adr/2351-process-md-holds-instructions.md)）。
 
-**CodeRabbit の初回レビューは `/engineering:code-review` の修正を反映したコードに当てる。** CodeRabbit が
+**CodeRabbit の初回レビューは、手順 8 のレビューの修正を反映したコードに当てる。** CodeRabbit が
 自分でレビューするのは、High と Design の PR が draft を外れたときの 1 回だけで、それ以降は頼んだときだけ
 レビューする。どちらも review 枠を 1 回使い（rate limit で弾かれた試行は使わない）、枠の補充レートは直近 7 日の
-利用量が増えるほど下がる。PR を ready で開いてから `/engineering:code-review` を当てると、直す前の
+利用量が増えるほど下がる。PR を ready で開いてから手順 8 のレビューを当てると、直す前の
 コードと直した後のコードで 2 回使う。レビューは PR を作る前に base ブランチとの差分へ当てるので、
 修正は PR の最初の push に含まれる。順序の決定と計測値は
 [ADR-2898](../adr/2898-draft-first-code-review.md)、レビュー対象を base との差分にした決定は
@@ -26,6 +26,11 @@ Medium と Low では CLI が CodeRabbit の唯一の目になる。
 で実行する（理由を付けない ready は拒否される）。Low の PR は CLI を飛ばせない（下の「リスク段階」）ので、
 draft を経ずに作る Low の ADR の PR でも CLI が使えなければ、`risk: medium` に上げて draft で作る。決定は
 [ADR-3326](../adr/3326-coderabbit-cli-once-before-ready.md) と ADR-3342。
+
+**手順 8〜10 のコマンドが比べる相手に書いた `origin/main` は、PR の base を指す。** base が `main` でなければ、先に
+`git fetch origin <base>` を打ち、ここと [decisions.md](decisions.md) のどのコマンドでも `origin/<base>` に替える。`--base` を取る `tier.ts` の
+コマンドと記録の `render` は、書かなければ `origin/main` と比べるので `--base origin/<base>` を付ける。`/branch-review` にはブランチ名の後に
+`base=origin/<base>` を付け、`review-<N>` への依頼には base も書く。合意済みの Design Doc の版を読む `origin/main` だけは替えない。
 
 ### リスク段階
 
@@ -92,6 +97,17 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 - `skip-coderabbit` ラベルと本文の ignore コマンドは使わない。Medium 以下には CodeRabbit が走らないので、外す必要がない
 - 仕組みと却下した案は [ADR-3286](../adr/3286-risk-based-review-tiers.md)
 
+#### 段階の理由
+
+**到達状態**: Low より上の PR では、`## Risk` に、段階を決めた理由が分類器の出したとおりの文で並んでいる。ラベルだけで
+段階を上げた PR では、上げた理由が先に 1 行あり、その下に分類器の行が並ぶ（変更が Low なら分類器の行は無い）。
+
+- 写すのは `node scripts/review/tier.ts classify` の JSON の `tierReasons`。段階を決めたファイルを 10 件まで並べ、残りは件数の
+  1 行にまとめたものである（作成者が信頼リストにいないなど、ファイルによらない理由は先頭に来る）。合意済みの Design Doc が裏付ける PR では、check と同じ結果になるように `--closes <N>`（`Refs` の行で裏付ける PR では `--refs <N>=<Design Doc のパス>`）を付ける
+- 1 行ずつコードの箇条書きにし、言い換えない。補足は一覧の後に書く。コミットを足して `tierReasons` が変わったら写し直す
+- 同じ行を、check「Review tier」が PR の Checks タブに注釈（`Review tier is <段階>`）で出す。ラベルだけで段階が上がった
+  PR では、注釈がそのことも書く
+
 #### High の PR で人間が読むもの
 
 **到達状態**: High の PR では、Review tier の job summary に変更したファイルを段階ごとに並べた表があり、PR 本文の
@@ -104,11 +120,17 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 | それ以外 | 表の High のファイルと `## For Reviewers` 節 |
 
 - **合意済みの Design Doc** は Review tier が git の履歴だけで決める。PR の base が `main` で、PR が閉じる Issue
-  （`Closes #N` など）へのリンクを「引き金 Issue」の行に持つ Design Doc が merge-base にちょうど 1 本あり、PR がそれを
+  （`Closes #N` など。無ければ、下の `Refs` の行の Issue）へのリンクを「引き金 Issue」の行に持つ Design Doc が merge-base にちょうど 1 本あり、PR がそれを
   変えておらず、`main` の先頭でも同じ blob で、作成から `main` の先頭までにそれを変えたコミットがすべて Design の段階
   （`docs/design/**` と Low のファイルだけ）で、名前を変えた履歴が無いこと。どれかが欠ければ裏付けは無く、summary が
   理由を出す。Design Doc を変えた High や Medium の PR では、kompiro はその Design Doc を読んでいないので、それ以降
   その Design Doc は裏付けにならない
+- **`Refs #N` の PR を裏付けるには、行頭を `Refs #N` にし、同じ行に Design Doc のパスを書く**（例:
+  ``Refs #4048 (slice B of `docs/design/same-id-arrival.md`)``）。試験導入やスライスなど、Issue の Plan の途中の段を終える
+  PR が使う。`Closes` の Issue を挙げた Design Doc があれば、そちらだけを使う。`Related:` の行、文の途中の `Refs #N`、
+  引用・表・コード・アラート・取り消し線の中の行は数えない。行頭とは、段落・箇条書きの項目・改行の先頭をいい、
+  チェックリストの項目の中と `<details>` の中は入らない。`Refs #N` は太字や斜体でもよい。1 行で読む Issue は先頭の 1 つだけである。
+  パスの無い `Refs #N` は文脈だけの言及として扱い、その Issue を挙げた Design Doc があれば、summary が足す行を知らせる
 - **読まなくてよくなるのは、決定のパス（`docs/spec/**`・`docs/concepts*.md`・`docs/process.md`・`docs/process/**`・
   `.claude/rules/**`）と言語の挙動のコードだけである。** どちらも中身を Design Doc で合意し、ずれは照合が拾う。
   セキュリティの境界（テストファイルも含む）と、それ以外の High（レビューやリリースの仕組み、依存の変更など）は、
@@ -118,7 +140,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   比べ直し、違えば「merge main」を理由に裏付けを外すので、そのときは main を取り込む。渡した後の変化は拾わない。その改訂は
   kompiro がマージした Design の PR である
 
-- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）
+- 表は Review tier が HEAD から毎回作り直す。PR 本文にファイルの一覧を書かない（コミットを足すと古くなる。TPL-1032）。
+  `## Risk` に写す段階の理由（上の「段階の理由」）だけは例外で、読むファイルは summary の表で決める
 - job summary に表が無い PR（この表を書く前の Review tier の結果が残っている PR など）は、差分の全部を読むか、
   Review tier を走り直させて表を出してから読む
 - 次の PR は差分の全部を読む（summary がそう出す）。作成者が信頼リストにいない PR、High のファイルが無く
@@ -136,7 +159,8 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
 
 #### Design Doc との照合
 
-**到達状態**: PR が閉じる Issue を「引き金 Issue」の行に挙げた Design Doc があれば、PR を作る前に、実装の文脈を
+**到達状態**: PR が閉じる Issue か、Design Doc のパスを書いた `Refs #N` の行の Issue を「引き金 Issue」の行に挙げた
+Design Doc があれば、PR を作る前に、実装の文脈を
 持たない subagent がその Design Doc とブランチの差分を照合し、ずれがローカルレビューの記録にレビュアー `design` の
 行として残っている。ずれが無ければ、`design` の行を 1 つ、対応 `no deviation` で残す。
 
@@ -167,6 +191,7 @@ Medium になり、CodeRabbit のラウンドは回らない。一致しなけ�
 
 ```
 node scripts/review/tier.ts classify --closes <N>   # PR を作る前。一致したファイルは reasons に "(the text the backing Design Doc agreed)"
+node scripts/review/tier.ts classify --refs <N>=<Design Doc のパス>   # `Refs #N` の行で裏付ける PR
 ```
 
 - **ブロックの書き方**：`### 仕様の変更` 見出しの直下（ほかの見出しより前）に、行頭から始まる fence を置き、情報文字列を
@@ -248,20 +273,21 @@ High 以外では Review tier がこれを検査する。High でも、Claude �
 生成物が head から生成し直した結果とちょうど一致することを `Validate` が確かめるので、読む差分が無い。
 
 ```
-node scripts/review/local-review-record.ts render --findings <findings.json> --into <本文ファイル>
+node scripts/review/local-review-record.ts render --findings <findings.json> --reviewers "<当てたレビュアー>" --into <本文ファイル>
 gh pr edit <n> --body-file <本文ファイル>
 ```
 
 `render` は見出しの下を `<details>` に畳み、summary に指摘の件数と対応の内訳を書く（#3875）。
 `Reviewers:`・`Waived:`・`Verification:` の行と表のセルは、`<` の直後にゼロ幅スペースを入れて書くので、
 渡した文にタグがあっても畳みは閉じず、読み戻すときに取り除く。記録を直すときは本文を手で書き換えず、`render` を
-やり直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
+やり直す。`render` が前の記録を読めないと言ったときだけ、その記録を本文から消し、`--reviewers` を付けて作り直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
 `declined: <理由>`・`→ #<Issue>: <理由>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900: <理由> (P1a)`）。
 Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書く。kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
-直前に置く。レビュアーは `engineering`（/engineering:code-review）、`cli`
+直前に置く。レビュアーは `engineering`（/engineering:code-review）、`branch-review`
+（/branch-review）、`code-review`（組み込みの `/code-review`。この 2 つは下の「手順 8 の 1 回目に足すレビュアー」）、`cli`
 （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
 自分で見つけた問題）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
@@ -278,6 +304,45 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   `risk: medium` に上げる
 - 記録を作れない事情（人間が手で作った PR など）は `Waived: <理由>` と書く
 - 記録は自己申告で、check が見るのは形式と、記録が HEAD を覆っているかだけである
+
+#### 手順 8 の 1 回目に足すレビュアー
+
+**到達状態**: 手順 8 を行ったどの PR でも、記録の `Reviewers:` に `/branch-review` がある。手順 8 に入る時点の段階が High で、
+そのときの base との差分（`git diff --no-renames --name-only origin/main...HEAD`。`packages/` の外へ移したファイルも移動元が出る）に
+`packages/` の下のファイルがある PR では、`/code-review high` もある。
+それぞれの指摘は `branch-review`・`code-review` の行として対応つきで入っている（0 件なら `Reviewers:` だけ）。決定は
+[ADR-3684](../adr/3684-branch-review-beside-engineering-review.md) と [ADR-4194](../adr/4194-code-review-in-step-8.md)。
+
+| 当てる PR | 呼び方 |
+| --- | --- |
+| すべて（段階を問わない） | `/branch-review <作業ブランチ名>` |
+| High で `packages/` を変える | `/code-review high origin/main...HEAD`（作業ブランチの worktree で） |
+
+- **`/code-review` を当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と
+  差分で決める。後で段階や差分が変わっても判定し直さない
+- **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回ずつ当てる。実装しているセッションが、
+  `/engineering:code-review` を subagent か `review-<N>` に頼むのと同じ応答の中で、まとめて Skill ツールで呼ぶ（`review-<N>` には
+  頼まない）。2 つは 1 つずつ動く。fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、
+  応答を分けると、ほかのレビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
+  2 回目以降が見る）。PR を作ったあとに足したコミットにも当てない
+- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が `main` でないときの
+  書き方は、この文書の冒頭にある。
+  `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
+- **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
+  origin より遅れていると、`/branch-review` だけが origin のコミットを読む。そのときはブランチを origin に揃え、古い HEAD を
+  読んだほうのレビュアーを当て直す
+- **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
+  指摘は同じに扱い、`Reviewers:` に `/branch-review (inline)`・`/code-review high (inline)` と書く
+- **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は
+  そのまま書く。`/code-review` の重大度は、付いた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、
+  重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。記録を初めて作るときは、指摘が 0 件でも、
+  `render` に `--reviewers` を次の形で渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
+  書かないため）。`/code-review` を当てていなければ外し、CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に
+  書き換える。作り直すときは、`--reviewers` を渡さなければ前の行が残る
+
+  ```
+  --reviewers "/engineering:code-review (fresh subagent), /branch-review (forked), /code-review high, coderabbit CLI --deep"
+  ```
 
 ### セッション同士のやりとり
 
@@ -309,13 +374,16 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   | `hand-back PR #<M> <コメントの URL>` | `verify-<N>` → `impl-<N>` | コメントの点を直す |
   | `declined: <理由>` | どれからでも、依頼の送り手へ | 何もせず、kompiro に知らせて止まる |
 
+  どの `head=<sha>` も、省略しない 40 桁の sha（`git rev-parse HEAD` の出力）で書く。受け手はそのまま比べ、
+  食い違えば作業しないので、短い sha では受け渡しが止まる
+
 - **受け取ったとき**：受けるたびに自分の名前を確かめ直す。`from` が規約の相手でなければ実行せず、送り手には返さずに
   kompiro に知らせる。状態はメッセージの文ではなく git と PR から読み直し、依頼の HEAD や作業ブランチが食い違えば作業せずに
   依頼の送り手へ `declined: <理由>` を返す。返事（`review-result`）の `head=` が食い違うときは返さず、扱わずに
   kompiro に知らせる（`review-<N>` は依頼を送らない）。`declined` を受けたセッションは依頼をやり直さない。相手が待機状態になったことは、作業を
   終えた合図にしない（`notify_when_idle` は使わない）
 - **ローカルレビュー**：`impl-<N>` は手順 8 の各回を、手順 8 を終えてから手順 9 の CLI を、`review-<N>` に頼む（ブランチ・
-  worktree・HEAD を書く）。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
+  worktree・HEAD を書く）。1 回目に足すレビュアー（上の節）は頼まず、自分で当てる。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
   毎回新しい subagent で `/engineering:code-review` を、CLI には `coderabbit review --agent --deep --base origin/main --committed`
   を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI の依頼なら当てたか
   （当てなかったなら理由）を入れる。手順 8 の回の返事には書かない（`impl-<N>` はこれで返事の種類を見分ける）。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは

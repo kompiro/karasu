@@ -3,8 +3,7 @@ import type {
   Diagnostic,
   KrsFile,
   KrsNode,
-  DeployBlock,
-  OrganizationBlock,
+  OrgNode,
   ImportDeclaration,
   ImportEntry,
 } from "../types/ast.js";
@@ -21,26 +20,29 @@ import {
   validateFacetDeclarations,
   buildFacetIndexByPath,
   facetUnionByBareId,
-  buildOwnerIndex,
   buildBoundaryMembership,
   buildScopedBoundaryMembership,
   buildNodePathIndex,
 } from "../parser/reference-validation.js";
+import { buildNodeFileIndexByPath, buildOrgFileIndexByPath } from "./node-file-index.js";
+import { indexOwners } from "../parser/owner-index.js";
 import { resolvePath } from "./path-utils.js";
 import { PropertyReconciler } from "./property-reconcile.js";
 import {
   ambiguousNodePathCandidates,
   bareIdView,
   nodePathKey,
-  nodePathRefId,
   resolveNodePathBySuffix,
 } from "../parser/node-path.js";
 
 import { MERGED_SPACE_REFERENCE_CODE_SET } from "./merged-space-codes.js";
 import { NodeArrival } from "./node-arrival.js";
+import { DeployOrgMerge } from "./deploy-org-merge.js";
 import { addStyleImport, settleMergedEdges, topLevelHomes } from "./merge-identity.js";
-import { importChainsOnce, type ImportChain } from "./import-chains.js";
-import { UnplacedImports } from "./unplaced-imports.js";
+import { importFormOf, namedEntryFormOf, unhandledImportForm } from "./import-form.js";
+import { firstUnmatchedSegment, importChainsOnce, type ImportChain } from "./import-chains.js";
+import { BareIdImports } from "./bare-id-imports.js";
+import { checkLinkedDocuments } from "./linked-documents.js";
 import type { StyleSheet } from "../types/style.js";
 
 export interface ResolvedProject {
@@ -74,11 +76,13 @@ export class ImportResolver {
    * node a named import mounts under a system (`Shop.Payments`) is filed at the
    * path it ends up at, not at a path its own file never spelled.
    */
-  private declaringFile = new WeakMap<KrsNode, string>();
+  private declaringFile = new WeakMap<KrsNode | OrgNode, string>();
   /** S3 reconciliation of reopened blocks' `label` / `description` (closer to the entry wins). */
   private reconciler = new PropertyReconciler(() => {});
   /** Puts each imported node where it belongs, and decides what meeting a same-id node does. */
   private arrival = this.newArrival();
+  /** Reopens `deploy` / `organization` blocks, each in a copy of the merging file's own. */
+  private deployOrg = new DeployOrgMerge(this.reconciler, () => {});
   /** ディレクトリ import の展開結果キャッシュ（Pass 1 で構築、Pass 2 で参照） */
   private dirExpansions = new Map<string, string[]>();
   /** Pass 2: ファイル単位の解決済み KrsFile cache（DAG 経由の同一ファイル到達で再利用） */
@@ -97,6 +101,7 @@ export class ImportResolver {
     // Before Pass 1, which files each block under it.
     this.reconciler = new PropertyReconciler((d) => this.diagnostics.push(d));
     this.arrival = this.newArrival();
+    this.deployOrg = new DeployOrgMerge(this.reconciler, (d) => this.diagnostics.push(d));
     this.loadingKrs.clear();
     this.loadedKrs.clear();
     this.diagnostics = [];
@@ -111,7 +116,9 @@ export class ImportResolver {
 
     // Pass 2: エントリから再帰的にマージ
     const krsFile = this.resolveKrsFromMap(fileMap, entryPath);
-    this.arrival.gatherFacets(krsFile);
+    this.arrival.gatherLists(krsFile);
+    this.arrival.reportCollisions(krsFile);
+    this.deployOrg.complete(krsFile);
 
     // The bare-id navigation index is rebuilt from the merged tree rather than
     // unioned per file (#2596). The union could only ever answer within one
@@ -135,7 +142,9 @@ export class ImportResolver {
     // node to a path no single file declares. The bare file index answers a
     // shared id with the ranking's winner, the node a bare-id drill lands on,
     // instead of the first file merged.
-    krsFile.nodeFileIndexByPath = this.buildNodeFileIndexByPath(krsFile);
+    const fileOf = (node: KrsNode | OrgNode) => this.declaringFile.get(node);
+    krsFile.nodeFileIndexByPath = buildNodeFileIndexByPath(krsFile, fileOf);
+    krsFile.orgFileIndexByPath = buildOrgFileIndexByPath(krsFile, fileOf);
     krsFile.nodeFileIndex = bareIdView(krsFile.nodeFileIndexByPath, krsFile.nodePathRanking);
     this.diagnostics.push(...mergedNodePaths.diagnostics);
 
@@ -189,9 +198,7 @@ export class ImportResolver {
     // per-file union cannot see either. The rebuild also makes cross-file
     // co-ownership visible (`duplicate-owner-assignment`), which the old
     // silent last-wins union never reported (TPL-2221).
-    const mergedOwnership = buildOwnerIndex(krsFile);
-    krsFile.ownerIndex = mergedOwnership.membership;
-    this.diagnostics.push(...mergedOwnership.diagnostics);
+    this.diagnostics.push(...indexOwners(krsFile));
     // Boundary membership is rebuilt from the merged declarations rather than
     // unioned per file, so the index and the diagnostic come from one derivation
     // (#2221). Both diagnostics the rebuild produces are merged-model verdicts:
@@ -222,13 +229,10 @@ export class ImportResolver {
     this.diagnostics.push(...validateFacetDeclarations(krsFile.facets));
 
     this.reconciler.reportConflicts(krsFile);
+    this.diagnostics.push(...(await checkLinkedDocuments(krsFile, entryPath, this.fs)));
     const styleSheets = await this.resolveStyles(krsFile.styleImports);
 
-    return {
-      krsFile,
-      styleSheets,
-      diagnostics: this.diagnostics,
-    };
+    return { krsFile, styleSheets, diagnostics: this.diagnostics };
   }
 
   // ─── Pass 1: ファイルロード ────────────────────────────────────────────────
@@ -286,19 +290,26 @@ export class ImportResolver {
 
     for (const nodeImport of parseResult.value.nodeImports) {
       if (nodeImport.path === "") continue;
-      if (nodeImport.path.endsWith("/")) {
-        // ディレクトリ import: 配下の .krs ファイルを展開してそれぞれロード
-        // import 元ファイル自身は除外（同一ディレクトリから import した場合の自己参照を防ぐ）
-        const dirPath = resolvePath(filePath, nodeImport.path);
-        const allExpanded = await this.expandDirectoryKrsFiles(dirPath, nodeImport);
-        const expanded = allExpanded.filter((p) => p !== filePath);
-        this.dirExpansions.set(dirPath, expanded);
-        for (const krsFilePath of expanded) {
-          await this.loadFileRecursive(krsFilePath, fileMap);
+      const importPath = resolvePath(filePath, nodeImport.path);
+      const form = importFormOf(nodeImport);
+      switch (form) {
+        case "directory": {
+          // ディレクトリ import: 配下の .krs ファイルを展開してそれぞれロード
+          // import 元ファイル自身は除外（同一ディレクトリから import した場合の自己参照を防ぐ）
+          const allExpanded = await this.expandDirectoryKrsFiles(importPath, nodeImport);
+          const expanded = allExpanded.filter((p) => p !== filePath);
+          this.dirExpansions.set(importPath, expanded);
+          for (const krsFilePath of expanded) {
+            await this.loadFileRecursive(krsFilePath, fileMap);
+          }
+          break;
         }
-      } else {
-        const importPath = resolvePath(filePath, nodeImport.path);
-        await this.loadFileRecursive(importPath, fileMap);
+        case "wildcard":
+        case "named":
+          await this.loadFileRecursive(importPath, fileMap);
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
@@ -383,10 +394,8 @@ export class ImportResolver {
     // rebuilds it from the merged declarations, exactly like boundary
     // membership below — a per-file union cannot resolve a path against nodes
     // another file contributes. What travels is `organizations` above.
-    // Boundary membership is not merged here: `resolve()` rebuilds it from the
-    // merged declarations, so the index and its diagnostic have one derivation
-    // and cannot disagree (#2221). What has to travel is the declarations
-    // themselves, which `boundaries` above and the wildcard merge below carry.
+    // Boundary membership is rebuilt in `resolve()` too, for the same reason
+    // (#2221); `boundaries` above and the wildcard merge below carry it.
     // `facetIndex` is deliberately NOT merged entry-by-entry here. It is a pure
     // derivation of the `facets` properties on the merged tree, so `resolve()`
     // rebuilds it once at the end instead — one derivation rather than one per
@@ -402,53 +411,58 @@ export class ImportResolver {
     // import を処理
     // service-outside-system 警告は同じファイルに対して 1 回だけ出す（DAG 経由でも重複させない）
     const warnedServiceOutsideSystem = new Set<string>();
-    const unplaced = new UnplacedImports();
+    const bareIds = new BareIdImports(mergedFile, this.arrival, this.deployOrg, (d) =>
+      this.diagnostics.push(d),
+    );
 
     for (const nodeImport of file.nodeImports) {
       if (nodeImport.path === "") continue;
 
-      if (nodeImport.path.endsWith("/")) {
-        // ディレクトリ import: Pass 1 で展開済みのファイルを順番にマージ
-        const dirPath = resolvePath(filePath, nodeImport.path);
-        const expandedFiles = this.dirExpansions.get(dirPath) ?? [];
-        for (const krsFilePath of expandedFiles) {
-          const resolvedImported = this.resolveKrsFromMap(fileMap, krsFilePath);
-          this.mergeWildcardResolved(mergedFile, resolvedImported);
-        }
-        continue;
-      }
-
       const importPath = resolvePath(filePath, nodeImport.path);
-      const rawImported = fileMap.get(importPath);
-      if (!rawImported) continue;
-
-      // Case B 警告: ワイルドカードで取り込むファイルに top-level service がある場合
-      const isWildcard = nodeImport.ids.length === 0;
-      if (isWildcard && !warnedServiceOutsideSystem.has(importPath)) {
-        warnedServiceOutsideSystem.add(importPath);
-        for (const service of rawImported.services) {
-          this.diagnostics.push({
-            severity: "warning",
-            code: "service-outside-system",
-            params: { serviceId: service.id },
-            loc: nodeImport.loc,
-          });
+      const form = importFormOf(nodeImport);
+      switch (form) {
+        case "directory":
+          // ディレクトリ import: Pass 1 で展開済みのファイルを順番にマージ
+          for (const krsFilePath of this.dirExpansions.get(importPath) ?? []) {
+            this.mergeWildcardResolved(mergedFile, this.resolveKrsFromMap(fileMap, krsFilePath));
+          }
+          break;
+        case "wildcard": {
+          const rawImported = fileMap.get(importPath);
+          if (!rawImported) break;
+          // Case B 警告: ワイルドカードで取り込むファイルに top-level service がある場合
+          if (!warnedServiceOutsideSystem.has(importPath)) {
+            warnedServiceOutsideSystem.add(importPath);
+            for (const service of rawImported.services) {
+              this.diagnostics.push({
+                severity: "warning",
+                code: "service-outside-system",
+                params: { serviceId: service.id },
+                loc: nodeImport.loc,
+              });
+            }
+          }
+          // 全ブロックをマージ（DAG 再到達時は同一インスタンスを重複登録しない）。
+          // import 先の再帰解決は cache で重複処理を防ぐ
+          this.mergeWildcardResolved(mergedFile, this.resolveKrsFromMap(fileMap, importPath));
+          break;
         }
-      }
-
-      // import 先を再帰解決（cache で重複処理を防ぐ）
-      const resolvedImported = this.resolveKrsFromMap(fileMap, importPath);
-
-      if (isWildcard) {
-        // ワイルドカード: 全ブロックをマージ（DAG 再到達時は同一インスタンスを重複登録しない）
-        this.mergeWildcardResolved(mergedFile, resolvedImported);
-      } else {
-        // Named: 指定 ID のノードのみをマージ
-        this.mergeNamedImport(mergedFile, resolvedImported, nodeImport, unplaced);
+        case "named":
+          if (!fileMap.has(importPath)) break;
+          // 指定 ID のノードのみをマージ
+          this.mergeNamedImport(
+            mergedFile,
+            this.resolveKrsFromMap(fileMap, importPath),
+            nodeImport,
+            bareIds,
+          );
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
-    unplaced.report(mergedFile, this.arrival, this.diagnostics);
+    bareIds.place();
     this.arrival.finish(mergedFile);
     this.resolvingKrs.delete(filePath);
     this.resolvedCache.set(filePath, mergedFile);
@@ -468,23 +482,8 @@ export class ImportResolver {
       this.arrival.landSystem(mergedFile, system);
     }
 
-    for (const deploy of resolved.deploys) {
-      const existing = mergedFile.deploys.find((d) => d.id === deploy.id);
-      if (existing) {
-        this.mergeDeployIntoExisting(existing, deploy);
-      } else {
-        mergedFile.deploys.push(deploy);
-      }
-    }
-
-    for (const org of resolved.organizations) {
-      const existing = mergedFile.organizations.find((o) => o.id === org.id);
-      if (existing) {
-        this.mergeOrgIntoExisting(existing, org);
-      } else {
-        mergedFile.organizations.push(org);
-      }
-    }
+    for (const deploy of resolved.deploys) this.deployOrg.landDeploy(mergedFile, deploy);
+    for (const org of resolved.organizations) this.deployOrg.landOrganization(mergedFile, org);
 
     // services（Case B 警告は resolveKrsFromMap 側で発行済み）。
     // DAG 経由で同じ resolved を 2 回 merge してもインスタンス重複させない。
@@ -545,88 +544,13 @@ export class ImportResolver {
     for (const styleImport of resolved.styleImports) addStyleImport(mergedFile, styleImport);
   }
 
-  /**
-   * Adds one unit to a deploy block, keeping unit ids unique within it.
-   *
-   * **Both merge paths go through here** (#2713). The wildcard path
-   * ({@link mergeDeployIntoExisting}) owned these two guards while the named
-   * path (`import { app } from …`) appended unconditionally, so the same
-   * collision was an error assembled one way and silent the other. One rule
-   * with two implementations is what drifted; keeping it in one place is what
-   * stops it drifting again (TPL-1720).
-   *
-   * The `includes` short-circuit is not the same check as the id conflict: it
-   * catches the *identical object* arriving twice, which `import { app, app }`
-   * does, and which would otherwise be reported as a conflict with itself.
-   */
-  private pushDeployNode(target: DeployBlock, node: DeployBlock["nodes"][number]): void {
-    if (target.nodes.includes(node)) return;
-    const idConflict = target.nodes.find((n) => n.id === node.id);
-    if (idConflict) {
-      this.diagnostics.push({
-        severity: "error",
-        code: "duplicate-node-in-deploy",
-        params: { nodeId: node.id, deployId: target.id },
-      });
-      return;
-    }
-    target.nodes.push(node);
-  }
-
-  /**
-   * Merges one source block's units into `target`, reporting only the
-   * collisions **the merge itself creates**.
-   *
-   * An id repeated inside one source block was already reported when that file
-   * was parsed (`collectDeployNodeIds`), so pushing both copies here would say
-   * it twice for one mistake. Folding the source-local repeat first leaves each
-   * collision reported by exactly one layer: the parser owns what one file can
-   * see, the merge owns what only the merged model can.
-   *
-   * Both merge paths call this, so a source-local repeat cannot start
-   * double-reporting through whichever path stops using it (TPL-1720).
-   */
-  private mergeDeployNodes(target: DeployBlock, sourceNodes: DeployBlock["nodes"]): void {
-    const seenInSource = new Set<string>();
-    for (const node of sourceNodes) {
-      if (seenInSource.has(node.id)) continue;
-      seenInSource.add(node.id);
-      this.pushDeployNode(target, node);
-    }
-  }
-
-  private mergeDeployIntoExisting(target: DeployBlock, source: DeployBlock): void {
-    if (target === source) return;
-    this.reconciler.reconcileLabel(target, source);
-    this.mergeDeployNodes(target, source.nodes);
-  }
-
-  private mergeOrgIntoExisting(target: OrganizationBlock, source: OrganizationBlock): void {
-    if (target === source) return;
-    this.reconciler.reconcileLabel(target, source);
-    this.reconciler.reconcileDescription(target, source);
-    for (const team of source.teams) {
-      if (target.teams.includes(team)) continue;
-      const idConflict = target.teams.find((t) => t.id === team.id);
-      if (idConflict) {
-        this.diagnostics.push({
-          severity: "error",
-          code: "duplicate-team-in-organization",
-          params: { teamId: team.id, orgId: target.id },
-        });
-      } else {
-        target.teams.push(team);
-      }
-    }
-  }
-
   // ─── Named import（既存ロジック） ─────────────────────────────────────────
 
   private mergeNamedImport(
     mergedFile: KrsFile,
     importedFile: KrsFile,
     nodeImport: ImportDeclaration,
-    unplaced: UnplacedImports,
+    bareIds: BareIdImports,
   ): void {
     // The candidate chains are a property of the imported file, not of the
     // entry, so one walk serves the whole statement: rebuilding it per entry
@@ -635,92 +559,20 @@ export class ImportResolver {
     // ids never walks at all.
     const chains = importChainsOnce(importedFile);
     for (const entry of nodeImport.ids) {
-      if (entry.path.length === 1) {
-        const placed = this.resolveBareIdImport(mergedFile, importedFile, entry, nodeImport);
-        if (!placed) unplaced.add(importedFile, entry, nodeImport.path);
-      } else {
-        this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
+      const form = namedEntryFormOf(entry);
+      switch (form) {
+        case "bare-id":
+          bareIds.read(importedFile, entry, nodeImport.path);
+          break;
+        case "path":
+          this.resolveMultiSegmentImport(mergedFile, chains, entry, nodeImport);
+          break;
+        default:
+          unhandledImportForm(form);
       }
     }
 
     for (const styleImport of importedFile.styleImports) addStyleImport(mergedFile, styleImport);
-  }
-
-  /**
-   * Resolve a bare id (`import { Foo }`) — preserves the historical
-   * single-id lookup against system ids, direct system children,
-   * top-level services, and deploy nodes. Behavior is unchanged from
-   * before path syntax existed.
-   *
-   * `false` when the id is there and nothing of it had a place to go.
-   */
-  private resolveBareIdImport(
-    mergedFile: KrsFile,
-    importedFile: KrsFile,
-    entry: ImportEntry,
-    nodeImport: ImportDeclaration,
-  ): boolean {
-    const id = entry.path[0];
-    let found = false;
-    let placed = false;
-
-    for (const system of importedFile.systems) {
-      const matchingChildren = system.children.filter((child) => child.id === id);
-      if (matchingChildren.length > 0) {
-        for (const matchedChild of matchingChildren) {
-          // Where the importer has no system of that id, the node has no place
-          // to go (#4047).
-          const held = mergedFile.systems.find((s) => s.id === system.id);
-          if (!held) continue;
-          this.arrival.landInSystem(mergedFile, held, system, matchedChild);
-          placed = true;
-        }
-        found = true;
-      }
-
-      if (system.id === id) {
-        this.arrival.landSystem(mergedFile, system);
-        found = placed = true;
-      }
-    }
-
-    for (const service of this.arrival.servicesNamed(importedFile, id)) {
-      // A top-level service where no system has a place for it.
-      if (!this.arrival.landDefinition(mergedFile, service)) {
-        this.arrival.landTopLevel(mergedFile, mergedFile.services, service);
-      }
-      found = placed = true;
-    }
-
-    for (const deploy of importedFile.deploys) {
-      const matchingNodes = deploy.nodes.filter((n) => n.id === id);
-      if (matchingNodes.length > 0) {
-        found = placed = true;
-        const existingDeploy = mergedFile.deploys.find((d) => d.id === deploy.id);
-        // Both branches fill the block through `mergeDeployNodes` so the named
-        // path enforces unit-id uniqueness the way the wildcard path does
-        // (#2713). The new-block branch needs it too: `matchingNodes` comes
-        // from one file's `deploy.nodes`, which that file may itself have
-        // declared twice — already reported by the parser, so folded here
-        // rather than reported again.
-        const target = existingDeploy ?? { ...deploy, nodes: [] };
-        if (!existingDeploy) this.reconciler.inherit(target, deploy);
-        this.mergeDeployNodes(target, matchingNodes);
-        if (!existingDeploy) mergedFile.deploys.push(target);
-      }
-    }
-
-    if (!found) {
-      this.diagnostics.push({
-        severity: "error",
-        code: "import-id-not-found",
-        params: { id, path: nodeImport.path },
-        // The entry's range, not the statement's: `import { A, B }` where only
-        // `B` is missing must underline `B` (#2582 review).
-        loc: entry.loc,
-      });
-    }
-    return placed || !found;
   }
 
   /**
@@ -757,24 +609,7 @@ export class ImportResolver {
     const matches = resolveNodePathBySuffix(path, candidates);
 
     if (matches.length === 0) {
-      // Narrow right-to-left and report the segment that emptied the pool.
-      let pool = candidates.filter((c) => c.path[c.path.length - 1] === path[path.length - 1]);
-      let failedAt = path.length - 1;
-      let lastResolvedId: string | undefined;
-      if (pool.length > 0) {
-        for (let i = path.length - 2; i >= 0; i--) {
-          const narrowed = pool.filter((c) => {
-            const offset = c.path.length - (path.length - i);
-            return offset >= 0 && c.path[offset] === path[i];
-          });
-          if (narrowed.length === 0) {
-            failedAt = i;
-            lastResolvedId = path[i + 1];
-            break;
-          }
-          pool = narrowed;
-        }
-      }
+      const { failedAt, lastResolvedId } = firstUnmatchedSegment(path, candidates);
       this.diagnostics.push({
         severity: "error",
         code: "import-path-not-found",
@@ -834,35 +669,14 @@ export class ImportResolver {
 
   /** Record `filePath` as the declaring file of every node `file` parsed into. */
   private recordDeclaringFile(file: KrsFile, filePath: string): void {
-    const walk = (node: KrsNode): void => {
+    const walk = (node: KrsNode | OrgNode): void => {
       this.declaringFile.set(node, filePath);
       for (const child of node.children) walk(child);
     };
     for (const roots of topLevelHomes(file).values()) {
       for (const root of roots) walk(root);
     }
-  }
-
-  /**
-   * Each node's declaring file, keyed by the full path it sits at in the merged
-   * tree (`nodePathRefId`). Covers what the index always has: every node under
-   * a system, and the top-level services and clients themselves. First wins per
-   * path; a node mounted into two systems is filed under both paths.
-   */
-  private buildNodeFileIndexByPath(merged: KrsFile): Map<string, string> {
-    const index = new Map<string, string>();
-    const file = (path: readonly string[], node: KrsNode): void => {
-      const declared = this.declaringFile.get(node);
-      const key = nodePathRefId(path);
-      if (declared !== undefined && !index.has(key)) index.set(key, declared);
-    };
-    const walk = (node: KrsNode, path: readonly string[]): void => {
-      file(path, node);
-      for (const child of node.children) walk(child, [...path, child.id]);
-    };
-    for (const system of merged.systems) walk(system, [system.id]);
-    for (const node of [...merged.services, ...merged.clients]) file([node.id], node);
-    return index;
+    for (const team of file.organizations.flatMap((org) => org.teams)) walk(team);
   }
 
   // ─── Style resolution ─────────────────────────────────────────────────────

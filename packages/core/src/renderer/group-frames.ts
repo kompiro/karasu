@@ -3,7 +3,7 @@
  * the frame-geometry constants, the multi-containment reach machinery, and the
  * shared frame builder both layout pipelines mint their frames with (TPL-219).
  */
-import { displayGroupId } from "../types/ast.js";
+import { displayGroupId } from "../types/group-key.js";
 import { CONTAINER_LABEL_HEIGHT } from "./layout-constants.js";
 import type { LayoutNode, ContainerRect, Rect } from "./layout-types.js";
 
@@ -117,7 +117,11 @@ export function buildGroupFrames(
    * `expanded`/`nodeId` so the renderer draws a ⊖ `data-expand-node` control.
    * Omitted → the frame reuses the team defaults (label = group id).
    */
-  metaOf?: (groupId: string) => { label?: string; expanded?: boolean; nodeId?: string } | undefined,
+  metaOf?: (
+    groupId: string,
+  ) =>
+    | { label?: string; expanded?: boolean; nodeId?: string; nodePath?: readonly string[] }
+    | undefined,
   reach?: FrameReach,
   /**
    * Which axis these frames are grouped on (#2269), recorded on each frame so
@@ -165,7 +169,9 @@ export function buildGroupFrames(
       ...(coverage.length > 1 ? { coverage } : {}),
       ...(reach ? { hueIndex: reach.hueIndexOf(groupId) } : {}),
       ...(groupAxis ? { groupAxis } : {}),
-      ...(meta?.expanded ? { expanded: true, nodeId: meta.nodeId ?? groupId } : {}),
+      ...(meta?.expanded
+        ? { expanded: true, nodeId: meta.nodeId ?? groupId, nodePath: meta.nodePath }
+        : {}),
     });
   }
   return { degraded };

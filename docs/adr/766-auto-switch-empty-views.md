@@ -8,6 +8,8 @@ related_to:
   - ADR-9003
   - ADR-29
   - ADR-309
+  - ADR-4241
+  - ADR-4289
 scope:
   packages:
     - app

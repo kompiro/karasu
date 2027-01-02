@@ -6,11 +6,12 @@ date: 2026-06-23
 applicable_to:
   - "`realizes` / `owns` / `handles` など他ノードの id を指す参照の解決可否を判定する valid-target set を構築するとき"
   - "新しい論理ノード kind（client / 将来の kind）を first-class node に追加するとき"
-  - "同じ参照関係について parser と resolver が別々に valid-id 集合を持つとき（INDEXED_KINDS と detector が二重管理）"
+  - "同じ参照関係について parser と resolver が別々に valid-id 集合を持つとき（#1720 の INDEXED_KINDS と detector が実例）"
 discovered_from:
   - issue: "#1720"
   - issue: "#2408"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - issue: "#4334"
+  - root_cause_file: "packages/core/src/resolver/realizes-owns-warnings.ts"
 related_to:
   - TPL-907
   - TPL-1296
@@ -30,13 +31,13 @@ scope:
 「参照プロパティを追加したら validator を付ける」という観点だが、本 TPL はその逆 ——
 **既存の validator が target kind を取りこぼす**失敗モードを扱う。
 
-さらに karasu では同じ参照関係について解決集合が **複数箇所に重複** している:
+この観点を起こした #1720 の時点では、同じ参照関係の解決集合が **複数箇所に重複** していた:
 
-- `detectUnresolvedRealizes`（resolver）の `validIds`
-- `detectInvalidOwns`（resolver）の `validIds`
+- `detectUnresolvedRealizes`（resolver）が持っていた id の集合
+- `detectInvalidOwns`（resolver）が持っていた id の集合
 - parser `buildNodePathIndex` の `INDEXED_KINDS`（`owns-target-not-found` 用 — #2082 以降はこの用途から外れた）
 
-これらは互いに独立した列挙であり、共有の source-of-truth が無い。新しい論理 kind を first-class node に
+これらは互いに独立した列挙で、共有の source-of-truth が無かった。新しい論理 kind を first-class node に
 追加したとき、**一部の集合だけ更新して残りを忘れる**と、resolver は通すのに parser が warn する（あるいはその逆）
 という非対称が生じる。#1720 では `client` が 3 集合すべてから抜けており、図は描けるのに 3 種類の warning が出ていた。
 
@@ -44,7 +45,8 @@ scope:
 #2408 が実例: #1720 は 3 集合すべてに `client` を足したが、集合は 3 つのまま残った。その後 infra が
 `owns` 対象になったとき `detectInvalidOwns` だけ取り残され、`owns <database>` は存在検査を通るのに
 「所有できない kind」と警告される状態が残った。`owns` 側は `OWNS_TARGET_KINDS`（`types/ast.ts`）に
-畳んで解決した。**畳めない場合（意図的に集合が違う場合）は、違う理由をコメントに書き、両集合の関係を
+畳んで解決した。`realizes` も同じ列挙を `REALIZES_TARGET_KIND_SET` として読み、parser と resolver の判定は
+どちらもこれを引く。**畳めない場合（意図的に集合が違う場合）は、違う理由をコメントに書き、両集合の関係を
 テストで固定する** — `owns` では「resolution ⊇ presentation」を `owner-affordance-kinds.test.ts` が
 assert している（presentation が狭いのは infra の図形にチップが載らないという別の理由）。
 
@@ -54,6 +56,7 @@ assert している（presentation が狭いのは infra の図形にチップ�
   valid-target set と独立に描画してしまい、検証だけが実態に追従していない不整合に気づきにくい
 - ユーザーは warning を消すために正当なモデリング（`realizes Web` / `owns Web`）を削るしかなくなる（hato ドッグフーディングで実発生）
 - parser と resolver で valid-id 集合がずれ、「resolver は OK だが parser が warn」のような切り分け困難な非対称が出る
+- モデル全体で 1 つに決まる id を、検査が自分の数える範囲（1 つの system の中）だけで引く。bare `resource` の `entity` がトップレベルの `domain` や別の system にあると、図は線を描くのに `shared-infra-fan-in` は出なかった（#4334）。id を引く範囲と、結果を数える範囲は分けて書く
 - 新 kind 追加時、片方の集合だけ更新して回帰テストが kind 網羅していないと、抜けがすり抜ける
 
 ## チェックリスト
@@ -69,8 +72,8 @@ valid-target set を構築・変更するとき、以下を確認する:
 
 ## 既知の対処パターン
 
-- 新しい論理ノード kind を first-class node にする PR では、`grep -n "service" packages/core/src/resolver/warnings.ts packages/core/src/parser/*.ts` 等で **既存 kind が列挙されている全箇所**を洗い出し、同じ場所すべてに新 kind を加える
-- 将来的には valid-target kind の列挙を `LOGICAL_REALIZE_TARGET_KINDS` のような共通定数に集約し、parser / resolver が同じ定数を参照する形にすると同期忘れを構造的に防げる
+- 新しい論理ノード kind を first-class node にする PR では、まず `packages/core/src/types/ast.ts` の共通定数に新 kind を加えるかを決め、次に `grep -rn '"service"' packages/core/src/resolver packages/core/src/parser` 等で、`INDEXED_KINDS` のように**定数を通らず既存 kind を列挙している箇所**が残っていないかを洗い出す
+- valid-target kind の列挙は `types/ast.ts` の共通定数（`OWNS_TARGET_KINDS`、`REALIZES_TARGET_KIND_SET`）に置き、parser / resolver は同じ定数を参照する。`owns` と `realizes` の片方だけが許す kind ができたら、同じ配列を共有するのをやめて別の配列に分け、理由をその場に書く
 - 回帰テストは kind を網羅する（service だけでなく client / domain / infra それぞれの positive ケース）
 
 ## 派生元 spec

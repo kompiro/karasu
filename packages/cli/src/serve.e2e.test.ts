@@ -111,6 +111,36 @@ describe("AT-0032 karasu serve — integration (real watcher)", () => {
       expect(files.find((f) => f.path === file)?.content).toBe(after);
     },
   );
+
+  it("emits an SSE event for a linked .md, and none for another (#4480)", async () => {
+    writeFileSync(join(tmpDir, "index.krs"), 'system A { link "./note.md" }');
+    writeFileSync(join(tmpDir, "note.md"), "before");
+    writeFileSync(join(tmpDir, "private.md"), "before");
+    const event = await waitForEvent(port, () => {
+      writeFileSync(join(tmpDir, "private.md"), "after");
+      setTimeout(() => writeFileSync(join(tmpDir, "note.md"), "after"), 300);
+    });
+    expect(JSON.parse(event)).toEqual({ path: "note.md" });
+
+    const { body } = await get(port, "/api/project");
+    expect(body).toContain('{"path":"note.md","content":"after"}');
+    expect(body).not.toContain("private");
+  });
+
+  it("emits an SSE event for an .svg that a sheet names, and none for another (#4501)", async () => {
+    writeFileSync(join(tmpDir, "theme.krs.style"), '#A { shape: url("./icon.svg"); }');
+    writeFileSync(join(tmpDir, "icon.svg"), "before");
+    writeFileSync(join(tmpDir, "private.svg"), "before");
+    const event = await waitForEvent(port, () => {
+      writeFileSync(join(tmpDir, "private.svg"), "after");
+      setTimeout(() => writeFileSync(join(tmpDir, "icon.svg"), "after"), 300);
+    });
+    expect(JSON.parse(event)).toEqual({ path: "icon.svg" });
+
+    const { body } = await get(port, "/api/project");
+    expect(body).toContain('{"path":"icon.svg","content":"after"}');
+    expect(body).not.toContain("private");
+  });
 });
 
 /**

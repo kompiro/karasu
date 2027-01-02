@@ -45,6 +45,7 @@ const FIELDS = {
       "A node's primary owner. Co-ownership is a tolerated fact reported as " +
       "duplicate-owner-assignment (ADR-1566); every owns line stays on the team blocks.",
   },
+  ownerTeamKeys: { single: "The same primary owner as ownerIndex, spelled with its organization." },
   boundaryMembership: "multi",
   scopedBoundaryMembership: "multi",
   facetIndex: "multi",
@@ -59,6 +60,9 @@ const FIELDS = {
     single:
       "The defining file of the nodePathRanking winner. Every node's own file stays in " +
       "nodeFileIndexByPath (#2934).",
+  },
+  orgFileIndexByPath: {
+    single: "One file per path, as nodeFileIndexByPath: two teams of one path are an error.",
   },
   nodeFileIndexByPath: {
     single: "Keyed by full path, which names one node, so there is one defining file.",

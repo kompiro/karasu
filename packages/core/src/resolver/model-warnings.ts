@@ -27,7 +27,7 @@ export function collectModelWarnings(krsFile: KrsFile, sheets: StyleSheet[]): Wa
   const warnings = analyze(krsFile, sheets, systemSheetCount);
 
   // Phase 3 value-level validator. Translate the validator's parser-shaped
-  // Diagnostics into Warnings so the App's WarningPanel displays them with
+  // Diagnostics into Warnings so the App's DiagnosticsPanel displays them with
   // the resolver's own warnings. LSP / CLI invoke
   // `validateStyleValues` directly, so this translation is only for the
   // App / compile-pipeline path.
@@ -42,14 +42,14 @@ export function collectModelWarnings(krsFile: KrsFile, sheets: StyleSheet[]): Wa
 
 /**
  * Translate a parser-shaped Diagnostic from `validateStyleValues` into
- * the matching `Warning` so the App's WarningPanel displays it next to
+ * the matching `Warning` so the App's DiagnosticsPanel displays it next to
  * existing style warnings. Returns `null` for diagnostic codes that are
  * not value-level validator output (defensive — the validator only
  * emits the codes handled below).
  */
 function diagnosticToWarning(d: Diagnostic): Warning | null {
   // The validator anchors every diagnostic on the value it read; keep that
-  // position so the warning panel and `karasu render` point at the sheet's
+  // position so the diagnostics panel and `karasu render` point at the sheet's
   // line the way the LSP and `karasu lint-style` already do (#2802).
   //
   // Only when the sheet was named, though. A sheet handed to `compile()` as a

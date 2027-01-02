@@ -1,4 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
+import { bootProjectApp } from "../fixtures/boot.js";
+import { diagnosticsHeader } from "../fixtures/editor.js";
 
 /**
  * AT-0040: Panel focus mode — sidebar collapse and preview fullscreen.
@@ -31,8 +33,8 @@ test.describe("AT-0040 Panel focus mode", () => {
   });
 
   test("enters and exits preview focus mode (TC-2)", async ({ page, opfs }) => {
-    await opfs.reset();
-    await opfs.gotoApp();
+    // A model with a warning: one without findings has no diagnostics list.
+    await bootProjectApp(page, opfs, "service Standalone {}\n");
 
     const enterFocus = page.getByRole("button", { name: "Enter focus mode" });
     await expect(enterFocus).toBeVisible();
@@ -42,6 +44,9 @@ test.describe("AT-0040 Panel focus mode", () => {
     // Toolbar buttons remain accessible while in focus mode.
     await expect(page.getByRole("button", { name: "Exit focus mode" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Export SVG" })).toBeVisible();
+    // So do the view tabs and the diagnostics list.
+    await expect(page.getByRole("tab", { name: "System" })).toBeVisible();
+    await expect(diagnosticsHeader(page)).toBeVisible();
     // Sidebar toggle disappears because the sidebar itself is hidden.
     await expect(page.getByRole("button", { name: "Hide files" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Show files" })).toHaveCount(0);

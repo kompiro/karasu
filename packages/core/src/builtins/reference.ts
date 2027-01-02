@@ -1,4 +1,5 @@
 import { BUILTIN_STYLE_SOURCE } from "./default-style.js";
+import { BUILTIN_ICON_SOURCES } from "../shapes/builtin-icons.generated.js";
 import {
   REFERENCE_DATA,
   SYNTAX_SECTIONS,
@@ -62,6 +63,13 @@ export interface ShapeInfo {
   defaultFor?: string;
 }
 
+/** A built-in icon a stylesheet can name (#2858). */
+export interface BuiltinIconInfo {
+  name: string;
+  /** The declaration that draws a node with it. */
+  example: string;
+}
+
 export interface DeployUnitKindInfo {
   kind: string;
   description: string;
@@ -115,6 +123,12 @@ export interface KarasuReference {
   annotations: AnnotationInfo[];
   styleProperties: StylePropertyInfo[];
   shapes: ShapeInfo[];
+  /**
+   * The icons core registers itself, in manifest order. Read from the module
+   * the registration reads, so the list cannot name a different set (TPL-1415);
+   * the `docs/spec/style.md` table is generated from this same list.
+   */
+  builtinIcons: BuiltinIconInfo[];
   builtinStyleSource: string;
   /** The canonical all-views Getting Started sample (also seeds Memory mode). */
   sampleKrs: string;
@@ -215,6 +229,10 @@ export function getReference(locale: ReferenceLocale = "en"): KarasuReference {
       name: sh.name,
       description: sh.description[locale],
       ...(sh.defaultFor !== undefined ? { defaultFor: sh.defaultFor } : {}),
+    })),
+    builtinIcons: BUILTIN_ICON_SOURCES.map(({ name }) => ({
+      name,
+      example: `shape: url("${name}")`,
     })),
     builtinStyleSource: BUILTIN_STYLE_SOURCE,
     sampleKrs: indexKrs(locale === "ja" ? GETTING_STARTED_PROJECT : GETTING_STARTED_PROJECT_EN),

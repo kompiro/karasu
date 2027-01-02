@@ -8,12 +8,15 @@
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { unionEdgeFacets } from "../types/edge.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
-import type { ViewSlice } from "../view/view-slice.js";
+import { frameCardsOf, type ViewSlice } from "../view/view-slice.js";
+import { reseatOnTop } from "./port-bulge.js";
 import { markParallelBundles } from "./edge-routing-bundles.js";
 import { edgeDetailOf } from "./layout-edges.js";
 import { seatStraightEnds, type PortResolver } from "./port-frame.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
-import type { LayoutNode, LayoutEdge, Rect } from "./layout-types.js";
+import type { ContainerRect, LayoutNode, LayoutEdge, Rect } from "./layout-types.js";
+
+type RootSlice = Parameters<typeof frameCardsOf>[0] & Pick<ViewSlice, "crossSystemEdges">;
 
 /** Where each system's folds sent its children, accumulated across systems. */
 export interface CrossSystemRemap {
@@ -95,15 +98,19 @@ export function recordSystemFolds(
  */
 export function claimFramePaths(
   remap: CrossSystemRemap,
-  viewSlice: Pick<ViewSlice, "childNodes" | "crossSystemEdges" | "systems">,
+  viewSlice: RootSlice,
   sys: KrsNode,
 ): KrsEdge[] {
-  // The first frame's cards are the slice's own: compare mode keeps a removed
-  // card there and not in the system's children.
-  const holds = (system: KrsNode, id: string | undefined) =>
-    (system === viewSlice.systems[0] ? viewSlice.childNodes : system.children).some(
-      (c) => c.id === id,
+  // A frame's cards, not the system's children: compare mode keeps a removed card there.
+  // A service expanded in place is held by its frame (#4096), and its domains are no
+  // children of the system, which alone such an edge names.
+  const holds = (system: KrsNode, id: string | undefined) => {
+    const cards = frameCardsOf(viewSlice, viewSlice.systems.indexOf(system));
+    return (
+      cards.childNodes.some((c) => c.id === id && !cards.splicedCards.has(c.id)) ||
+      cards.expandedFrames.some((frame) => frame.containerId === id)
     );
+  };
   const own = viewSlice.crossSystemEdges.filter((edge) => {
     const card = edge.target?.[1];
     if (edge.target?.[0] !== sys.id || card === edge.from || !holds(sys, card)) return false;
@@ -132,15 +139,24 @@ function facingAnchors(from: Rect, to: Rect): Pick<LayoutEdge, "fromPoint" | "to
   };
 }
 
+/** What a cross-system edge ends on: a card, or the frame of a service expanded in place. */
+interface End {
+  key: string;
+  rect: Rect;
+  card?: LayoutNode;
+}
+
 /**
  * The root view's cross-system edges, from the placed cards in
  * `allLayoutNodes` (keyed by `nodePathIdentityKey([<system id>, <id>])`), in
  * `viewSlice.crossSystemEdges` order and already bundled per source system.
  */
 export function layoutCrossSystemEdges(
-  viewSlice: Pick<ViewSlice, "crossSystemEdges">,
+  viewSlice: RootSlice,
   remap: CrossSystemRemap,
   allLayoutNodes: ReadonlyMap<string, LayoutNode>,
+  /** The frames of the services expanded in place, under the key their card would have. */
+  expandedRects: ReadonlyMap<string, ContainerRect>,
   ports: PortResolver | undefined,
 ): LayoutEdge[] {
   const out: LayoutEdge[] = [];
@@ -151,6 +167,8 @@ export function layoutCrossSystemEdges(
   // *only* re-targeted edges (one stub can absorb several), so authored
   // parallel cross-system edges between two expanded nodes are untouched and
   // the un-collapsed path stays byte-identical.
+  /** The cards each edge was drawn between, which its ids alone do not name across systems. */
+  const endsOf = new Map<LayoutEdge, [End, End]>();
   const seenCrossStub = new Map<string, LayoutEdge>();
   /**
    * Identity unless *that system's* copy of `id` was folded into a stub. A known
@@ -163,19 +181,30 @@ export function layoutCrossSystemEdges(
       : remap.unscoped.get(id)) ?? id;
   // Bare-id fallback for an endpoint whose system is unknown (a compare-mode
   // edge present only in the before slice has no source system): answer only
-  // when exactly one node on the root carries that id, never guess between
+  // when exactly one card or expanded frame on the root carries that id, never guess between
   // two (#2917, TPL-1352 "decide the fallback").
-  const byBareId = new Map<string, LayoutNode | null>();
-  for (const node of allLayoutNodes.values()) {
-    byBareId.set(node.id, byBareId.has(node.id) ? null : node);
-  }
-  const uniqueByBareId = (id: string): LayoutNode | undefined => byBareId.get(id) ?? undefined;
-  const keyOf = new Map<LayoutNode, string>();
-  for (const [key, node] of allLayoutNodes) keyOf.set(node, key);
-  const nodeIn = (systemId: string | undefined, id: string): LayoutNode | undefined =>
+  const byBareId = new Map<string, End | null>();
+  const endByKey = new Map<string, End>();
+  // An edge between systems starts at a child of its system, never at a domain card,
+  // so those do not make an id ambiguous.
+  const domainCards = new Set(
+    viewSlice.systems.flatMap((sys, i) =>
+      [...frameCardsOf(viewSlice, i).splicedCards.keys()].map((id) =>
+        nodePathIdentityKey([sys.id, id]),
+      ),
+    ),
+  );
+  const addEnd = (id: string, end: End): void => {
+    endByKey.set(end.key, end);
+    if (domainCards.has(end.key)) return;
+    byBareId.set(id, byBareId.has(id) ? null : end);
+  };
+  for (const [key, node] of allLayoutNodes) addEnd(node.id, { key, rect: node, card: node });
+  for (const [key, rect] of expandedRects) addEnd(rect.nodeId ?? rect.id, { key, rect });
+  const endIn = (systemId: string | undefined, id: string): End | undefined =>
     systemId !== undefined
-      ? allLayoutNodes.get(nodePathIdentityKey([systemId, id]))
-      : uniqueByBareId(id);
+      ? endByKey.get(nodePathIdentityKey([systemId, id]))
+      : (byBareId.get(id) ?? undefined);
   // Cross-system edges are bundled per source system below; `from` is a bare
   // id, so one bundle over every system would fold two systems' same-named
   // `Api -> Other.Svc` together.
@@ -195,11 +224,11 @@ export function layoutCrossSystemEdges(
     const retargeted = fromId !== edge.from || toServiceRemapped !== toService;
     const toField =
       toServiceRemapped !== toService ? `${targetPath[0]}.${toServiceRemapped}` : edge.to;
-    const fromNode = nodeIn(sourceSystem, fromId);
+    const from = endIn(sourceSystem, fromId);
     // A two-segment target names its system in `targetPath[0]`; a one-segment
     // target (no system prefix) falls back to the unique bare id.
-    const toNode = nodeIn(targetPath.length > 1 ? targetPath[0] : undefined, toServiceRemapped);
-    if (!fromNode || !toNode) continue;
+    const to = endIn(targetPath.length > 1 ? targetPath[0] : undefined, toServiceRemapped);
+    if (!from || !to) continue;
     let stubKey: string | undefined;
     if (retargeted) {
       // Two systems may now each keep an `Api` card that reaches the same
@@ -217,15 +246,16 @@ export function layoutCrossSystemEdges(
     const le: LayoutEdge = {
       from: fromId,
       to: toField,
-      fromKey: keyOf.get(fromNode),
-      toKey: keyOf.get(toNode),
+      fromKey: from.key,
+      toKey: to.key,
       // A re-targeted edge stands for one-or-more real edges, so drop its label.
       label: retargeted ? undefined : edge.label,
       ...(retargeted ? { kind: edge.kind, facets: edge.facets } : edgeDetailOf(edge)),
-      ...facingAnchors(fromNode, toNode),
+      ...facingAnchors(from.rect, to.rect),
     };
     if (stubKey !== undefined) seenCrossStub.set(stubKey, le);
-    if (ports) seatStraightEnds(le, fromNode, toNode, ports);
+    endsOf.set(le, [from, to]);
+    if (ports) seatStraightEnds(le, from.card, to.card, ports);
     out.push(le);
     const group = crossEdgesBySource.get(sourceSystem);
     if (group) group.push(le);
@@ -236,7 +266,8 @@ export function layoutCrossSystemEdges(
   // qualified `to` (`Sys.Svc`) never resolved before either, so the nudge keeps
   // falling back to the chord perpendicular for it.
   for (const [sourceSystem, edges] of crossEdgesBySource) {
-    markParallelBundles(edges, (nodeId) => nodeIn(sourceSystem, nodeId));
+    const reseat = reseatOnTop((e, isFrom) => endsOf.get(e)?.[isFrom ? 0 : 1].card, ports);
+    markParallelBundles(edges, (nodeId) => endIn(sourceSystem, nodeId)?.rect, reseat);
   }
   return out;
 }

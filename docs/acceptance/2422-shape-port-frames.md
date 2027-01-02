@@ -11,7 +11,7 @@
 
 ポートは bounding box 上に置かれていた。長方形ならそれが輪郭だが、それ以外の
 シェイプでは矢印がシェイプの無い場所で止まる — user カードではメダリオン脇の空間、
-cylinder では上楕円の上。
+cylinder では上楕円の上（当時の描き方。#4376 からは cylinder・queue・cloud も user と同じカードになった）。
 
 シェイプが `portFrame(w, h)` で「各辺のどこを輪郭が覆っているか（spans）」と
 「そこで輪郭がどれだけ内側にあるか（depth）」を宣言し、ポート配分がそれを消費する。
@@ -39,19 +39,14 @@ cylinder では上楕円の上。
 > ✅ Automated by `packages/core/src/renderer/shape-port-frame.test.ts` (suite-wide)
 
 - [x] `box` は宣言なし（bounding box がそのまま輪郭）
-- [x] `user`: 上辺はカード枠線（深さ = メダリオン半径）で、メダリオン直下には取り付かない。左右はカード上端より下
-- [x] `cylinder`: 上下はリム楕円に沿う（中央で箱に接し、端で ry 内側）。左右は 2 つのリムの間の直線部
-- [x] `queue`: 上下は cap の間の平坦部、右は凸 cap、左は body へ食い込む凹弧
+- [x] `user`・`cylinder`・`queue`・`cloud`（#4376 で同じ描き方になった）: 上辺の中央はメダリオンの頂上に載り、その両脇はカード枠線（深さ = メダリオン半径）に、矢印の半幅だけメダリオンから離れて載る。頂上と枠線の間の急な弧には取り付かない。左右はカード上端より下
 - [x] `hexagon`: 上下は斜辺を除いた平坦部、左右は頂点 1 点。全ポートが描画ポリゴン上に載る
-- [x] `cloud`: 描画カーブを平坦化して光線と交差させ、輪郭の上に載せる（浮きも潜りもしない）。辺ごとの span は輪郭が一価になる中央部に限る
 
 ### AC-3: ルーティング後も輪郭に着地する
 
 > ✅ Automated by `packages/core/src/renderer/port-seating.test.ts` (suite-wide)
 
-- [x] cloud への矢印が bbox 上端ではなく blob の輪郭で終わる
-- [x] cylinder への矢印がリム楕円の上（または内側）で終わる
-- [x] user カードのメダリオン帯にポートが入らない
+- [x] `user`・`database`・`storage`・`queue` への矢印が、カードの枠線かメダリオンの頂上で終わる（#4376）
 - [x] 長方形だけの図はポート座標が 1px も動かない（`shapeForNode` 有無で同一）
 
 ### AC-4: クロームの keep-out

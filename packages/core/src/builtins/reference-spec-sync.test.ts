@@ -124,7 +124,12 @@ describe("Reference data ↔ docs/spec agreement (TPL-1296)", () => {
 
   it("style.md: every documented shape keyword is in getReference().shapes", () => {
     const styleMd = readSpec("style.md");
-    const documented = tableFirstColumn(sectionLines(styleMd, /^## shape property/));
+    // Only the keyword table: the section's `### Built-in icons` table lists
+    // names `url()` takes, which are not shape keywords. `reference.test.ts`
+    // compares those with the registry.
+    const section = sectionLines(styleMd, /^## shape property/);
+    const firstSubsection = section.findIndex((l) => l.startsWith("### "));
+    const documented = tableFirstColumn(section.slice(0, firstSubsection));
     expect(documented).toContain("box");
     expect(documented.length).toBeGreaterThanOrEqual(5);
 

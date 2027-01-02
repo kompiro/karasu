@@ -13,10 +13,14 @@ import {
   type NodeDiffMeta,
   type CategoryId,
   type FacetOverviewEntry,
+  type EntityViewCompileResult,
+  type SystemCompileResult,
 } from "@karasu-tools/core";
 import { useCallback, useMemo, useState } from "react";
 import { groupByAxis, type GroupByMode } from "../state/preview-context.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
+import { useFolds, type Folds } from "./useFolds.js";
+import { useLastEntityView } from "./useEntityView.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
 import { computeViewResultFingerprint } from "./result-fingerprint.js";
@@ -28,11 +32,21 @@ import {
 
 interface SystemViewState {
   svg: string;
+  /** The level `svg` draws. Behind `viewPath` while the next one compiles (#3083). */
+  svgViewPath: readonly string[];
+  /** The folds `svg` was drawn with, as `useFolds` keys them (#4479). */
+  svgFoldsKey: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodeMetadata: Map<string, NodeMetadata>;
   /** The same metadata keyed by `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /**
+   * The entity view of the level `svg` draws, when that is a domain that owns
+   * entities (#4533). Its `svg` is empty, as the one above, while an error leaves
+   * nothing to show.
+   */
+  entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;
   hasOrgDiagram: boolean;
   hasBoundaries: boolean;
@@ -52,6 +66,8 @@ interface SystemViewState {
   /** Model-wide `<Parent>.<Child>` targets, for the CRUD matrix (#3794). */
   physicalTargets?: PhysicalTargetIndex;
   nodeFileIndex: Map<string, string>;
+  /** The same keyed by each node's full path, for the declarations of one id (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /**
    * Per-node diff metadata when diff mode is active. `undefined` outside
    * diff mode, so consumers can treat presence as the diff-mode flag.
@@ -62,6 +78,21 @@ interface SystemViewState {
    * shares its id with a card in another system frame reads its own entry.
    */
   nodeDiffByPath?: Map<string, NodeDiffMeta>;
+  /**
+   * The entry the model here was compiled from. Behind `settledEntryPath` when
+   * the open entry could not be compiled at all: the model of the one before
+   * stays then (#4289).
+   */
+  compiledEntryPath: string | null;
+  /** The `opening` that model was compiled for: a path alone also names older content (#4289). */
+  compiledOpening: number;
+  /**
+   * The entry whose compile last settled, whether it succeeded or failed: which
+   * model the findings here belong to (#3179).
+   */
+  settledEntryPath: string | null;
+  /** The `opening` whose compile last settled, whether it succeeded or failed. */
+  settledOpening: number;
 }
 
 /**
@@ -70,6 +101,11 @@ interface SystemViewState {
  * them at Collapse all (TPL-1223).
  */
 const EXPANSION_OVERLOAD_THRESHOLD = 4;
+
+/** What is listed when the project could not be compiled at all. */
+const COMPILE_FAILED: Diagnostic[] = [
+  { severity: "error", code: "app-project-compile-error", params: {} },
+];
 
 /** Reverse `svg-builder`'s `escapeXml` — the only 4 entities it emits, `&amp;` last. */
 function decodeXmlEntities(s: string): string {
@@ -96,10 +132,10 @@ function decodeXmlEntities(s: string): string {
  * ADR-2120 (`docs/adr/2120-group-by-bulk-collapse.md`).
  *
  * `serviceIds` are every in-place-expandable service (`data-expand-node`,
- * #1921/#1923) — the renderer emits it only in the single-system, ungrouped view
- * (both on a collapsed `⊕` box and an expanded `⊖` frame), so this is the full
- * set the bulk "Expand all" acts on and is naturally empty under Group-by team /
- * multi-system. See ADR-1955 (#1955).
+ * #1921/#1923) — the renderer emits it only in the ungrouped top view, in every
+ * system frame (both on a collapsed `⊕` box and an expanded `⊖` frame), so this is
+ * the full set the bulk "Expand all" acts on and is naturally empty under Group by
+ * and on drill-down pages. See ADR-1955 (#1955) and ADR-4096.
  */
 function extractCollapsibles(svg: string): {
   groupIds: string[];
@@ -119,6 +155,21 @@ function extractCollapsibles(svg: string): {
   return { groupIds: [...groupIds], categoryIds: [...categoryIds], serviceIds: [...serviceIds] };
 }
 
+/**
+ * What the view publishes of the model. One list for the state and its fingerprint,
+ * so a field added here cannot be published by one and missed by the other (#4314).
+ */
+const publishedModelOf = (base: SystemCompileResult) => ({
+  hasDeployDiagram: base.hasDeployDiagram,
+  hasOrgDiagram: base.hasOrgDiagram,
+  hasBoundaries: base.hasBoundaries,
+  facets: base.facets,
+  facetOverview: base.facetOverview,
+  systems: base.systems,
+  nodeFileIndex: base.nodeFileIndex,
+  nodeFileIndexByPath: base.nodeFileIndexByPath,
+});
+
 export function useSystemView(
   entryPath: string | null,
   fs: FileSystemProvider | null,
@@ -127,6 +178,12 @@ export function useSystemView(
   compareEntryPath: string | null = null,
   compareFs: FileSystemProvider | null = null,
   theme?: DiagramTheme,
+  /**
+   * `AppState.viewResets`: which opening of the file this is. Each one compiles
+   * again, so that a decision made once per opening reads this one's model
+   * (ADR-4289).
+   */
+  opening = 0,
 ): SystemViewState & {
   recompile: () => void;
   collapsedCategories: ReadonlySet<CategoryId>;
@@ -137,6 +194,7 @@ export function useSystemView(
   selectedFacets: readonly string[];
   toggleFacet: (facetId: string) => void;
   toggleGroup: (groupId: string) => void;
+  folds: Folds;
   /** Service ids currently expanded in place (#1921/#1923). Several at once in Phase 2. */
   expandedContainers: ReadonlySet<string>;
   /** Expand/collapse a service in place; multiple may be open at once (#1923). */
@@ -168,16 +226,6 @@ export function useSystemView(
   const emptyStateLabels = useEmptyStateLabels();
   const annotationBadgeLabels = useAnnotationBadgeLabels();
 
-  // Collapsed external/infra categories (Issue #1821). Owned here because a
-  // toggle recompiles the system view with the core `collapsedCategories`
-  // option (the collapse is a layout transform, not a client-side re-render).
-  // The set/toggle/key idiom is shared with the group axis via
-  // `useCollapsibleSet` (Issue #1876).
-  const categories = useCollapsibleSet<CategoryId>();
-  const collapsedCategories = categories.set;
-  const toggleCategory = categories.toggle;
-  const collapsedKey = categories.key;
-
   // System-view grouping axis (Issue #1858). "team" recompiles with the core
   // `groupBy` option so the diagram re-lays-out into team bands with boundary
   // frames; "none" is the default kind-tier layout. A view-state option like
@@ -196,13 +244,11 @@ export function useSystemView(
     );
   }, []);
 
-  // Collapsed teams in Group-by mode (Issue #1858 slice B). Each folds to a
-  // `<Team> (N)` stub, toggled via the on-SVG ⊖/⊕ control (per group). View
-  // state, like `collapsedCategories` — recompiles via the core option.
-  const groups = useCollapsibleSet<string>();
+  const { categories, groups, key: foldsKey, clear: clearFolds } = useFolds(groupBy);
+  const collapsedCategories = categories.set;
+  const toggleCategory = categories.toggle;
   const collapsedGroups = groups.set;
   const toggleGroup = groups.toggle;
-  const groupsKey = groups.key;
 
   // Containers expanded in place (Issue #1921 / #1923). Each shows its domain
   // children inside a boundary frame while siblings stay collapsed; toggled via
@@ -221,7 +267,9 @@ export function useSystemView(
   // empty. Without this, switching view tabs while the initial compile is
   // pending keeps resetting the 300ms timer and never renders an SVG. See #1171.
   const viewPathKey = viewPath.join("/");
-  const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:collapsed=${collapsedKey}:groupBy=${groupBy}:groups=${groupsKey}:expanded=${expandKey}:facets=${facetsKey}`;
+  const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
+
+  const lastEntityView = useLastEntityView();
 
   const compile = async (): Promise<CompileOutcome<SystemViewState> | null> => {
     if (!entryPath || !fs) return null;
@@ -252,6 +300,9 @@ export function useSystemView(
       selectedFacets,
       interactive: true,
       nodeControls: true,
+      comparedWith: compareEntryPath
+        ? { entryPath: compareEntryPath, fs: compareFs ?? fs }
+        : undefined,
     });
 
     const { base, svg, diagnostics, diff } = await resolveBaseAndDiff(
@@ -281,32 +332,42 @@ export function useSystemView(
     const nodeDiff: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiff;
     const nodeDiffByPath: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiffByPath;
 
+    const model = publishedModelOf(sysBase);
     const toState = (s: string): SystemViewState => ({
       svg: s,
+      svgViewPath: viewPath,
+      svgFoldsKey: foldsKey,
       warnings: sysBase.warnings,
       diagnostics,
       nodeMetadata: sysBase.nodeMetadata,
       nodeMetadataByPath: sysBase.nodeMetadataByPath,
-      hasDeployDiagram: sysBase.hasDeployDiagram,
-      hasOrgDiagram: sysBase.hasOrgDiagram,
-      hasBoundaries: sysBase.hasBoundaries,
-      facets: sysBase.facets,
-      facetOverview: sysBase.facetOverview,
-      systems: sysBase.systems,
+      entityView: lastEntityView.shown(currentKey, sysBase),
+      ...model,
       physicalTargets: sysBase.physicalTargets,
-      nodeFileIndex: sysBase.nodeFileIndex,
       nodeDiff,
       nodeDiffByPath,
+      compiledEntryPath: entryPath,
+      compiledOpening: opening,
+      settledEntryPath: entryPath,
+      settledOpening: opening,
     });
     return {
-      fingerprint: computeViewResultFingerprint({
-        svg,
-        warnings: sysBase.warnings,
-        diagnostics,
-        nodeMetadata: sysBase.nodeMetadata,
-        nodeMetadataByPath: sysBase.nodeMetadataByPath,
-        physicalTargets: sysBase.physicalTargets,
-      }),
+      // The entry is part of it: another file with the same content must still
+      // publish that it is the one now open (#3179), and so must the same file
+      // opened again (ADR-4289). So must another level, or other folds, that draw the same.
+      fingerprint: `${entryPath}\n${opening}\n${viewPathKey}\n${foldsKey}\n${computeViewResultFingerprint(
+        {
+          svg,
+          warnings: sysBase.warnings,
+          diagnostics,
+          nodeMetadata: sysBase.nodeMetadata,
+          nodeMetadataByPath: sysBase.nodeMetadataByPath,
+          physicalTargets: sysBase.physicalTargets,
+          entityView: sysBase.entityView,
+          model,
+        },
+      )}`,
+      onAccepted: () => lastEntityView.remember(currentKey, sysBase),
       errorState: (svgToShow) => toState(svgToShow),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
@@ -319,6 +380,8 @@ export function useSystemView(
     currentKey,
     initialState: {
       svg: "",
+      svgViewPath: [],
+      svgFoldsKey: "",
       warnings: [],
       diagnostics: [],
       nodeMetadata: new Map(),
@@ -330,14 +393,23 @@ export function useSystemView(
       facetOverview: [],
       systems: [],
       nodeFileIndex: new Map(),
+      nodeFileIndexByPath: new Map(),
+      compiledEntryPath: null,
+      compiledOpening: -1,
+      settledEntryPath: null,
+      settledOpening: -1,
     },
     compile,
     onError: (prev) => ({
       ...prev,
-      diagnostics: [{ severity: "error", code: "app-project-compile-error", params: {} }],
+      diagnostics: COMPILE_FAILED,
+      entityView: prev.entityView && { ...prev.entityView, diagnostics: COMPILE_FAILED },
+      settledEntryPath: entryPath,
+      settledOpening: opening,
     }),
     deps: [
       entryPath,
+      opening,
       fs,
       viewPathKey,
       displayMode,
@@ -346,9 +418,7 @@ export function useSystemView(
       compareFs,
       emptyStateLabels,
       annotationBadgeLabels,
-      collapsedKey,
-      groupBy,
-      groupsKey,
+      foldsKey,
       expandKey,
       // Without this the debounce never restarts on a facet toggle, so the
       // selection changes and the diagram does not — the control looks dead.
@@ -388,6 +458,8 @@ export function useSystemView(
   const collapseGroupsAll = groups.replace;
   const collapseCategoriesAll = categories.replace;
   const replaceExpansions = expansions.replace;
+  const areDrawn = result.svgFoldsKey === foldsKey;
+  const folds = useMemo<Folds>(() => ({ areDrawn, clear: clearFolds }), [areDrawn, clearFolds]);
   const onCollapseAllToggle = useCallback(() => {
     if (allCollapsed) {
       collapseGroupsAll();
@@ -425,6 +497,7 @@ export function useSystemView(
     selectedFacets: liveSelectedFacets,
     toggleFacet,
     toggleGroup,
+    folds,
     expandedContainers,
     toggleExpand,
     // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous

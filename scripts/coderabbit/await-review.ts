@@ -19,6 +19,7 @@ import {
   type ReviewThread,
   type Snapshot,
   threadsAwaitingReply,
+  unreviewedFiles,
 } from "./review-state.ts";
 
 // Reads a PR's CodeRabbit state and, unless `--once`, polls until the author has
@@ -39,7 +40,8 @@ import {
 // rather than converging early.
 //
 // stdout is one JSON line: { pr, headSha, sameChangeCommits, since, state, bodyFindings,
-// bodyFindingIds, threadReplies, threadReplyUrls, waitedMin, limitWaitedMin, outcome }.
+// bodyFindingIds, threadReplies, threadReplyUrls, unreviewedFiles, waitedMin, limitWaitedMin,
+// outcome }.
 // `sameChangeCommits` lists the earlier commits an answer may name in place of the head:
 // a push that only merged the base gets no review of its own, and leaves the change as
 // it was reviewed (#3657). Without `--since`, the oldest of them sets `since`.
@@ -51,6 +53,9 @@ import {
 // does not mean they were read. `bodyFindingIds` names them, and a comment on the
 // PR quoting an id retires it. A count above `bodyFindingIds.length` means a review
 // declared a finding it filed no id for, which only a human can clear.
+// `unreviewedFiles` names the files CodeRabbit's latest review of the head could not
+// read (their changes were unavailable). Such a review can end the round without a
+// finding, so `converged` does not mean a bot read them (#3730).
 // `outcome` is the state kind, or `timeout` / `limit_budget_exceeded` when a
 // budget ran out first (the last observed `state` is still reported).
 
@@ -313,6 +318,7 @@ async function main(): Promise<void> {
         bodyFindingIds: bodyFindingIds(snap),
         threadReplies: threadsAwaitingReply(snap).length,
         threadReplyUrls: threadsAwaitingReply(snap).map((t) => t.lastCommentUrl ?? ""),
+        unreviewedFiles: unreviewedFiles(snap),
         waitedMin: Math.round(waitedMs / 60_000),
         limitWaitedMin: Math.round(limitWaitedMs / 60_000),
         outcome,

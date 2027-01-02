@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { InMemoryFileSystemProvider } from "@karasu-tools/core";
+import { InMemoryFileSystemProvider, type DeclaredPath } from "@karasu-tools/core";
+import { createMemoryHistory } from "../hooks/navigation-history.js";
 import { mountViewer, type ViewerHandle, type ViewerOptions } from "./mount-viewer.js";
 
 // The seams a host drives the viewer through (#3311). Each test mounts the
@@ -71,6 +72,18 @@ function mount(options: ViewerOptions): HTMLElement {
 const nodeIds = (el: HTMLElement) =>
   [...el.querySelectorAll("[data-node-id]")].map((n) => n.getAttribute("data-node-id"));
 
+/** A project whose two systems, in two files, each declare a service `Api`. */
+async function twoApisFs() {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile(ENTRY, `import "admin.krs"\nsystem Shop { service Api {} }\n`);
+  await fs.writeFile("/p/admin.krs", "system Admin { service Api {} }\n");
+  return fs;
+}
+
+const inShop = (id: string): DeclaredPath => ({ tree: "model", segments: ["Shop", id] });
+
+const card = (el: HTMLElement, path: string) => el.querySelector(`[data-node-path='${path}']`);
+
 const node = (el: HTMLElement, id: string) => el.querySelector(`[data-node-id='${id}']`);
 
 async function shows(el: HTMLElement, id: string) {
@@ -119,6 +132,28 @@ describe("mountViewer — host file system", () => {
     expect(node(el, "Web")).toBeNull();
   });
 
+  it("draws the entity view of a domain that an imported file declares (#4533)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import "./crm.krs"
+system Shop { service Web { domain Local { entity Cart { -> Customers.Customer } } } }`,
+    );
+    await fs.writeFile(
+      "/p/crm.krs",
+      "system Shop { service Crm { domain Customers { usecase Register {} entity Customer {} } } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Crm");
+    click(el, node(el, "Crm")!);
+    await shows(el, "Customers");
+    click(el, card(el, "Shop.Crm.Customers")!);
+    await shows(el, "Register");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    expect(card(el, "Shop.Crm.Customers.Customer")).not.toBeNull();
+    expect(el.querySelector("[data-source-node-path='Shop.Web.Local.Cart']")).not.toBeNull();
+  });
+
   it("redraws on a style-only edit", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });
@@ -139,6 +174,60 @@ describe("mountViewer — host file system", () => {
     handle!.setEntry(OTHER);
     await shows(el, "Solo");
     expect(nodeIds(el)).not.toContain("Orders");
+  });
+
+  it("opens a document the host hands over, and follows its changes (#4481)", async () => {
+    const fs = await projectFs();
+    const NOTE = "/p/notes/Api.md";
+    await fs.writeFile(NOTE, "# Before");
+    await fs.writeFile(ENTRY, `system Shop { service Api { link "./notes/Api.md" "Note" } }`);
+    const documentStatus = async (path: string) =>
+      (await fs.exists(path)) ? ("found" as const) : ("missing" as const);
+    const el = mount({ fs: Object.assign(fs, { documentStatus }), entryPath: ENTRY });
+    await shows(el, "Api");
+    const button = () => el.querySelector("[data-document-button]");
+    await waitFor(() => expect(button()).not.toBeNull());
+    click(el, button()!);
+    await screen.findByRole("heading", { name: "Before" });
+    // Named from the folder of the entry.
+    expect(screen.getByText("notes/Api.md")).toBeTruthy();
+
+    await fs.writeFile(NOTE, "# After");
+    handle!.filesChanged([NOTE]);
+    await screen.findByRole("heading", { name: "After" });
+
+    await fs.delete(NOTE);
+    handle!.filesChanged([NOTE]);
+    expect((await screen.findByRole("status")).textContent).toContain("not found");
+    await waitFor(() => expect(button()).toBeNull());
+  });
+
+  it("opens the document of an entity's table, of another file (#4532)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/notes/orders.md", "# orders table");
+    await fs.writeFile(
+      ENTRY,
+      `import "./db.krs"
+system Shop { service Web { domain Sales { usecase Place {} entity Order { table OrderDB.orders } } } }`,
+    );
+    await fs.writeFile(
+      "/p/db.krs",
+      `system Shop { database OrderDB { table orders { link "./notes/orders.md" "Definition" } } }`,
+    );
+    const documentStatus = async (path: string) =>
+      (await fs.exists(path)) ? ("found" as const) : ("missing" as const);
+    const el = mount({ fs: Object.assign(fs, { documentStatus }), entryPath: ENTRY });
+    await shows(el, "Web");
+    click(el, node(el, "Web")!);
+    await shows(el, "Sales");
+    click(el, card(el, "Shop.Web.Sales")!);
+    await shows(el, "Place");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Toggle entity view" }));
+    click(el, card(el, "Shop.Web.Sales.Order")!);
+    const panel = await screen.findByRole("region", { name: "Order" });
+    expect(panel.textContent).toContain("OrderDB.orders");
+    await userEvent.setup().click(screen.getByRole("button", { name: "📖 Definition" }));
+    await screen.findByRole("heading", { name: "orders table" });
   });
 
   it("applies a call made before the first render", async () => {
@@ -216,9 +305,108 @@ describe("mountViewer — host file system", () => {
     handle!.highlight("Web");
     await waitFor(() => expect(node(el, "Web")!.classList).toContain("karasu-highlighted"));
   });
+
+  it("highlights the node declared where the host's cursor is, among nodes of one id (#2935)", async () => {
+    const el = mount({ fs: await twoApisFs(), entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Admin.Api")).not.toBeNull());
+    const lit = () =>
+      [...el.querySelectorAll(".karasu-highlighted")].map((n) => n.getAttribute("data-node-path"));
+
+    handle!.highlight("Api", undefined, {
+      path: { tree: "model", segments: ["Admin", "Api"] },
+      filePath: "/p/admin.krs",
+    });
+    await waitFor(() => expect(lit()).toEqual(["Admin.Api"]));
+    handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
+    await waitFor(() => expect(lit()).toEqual(["Shop.Api"]));
+  });
+
+  it("highlights a stub an import fills, not another system's node of its id (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Api } from "./api.krs"\nsystem Admin { service Api { label "Admin's" } }\nsystem Shop { service Api {} }\n`,
+    );
+    await fs.writeFile("/p/api.krs", "service Api { domain Orders {} }\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    handle!.highlight("Api", undefined, { path: inShop("Api"), filePath: ENTRY });
+    await waitFor(() =>
+      expect(
+        [...el.querySelectorAll(".karasu-highlighted")].map((n) =>
+          n.getAttribute("data-node-path"),
+        ),
+      ).toEqual(["Shop.Api"]),
+    );
+  });
+
+  it("highlights both cards of a service that calls the one on screen and is called by it (#4347)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `system Shop { service Sales { domain Order {} Sales -> Pay.Gateway } }
+system Pay { service Gateway { Gateway -> Shop.Sales } service Report { Report -> Shop.Sales } }`,
+    );
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Sales")).not.toBeNull());
+    click(el, card(el, "Shop.Sales")!);
+    const ghosts = () => [...el.querySelectorAll("[data-source-node-path='Pay.Gateway']")];
+    await waitFor(() => expect(ghosts()).toHaveLength(2));
+    const path: DeclaredPath = { tree: "model", segments: ["Pay", "Gateway"] };
+    handle!.highlight("Gateway", undefined, { path, filePath: ENTRY });
+    await waitFor(() => expect([...el.querySelectorAll(".karasu-highlighted")]).toEqual(ghosts()));
+  });
+
+  it("keeps the highlight when the host switches to the file the cursor is in (#2935)", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      `import { Billing } from "./billing.krs"\nsystem Shop { service Api {} Api -> Billing }\n`,
+    );
+    await fs.writeFile("/p/billing.krs", "service Billing {}\nservice Other {}\n");
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Billing")).not.toBeNull());
+
+    // The cursor's message comes after the file is open, and before its compile.
+    handle!.setEntry("/p/billing.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(card(el, "Shop.Billing")).not.toBeNull();
+    handle!.highlight("Billing", undefined, {
+      path: { tree: "model", segments: ["Billing"] },
+      filePath: "/p/billing.krs",
+    });
+    await waitFor(() => expect(card(el, "Billing")?.classList).toContain("karasu-highlighted"));
+  });
+
+  it("keeps the highlight when the tab switches by itself to the file's only diagram (#2935)", async () => {
+    const fs = await projectFs();
+    await fs.writeFile("/p/org.krs", `organization Acme { team Core { label "Core" } }\n`);
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Web");
+
+    handle!.setEntry("/p/org.krs");
+    await new Promise((r) => setTimeout(r, 100));
+    handle!.highlight("Core", undefined, {
+      path: { tree: "org", segments: ["Acme", "Core"] },
+      filePath: "/p/org.krs",
+    });
+    await waitFor(() => expect(el.querySelector(".karasu-highlighted")).not.toBeNull());
+  });
 });
 
 describe("mountViewer — host callbacks", () => {
+  it("keeps the drill in the host's history and out of the browser's (#4331)", async () => {
+    const history = createMemoryHistory();
+    const before = { hash: window.location.hash, length: window.history.length };
+    const el = mount({ fs: await projectFs(), entryPath: ENTRY, history });
+    await drillIntoApi(el);
+    expect(history.hash()).toContain("#krs-system-Api");
+    history.go(-1);
+    await shows(el, "Web");
+    expect(node(el, "Orders")).toBeNull();
+    expect({ hash: window.location.hash, length: window.history.length }).toEqual(before);
+  });
+
   it("offers no jump without onRevealNode", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });
@@ -229,23 +417,72 @@ describe("mountViewer — host callbacks", () => {
   });
 
   it("hands the host the node and the file that defines it", async () => {
-    const onRevealNode = vi.fn<(nodeId: string, filePath: string) => void>();
+    const onRevealNode = vi.fn<(nodeId: string, filePath: string, path?: DeclaredPath) => void>();
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY, onRevealNode });
     await shows(el, "Billing");
 
     // Cmd+click on a drillable node jumps instead of drilling (ADR-177).
     click(el, node(el, "Api")!, { metaKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, inShop("Api"));
     expect(node(el, "Web")).not.toBeNull();
 
     // A node from an imported file names that file, not the entry.
     click(el, node(el, "Billing")!, { ctrlKey: true });
-    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs");
+    expect(onRevealNode).toHaveBeenLastCalledWith("Billing", "/p/billing.krs", inShop("Billing"));
 
     click(el, node(el, "Web")!);
     fireEvent.click(await screen.findByText(/Jump to editor/));
-    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY);
+    expect(onRevealNode).toHaveBeenLastCalledWith("Web", ENTRY, inShop("Web"));
+  });
+
+  it("hands the host the path of the team that was clicked, among teams of one id (#4237)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      "organization A { team T { member x {} } } organization B { team T { member y {} } }",
+    );
+    const el = mount({ fs, entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(el.querySelector("[data-node-path='B.T']")).not.toBeNull());
+    click(el, el.querySelector("[data-node-path='B.T']")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("T", ENTRY, {
+      tree: "org",
+      segments: ["B", "T"],
+    });
+  });
+
+  it("hands the host the path and file of the service that was clicked, among services of one id (#2935)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
+    const el = mount({ fs: await twoApisFs(), entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(card(el, "Admin.Api")).not.toBeNull());
+    click(el, card(el, "Admin.Api")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", "/p/admin.krs", {
+      tree: "model",
+      segments: ["Admin", "Api"],
+    });
+    click(el, card(el, "Shop.Api")!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Api", ENTRY, inShop("Api"));
+  });
+
+  it("hands the host the id of a ghost card's node, not the card's key (#2935)", async () => {
+    const onRevealNode = vi.fn<(id: string, file: string, path?: DeclaredPath) => void>();
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      ENTRY,
+      "system Shop { service Api { domain O {} } Api -> Mail.Post } system Mail { service Post {} }",
+    );
+    const el = mount({ fs, entryPath: ENTRY, onRevealNode });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    click(el, card(el, "Shop.Api")!);
+    const ghost = () => el.querySelector("[data-source-node-path='Mail.Post']");
+    await waitFor(() => expect(ghost()).not.toBeNull());
+    expect(ghost()!.getAttribute("data-node-id")).toBe("Mail.Post");
+    click(el, ghost()!, { metaKey: true });
+    expect(onRevealNode).toHaveBeenLastCalledWith("Post", ENTRY, {
+      tree: "model",
+      segments: ["Mail", "Post"],
+    });
   });
 
   it("hands external links to onOpenExternal instead of following them", async () => {
@@ -317,5 +554,95 @@ describe("mountViewer — host callbacks", () => {
     const edge = el.querySelector("[data-edge-canonical-id]")!;
     fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 });
     await waitFor(() => expect(document.querySelector(".edge-context-menu")).not.toBeNull());
+  });
+
+  it("writes a direction picked after the host changed the file, though no editor can ask (#4075)", async () => {
+    const plain = INDEX.replace('@import "app.krs.style"\n', "");
+    const fs = await projectFs();
+    await fs.writeFile(ENTRY, plain);
+    const el = mount({ fs, entryPath: ENTRY });
+    await shows(el, "Web");
+    const changed = plain.replace("service Web", "service Extra {}\n  service Web");
+    await fs.writeFile(ENTRY, changed);
+    handle!.filesChanged([ENTRY]);
+    await shows(el, "Extra");
+
+    const edge = el.querySelector("[data-edge-canonical-id]")!;
+    fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 });
+    await userEvent.click(await screen.findByRole("menuitem", { name: /right/i }));
+
+    await waitFor(async () => expect(await fs.readFile(`${ENTRY}.style`)).toContain("direction"));
+    expect(await fs.readFile(ENTRY)).toBe(`@import "index.krs.style"\n${changed}`);
+  });
+});
+
+describe("mountViewer — a click on a ghost card (#4366)", () => {
+  // `Mail` is a system and also a service outside any. `Mail.Post` calls `Api` and is called by it.
+  const GHOSTS = `system Shop {
+  user Buyer {}
+  service Api {
+    domain Orders { usecase Place {} entity Order { -> Customers.Customer } -> Customers -> Leaf }
+    Api -> Mail.Post
+  }
+  service CRM {
+    domain Customers { usecase Register {} entity Customer {} }
+    domain Leaf {}
+  }
+  Buyer -> Api
+}
+system Mail { service Post { domain Out {} Post -> Shop.Api } }
+service Mail { domain In {} Mail -> Shop.Api }
+service Parked { domain Lot {} Parked -> Shop.Api }
+`;
+  const ghosts = (el: HTMLElement, path: string) => [
+    ...el.querySelectorAll(`[data-source-node-path='${path}']`),
+  ];
+  const highlighted = (el: HTMLElement) =>
+    [...el.querySelectorAll(".karasu-highlighted")].map((n) => n.getAttribute("data-node-path"));
+
+  async function openApi() {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(ENTRY, GHOSTS);
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(card(el, "Shop.Api")).not.toBeNull());
+    click(el, card(el, "Shop.Api")!);
+    await waitFor(() => expect(card(el, "Shop.Api.Orders")).not.toBeNull());
+    return el;
+  }
+
+  it.each([
+    ["a domain with children", "Shop.CRM.Customers", 1, 0],
+    ["a domain without children", "Shop.CRM.Leaf", 1, 0],
+    ["a user", "Shop.Buyer", 1, 0],
+    ["a service of another system, on the left", "Mail.Post", 2, 0],
+    ["the same service, on the right", "Mail.Post", 2, 1],
+    ["a service outside any system", "Parked", 1, 0],
+    ["one with the id of a system", "__unassigned__.Mail", 1, 0],
+  ])("opens the level of %s and highlights it", async (_name, path, count, index) => {
+    const el = await openApi();
+    expect(ghosts(el, path)).toHaveLength(count);
+    click(el, ghosts(el, path)[index]);
+    await waitFor(() => expect(highlighted(el)).toEqual([path]));
+    expect(card(el, "Shop.Api.Orders")).toBeNull();
+    expect(el.querySelector(".node-detail-panel")).toBeNull();
+  });
+
+  it("stays in the entity view, and a click on the first entity's ghost goes back", async () => {
+    const el = await openApi();
+    click(el, card(el, "Shop.Api.Orders")!);
+    const toggle = await screen.findByRole("button", { name: "Toggle entity view" });
+    await userEvent.setup().click(toggle);
+    const [order, customer] = ["Shop.Api.Orders.Order", "Shop.CRM.Customers.Customer"];
+    await waitFor(() => expect(ghosts(el, customer)).toHaveLength(1));
+    // Cmd/Ctrl+click never moves the view. The entity view has no jump, so it does nothing.
+    click(el, ghosts(el, customer)[0], { metaKey: true });
+    // The host's cursor lights a card here too.
+    const path: DeclaredPath = { tree: "model", segments: order.split(".") };
+    handle!.highlight("Order", undefined, { path, filePath: ENTRY });
+    await waitFor(() => expect(highlighted(el)).toEqual([order]));
+    click(el, ghosts(el, customer)[0]);
+    await waitFor(() => expect(highlighted(el)).toEqual([customer]));
+    click(el, ghosts(el, order)[0]);
+    await waitFor(() => expect(highlighted(el)).toEqual([order]));
   });
 });

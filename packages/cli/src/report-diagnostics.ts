@@ -1,7 +1,12 @@
 import { diagnosticIdOf, warningSeverity } from "@karasu-tools/core";
-import type { Diagnostic, Warning } from "@karasu-tools/core";
+import type { Diagnostic, RelatedLocationRole, Warning } from "@karasu-tools/core";
 import { diagnosticParts, warningParts, type DiagnosticParts } from "./i18n.js";
-import { diagLocator, type DiagLocation } from "./compile-system-view.js";
+import {
+  diagLocator,
+  joinLocation,
+  relatedLines,
+  type DiagLocation,
+} from "./compile-system-view.js";
 
 /** One catalog diagnostic, ready to print as a line or as JSON. */
 interface ReportEntry {
@@ -12,6 +17,14 @@ interface ReportEntry {
   /** Absent for a `Warning` without a position: the line names no file. */
   location: DiagLocation | undefined;
   params: unknown;
+  related: ReportRelated[];
+}
+
+/** Another place the diagnostic points at (#3762), located the way the entry itself is. */
+interface ReportRelated {
+  role: RelatedLocationRole;
+  location: DiagLocation;
+  message: string;
 }
 
 /**
@@ -39,13 +52,19 @@ function collectEntries(
   ] as const;
   for (const [word, severity] of severityGroups) {
     for (const d of diagnostics.filter((x) => x.severity === severity)) {
+      const parts = diagnosticParts(word, d);
       entries.push({
-        parts: diagnosticParts(word, d),
+        parts,
         id: diagnosticIdOf(d.code),
         code: d.code,
         severity,
         location: locate(d),
         params: d.params,
+        related: parts.related.map((r) => ({
+          role: r.role,
+          location: locate(r),
+          message: r.message,
+        })),
       });
     }
   }
@@ -73,19 +92,18 @@ function warningEntries(
       // borrowing the entry's path, which would name a file it did not mean.
       location: w.loc ? locate(w) : undefined,
       params: w.params,
+      related: [],
     };
   });
 }
 
 function printEntries(entries: ReportEntry[]): void {
-  for (const { parts, location } of entries) {
-    const where =
-      location === undefined
-        ? ""
-        : location.line === undefined
-          ? `${location.file}: `
-          : `${location.file}:${location.line}:${location.column}: `;
-    process.stderr.write(`${parts.tag}: ${where}${parts.message}\n`);
+  for (const { parts, location, related } of entries) {
+    const where = location === undefined ? "" : `${joinLocation(location)}: `;
+    process.stderr.write(
+      `${parts.tag}: ${where}${parts.message}\n` +
+        relatedLines(related, (r) => joinLocation(r.location)),
+    );
   }
 }
 
@@ -125,9 +143,9 @@ const DIAGNOSTICS_JSON_SCHEMA_VERSION = 1;
 
 /**
  * `karasu check --format json`: the same findings as {@link reportDiagnostics},
- * as one JSON document for tools (#3654). `code` and `params` do not depend on
- * the locale; `message` and `details` do. `file` / `line` / `column` appear
- * exactly when the text line shows them.
+ * as one JSON document for tools (#3654). `code`, `params` and the `role` in
+ * `related` do not depend on the locale; every `message` and `details` do. An
+ * entry has `file` / `line` / `column` exactly when its text line shows them.
  */
 export function diagnosticsJson(
   filePath: string,
@@ -147,6 +165,7 @@ export function diagnosticsJson(
       params: e.params,
       message: e.parts.message,
       details: e.parts.details,
+      related: e.related.map(({ role, location, message }) => ({ role, ...location, message })),
     })),
   };
   return JSON.stringify(report, null, 2) + "\n";

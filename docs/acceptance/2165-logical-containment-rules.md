@@ -6,7 +6,7 @@
   - `packages/core/src/builtins/reference-data.ts`（`system.canContain` + `LOGICAL_CONTAINMENT`）
   - `packages/core/src/parser/block-contents.ts`
   - `packages/core/src/types/ast.ts`（`node-not-in-context` の params）
-  - `packages/i18n/src/{types,en,ja,render-diagnostic}.ts`
+  - `packages/i18n/src/diagnostics/syntax.ts`
   - `docs/spec/syntax.md` / `syntax.ja.md`（§Nesting placement / §入れ子の配置）、`docs/spec/diagnostics.md` / `.ja.md`
 - **関連 ADR**: [ADR-2165](../adr/2165-logical-containment-rules.md)（本件の決定。設計は [PR #2171](https://github.com/kompiro/karasu/pull/2171) の Design Doc として起こし、本 ADR に集約）、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)（言語 v1.0 freeze — warning に留める根拠）、[ADR-681](../adr/681-top-level-service-rendering.md) / [ADR-702](../adr/702-top-level-infra-rendering.md)（未割り当てノード）、[ADR-1567](../adr/1567-rule-diagnostic-separation-and-catalog.md)（規則 ↔ 診断）
 - **関連 TPL**: [TPL-2165](../test-perspectives/TPL-2165-containment-rule-has-single-definition.md)（同 PR で新設）、[TPL-2158](../test-perspectives/TPL-2158-catalog-fenced-against-parser-not-generated-doc.md)、[TPL-2171](../test-perspectives/TPL-2171-spec-promised-diagnostics-implemented.md)
@@ -38,7 +38,7 @@
   > ✅ Automated — `pnpm gen:reference --check`（lefthook pre-push / `ci.yml` / `reference-docs-check.yml`）
 
 - [ ] AT-I: app で `node-not-in-context` が error として表示され、error を直すまで図は更新されない（直前の有効な図が出たまま）。直すと描画が再開する（`.krs language v2.0`）
-  > 🖐 手動確認 — app（https://karasu.kompiro.dev/）を開き、有効なモデルを描画させてから `system S { client C { usecase U {} } }` を入力し、診断の severity とキャンバスを確認する
+  > 🖐 手動確認 — PR の preview かローカルの app を開き、有効なモデルを描画させてから `system S { client C { usecase U {} } }` を入力し、診断パネル（閉じていれば見出しを押して開く）で診断の severity を、あわせてキャンバスを確認する
 
 - [ ] AT-J: VS Code 拡張で同じ診断が Problems パネルに Error として出て、プレビューは直前の有効な図のまま（または描画できない旨の表示）になる（`.krs language v2.0`）
   > 🖐 手動確認 — 拡張ホストで同じ `.krs` を開く

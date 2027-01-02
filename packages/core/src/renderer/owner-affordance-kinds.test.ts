@@ -1,3 +1,4 @@
+import { teamKey } from "../types/group-key.js";
 import { describe, it, expect } from "vitest";
 import { compile, compileSystemDiff, InMemoryFileSystemProvider } from "../index.js";
 import type { SystemCompileResult } from "../index.js";
@@ -171,8 +172,8 @@ describe("owns resolution accepts every OWNS_TARGET_KINDS kind (#2408)", () => {
 
   it("draws no team chip on an owned infra block", () => {
     // Deliberate exclusion with the same rationale as the deploy button above:
-    // the chip geometry does not fit a cylinder / cloud. What the exclusion does
-    // NOT do is hide the ownership — see the Group-by-team case below, where the
+    // it dates from when the chip did not fit a stretched cylinder / cloud. What
+    // the exclusion does NOT do is hide the ownership — see the Group-by-team case below, where the
     // same node sits inside its team's frame.
     const result = compileSystem(
       `${system(`  service Api { label "Api" }\n  database Db { label "Db" }`)}
@@ -194,19 +195,21 @@ organization O { team T { owns Db owns Api } }`,
   it("still frames an owned infra block under Group by: team", () => {
     // The card gate is not a system-view gate: frame membership comes from the
     // ungated `ownerIndex` (grouping is id-based — ADR-1858), so the ownership
-    // does read here even though the cylinder carries no chip. Pinning it stops
+    // does read here even though the database carries no chip. Pinning it stops
     // the chip exclusion from being mistaken for "infra ownership shows nowhere",
     // and would catch a future kind filter added to the grouping axis.
     const src = `${system(`  service Api { label "Api" }\n  database Db { label "Db" }`)}
 organization O { team T { label "Team T" owns Db owns Api } }`;
     const parsed = Parser.parse(src).value;
     const laid = layout(extractView(parsed.systems, ["S"]), {
-      ownerIndex: parsed.ownerIndex,
+      ownerIndex: parsed.ownerTeamKeys,
       teamLabels: buildTeamLabelIndex(parsed),
       groupBy: "team",
     });
 
-    const frame = [...laid.containers.values()].find((c) => c.groupId === "T" && c.group);
+    const frame = [...laid.containers.values()].find(
+      (c) => c.groupId === teamKey(["O", "T"]) && c.group,
+    );
     expect(frame).toBeDefined();
     for (const id of ["Api", "Db"]) {
       const node = laid.nodes.get(id);
@@ -256,9 +259,9 @@ deploy "prod" {
 
   it("leaves an infra block without a deploy button even when a unit realizes it", () => {
     // Deliberate exclusion, not an oversight: infra blocks are valid `realizes`
-    // targets (ADR-1632) but render as cylinders / clouds, whose corners the
-    // rectangular button geometry does not fit. Widening
-    // `DEPLOY_AFFORDANCE_KIND_SET` needs shape-aware placement first.
+    // targets (ADR-1632), but the button dates from when they were drawn as a
+    // cylinder / cloud, whose corner it did not fit. Whether to widen
+    // `DEPLOY_AFFORDANCE_KIND_SET` now that they are cards (#4376) is open.
     const result = compileSystem(
       `${system(`  service Api { label "Api" }`)}
 database SharedDb { label "Db" }
@@ -339,7 +342,7 @@ describe("owner chip label in the diff view (#2157)", () => {
 function layoutRoot(krs: string): ReturnType<typeof layout> {
   const parsed = Parser.parse(krs);
   return layout(extractView(parsed.value.systems, []), {
-    ownerIndex: parsed.value.ownerIndex,
+    ownerIndex: parsed.value.ownerTeamKeys,
     teamLabels: buildTeamLabelIndex(parsed.value),
   });
 }

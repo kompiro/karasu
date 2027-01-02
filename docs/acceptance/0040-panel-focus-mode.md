@@ -32,8 +32,8 @@ to fullscreen focus mode, and that toggling back restores the previous layout.
 
 | # | Action | Expected |
 |---|--------|----------|
-| 1 | In any mode, click "Focus" button in the preview toolbar | Editor (and sidebar if present) disappear; preview fills the full width |
-| 2 | Verify the toolbar and tab bar remain visible | DiagramTabBar, toolbar buttons, and WarningPanel are still accessible |
+| 1 | In any mode, with a model that has a finding (e.g. `service Standalone {}`), click "Focus" button in the preview toolbar | Editor (and sidebar if present) disappear; preview fills the full width |
+| 2 | Verify the toolbar and tab bar remain visible | DiagramTabBar, toolbar buttons, and diagnostics panel are still accessible |
 | 3 | Click "Exit Focus" button | Previous layout (editor + sidebar) is restored |
 
 ### TC-3: Monaco editor re-layout after focus mode

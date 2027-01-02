@@ -12,6 +12,7 @@
 
 - スケジュールは weekly / Monday、cooldown は全 semver レベル 7 日（`.github/dependabot.yml`）。
 - 月曜のバッチ起票後にレビュー → マージする。バッチ単位で取り込み判断を ADR に残すことがある。
+- VS Code の floor（`engines.vscode` と `@types/vscode`）は `vscode-extension-tester` の bump に合わせて動かす。`@types/vscode` 単独の version update は `ignore` で止めてある（[ADR-3070](adr/3070-vscode-floor-follows-extester.md)）。手順は `.claude/rules/dependabot.md`「VS Code の floor は `vscode-extension-tester` の bump で動かす」。
 
 ### GitHub Actions の依存（actions.lock）
 
@@ -24,7 +25,7 @@ workflow が使う action は、直接・推移的なものを含めて `.github
 
 ### Security update（GHSA 起因の即時 PR）
 
-Dependabot security update は alert 検知時に即時起票され、`schedule` も `cooldown` も `updates:` の設定も参照しない。月曜以外に Dependabot PR が出ていたら、まず security update かどうかを確認する。
+Dependabot security update は alert 検知時に即時起票され、`schedule` も `cooldown` も参照しない（`ignore` や `groups` など、security update にも効くオプションはある）。月曜以外に Dependabot PR が出ていたら、まず security update かどうかを確認する。
 
 **pnpm workspace で同一 advisory に対して PR が複数起票された場合の処理:**
 
@@ -70,7 +71,7 @@ npm 公開対象は `karasu`（CLI、`packages/cli`）と `@karasu-tools/core`�
   - `packages/core` の利用者向け変更 → **`@karasu-tools/core` と `karasu` の両方**を名指す。core の bump は `karasu-vscode` へは自動 cascade するが、`karasu`（core を devDependency でバンドル）へはしないため。
   - `packages/cli` 固有の変更 → `karasu`
   - `packages/vscode` 固有の変更 → `karasu-vscode`
-  - `packages/skills` の skill 本文・reference の変更 → `karasu-skills`（CLI が `karasu-skills` を dependency に持つため、`karasu` も patch で自動 cascade する）
+  - `packages/skills` の skill 本文の変更 → `karasu-skills`（CLI が `karasu-skills` を dependency に持つため、`karasu` も patch で自動 cascade する）
   - skill が前提にする CLI の挙動（コマンド・フラグ・出力・診断）の変更 → `karasu` **と** `karasu-skills`（skill 本文も同じ PR で直す。名指さないと CLI だけが公開され、利用者の手元の skill は古い手順のまま残る）
 - 内部リファクタ・テスト・ドキュメントのみ・公開対象外パッケージのみの変更では changeset 不要。
 - `CHANGELOG.md` の文面は利用者向けに書く（コミット subject の流用ではなく）。
@@ -105,15 +106,16 @@ npm 公開対象は `karasu`（CLI、`packages/cli`）と `@karasu-tools/core`�
    - 再実行する前には、run の今の attempt が拡張のジョブと `close-train` まで終わるのを待つ（GitHub は終わっていない run を再実行できない）。たいていは照合と承認のあいだに終わるが、拡張のジョブが別の拡張の run（週次の pre-release など）の後ろで待っていると、そのぶん次のグループが遅れる。1 時間たっても終わらないか、run を読めなければ止まる。そのときは run が終わってから **Re-run all jobs** で再実行し（拡張のジョブは、タグが公開済みと示す版を出し直さない）、次のグループが stage されてから `pnpm release:approve` を実行し直す。
    - 最後に `release-confirm.yml` を起動する前にも、run の今の attempt が終わるのを待つ（`release-confirm.yml` は拡張のジョブの成功を見て Issue を閉じる）。30 分で待つのをやめて起動し、run を読めなければすぐに起動する。そのときは毎日の run が後で Issue を閉じる。
    - 照合の相手を手元で作るのは、乗っ取られた CI の run が正規の run より先に偽の tarball を stage しても、比べる相手までは偽れないようにするため。
-   - 承認の前に比べられるのはファイルだけである。npm は版のメタデータ（依存や `scripts` など、インストールに効く項目）を tarball とは別に受け取り、stage のキューはそれを見せない（`npm stage view` に manifest は無い）。`stage` ジョブは依存のコードを動かさずに tarball から stage するので、メタデータは tarball の中身で決まり、ファイルの照合がそのまま効く。それが崩れたときに気づくため、スクリプトは承認した版が npm に載るのを待ってすぐにインストールに効く項目を手元の pack と比べ、違えば `release-confirm.yml` を起動して Issue に報告させ、次のグループに進まずに止まる。止まったら「公開後の照合に落ちたとき」に従う。
+   - 承認の前に比べられるのはファイルだけである。npm は版のメタデータ（依存や `scripts` など、インストールに効く項目）を tarball とは別に受け取り、stage のキューはそれを見せない（`npm stage view` に manifest は無い）。`stage` ジョブは依存のコードを動かさずに tarball から stage するので、メタデータは tarball の中身で決まり、ファイルの照合がそのまま効く。それが崩れたときに気づくため、スクリプトは 1 つ承認するたびに、その版が npm に載るのを待ってすぐにインストールに効く項目を手元の pack と比べ、違えば `release-confirm.yml` を起動して Issue に報告させ、次の版を承認せずに止まる。止まったら「公開後の照合に落ちたとき」に従う。
    - この照合が防ぐのは、乗っ取られた CI の run と、main 以外のブランチからの run である。リリースコミットの依存そのものに毒が入っていれば、手元の `pnpm install` と `pnpm build` も同じ依存を実行するので、手元の pack や比べるスクリプトも書き換えられうる。`release-confirm.yml` の `verify` と同じ限界で、依存の更新は Dependabot のトリアージ（上）で防ぐ。
    - 計画に無い版（たとえばより高い版）が stage のキューにあれば表示する。承認せずに `npm stage reject <id>` で消す。
+   - npm は stage された版を自動で審査し、終わるまでは承認を `E409`（`automated review hasn't finished`）で断る。スクリプトはこのときだけ 3 分おきに 10 回まで承認をやり直す。断られるのは 2FA の後なので、**やり直すたびに npm が 2FA を求める**。10 回やり直しても終わらなければ止まるので、時間を置いて `pnpm release:approve` を実行し直す（[#4395](https://github.com/kompiro/karasu/issues/4395)）。ほかの理由で断られたときは、やり直さずに止まる。
    - `karasu-skills` を承認したら、間を空けずに `karasu` まで進める。skill は刻まれた CLI の版より古い CLI では Step 0 で止まるので（[ADR-2901](adr/2901-karasu-authoring-skill.md)）、そのあいだに skill を更新した利用者が止まる。
    - npmjs.com の画面で承認してもよい。その前に `pnpm release:approve --dry-run` を実行すれば、承認せずに照合だけを行える。画面で承認したときは、次のグループの stage も `release.yml` の run の再実行も自分で行う。
 7. **`release-confirm.yml`** が、リリースコミットで版を上げた npm パッケージのうち npm に載ってタグがまだ無い版を、承認の経路を問わず照合する。`verify` ジョブ（読み取りのみ）がリリースコミットをビルドして pack し、`npm pack <name>@<version>` で取り出した公開済みの tarball とファイルを比べる。npm はレジストリのメタデータから依存を解決するので、メタデータのうちインストールに効く項目（依存、`bin`、`scripts`、`os` / `cpu` など）も pack の `package.json` と比べる。`record` ジョブ（依存を入れない）が、一致した版にだけタグ（`karasu@X.Y.Z` / `@karasu-tools/core@X.Y.Z` / `karasu-skills@X.Y.Z`。対象は `scripts/release/github-release.mts` の `RELEASED_PACKAGES`）を打ってリリースコミットに push し、GitHub Release **`release-YYYY-MM-DD`**（リリースコミットの UTC 日付。同じ日の 2 回目以降は `-2`, `-3`）を作る。本文は各パッケージの `CHANGELOG.md` の該当版の節。
    - `pnpm release:approve` が最後に起動するほか、毎日 1 回の `schedule` でも走る（画面での承認を拾う）。開いているトレインが無いか、リリース PR がまだマージされていなければ何もしない。
    - 照合に落ちた版と、計画に無いのに公開された版（`latest` 以外の dist-tag のものも含む）があれば、Issue にコメントしてタグを打たない（下の「公開後の照合に落ちたとき」）。
-   - 一部のパッケージだけが npm に載っていれば、次のグループの stage を促すコメントを付ける。`karasu` が npm にあるのに、それが指す `karasu-skills` の版が無ければ失敗してコメントする。
+   - 一部のパッケージだけが npm に載っていれば、まだ載っていない版と、続きの進め方（`pnpm release:approve`）をコメントする。`karasu` が npm にあるのに、それが指す `karasu-skills` の版が無ければ失敗してコメントする。
 8. 同じ `release.yml` の run で VS Code 拡張も公開される（下の「VS Code 拡張のリリース」）。npm の承認を待たない。
 9. **トラッキング Issue を閉じるのは**、リリースコミットで版を上げた npm パッケージのタグがすべてリリースコミットを指し、`release.yml` の VS Code のジョブが成功（公開を飛ばした成功を含む）したとき。`release-confirm.yml` が Release のリンクを付けて閉じる。npm の版を上げなかったトレインは `release.yml` の `close-train` が閉じる。
    - `close-train` は、承認待ちの版があれば一覧と `pnpm release:approve` の案内をコメントし、Issue を開いたままにする（承認待ちは失敗ではない）。
@@ -133,8 +135,77 @@ reject した版のタグは現れないので、トレインの Issue は閉じ
 
 照合に落ちた版はすでにインストールできる。`pnpm release:approve` が承認の直後にインストールに効く項目の違いで止まったときも、ここに従う。`release-confirm.yml` は落ちた版にタグを打たず、落ちた版とファイルの一覧をトレインの Issue にコメントする。同じリリースで照合を通った版にはタグが打たれ、Release も作られる（あれば更新される）ので、次の手を決める前に、どの版にタグがあるかと Release の中身を確かめる。tarball は npm が展開に使う node-tar と、別に書いた厳格な読み取りの両方で読み、両方が同じファイルを読んだときだけ比べる。どちらかが読めない tarball も、照合に落ちたものとして扱う。差分を調べて次の手を決める。
 
-- **環境で変わるファイルだった**（誤検出）: 照合の規則（`scripts/release/tarball.mts`）を直す PR をマージし、`release-confirm.yml` を起動し直す。`pnpm release:approve` は実行した checkout の規則で比べるので、実行し直すときは更新した `main` を checkout してから実行する。`pnpm release:approve` が承認の途中で止まっていて計画に次のグループが残るなら、先にリリースコミットの `release.yml` の run を再実行して stage させてから、`pnpm release:approve` を実行し直す（止まったときは次のグループがまだ stage されていない）。分かっている差は 2 つあり、照合はこの 2 つだけを許す。1 つは `THIRD_PARTY_NOTICES.md` のプラットフォーム固有のパッケージの節の見出しで、両方の見出しが `pnpm-lock.yaml` に `os` か `cpu` を持つパッケージの名前なら（`@esbuild/linux-arm64` と `@esbuild/linux-x64` など）違ってよい。節は除かずに順に比べ、節の数と各節の本文は同じでなければならないので、片方にだけある節や本文の違いは誤検出ではなく本物の不一致である。もう 1 つはルートの `package.json` の依存の表（`dependencies` など）のキーの順で、`pnpm pack` は `workspace:` から解決した項目を実行のたびに違う順で末尾に書く（[#3945](https://github.com/kompiro/karasu/issues/3945)）。ほかのフィールドのキーの順は比べる（`exports` はキーの順で解決が決まる）。
-- **tarball が正しくなかった**: 侵害として扱う。3 パッケージの Trusted Publisher の接続を削除して CI からの stage を止める。取り下げる版には、その版を完全一致で指す公開済みの版も含める（`karasu-skills` が落ちたなら、それを指す `karasu`。画面で承認すると、照合の前に両方が公開されうる）。取り下げる前に、版ごとに `npm dist-tag ls <name>` でその版を指すタグを探し、`npm dist-tag add <name>@<照合を通った前の版> <tag>` で戻すか、戻す版が無ければ `npm dist-tag rm <name> <tag>` で外す（2FA。Trusted Publisher の dist-tag の許可は要らない）。unpublish はその版を指すタグを一緒に消し、`latest` を別の版に付け替えることもあるので、後からでは元のタグが分からない。そのあとで版を取り下げる（npm の unpublish の条件を満たせば unpublish、満たさなければ deprecate）。deprecate は警告を出すだけで、版はインストールできるまま残るので、npm のサポートに削除を依頼する。完全一致で指している利用者は、削除されるまでその版を入れられる。取り下げた版番号は飛ばす。取り下げた版のパッケージ（unpublish でも deprecate でも、正しい版で置き換えるため。unpublish した版番号は npm が二度と受け付けない）と、計画に残っていた版（後のグループでまだ stage されていない版）のパッケージごとに patch の changeset を足す PR をマージしてから、Issue に経緯を書いて手で閉じる。原因を取り除いてから、その changeset で次の版を出す。
+- **環境で変わるファイルだった**（誤検出）: 照合の規則（`scripts/release/tarball.mts`）を直す PR をマージし、`release-confirm.yml` を起動し直す。`pnpm release:approve` は実行した checkout の規則で比べるので、実行し直すときは更新した `main` を checkout してから実行する。`pnpm release:approve` が承認の途中で止まっていたら、止まったグループにまだ承認していない版があるかで分ける。あれば、その版は stage 済みなので、そのまま `pnpm release:approve` を実行し直す。グループを全部承認していて計画に次のグループが残るなら、それはまだ stage されていないので、先にリリースコミットの `release.yml` の run を再実行して stage させてから実行し直す。分かっている差は 2 つあり、照合はこの 2 つだけを許す。1 つは `THIRD_PARTY_NOTICES.md` のプラットフォーム固有のパッケージの節の見出しで、両方の見出しが `pnpm-lock.yaml` に `os` か `cpu` を持つパッケージの名前なら（`@esbuild/linux-arm64` と `@esbuild/linux-x64` など）違ってよい。節は除かずに順に比べ、節の数と各節の本文は同じでなければならないので、片方にだけある節や本文の違いは誤検出ではなく本物の不一致である。もう 1 つはルートの `package.json` の依存の表（`dependencies` など）のキーの順で、`pnpm pack` は `workspace:` から解決した項目を実行のたびに違う順で末尾に書く（[#3945](https://github.com/kompiro/karasu/issues/3945)）。ほかのフィールドのキーの順は比べる（`exports` はキーの順で解決が決まる）。
+- **tarball が正しくなかった**: 侵害として扱い、下の「侵害された版を npm から取り下げる」に従う。
+
+#### 侵害された版を npm から取り下げる
+
+終わったとき、次が成り立っている。
+
+- 侵害された版と、それを完全一致で指す版を、どの dist-tag も指していない（戻せる安全な版があるとき）
+- その版は npm から消えているか、deprecate の警告が付き、npm に削除を依頼してある
+- 3 パッケージの Trusted Publisher の接続が無く、stage のキューに版が残っていない
+- 置き換える版の changeset が `main` に入り、トレインの Issue に経緯が残っている
+
+手順は上から順に行う。**利用者への被害を最初に止めるのは手順 3（dist-tag を戻す）** なので、1 と 2 で手間取ったら 3 を先に行ってよい。`npm dist-tag` には `--dry-run` が効かず、unpublish は取り消せないので、コマンドは打つ前に版番号を読み直す。
+
+**始める前に**: npm 11.15.0 以上で `npm login` する。書き込みのたびに 2FA を求められる。セッションは 2 時間で切れるので、認証のエラーが出たら `npm whoami` で確かめ、切れていれば `npm login` し直す。package access の「disallow tokens」が拒むのは granular access token での公開で（[npm docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)）、`npm login` のセッションはそれとは別のものである。ただし npm の文書は `dist-tag`・`unpublish`・`deprecate` への効き方までは書いていない。ログインしているのに拒否されても package access は緩めず、手順 6 の窓口に伝える。
+
+1. **新しい版が出る道を塞ぐ。**
+   - **自分が承認していない版が公開されていたら、npm のアカウントも乗っ取られたとみなし、これを最初に行う。** パスワードを変え、2FA の設定と、`npm owner ls <name>` が自分だけかを 3 パッケージで確かめる（知らない owner は `npm owner rm <user> <name>` で外し、外せなければ手順 6 の窓口にすぐ伝える）。`npm token list` のトークンを `npm token revoke <ID>` で消す（反映に 1 時間ほどかかることがある）。`npm login` のセッションはこの一覧に出ず、2 時間で切れる（[changelog](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/)）。パスワードを変えればセッションが切れるとは文書に無いので、手順 6 の窓口に無効化を頼む。**返事も 2 時間の経過も待たずに次へ進み**、2 時間たったら、公開済みの版、dist-tag、owner、接続、stage のキューをもう一度見直す。
+   - 3 パッケージとも、npmjs.com の Settings → Trusted publishing で接続を**すべて**消す（1 パッケージに 10 個まで持てる。見覚えの無い接続があれば控えてから消す）。CLI なら `npm trust list <name>` で ID を調べ、`npm trust revoke <name> --id=<ID>` で消す。
+   - `npm stage list` に残る版をすべて `npm stage reject <id>` で消す。
+   - VS Code 拡張の公開も止める: `gh workflow disable vscode-release.yml`。止めないと、毎週水曜に `main` の先頭が承認なしで pre-release に出る。無効にしても走っている run は止まらないので、`gh run list --workflow vscode-release.yml` と `gh run list --workflow release.yml`（ここから呼ばれる拡張のジョブは `release.yml` の run に入る）で終わっていない run を探し、`gh run cancel <ID>` で止める。
+   - 手順が終わるまで `release.yml` の再実行と `pnpm release:approve` をしない。トレインの Issue に「次のグループを stage する」と促すコメントが付いても従わない。
+2. **取り下げる版を決めて、証拠を残す。** 消した後では取れない。
+   - 侵害された版に加えて、それを完全一致で指す公開済みの版も取り下げる。npm の上で karasu のパッケージを指すのは `karasu` → `karasu-skills` だけである（`@karasu-tools/core` は CLI に内包されるので、依存としては現れない）。`karasu-skills` が侵害されたら、それを指す `karasu` を次で探す。
+
+     ```
+     for v in $(npm view karasu versions --json | jq -r '.[]'); do echo "$v $(npm view karasu@$v dependencies.karasu-skills)"; done
+     ```
+
+   - 版ごとに空のディレクトリを作り、その中で `npm view <name>@<版> --json > metadata.json` と `npm pack <name>@<版> --ignore-scripts` を実行して、メタデータと tarball を保存する。tarball の URL（`dist.tarball`）は手順 4 で使う。中身を実行しない。
+   - 同じリリースコミットから出たほかの版と VS Code 拡張も、同じ原因で汚れていないかを調べる。拡張は承認を経ずに公開される。拡張の取り下げはこの手順の外である。
+3. **dist-tag を戻す。** これで `npm i <name>` は侵害された版を取らなくなる。`karasu` を先に、`karasu-skills` を後にする。
+   - `npm dist-tag ls <name>` で、取り下げる版を指すタグをすべて控える。
+   - `latest` は `npm dist-tag add <name>@<前の版> latest` で戻す。前の版は、照合を通った版（git のタグ `<name>@<版>` がある版）のうち、取り下げないものの一番新しい版にする。`latest` は外さずに、必ず付け替える。**安全な版が 1 つも無ければ**付け替えられないので、`npm deprecate <name> "<文面>"` で全部の版に警告を付け、手順 4 を飛ばして、手順 6 の報告と削除の依頼をすぐに行う。
+   - ほかのタグも同じく戻し、戻す先が無ければ `npm dist-tag rm <name> <tag>` で外す。
+   - もう一度 `npm dist-tag ls <name>` を実行して確かめる。
+   - unpublish より先に行うのは、`npm unpublish` がその版を指すタグを消し、`latest` を**残りの版で semver が一番高いもの**（prerelease も含む）に付け替えるため。正しい版とは限らず、元のタグも後からは分からない。
+4. **unpublish を試す。** `karasu` を先に、`karasu-skills` を後にする（逆にすると、`karasu` が無い版を指したまま残る）。
+
+   ```
+   npm unpublish <name>@<版>
+   ```
+
+   - **版を必ず書き、`--force` を付けない。** 版を書かずに `--force` を付けるとパッケージごと消え、24 時間は同じ名前で公開できない。最後の 1 版のときも npm が `--force` を求めて止まるので、そのときは unpublish せずに手順 5 へ進む。
+   - npm が受け付ける条件は [npm Unpublish Policy](https://docs.npmjs.com/policies/unpublish/) にある。npm のほかのパッケージがそれに依存していない、直近 1 週間のダウンロードが 300 未満、owner が 1 人、の 3 つである。公開から 72 時間以内なら依存の条件だけでよいとあるが、文書はそれを「新しく作ったパッケージ」について書いているので、当てにしない。
+   - **`karasu-skills` は拒否されると見込む。** `karasu` 0.9.0 以降がそれに依存しているからである。拒否されたら手順 5 へ進む。
+   - 成功の表示だけで終わりにしない。`npm view <name>@<版> version` が `E404` になることと、`curl -sI <控えた tarball の URL>` が 404 になることの両方を確かめる。npm は版の一覧から消した後で tarball を消すので、途中で落ちると tarball だけが残る。やり直しても版が一覧に無いので、何もせずに成功と表示する。404 にならないときは、配信のキャッシュが残っていることもあるので時間を置いて見直し、それでも残っていたら手順 6 で伝える。
+5. **unpublish できなかった版を deprecate する。**
+
+   ```
+   npm deprecate <name>@<版> "Compromised release. Do not install. Use <name>@<正しい版>."
+   ```
+
+   - 版は 1 つずつ書く。範囲を書くと prerelease も含めて当たり、版を書かないと全部の版に付く。
+   - deprecate は警告を出すだけで、版はインストールできるまま残る。`karasu` の侵害されていない版を完全一致の都合だけで取り下げるときは、文面をその事情に合わせる。
+   - `npm view <name>@<版> deprecated` に文面が出ることを確かめる。
+6. **npm に知らせる。** 版か tarball が残っていれば、削除の依頼になる。消えていても報告する。
+   - パッケージのページの「Report malware」から送る（[npm docs](https://docs.npmjs.com/reporting-malware-in-an-npm-package/)）。自分のパッケージでも使える。npm は確認できたらパッケージをレジストリから外し、置き換えの版と advisory を出し、公開したアカウントを止めるかも判断する。**そのため、自分がメンテナであること、対象の版だけを消してほしいこと、残してほしい正しい版を必ず書く。**
+   - 書くこと: パッケージ名、影響のある版をすべて、何が起きるか、侵害の経路、手順 2 で控えた integrity、公開された時刻、リリースコミットと照合の結果のリンク、unpublish が拒否されたときの文面。
+   - unpublish や deprecate のコマンドが失敗する、条件を満たすのに拒否される、tarball だけが残るときは、npm のサポート（<https://www.npmjs.com/support>）に同じ内容を送る。
+   - 返事までの時間を npm は約束していない。**版が残るあいだは、完全一致や lockfile で指す利用者がその版を入れられる。** 返事を待たずに 7 へ進む。
+7. **利用者に知らせ、記録を直す。**
+   - GitHub の Security Advisory（<https://github.com/kompiro/karasu/security/advisories>）を、影響のある版と正しい版を書いて公開する。
+   - 照合に落ちた版に git のタグは無い。照合を通ったのに道連れで取り下げた版（`karasu` など）には、タグと Release の節がある。**タグは消さず、動かさない**（ビルド元のコミットの記録である）。取り下げたことの追記は手順 8 で行う。
+8. **置き換える版を用意して、Issue を閉じる。**
+   - 取り下げた版番号は、unpublish しても二度と使えない。取り下げた版（unpublish でも deprecate でも）のパッケージと、計画に残っていてまだ stage されていない版のパッケージごとに、patch の changeset を足す PR をマージする。
+   - トレインの Issue に、取り下げた版、各手順の結果、npm への連絡の状況を書いて、手で閉じる。
+   - 閉じた後で、道連れで取り下げた版の載る GitHub Release に、取り下げたことと advisory へのリンクを書き足す。Issue が開いているあいだは `release-confirm.yml` が毎日 Release をタグから作り直すので、先に書くと消える。閉じた後も `vscode-release.yml` が作り直すことがあるので、上の changeset にも同じことを書く。
+   - 原因を取り除いてから次を出す。取り除いたら、次のリリース PR をマージする前に `gh workflow enable vscode-release.yml` で拡張の公開を戻す。接続を消したので、次のリリース PR をマージする直前に Trusted Publisher を登録し直す（下の「前提」。2 日以内に公開まで終えないと失効する）。
+
+> この手順は npm の公式の文書と npm CLI 11.16.0 のコードで確かめた。公開中のパッケージでは試していない。`latest` の付け替え先と、tarball を後から消す順序は、文書ではなく CLI のコード（`libnpmpublish` の `unpublish`）による。`npm dist-tag rm <name> latest` をレジストリが受け付けるかは、文書に無く確かめていないので、手順に使っていない。
 
 #### CI の経路が使えないとき
 
@@ -166,7 +237,7 @@ node scripts/release/stage.mts publish --tarballs <dir>
 1. リリース PR のマージで走る `release.yml` が、npm の stage のあとに **"VS Code Extension Release"**（`vscode-release.yml`）を `workflow_call` で呼ぶ。手動で出すときは Actions タブから `workflow_dispatch` で起動する（`pre_release` input を付けると下の pre-release になる）。
 2. `package.json` の version が **既に公開されていれば公開しない**。拡張の版が上がらなかった月のトレインでは公開しない（下のとおり、前の版の GitHub Release を同じ中身で作り直すだけになる）。判定は 2 段で行う（[#3944](https://github.com/kompiro/karasu/issues/3944)）。
    - まずタグ `karasu-vscode@X.Y.Z` を見る。タグがビルド元のコミット（下の 4）を指していれば、前の attempt が公開した版なので、Marketplace に問い合わせずに公開を飛ばす。タグは公開の成功の後にしか打たない（下の 5）ので、`release:approve` が次のグループのために run を再実行したときも、人が **Re-run all jobs** をしたときも、Marketplace の一覧の反映の遅れ（2026-11-29 のトレインでは公開から 8 分たっても出なかった）に左右されない。このときも `record` ジョブは走り、タグはそのまま、GitHub Release をタグから作り直す（何度走っても同じ Release になる。版が上がらなかったトレインでは前の版のリリースコミットの Release を作り直すので、Release の本文を手で直しても戻る）。
-   - タグが無いか、別のコミットを指していれば、Marketplace に stable として既にあるかを `vsce show` で確かめ、あれば公開しない。同じ版が pre-release にしか無ければ stable として出せないので失敗する。`vsce show` 自体が失敗したときも失敗する。
+   - タグが無いか、別のコミットを指していれば、Marketplace に stable として既にあるかを `vsce show` で確かめ、あれば公開しない。タグが無いのに stable として既にあれば、前の attempt が公開のあとタグを打つ前に落ちたとみて、`record` ジョブがビルド元のコミットにタグを打ち、GitHub Release に拡張の節を加える。このときは `main` 以外の ref では失敗する（[#4020](https://github.com/kompiro/karasu/issues/4020)）。別のコミットを指す古いタグは動かさない。同じ版が pre-release にしか無ければ stable として出せないので失敗する。`vsce show` 自体が失敗したときも失敗する。
    - タグは手で打っても公開済みとして扱われる。Marketplace に無い版のタグを手で打たない。
 3. 認証は **Microsoft Entra ID via GitHub OIDC**（`AZURE_CLIENT_ID` / `AZURE_TENANT_ID` 変数。未設定時は build + package のみで publish はスキップ）。
 4. ビルドは main の先頭ではなく、**拡張の現在の版を設定したコミット（リリース PR のマージコミット）** から行う。リリース後に main へ入った次回分の変更を拡張に混ぜないため。
@@ -196,12 +267,13 @@ stable とは別に、`main` の先頭を Marketplace の pre-release チャネ�
 
 - **名前を変える・廃止する**: 古い名前を消さず、`packages/cli/src/deprecations.ts` の `DEPRECATIONS` に 1 行足す（種別、古い名前、代わり、廃止した版、削除する版）。古い名前は `--help` に出ない別名として動き続け、呼ばれると stderr に 1 行出す: `karasu: deprecated: 'old' -> 'new' (since 0.8.0, removal 1.0.0)`。
 - **別名を削除してよいのは major のリリースだけ**（0.x の間は 1.0.0 まで削除しない）。削除は CHANGELOG で予告する。削除した項目には `removed: true` を付け、**表から消さずに墓標として残す**。墓標の名前は「未知のコマンド」ではなく、同じ形式の `karasu: removed: ...` 行を出して終了コード 1 で失敗する。
-- **人向けの行は約束に含めない**: 診断の行（`Warning[KRS041]: ...`）は人が読むためのもので、形はマイナーリリースで変えてよい。変えるときは CHANGELOG で知らせる。スクリプトと skill は `karasu check --format json` を読み、`code` で判定する（[#3654](https://github.com/kompiro/karasu/issues/3654)）。JSON はフィールドを足しても互換の範囲内で、消す・意味を変えるときは `schemaVersion` を上げる。形は [docs/spec/diagnostics.md](spec/diagnostics.md#how-the-cli-shows-a-diagnostic) に書いた。
+- **人向けの行は約束に含めない**: 診断の行（`Warning[KRS041]: ...`）は人が読むためのもので、形はマイナーリリースで変えてよい。変えるときは CHANGELOG で知らせる。スクリプトと skill は `karasu check --format json` を読み、`code` で判定する（[#3654](https://github.com/kompiro/karasu/issues/3654)）。JSON はフィールドを足しても互換の範囲内で、消す・意味を変えるときは `schemaVersion` を上げる。形は [docs/spec/diagnostics.md](spec/diagnostics.md#how-a-diagnostic-is-shown) に書いた。
 - **問い合わせ**: `karasu capabilities --json` が CLI の版、登録済みのコマンドとフラグ、表の全項目を返す。形式は [docs/tools/cli.md](tools/cli.md#karasu-capabilities-what-this-cli-accepts) に書いた。
 
 守られているかは CLI の vitest（`packages/cli/src/compat.test.ts`）が確かめる。
 
 - `agent-surface.json` に記録したコマンドやフラグが、表に項目のないまま消えると失敗する。新しいコマンドやフラグを足したときも、`agent-surface.json` への追記を求めて失敗する（追記した名前が互換の約束に入る）。
+- `karasu reference` の topic 名も `agent-surface.json` に記録する。`DEPRECATIONS` はコマンドとフラグだけを扱うので、topic の名前を変えるときは `packages/cli/src/reference-topics.ts` の `aliases` に古い名前を残す（[#3015](https://github.com/kompiro/karasu/issues/3015)）。
 - 表の各項目について、別名の代わりが今も登録された名前であること、削除する版が 1.0.0 以上の major であること、CLI の版が削除する版に達した項目に `removed: true` が付いていることを確かめる。
 - repo 内の skill は常に最新の名前を使う。`pnpm lint:skill-cli-refs` は、`.claude/skills/**` が表にある名前を使っていたら失敗する。古い名前は、利用者の手元に残る古い skill のためだけにある。
 

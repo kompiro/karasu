@@ -9,6 +9,7 @@ related_to:
   - ADR-1184
   - ADR-968
   - ADR-3022
+  - ADR-4135
 scope:
   packages: [core]
 assumptions:
@@ -17,7 +18,7 @@ assumptions:
   - "symbol: packages/core/src/renderer/label-placement.ts :: countLabelLinePenetrations"
   - "symbol: packages/core/src/renderer/label-placement.ts :: edgeLine"
   - "file: packages/core/src/renderer/label-placement.test.ts"
-  - "grep: packages/core/src/renderer/edge-layer.ts :: resolveLabelPlacements\\(labelInputs, nodeRects, edgeLines, frameBorders\\)"
+  - "grep: packages/core/src/renderer/edge-layer.ts :: resolveLabelPlacements\\(labelInputs, nodeRects, edgeLines, frameBorders"
 ---
 
 # ADR-2360: label placement の障害物にエッジ polyline を加える — 自分の線だけ除外する

@@ -7,6 +7,7 @@ topic: build
 related_to:
   - ADR-579
   - ADR-2804
+  - ADR-3528
 scope:
   packages: []
   concerns:

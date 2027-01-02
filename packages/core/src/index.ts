@@ -3,6 +3,8 @@ export type {
   KrsNode,
   KrsEdge,
   LinkEntry,
+  LinkedDocument,
+  DocumentStatus,
   DeployBlock,
   DeployNode,
   RealizesTarget,
@@ -31,6 +33,7 @@ export type {
   ClientResourceKind,
   ClientCapability,
 } from "./types/ast.js";
+export type { RelatedLocation, RelatedLocationRole } from "./types/related-location.js";
 export { INFRA_BLOCK_KINDS, INFRA_KIND_SET, createEmptyKrsFile } from "./types/ast.js";
 
 export type {
@@ -74,9 +77,11 @@ export { serializeStyleSheet } from "./style/serialize.js";
 export { validateStyleValues } from "./style/value-validator.js";
 
 export type { ViewPath, ViewSlice, DomainEdgeDetail } from "./view/view-slice.js";
+export type { FoldedRelation } from "./renderer/card-edge.js";
 export type { ResolvedContainerChain } from "./view/view-path.js";
 export { resolveContainerChain } from "./view/view-path.js";
 export { extractEntityView } from "./view/entity-relations.js";
+export type { MappedTable } from "./view/mapped-table.js";
 export { extractView } from "./view/view-extract.js";
 export type {
   CrudMatrix,
@@ -106,6 +111,7 @@ export {
   type TeamDependencyEdge,
   type TeamDependencyRelation,
   type TeamDependencyReport,
+  type TeamDependencyTeam,
   type StructuralOverlap,
   type UnownedEndpoint,
 } from "./view/team-dependency-extract.js";
@@ -138,10 +144,16 @@ export {
   type DeclaredClient,
   type DeclaredClientStorage,
   type DeclaredInfraBlock,
+  type InfraLeafKind,
 } from "./spec/infra-index.js";
 export type { ClientStorageEntry, ClientStorageTarget } from "./compile/client-storage-metadata.js";
-export type { OrgViewPath, OrgViewSlice } from "./view/org-view-extract.js";
-export { extractOrgView } from "./view/org-view-extract.js";
+export type { OrgViewPath, OrgViewSlice, ResolvedTeamChain } from "./view/org-view-extract.js";
+export {
+  buildOrgPathIndex,
+  extractOrgView,
+  findOrgNode,
+  resolveTeamChain,
+} from "./view/org-view-extract.js";
 export type {
   DeployViewSlice,
   DeployContainer,
@@ -150,6 +162,9 @@ export type {
 export { extractDeployView } from "./view/deploy-view-extract.js";
 
 export { applyKrsPatch } from "./patch/krs-patch.js";
+export { applyKrs, type AppliedKrs, type RefusedBlock } from "./patch/apply-krs.js";
+export { declarationEnd, openAtEnd, unpairedBracket } from "./patch/declaration-end.js";
+export { assembleKrs } from "./patch/assemble-krs.js";
 export type { PatchOperation } from "./patch/krs-patch.js";
 
 export { format, FormatError, serializeKrsFile } from "./formatter/formatter.js";
@@ -161,8 +176,19 @@ export {
   type ShareTargetView,
 } from "./share/synthesize.js";
 export { Parser } from "./parser/parser.js";
-export { isSafeLinkUrl } from "./parser/link-url.js";
+export { isDocumentUrl, isSafeLinkUrl } from "./parser/link-url.js";
+export { documentLinksOf } from "./fs/linked-documents.js";
+export { shapeFilesOf } from "./fs/shape-files.js";
 export { nodePathMatchesSuffix, nodePathRefId, parseNodePathRefId } from "./parser/node-path.js";
+export {
+  modelPathAmong,
+  rootPrefixIn,
+  UNASSIGNED_SYSTEM_ID,
+  type SystemOfPath,
+} from "./view/unassigned-system.js";
+export { closestPaths, findDeclaredNode, type DeclaredPath } from "./view/declared-node.js";
+export { ghostKeyName } from "./view/ghost-key.js";
+export { teamKey } from "./types/group-key.js";
 export { KRS_KEYWORD_NAMES } from "./lexer/lexer.js";
 export { KRS_LANGUAGE_VERSION } from "./language-version.js";
 export {
@@ -258,6 +284,7 @@ export {
   type ThemedBadgeColor,
   type StylePropertyInfo,
   type ShapeInfo,
+  type BuiltinIconInfo,
   type DeployUnitKindInfo,
   type OrgKindInfo,
   type GroupingConstructInfo,
@@ -275,8 +302,21 @@ export {
 export { analyze } from "./resolver/warnings.js";
 export type { DisplayMode } from "./renderer/layout.js";
 export type { SvgResult, AllViewsSvgResult } from "./renderer/all-layers-svg.js";
-export type { EntityViewResult } from "./renderer/drill-down-svg.js";
-export { render, renderFromLayout, sanitizeId, anchorId } from "./renderer/svg-renderer.js";
+export type { EntityViewResult } from "./renderer/entity-view-svg.js";
+export {
+  render,
+  renderFromLayout,
+  sanitizeId,
+  anchorId,
+  orgAnchorId,
+} from "./renderer/svg-renderer.js";
+export {
+  modelAnchorIds,
+  anchorIdIndex,
+  anchorPathIndex,
+  buildOrgAnchorIndex,
+  type ModelAnchorIds,
+} from "./renderer/anchor-ids.js";
 export type { CategoryId } from "./renderer/category-collapse.js";
 
 /* Contrast is judged with one implementation everywhere text is themed —
@@ -365,6 +405,7 @@ export type {
   DeployBlockInfo,
   CompileOptions,
   SystemCompileResult,
+  EntityViewCompileResult,
   DeployCompileResult,
   OrgCompileResult,
   CompileResult,
@@ -386,7 +427,7 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { DiffState, NodeDiffMeta, EdgeDiffMeta, DiffedView } from "./diff/view-diff.js";
-export { diffSystemViewSlices, edgeKey } from "./diff/view-diff.js";
+export { diffSystemViewSlices, edgeDiffKey, edgeKey } from "./diff/view-diff.js";
 export type { DiffedDeployView } from "./diff/deploy-view-diff.js";
 export { diffDeployViewSlices } from "./diff/deploy-view-diff.js";
 export type { DiffedOrgView } from "./diff/org-view-diff.js";
@@ -413,9 +454,17 @@ export {
 // ─── translate (infra config / API spec → .krs scaffold) ──────────────────────
 // Shared by the `karasu translate` CLI and the App's translate UI.
 export { translateInfraConfig, wrapInSystem, SYSTEM_NAME_PATTERN } from "./translate/translate.js";
+// Checks an explicit `--service` / `--database` name before translating (#3790).
+export { isKrsId, isKrsKeyword } from "./translate/identifier.js";
 export type {
   TranslateFormat,
   TranslateInfraOptions,
   TranslateResult,
 } from "./translate/translate.js";
 export type { Translator, TranslatorContext } from "./translate/translator.js";
+export type {
+  OnTranslateWarning,
+  TranslateWarning,
+  TranslateWarningCode,
+  TranslateWarningParamsByCode,
+} from "./translate/warnings.js";

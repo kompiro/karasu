@@ -48,7 +48,12 @@ export function touchesChild(edge: KrsEdge, system: KrsNode, id: string): boolea
  * no view draws there comes when one of its readings starts at the child, so the
  * importing file reports it instead of losing it (#3655).
  */
-export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): boolean {
+export function comesWithChild(
+  edge: KrsEdge,
+  system: KrsNode,
+  id: string,
+  isExternal: (child: KrsNode) => boolean,
+): boolean {
   const startsAtChild = (path: NodeIdPath) => path[0] === system.id && path[1] === id;
   if (touchesChild(edge, system, id)) return true;
   if (edge.target) return startsAtChild(edge.target);
@@ -56,7 +61,7 @@ export function comesWithChild(edge: KrsEdge, system: KrsNode, id: string): bool
   // names that system's node, unless the service holds the rest of the path itself.
   const child = system.children.find((c) => c.id === id);
   const runsThroughChild = ([first, ...rest]: NodeIdPath) =>
-    first === id && !(child?.tags.includes("external") && !holdsPath(child, rest));
+    first === id && !(child && isExternal(child) && !holdsPath(child, rest));
   return targetReadings(edge).some((ref) => runsThroughChild(ref) || startsAtChild(ref));
 }
 
@@ -117,4 +122,23 @@ export function topLevelHomes(file: KrsFile): Map<string, KrsNode[]> {
     ["queue", file.queues as KrsNode[]],
     ["storage", file.storages as KrsNode[]],
   ]);
+}
+
+/**
+ * Whether `incoming` can have something to put into the lists of `held`, whose
+ * body is the same or which has the only one. Copies of one definition share its
+ * lists until something is added to them, and comparing those says nothing.
+ */
+export function bringsLists(held: KrsNode, incoming: KrsNode): boolean {
+  return (
+    (incoming.children.length > 0 && incoming.children !== held.children) ||
+    (incoming.edges.length > 0 && incoming.edges !== held.edges) ||
+    ((incoming.boundaries?.length ?? 0) > 0 && incoming.boundaries !== held.boundaries)
+  );
+}
+
+/** An annotation's parameters say nothing without it, so the two move together. */
+export function takeAnnotations(target: KrsNode, source: KrsNode): void {
+  target.annotations = source.annotations;
+  target.annotationParams = source.annotationParams;
 }

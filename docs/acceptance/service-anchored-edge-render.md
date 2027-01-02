@@ -44,11 +44,11 @@ type: product
 
 ### AC-2: 描画側と診断側が同じ規則を共有する
 
-- [x] AT-E: 各配置について「どこかの view に描画される」か「`edge-endpoint-not-at-scope` で報告される」かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
+- [x] AT-E: 各配置について「どこかの論理ビューに描画される」か「報告される」（`edge-endpoint-not-at-scope`、宣言元が食い違うときは parser の `edge-source-mismatch`）かのちょうど一方だけが成り立つ（silent drop も二重報告も無い）
 
-  > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › an authored edge either renders or is reported (TPL-2075)（10 配置）
+  > ✅ Automated — `packages/core/src/view/anchored-edge-render-or-warn.test.ts` › an authored edge either renders or is reported (TPL-2075)（`PLACEMENTS` の全配置）
 
-- [x] AT-F: 新たに描画されるようになった配置では warning が消える（service の peer 宛て、orphan 同士）。peer でない配置（他 service の domain 宛て、`__unassigned__` に包まれない top-level client を端点に持つ両向き）は warning のまま描画されない
+- [x] AT-F: 新たに描画されるようになった配置では warning が消える（service の peer 宛て、orphan 同士）。peer でない配置（他 service の domain 宛て、`__unassigned__` に包まれない top-level client を端点に持つ両向き）は warning のまま、どの論理ビューにも描画されない（参照先が他 service の domain や top-level client のときは、deploy の図が描くことがある）
 
   > ✅ Automated — `packages/core/src/resolver/warnings.test.ts` › edge-endpoint-not-at-scope warning › does not warn for a service-anchored edge to a peer of the declaring service ／ does not warn for an anchored edge between two top-level orphan services ／ warns when an orphan service's anchored edge names a top-level client ／ warns when a top-level client anchors an edge to an orphan service ／ `packages/core/src/view/view-extract.test.ts` › does not render an endpoint that is not a peer at the declaring scope
 
@@ -72,6 +72,6 @@ type: product
 
 ### 手動確認
 
-- [ ] M-1: <https://karasu.kompiro.dev/> で `service S1 { S1 -> S2 ... }` を書くと、システムビューに矢印が描画され、警告パネルに `edge-endpoint-not-at-scope` が出ない
+- [ ] M-1: PR の preview かローカルの app で `service S1 { S1 -> S2 ... }` を書くと、システムビューに矢印が描画され、診断パネル（出ていなければ診断は 0 件。閉じていれば見出しを押して開く）に `edge-endpoint-not-at-scope` が出ない
 - [ ] M-2: 同じモデルで system をドリルダウンしても同じ矢印が描画され、二重に描かれていない
 - [ ] M-3: 限定子付き target（`S1 -> Other.Svc`）を service ブロック内に書くと、S1 のサービスビューに相手 system が ghost として描画される

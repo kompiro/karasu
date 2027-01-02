@@ -14,9 +14,13 @@ import type {
   Warning,
   WarningKind,
   FormattedWarning,
+  RelatedLocation,
+  TranslateWarning,
 } from "@karasu-tools/core";
 import {
   renderDiagnostic,
+  renderRelatedLocation,
+  renderTranslateWarning,
   renderWarning,
   bindTranslate,
   resolveLocaleTag,
@@ -73,6 +77,8 @@ function formatWarning(w: Warning): FormattedWarning {
 export interface DiagnosticParts extends FormattedWarning {
   /** `word` followed by the ID: `Warning` → `Warning[KRS041]` (#3654). */
   tag: string;
+  /** The other places it points at, each with what the place is (#3762). */
+  related: (RelatedLocation & { message: string })[];
 }
 
 function tagged(word: string, code: DiagnosticCode | WarningKind): string {
@@ -86,10 +92,23 @@ function tagged(word: string, code: DiagnosticCode | WarningKind): string {
  * (`Error`, or `error` for `lint-style`); only the ID is added to it.
  */
 export function diagnosticParts(word: string, d: Diagnostic): DiagnosticParts {
-  return { tag: tagged(word, d.code), message: formatDiagnostic(d), details: [] };
+  return {
+    tag: tagged(word, d.code),
+    message: formatDiagnostic(d),
+    details: [],
+    related: (d.related ?? []).map((r) => ({ ...r, message: renderRelatedLocation(r.role, t) })),
+  };
 }
 
 /** {@link diagnosticParts} for a resolver `Warning`. */
 export function warningParts(word: string, w: Warning): DiagnosticParts {
-  return { tag: tagged(word, w.kind), ...formatWarning(w) };
+  return { tag: tagged(word, w.kind), ...formatWarning(w), related: [] };
+}
+
+/**
+ * The stderr line for a `karasu translate` warning. It has no ID: these are
+ * about the input or the flags, not the `.krs` model the catalog covers.
+ */
+export function translateWarningLine(w: TranslateWarning): string {
+  return `Warning: ${renderTranslateWarning(w, t)}\n`;
 }

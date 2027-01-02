@@ -8,6 +8,7 @@ related_to:
   - ADR-1729
   - ADR-953
   - ADR-579
+  - ADR-3528
 scope:
   concerns:
     - ci

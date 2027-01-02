@@ -8,7 +8,8 @@ type: product
 - **関連 Issue**: [#2819](https://github.com/kompiro/karasu/issues/2819)
 - **Related TPLs**: [TPL-1352](../test-perspectives/TPL-1352-composite-key-must-cover-all-distinguishing-dimensions.md)（キーのエンコードは injective に、キーを分解する読み手はエンコーダの逆関数で）
 - **対象ファイル**:
-  - `packages/core/src/parser/reference-validation.ts`（`buildOwnerIndex` / `buildTeamOwnership` / `buildBoundaryMembership` のキー）
+  - `packages/core/src/parser/owner-index.ts`（`buildOwnerIndex` のキー）
+  - `packages/core/src/parser/reference-validation.ts`（`buildTeamOwnership` / `buildBoundaryMembership` のキー）
   - `packages/core/src/renderer/layout-grouping.ts`（`projectPathIndexOntoCanvas`）
   - `packages/core/src/renderer/org-renderer.ts` / `packages/core/src/renderer/org-tree-renderer.ts`（owns ボタンの属性値と表示）
   - `packages/core/src/diff/org-view-diff.ts`（`ownsEdgeKey`）
@@ -79,6 +80,60 @@ type: product
 - [x] AT-M: `->`・`"`・`\` を含まない端点の edge キーは今までどおり（`Catalog->Orders`）
 
   > ✅ Automated — `packages/core/src/diff/view-diff.test.ts` › edgeKey (#2819) › keeps the plain `${from}->${to}` form for ordinary ids
+
+### AC-5: 別のシステムのゴーストが 1 つのサービスに 1 枚ずつ描かれる（#3490）
+
+- [x] AT-N: `X."y.z"` と `"X.y".z` がどちらも `T.Main` を呼ぶと、`T.Main` のサービスビューに 2 枚のカードと、それぞれから出る線が描かれる。`T.Main` が 2 つを呼ぶときも同じ
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › draws both callers of a service ／ … › draws both services that a service calls
+
+- [x] AT-O: その 2 本の片方だけに当たる `.krs.style` の rule は、もう片方の線を塗らない
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › styles only the call that a rule names
+
+- [x] AT-P: サービスビューでは、別のシステムのサービスのカードは、別のサービスの domain のカードや、このサービスの中の domain のカードと id が同じ綴りになっても、別々に描かれる。別のサービスの domain のカードは、user のカードや表示中のサービスと同じ id でも別々に描かれる
+
+  > ✅ Automated — `packages/core/src/compile/injective-identity-keys.test.ts` › ghosts of another system keep one card per service (#3490) › keeps a ghost domain and a ghost service apart whose ids join alike ／ … › keeps a domain of the service apart from a ghost service whose path spells its id ／ … › keeps a ghost domain apart from a user, and from the service, that has its id
+
+### AC-6: サービスの中の domain と同じ id の user やサービス自身が、別々に描かれる（#4345）
+
+- [x] AT-Q: `user Order` がサービス `Sales` を呼び、`Sales` の中にも `domain Order` があるとき、`Sales` のサービスビューに user と domain のカードが 1 枚ずつ描かれ、線は user のカードにつながる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a user with the id of a domain of the service (#4345) › draws both cards, and the user's edges end on the user
+
+- [x] AT-R: サービス `Order` の中に `domain Order` があっても、サービス自身を呼ぶ線と、サービス自身から出る線は、サービスの枠で終わる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a domain with the id of its service (#4345) › ends the service's own edges on its frame, with the domain %s
+
+- [x] AT-S: user と同じ id の domain を足した変更の compare で、その user と線は変更なしのまま描かれる
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a user with the id of a domain of the service (#4345) › stays unchanged in a compare that adds the domain
+
+- [x] AT-X: サービス `Order` の中の `domain Order` の Relations とホバーは、domain 自身の線だけを数えて残し、サービス自身の線を含まない
+
+  > ✅ Automated — `packages/app/src/components/focus-canvas/build.test.ts` › a domain with the id of its service (#4345) › leaves the service's own edges out of the relations of %s ／ `packages/app/src/components/focus-canvas/FocusCanvas.test.tsx` › the focus canvas in the preview › dims the edges on the service's frame for a domain with the service's id (#4345)
+
+- [x] AT-Y: facet を選ぶと、サービスの枠で終わる線はサービス自身の facet だけで残り、同じ id の domain の facet では残らない
+
+  > ✅ Automated — `packages/core/src/compile/service-view-shared-id.test.ts` › a domain with the id of its service (#4345) › does not keep it lit for a facet that only the domain has / keeps a call to the service lit for a facet of the service
+
+- [x] AT-T: compare のサービスビューで、サービスから消えた domain と、別のサービスに足された同じ id の domain は別々のカードで描かれ、線はそれぞれのカードにつながる
+
+  > ✅ Automated — `packages/core/src/compile/compare-shared-id.test.ts` › a removed domain with the id of a domain of another service (#4346) › draws both, each with its own edge
+
+- [x] AT-U: compare のサービスビューで、user と、もう一方の側のカードの id が同じでも別々のカードで描かれ、残っている user は変更なし、消えた user は削除と表示される
+
+  > ✅ Automated — `packages/core/src/compile/compare-shared-id.test.ts` › a user with the id of a card of the other side (#4346) › draws a removed user beside a domain of another service that is new here / keeps a user unchanged when a domain with its id is removed / tells a removed user from one whose key spells its quoted id
+
+### AC-7: 呼び、呼ばれるサービスが、両側に 1 枚ずつ描かれる（#4347）
+
+- [x] AT-V: 別のシステムのサービスが、表示中のサービスを呼び、そこから呼ばれてもいるとき、左右の枠にカードが 1 枚ずつ描かれ、呼ぶ線は左のカードから出て、呼ばれる線は右のカードで終わる。空の枠は描かれない
+
+  > ✅ Automated — `packages/core/src/compile/service-on-both-sides.test.ts` › a service that calls the viewed service and is called by it (#4347) › has a card on each side, and no frame is empty / ends each edge on the card of its side
+
+- [x] AT-W: その 2 枚のカードには同じ `.krs.style` の rule が当たり、draw.io と compare にも 2 枚とも描かれる
+
+  > ✅ Automated — `packages/core/src/compile/service-on-both-sides.test.ts` › a service that calls the viewed service and is called by it (#4347) › styles both cards and both edges by the rules that name the service / exports both cards, each joined to its own edge / draws both cards in a compare, where the service calls it on the new side only
 
 ## 手動確認
 

@@ -32,6 +32,9 @@ function sanitizeTarget(value: unknown): ShareTarget | undefined {
   }
   const target: ShareTarget = { view: t.view as ShareTargetView };
   if (typeof t.node === "string" && t.node !== "") target.node = t.node;
+  if (typeof t.organization === "string" && t.organization !== "") {
+    target.organization = t.organization;
+  }
   if (typeof t.highlight === "string" && t.highlight !== "") target.highlight = t.highlight;
   if (t.orgTree === true) target.orgTree = true;
   if (t.entityView === true) target.entityView = true;

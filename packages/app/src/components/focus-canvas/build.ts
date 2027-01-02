@@ -17,17 +17,25 @@
  * runtime, and the unit tests can count collisions on what they get back.
  */
 
-import { estimateTextWidth } from "@karasu-tools/core";
+import { cardPorts, medallionRise, spreadPorts } from "./ports.js";
+import type { Box, CardBox, Focus, FocusCard, FocusEdge, FocusSource } from "./focus-types.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./edge-selectors.js";
+import { cardPathOf } from "../../utils/node-card.js";
+import { cardBox } from "./card-box.js";
+import { drillButton, drillRoom, readDrill } from "./drill-button.js";
+import {
+  infoButton,
+  lineInfoButton,
+  lineInfoKey,
+  readInfo,
+  type InfoOptions,
+} from "./info-button.js";
+import { LISTED_LABEL, readEdgeDetails } from "../../utils/edge-detail.js";
+import { LABEL_FONT, escapeXml, labelDrawnWidth } from "./label.js";
+import { LINE_HEIGHT, laneOf, lanesHeight, roomOf, stackLanes, type Lane } from "./lane.js";
+import { levelLane, type Point } from "./lane-path.js";
 
 const PAD = 28;
-/** Width the label text wraps at. */
-const LABEL_WIDTH = 300;
-const LABEL_FONT = 12;
-/** Width per character for {@link estimateTextWidth}, as core measures edge labels. */
-const LABEL_CHAR_WIDTH = LABEL_FONT * 0.6;
-const LINE_HEIGHT = 16;
-/** A lane is its label block plus this much above it and below its line. */
-const LANE_PAD = 10;
 /** Label block top, below the lane top. */
 const LABEL_TOP = 4;
 const ROW_GAP = 18;
@@ -37,55 +45,10 @@ const NEAR = 18;
 const EASE = 40;
 /** Room for lanes to fan into the centre card's side. */
 const FAN = 84;
-/** Two lanes meeting the same side of a card stay at least this far apart. */
-const PORT_GAP = 12;
-/** A port stays this far inside a card's corner. */
-const PORT_INSET = 10;
 /** Width of the invisible band along a lane that takes a press (#3180). */
 const LANE_HIT_WIDTH = 12;
 /** How far the invisible area behind a lane's label reaches past the text. */
 const LABEL_HIT_PAD = 3;
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** A card of the main canvas, ready to be placed on a focus canvas. */
-interface FocusCard {
-  id: string;
-  /** What the card says first: its label. */
-  name: string;
-  /** The card's `<g>`, serialized, with the attributes that make it a node of the main canvas removed. */
-  markup: string;
-  /** The card's extent in the main canvas: its frame, and any text it draws below the frame. */
-  box: Box;
-}
-
-export interface FocusEdge {
-  from: string;
-  to: string;
-  /** The authored label in full, or the drawn text of a synthetic one. Empty when unlabelled. */
-  label: string;
-  stroke: string;
-  dash: string | null;
-  textFill: string;
-}
-
-export interface FocusSource {
-  cards: ReadonlyMap<string, FocusCard>;
-  edges: readonly FocusEdge[];
-  /** The main canvas's background fill. */
-  background: string | null;
-}
-
-export type Focus = { kind: "edge"; from: string; to: string } | { kind: "node"; id: string };
 
 /** One edge as drawn on a focus canvas. */
 interface DrawnLane {
@@ -103,6 +66,10 @@ export interface FocusDrawing {
   width: number;
   height: number;
   cards: { id: string; box: Box }[];
+  /** The buttons that open the level of a card, each by its card. */
+  drills: { id: string; box: Box }[];
+  /** The buttons that open the details of a line, by its place in the source's edges. */
+  infos: { edge: number; box: Box }[];
   lanes: DrawnLane[];
   /** Edges into the focused node, and out of it. Both 0 for an edge focus. */
   incoming: number;
@@ -111,225 +78,83 @@ export interface FocusDrawing {
 
 // ── Reading the main canvas ──────────────────────────────────────────────────
 
+/** The attributes that name a card or control, or make it a button. */
+const IDENTITY = /^(data-.*|role|tabindex|aria-label)$/;
+
 /**
  * Strips what makes a copy answer as part of the main canvas: every `data-*`
  * attribute (the card's id and path, and its controls such as
  * `data-info-button`), and the classes the pane toggles on cards. Queries that
- * find cards or controls by attribute then find only the originals.
+ * find cards or controls by attribute then find only the originals. Its controls are
+ * no buttons there either (#4495): the copy is part of a button, and what the canvas
+ * answers it draws over the copy (`infoButton`).
  */
 function stripIdentity(el: Element): void {
   for (const node of [el, ...el.querySelectorAll("*")]) {
     for (const name of node.getAttributeNames()) {
-      if (name.startsWith("data-")) node.removeAttribute(name);
+      if (IDENTITY.test(name)) node.removeAttribute(name);
     }
   }
   el.removeAttribute("class");
 }
 
-const num = (el: Element, name: string): number => Number(el.getAttribute(name) ?? 0);
-
-/** The numbers in a `points` or path `d` attribute, in order. */
-const numbersIn = (value: string | null): number[] =>
-  (value ?? "").match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number) ?? [];
-
-/** A growing bounding box. */
-class Bounds {
-  minX = Infinity;
-  minY = Infinity;
-  maxX = -Infinity;
-  maxY = -Infinity;
-
-  add(x: number, y: number): void {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    this.minX = Math.min(this.minX, x);
-    this.minY = Math.min(this.minY, y);
-    this.maxX = Math.max(this.maxX, x);
-    this.maxY = Math.max(this.maxY, y);
-  }
-
-  get box(): Box | null {
-    if (this.minX > this.maxX) return null;
-    return {
-      x: this.minX,
-      y: this.minY,
-      width: this.maxX - this.minX,
-      height: this.maxY - this.minY,
-    };
-  }
-}
-
 /**
- * Adds a path's extent: every point it passes through, every control point
- * (a curve stays inside its control polygon), and for an arc the box of the
- * radii around its chord's midpoint, which holds the bulge of the shapes core
- * draws (a cylinder's base, a queue's ends). Generous rather than exact: an
- * over-estimate only adds space around a card.
- */
-function addPath(bounds: Bounds, d: string, dx: number, dy: number): void {
-  let x = 0;
-  let y = 0;
-  let startX = 0;
-  let startY = 0;
-  for (const [, command, args] of d.matchAll(
-    /([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g,
-  )) {
-    const n = numbersIn(args);
-    const rel = command === command.toLowerCase();
-    const at = (px: number, py: number) => bounds.add(px + dx, py + dy);
-    switch (command.toUpperCase()) {
-      case "M":
-      case "L":
-      case "T":
-        for (let i = 0; i + 1 < n.length; i += 2) {
-          x = rel ? x + n[i] : n[i];
-          y = rel ? y + n[i + 1] : n[i + 1];
-          if (command.toUpperCase() === "M" && i === 0) [startX, startY] = [x, y];
-          at(x, y);
-        }
-        break;
-      case "H":
-        for (const v of n) at((x = rel ? x + v : v), y);
-        break;
-      case "V":
-        for (const v of n) at(x, (y = rel ? y + v : v));
-        break;
-      case "C":
-      case "S":
-      case "Q": {
-        const size = command.toUpperCase() === "C" ? 6 : 4;
-        for (let i = 0; i + size - 1 < n.length; i += size) {
-          for (let j = 0; j < size; j += 2)
-            at(rel ? x + n[i + j] : n[i + j], rel ? y + n[i + j + 1] : n[i + j + 1]);
-          x = rel ? x + n[i + size - 2] : n[i + size - 2];
-          y = rel ? y + n[i + size - 1] : n[i + size - 1];
-        }
-        break;
-      }
-      case "A":
-        for (let i = 0; i + 6 < n.length; i += 7) {
-          const [rx, ry] = [Math.abs(n[i]), Math.abs(n[i + 1])];
-          const ex = rel ? x + n[i + 5] : n[i + 5];
-          const ey = rel ? y + n[i + 6] : n[i + 6];
-          const mx = (x + ex) / 2;
-          const my = (y + ey) / 2;
-          at(mx - Math.min(rx, Math.abs(ex - x) / 2 || rx), my - ry);
-          at(mx + Math.min(rx, Math.abs(ex - x) / 2 || rx), my + ry);
-          at((x = ex), (y = ey));
-        }
-        break;
-      case "Z":
-        [x, y] = [startX, startY];
-        break;
-    }
-  }
-}
-
-/** `translate(a b)` / `translate(a, b)` / `translate(a)`; any other transform reads as none. */
-function translation(el: Element): [number, number] {
-  const m = /translate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+))?\s*\)/.exec(
-    el.getAttribute("transform") ?? "",
-  );
-  return m ? [Number(m[1]), Number(m[2] ?? 0)] : [0, 0];
-}
-
-/**
- * The extent of a card, from its own geometry: the frame whatever its shape
- * (a box is a `<rect>`, a database a cylinder `<path>`, a cloud a curve, an
- * icon whatever the icon draws), and any caption written under it. Read from
- * attributes, not `getBBox()`: a parsed document is never laid out, so its
- * boxes are all zero.
- */
-function cardBox(g: Element): Box | null {
-  const bounds = new Bounds();
-  const visit = (el: Element, dx: number, dy: number) => {
-    const at = (x: number, y: number) => bounds.add(x + dx, y + dy);
-    switch (el.localName) {
-      case "rect":
-      case "image":
-      case "use":
-      case "svg":
-        at(num(el, "x"), num(el, "y"));
-        at(num(el, "x") + num(el, "width"), num(el, "y") + num(el, "height"));
-        return;
-      case "circle":
-        at(num(el, "cx") - num(el, "r"), num(el, "cy") - num(el, "r"));
-        at(num(el, "cx") + num(el, "r"), num(el, "cy") + num(el, "r"));
-        return;
-      case "ellipse":
-        at(num(el, "cx") - num(el, "rx"), num(el, "cy") - num(el, "ry"));
-        at(num(el, "cx") + num(el, "rx"), num(el, "cy") + num(el, "ry"));
-        return;
-      case "line":
-        at(num(el, "x1"), num(el, "y1"));
-        at(num(el, "x2"), num(el, "y2"));
-        return;
-      case "polygon":
-      case "polyline": {
-        const n = numbersIn(el.getAttribute("points"));
-        for (let i = 0; i + 1 < n.length; i += 2) at(n[i], n[i + 1]);
-        return;
-      }
-      case "path":
-        addPath(bounds, el.getAttribute("d") ?? "", dx, dy);
-        return;
-      case "text": {
-        // A caption under the frame (a deploy unit's name) belongs to the
-        // card. Its baseline is enough to reserve the room below the frame.
-        const y = num(el, "y");
-        at(num(el, "x"), y + 4);
-        return;
-      }
-      case "g": {
-        const [tx, ty] = translation(el);
-        for (const child of el.children) visit(child, dx + tx, dy + ty);
-        return;
-      }
-    }
-  };
-  // The card's own group first: a `translate` on it moves everything it draws.
-  visit(g, 0, 0);
-  return bounds.box;
-}
-
-/**
- * Reads the cards and edges of a rendered diagram. Returns an empty source for
- * markup that is not an SVG diagram.
+ * Reads the cards and edges of a rendered diagram; other markup is an empty source.
  */
 export function readFocusSource(svgMarkup: string): FocusSource {
-  const empty: FocusSource = { cards: new Map(), edges: [], background: null };
+  const empty: FocusSource = {
+    cards: new Map(),
+    keysOfPath: new Map(),
+    edges: [],
+    background: null,
+  };
   if (!svgMarkup.trimStart().startsWith("<svg")) return empty;
-  const doc = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
+  // XML reads a line break in an attribute as a space, which would run the Markdown of a
+  // description together. The page, which reads the diagram as HTML, keeps them.
+  const markup = svgMarkup.replace(/ data-edge-description="[^"]*"/g, (attribute) =>
+    attribute.replace(/\r?\n/g, "&#10;").replaceAll("\t", "&#9;"),
+  );
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
   const root = doc.documentElement;
   if (root.nodeName !== "svg") return empty;
   const serializer = new XMLSerializer();
 
   const cards = new Map<string, FocusCard>();
+  const keysOfPath = new Map<string, string[]>();
   for (const g of root.querySelectorAll("[data-node-id]")) {
-    const id = g.getAttribute("data-node-id");
-    // A bare id can name two cards on a multi-system root (#2917). Edges name
-    // their ends by the same bare id, so the first card is the one they meet.
-    if (!id || cards.has(id)) continue;
+    const id = cardKeyOf(g);
+    if (!id) continue;
+    const nodePath = cardPathOf(g);
+    keysOfPath.set(nodePath ?? id, [...(keysOfPath.get(nodePath ?? id) ?? []), id]);
+    if (cards.has(id)) continue;
     const box = cardBox(g);
     if (!box || box.width <= 0 || box.height <= 0) continue;
     const copy = g.cloneNode(true) as Element;
     stripIdentity(copy);
     cards.set(id, {
       id,
+      path: nodePath,
+      drill: readDrill(g),
+      info: readInfo(g),
+      removed: g.getAttribute("data-diff-state") === "removed",
       name: g.querySelector("text")?.textContent?.trim() || id,
       markup: serializer.serializeToString(copy),
-      box,
+      box: { ...box, rise: medallionRise(g) },
     });
   }
 
   const edges: FocusEdge[] = [];
-  for (const g of root.querySelectorAll(".krs-edge[data-edge-from][data-edge-to]")) {
+  for (const g of root.querySelectorAll(CARD_EDGE)) {
     const line = g.querySelector(":scope > :is(path, line, polyline):not(.krs-edge__hitline)");
-    const text = g.querySelector(":scope > text");
+    // An aggregated edge has its text in a group of its own, the one a click opens.
+    const text = g.querySelector(`:scope > text, :scope > ${LISTED_LABEL} > text`);
     const stroke = line?.getAttribute("stroke") ?? "#94A3B8";
     const cue = text?.querySelector(".krs-edge__cue")?.textContent?.length ?? 0;
     edges.push({
-      from: g.getAttribute("data-edge-from") ?? "",
-      to: g.getAttribute("data-edge-to") ?? "",
+      from: edgeEndOf(g, "from") ?? "",
+      to: edgeEndOf(g, "to") ?? "",
+      kind: g.getAttribute("data-edge-kind") === "async" ? "async" : "sync",
+      details: readEdgeDetails(g),
       // A synthetic label (`W`, `N domain edges`) is not on the group as an attribute
       // (ADR-1554): read what the canvas drew, less a paired half's arrow (#3027).
       label: g.getAttribute("data-edge-label") ?? (text?.textContent ?? "").slice(cue),
@@ -340,7 +165,7 @@ export function readFocusSource(svgMarkup: string): FocusSource {
   }
 
   const background = root.querySelector(":scope > rect")?.getAttribute("fill") ?? null;
-  return { cards, edges, background };
+  return { cards, keysOfPath, edges, background };
 }
 
 /** Whether `focus` can be drawn from `source`: every card it needs is there. */
@@ -368,66 +193,26 @@ export function edgesOf(
   };
 }
 
-/**
- * How many edges a node's focus canvas draws: the number the `Relations`
- * entries show, so it always equals the lanes that open.
- */
+/** The edges an edge focus draws: every one between the two cards, in either direction. */
+export const edgesBetween = (source: FocusSource, a: string, b: string): FocusEdge[] =>
+  source.edges.filter((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+
+/** How many edges a node's focus canvas draws: the number the `Relations` entries show. */
 export function relationsCount(source: FocusSource, id: string): number {
   const { incoming, outgoing } = edgesOf(source, id);
   return incoming.length + outgoing.length;
 }
-
-// ── Measuring ────────────────────────────────────────────────────────────────
-
-export const labelTextWidth = (text: string): number => estimateTextWidth(text, LABEL_CHAR_WIDTH);
-
-/**
- * Greedy word wrap at {@link LABEL_WIDTH}. A token wider than the line (a
- * path, a sentence written without spaces) is cut by code point.
- */
-export function wrapLabel(text: string, width = LABEL_WIDTH): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const token of text.split(/\s+/).filter(Boolean)) {
-    const joined = line ? `${line} ${token}` : token;
-    if (labelTextWidth(joined) <= width) {
-      line = joined;
-      continue;
-    }
-    if (line) lines.push(line);
-    let rest = Array.from(token);
-    while (rest.length > 1 && labelTextWidth(rest.join("")) > width) {
-      let n = rest.length - 1;
-      while (n > 1 && labelTextWidth(rest.slice(0, n).join("")) > width) n--;
-      lines.push(rest.slice(0, n).join(""));
-      rest = rest.slice(n);
-    }
-    line = rest.join("");
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-interface Lane {
-  edge: FocusEdge;
-  lines: string[];
-  height: number;
-}
-
-const laneOf = (edge: FocusEdge): Lane => {
-  const lines = edge.label ? wrapLabel(edge.label) : [];
-  return { edge, lines, height: lines.length * LINE_HEIGHT + LANE_PAD * 2 };
-};
 
 /** One neighbour, with every edge between it and the focused node in one direction. */
 interface Row {
   id: string;
   lanes: Lane[];
   height: number;
-  size: { width: number; height: number };
+  size: CardBox;
+  /** The height of the card with the button under it, on one that needs the room. */
+  cardHeight: number;
 }
 
-const lanesHeight = (lanes: Lane[]) => lanes.reduce((sum, l) => sum + l.height, 0);
 const laneCount = (rows: Row[]) => rows.reduce((sum, r) => sum + r.lanes.length, 0);
 const stackHeight = (rows: Row[]) =>
   rows.reduce((sum, r) => sum + r.height, 0) + Math.max(0, rows.length - 1) * ROW_GAP;
@@ -437,142 +222,42 @@ function rowsOf(
   source: FocusSource,
   edges: FocusEdge[],
   neighbour: (e: FocusEdge) => string,
+  controls: CardControls,
 ): Row[] {
   const rows = new Map<string, Row>();
   for (const edge of edges) {
     const id = neighbour(edge);
-    const box = source.cards.get(id)!.box;
+    const card = source.cards.get(id)!;
     const row = rows.get(id) ?? {
       id,
       lanes: [],
       height: 0,
-      size: { width: box.width, height: box.height },
+      size: card.box,
+      cardHeight: card.box.height + drillRoom(card, controls.drillLabel),
     };
-    row.lanes.push(laneOf(edge));
+    row.lanes.push(laneOf(edge, controls.info !== null));
     rows.set(id, row);
   }
-  for (const row of rows.values()) row.height = Math.max(row.size.height, lanesHeight(row.lanes));
+  for (const row of rows.values()) row.height = Math.max(row.cardHeight, lanesHeight(row.lanes));
   return [...rows.values()];
-}
-
-/** The top of each lane and the y of its line, for lanes stacked from `top`. */
-function stackLanes(lanes: Lane[], top: number): { top: number; y: number }[] {
-  let t = top;
-  return lanes.map((lane) => {
-    const placed = { top: t, y: t + lane.height - LANE_PAD };
-    t += lane.height;
-    return placed;
-  });
-}
-
-/** `n` points spread evenly along a side that starts at `start`. */
-const spread = (start: number, length: number, n: number): number[] =>
-  Array.from({ length: n }, (_, i) => start + ((i + 1) * length) / (n + 1));
-
-/**
- * Where lanes stacked top to bottom meet a card's side. A lane level with the
- * card leaves it straight; one that is not takes the nearest point on the
- * side, kept {@link PORT_GAP} from its neighbours.
- */
-function cardPorts(cardY: number, cardHeight: number, lineYs: number[]): number[] {
-  const lo = cardY + PORT_INSET;
-  const hi = cardY + cardHeight - PORT_INSET;
-  if ((lineYs.length - 1) * PORT_GAP > hi - lo) return spread(cardY, cardHeight, lineYs.length);
-  const ports = lineYs.map((y) => Math.min(hi, Math.max(lo, y)));
-  for (let i = 1; i < ports.length; i++) ports[i] = Math.max(ports[i], ports[i - 1] + PORT_GAP);
-  for (let i = ports.length - 1; i >= 0; i--) {
-    ports[i] = Math.min(ports[i], i === ports.length - 1 ? hi : ports[i + 1] - PORT_GAP);
-  }
-  return ports;
-}
-
-// ── Paths ────────────────────────────────────────────────────────────────────
-
-type Segment =
-  | { kind: "L"; to: Point }
-  | { kind: "C"; c1: Point; c2: Point; to: Point }
-  | { kind: "Q"; c: Point; to: Point };
-
-/** A path: its `d`, and the line sampled for collision tests. */
-function path(start: Point, segments: Segment[]): { d: string; points: Point[] } {
-  const f = (n: number) => Math.round(n * 100) / 100;
-  const p = (pt: Point) => `${f(pt.x)} ${f(pt.y)}`;
-  let d = `M ${p(start)}`;
-  const points: Point[] = [start];
-  let at = start;
-  for (const s of segments) {
-    const steps = 12;
-    if (s.kind === "L") {
-      d += ` L ${p(s.to)}`;
-      const length = Math.hypot(s.to.x - at.x, s.to.y - at.y);
-      const n = Math.max(1, Math.ceil(length / 3));
-      for (let i = 1; i <= n; i++) {
-        points.push({ x: at.x + ((s.to.x - at.x) * i) / n, y: at.y + ((s.to.y - at.y) * i) / n });
-      }
-    } else if (s.kind === "C") {
-      d += ` C ${p(s.c1)} ${p(s.c2)} ${p(s.to)}`;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const u = 1 - t;
-        const k = (a: number, b: number, c: number, e: number) =>
-          u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * e;
-        points.push({ x: k(at.x, s.c1.x, s.c2.x, s.to.x), y: k(at.y, s.c1.y, s.c2.y, s.to.y) });
-      }
-    } else {
-      d += ` Q ${p(s.c)} ${p(s.to)}`;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const u = 1 - t;
-        const k = (a: number, b: number, e: number) => u * u * a + 2 * u * t * b + t * t * e;
-        points.push({ x: k(at.x, s.c.x, s.to.x), y: k(at.y, s.c.y, s.to.y) });
-      }
-    }
-    at = s.to;
-  }
-  return { d, points };
-}
-
-/** A lane that runs level from `x0` to `x1` at `y`, easing from and to card ports. */
-function levelLane(
-  start: Point,
-  enter: { x: number; ease: number },
-  y: number,
-  leave: { x: number; ease: number },
-  end: Point,
-): { d: string; points: Point[] } {
-  const towards = Math.sign(end.x - start.x) || 1;
-  const h0 = enter.x;
-  const h1 = leave.x;
-  return path(start, [
-    {
-      kind: "C",
-      c1: { x: start.x + towards * enter.ease, y: start.y },
-      c2: { x: h0 - towards * enter.ease, y },
-      to: { x: h0, y },
-    },
-    { kind: "L", to: { x: h1, y } },
-    {
-      kind: "C",
-      c1: { x: h1 + towards * leave.ease, y },
-      c2: { x: end.x - towards * leave.ease, y: end.y },
-      to: end,
-    },
-  ]);
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
-const escapeXml = (s: string): string =>
-  s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+/** The controls that stand on the cards, and beside the lines. */
+interface CardControls {
+  /** What the one that opens a card's own level says; null for none. */
+  drillLabel: string | null;
+  /** Null when nothing opens its details. */
+  info: InfoOptions | null;
+}
 
 class Canvas {
   readonly parts: string[] = [];
   readonly cards: { id: string; box: Box }[] = [];
+  readonly drills: { id: string; box: Box }[] = [];
+  readonly infos: { edge: number; box: Box }[] = [];
+  private readonly infoKeys: string[] = [];
   readonly lanes: DrawnLane[] = [];
   private readonly markers = new Map<string, string>();
 
@@ -583,22 +268,30 @@ class Canvas {
     private readonly current: string | null,
     /** Whether a lane is a control (it moves to that pair). True on a node's canvas. */
     private readonly lanesAct: boolean,
+    private readonly controls: CardControls,
   ) {}
 
-  card(id: string, x: number, y: number): void {
+  /** `side` is the column of a neighbour, which may stand in both. */
+  card(id: string, x: number, y: number, side: "in" | "out" | "" = ""): void {
     const card = this.source.cards.get(id)!;
     const box = { x, y, width: card.box.width, height: card.box.height };
     this.cards.push({ id, box });
-    // A card that moves the focus is a button, reachable with Tab (#3057).
+    // A card that moves the focus is a button, which the keyboard reaches (#3057).
     const control =
       id === this.current ? "" : ` tabindex="0" role="button" aria-label="${escapeXml(card.name)}"`;
     this.parts.push(
-      `<g class="focus-canvas__card" data-focus-node="${escapeXml(id)}"${control} transform="translate(${x - card.box.x} ${y - card.box.y})">${card.markup}</g>`,
+      `<g class="focus-canvas__card" data-focus-node="${escapeXml(id)}" data-focus-side="${side}"${control} transform="translate(${x - card.box.x} ${y - card.box.y})">${card.markup}</g>`,
     );
+    this.parts.push(infoButton(card, box, this.controls.info, side));
+    const button = drillButton(card, box, this.controls.drillLabel, side);
+    if (!button) return;
+    this.drills.push({ id, box: button.box });
+    this.parts.push(button.markup);
   }
 
-  lane(lane: Lane, line: { d: string; points: Point[] }, labelX: number, top: number): void {
+  lane(lane: Lane, line: { d: string; points: Point[] }, start: number, top: number): void {
     const { edge, lines } = lane;
+    const labelX = start + lane.indent;
     const marker = this.marker(edge.stroke);
     const dash = edge.dash ? ` stroke-dasharray="${escapeXml(edge.dash)}"` : "";
     let text = "";
@@ -608,7 +301,7 @@ class Canvas {
       label = {
         x: labelX,
         y: blockTop,
-        width: Math.max(...lines.map(labelTextWidth)),
+        width: Math.max(...lines.map(labelDrawnWidth)),
         height: lines.length * LINE_HEIGHT,
       };
       const spans = lines
@@ -620,11 +313,10 @@ class Canvas {
       text = `<text class="focus-canvas__label" fill="${escapeXml(edge.textFill)}" font-size="${LABEL_FONT}px" font-family="sans-serif">${spans}</text>`;
     }
     this.lanes.push({ from: edge.from, to: edge.to, label, lines, points: line.points });
-    const name = (id: string) => this.source.cards.get(id)?.name ?? id;
+    const nameOf = (id: string) => this.source.cards.get(id)?.name ?? id;
+    const name = `${nameOf(edge.from)} → ${nameOf(edge.to)}${edge.label ? `: ${edge.label}` : ""}`;
     const control = this.lanesAct
-      ? ` tabindex="0" role="button" aria-label="${escapeXml(
-          `${name(edge.from)} → ${name(edge.to)}${edge.label ? `: ${edge.label}` : ""}`,
-        )}"`
+      ? ` tabindex="0" role="button" aria-label="${escapeXml(name)}"`
       : "";
     // SVG hit-tests a `fill="none"` path on its 1.5px stroke and a text on its
     // glyphs, so a lane that acts took a press only there: between two words
@@ -643,6 +335,19 @@ class Canvas {
         `<path d="${line.d}" fill="none" stroke="${escapeXml(edge.stroke)}" stroke-width="1.5"${dash} marker-end="url(#${marker})"/>` +
         `${text}</g>`,
     );
+    if (lane.indent > 0)
+      this.lineInfo(edge, { x: start, y: top + LABEL_TOP + LINE_HEIGHT / 2 }, name);
+  }
+
+  private lineInfo(edge: FocusEdge, at: Point, name: string): void {
+    const index = this.source.edges.indexOf(edge);
+    const key = lineInfoKey(edge);
+    const nth = this.infoKeys.filter((k) => k === key).length;
+    this.infoKeys.push(key);
+    const label = this.controls.info!.name(name);
+    const { box, markup } = lineInfoButton(edge, index, nth, at, label);
+    this.infos.push({ edge: index, box });
+    this.parts.push(markup);
   }
 
   /** One arrowhead per line colour, 8 times the 1.5px line whatever CSS widens it to (#3495). */
@@ -666,7 +371,6 @@ class Canvas {
     const h = Math.ceil(height);
     const background = this.source.background ?? "transparent";
     const svg =
-      // Drawn at its natural size whatever the pane's width: the panel scrolls.
       `<svg xmlns="http://www.w3.org/2000/svg" class="focus-canvas__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">` +
       `<defs>${defs}</defs><rect width="${w}" height="${h}" fill="${escapeXml(background)}"/>` +
       this.parts.join("") +
@@ -676,6 +380,8 @@ class Canvas {
       width: w,
       height: h,
       cards: this.cards,
+      drills: this.drills,
+      infos: this.infos,
       lanes: this.lanes,
       incoming,
       outgoing,
@@ -684,28 +390,36 @@ class Canvas {
 }
 
 /** Two cards side by side, and every edge between them on a lane of its own. */
-function drawEdge(source: FocusSource, from: string, to: string, idPrefix: string): FocusDrawing {
-  const between = source.edges.filter(
-    (e) => (e.from === from && e.to === to) || (e.from === to && e.to === from),
-  );
+function drawEdge(
+  source: FocusSource,
+  from: string,
+  to: string,
+  idPrefix: string,
+  controls: CardControls,
+): FocusDrawing {
+  const { drillLabel } = controls;
+  const between = edgesBetween(source, from, to);
   // The clicked direction first.
   between.sort((a, b) => Number(b.from === from) - Number(a.from === from));
-  const lanes = between.map(laneOf);
-  const a = source.cards.get(from)!.box;
-  const b = source.cards.get(to)!.box;
-  const zone = EASE * 2 + LABEL_WIDTH;
-  const height = Math.max(a.height, b.height, lanesHeight(lanes)) + PAD * 2;
+  const lanes = between.map((edge) => laneOf(edge, controls.info !== null));
+  const cardA = source.cards.get(from)!;
+  const cardB = source.cards.get(to)!;
+  const [a, b] = [cardA.box, cardB.box];
+  const aHeight = a.height + drillRoom(cardA, drillLabel);
+  const bHeight = b.height + drillRoom(cardB, drillLabel);
+  const zone = EASE * 2 + roomOf(lanes);
+  const height = Math.max(aHeight, bHeight, lanesHeight(lanes)) + PAD * 2;
   // Both cards move to their node; the lanes are this pair already.
-  const canvas = new Canvas(source, idPrefix, null, false);
+  const canvas = new Canvas(source, idPrefix, null, false, controls);
 
-  const ay = (height - a.height) / 2;
-  const by = (height - b.height) / 2;
+  const ay = (height - aHeight) / 2;
+  const by = (height - bHeight) / 2;
   const x0 = PAD + a.width;
   const x1 = x0 + zone;
   const placed = stackLanes(lanes, (height - lanesHeight(lanes)) / 2);
   const ys = placed.map((p) => p.y);
-  const aPorts = cardPorts(ay, a.height, ys);
-  const bPorts = cardPorts(by, b.height, ys);
+  const aPorts = cardPorts(ay, a, ys);
+  const bPorts = cardPorts(by, b, ys);
   lanes.forEach((lane, i) => {
     const forward = lane.edge.from === from;
     const left = { x: x0, y: aPorts[i] };
@@ -732,15 +446,15 @@ function drawEdge(source: FocusSource, from: string, to: string, idPrefix: strin
   return canvas.finish(PAD * 2 + a.width + zone + b.width, height, 0, 0);
 }
 
-const ZONE = NEAR + LABEL_WIDTH + FAN;
+const zoneWidth = (rows: Row[]) => NEAR + roomOf(rows.flatMap((r) => r.lanes)) + FAN;
 
 /** The width of a node focus for these rows. */
 function columnsWidth(centre: Box, ins: Row[], outs: Row[]): number {
   return (
     PAD * 2 +
     centre.width +
-    (ins.length > 0 ? columnWidth(ins) + ZONE : 0) +
-    (outs.length > 0 ? columnWidth(outs) + ZONE : 0)
+    (ins.length > 0 ? columnWidth(ins) + zoneWidth(ins) : 0) +
+    (outs.length > 0 ? columnWidth(outs) + zoneWidth(outs) : 0)
   );
 }
 
@@ -755,19 +469,19 @@ function drawColumn(
   side: "in" | "out",
   columnX: number,
   top: number,
-  centre: Box,
+  centre: CardBox,
 ): void {
   const width = columnWidth(rows);
-  const centrePorts = spread(centre.y, centre.height, laneCount(rows));
+  const centrePorts = spreadPorts(centre.y, centre, laneCount(rows));
   let port = 0;
   let y = top;
   for (const row of rows) {
     const x = side === "in" ? columnX + width - row.size.width : columnX;
-    const cardY = y + (row.height - row.size.height) / 2;
+    const cardY = y + (row.height - row.cardHeight) / 2;
     const placed = stackLanes(row.lanes, y + (row.height - lanesHeight(row.lanes)) / 2);
     const own = cardPorts(
       cardY,
-      row.size.height,
+      row.size,
       placed.map((p) => p.y),
     );
     row.lanes.forEach((lane, i) => {
@@ -796,7 +510,7 @@ function drawColumn(
         canvas.lane(lane, line, x0 + FAN, placed[i].top);
       }
     });
-    canvas.card(row.id, x, cardY);
+    canvas.card(row.id, x, cardY, side);
     y += row.height + ROW_GAP;
   }
 }
@@ -813,23 +527,21 @@ function drawColumns(
   ins: Row[],
   outs: Row[],
   idPrefix: string,
+  controls: CardControls,
 ): FocusDrawing {
-  const c = source.cards.get(id)!.box;
-  const height = Math.max(stackHeight(ins), stackHeight(outs), c.height) + PAD * 2;
-  const canvas = new Canvas(source, idPrefix, id, true);
-  const inWidth = ins.length > 0 ? columnWidth(ins) + ZONE : 0;
-  const centre: Box = {
-    x: PAD + inWidth,
-    y: (height - c.height) / 2,
-    width: c.width,
-    height: c.height,
-  };
+  const card = source.cards.get(id)!;
+  const c = card.box;
+  const cardHeight = c.height + drillRoom(card, controls.drillLabel);
+  const height = Math.max(stackHeight(ins), stackHeight(outs), cardHeight) + PAD * 2;
+  const canvas = new Canvas(source, idPrefix, id, true, controls);
+  const inWidth = ins.length > 0 ? columnWidth(ins) + zoneWidth(ins) : 0;
+  const centre = { ...c, x: PAD + inWidth, y: (height - cardHeight) / 2 };
   drawColumn(canvas, ins, "in", PAD, (height - stackHeight(ins)) / 2, centre);
   drawColumn(
     canvas,
     outs,
     "out",
-    centre.x + c.width + ZONE,
+    centre.x + c.width + zoneWidth(outs),
     (height - stackHeight(outs)) / 2,
     centre,
   );
@@ -837,24 +549,35 @@ function drawColumns(
   return canvas.finish(columnsWidth(c, ins, outs), height, laneCount(ins), laneCount(outs));
 }
 
-function nodeRows(source: FocusSource, id: string): { ins: Row[]; outs: Row[] } {
+function nodeRows(
+  source: FocusSource,
+  id: string,
+  controls: CardControls,
+): { ins: Row[]; outs: Row[] } {
   const { incoming, outgoing } = edgesOf(source, id);
   return {
-    ins: rowsOf(source, incoming, (e) => e.from),
-    outs: rowsOf(source, outgoing, (e) => e.to),
+    ins: rowsOf(source, incoming, (e) => e.from, controls),
+    outs: rowsOf(source, outgoing, (e) => e.to, controls),
   };
 }
 
-/**
- * Draws `focus` from `source`. The caller checks {@link canFocus} first.
- * `idPrefix` keeps the arrowhead ids of two drawings in one document apart.
- */
+export interface FocusDrawingOptions {
+  /** Keeps the arrowhead ids of two drawings in one document apart. */
+  idPrefix?: string;
+  /** The text of the control on a card with children; without it no card has one. */
+  drillLabel?: string | null;
+  /** Which cards open their details from their ⓘ, as every line with details does; without it none does. */
+  info?: InfoOptions | null;
+}
+
+/** Draws `focus` from `source`. The caller checks {@link canFocus} first. */
 export function buildFocusCanvas(
   source: FocusSource,
   focus: Focus,
-  idPrefix = "focus-canvas-",
+  { idPrefix = "focus-canvas-", drillLabel = null, info = null }: FocusDrawingOptions = {},
 ): FocusDrawing {
-  if (focus.kind === "edge") return drawEdge(source, focus.from, focus.to, idPrefix);
-  const { ins, outs } = nodeRows(source, focus.id);
-  return drawColumns(source, focus.id, ins, outs, idPrefix);
+  const controls = { drillLabel, info };
+  if (focus.kind === "edge") return drawEdge(source, focus.from, focus.to, idPrefix, controls);
+  const { ins, outs } = nodeRows(source, focus.id, controls);
+  return drawColumns(source, focus.id, ins, outs, idPrefix, controls);
 }

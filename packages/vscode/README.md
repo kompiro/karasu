@@ -13,13 +13,17 @@ live SVG preview you can drill into.
 
 - **Syntax highlighting** for `.krs` and `.krs.style` files.
 - **Inline diagnostics** — errors and warnings from the karasu language server,
-  shown as you type.
+  shown as you type. Each carries an ID (`KRS012`) that links to the
+  [diagnostics catalog](https://kompiro.github.io/karasu/spec/diagnostics/).
 - **Live preview** — the same preview as the
   [web app](https://karasu.kompiro.dev/), beside your source: drill into
   containers, pan and zoom, switch between the System, Deploy, Org and CRUD
   views, highlight facets, collapse groups, and hover an edge to trace it.
   Unsaved edits show up as you type, in the open file and in the files it
   imports.
+- **Documents beside the diagram** — press 📖 on a node whose `link` names a
+  Markdown file of the workspace folder (`link "./notes/Orders.md"`) to read it
+  next to the diagram. An edit of it shows as you type.
 - **Bidirectional jump** — `Cmd`/`Ctrl`+Click a node in the preview to jump to
   its definition, even in another file; the cursor in the editor highlights
   the node it is on.

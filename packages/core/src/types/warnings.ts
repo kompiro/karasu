@@ -136,21 +136,21 @@ export interface WarningParamsByKind {
     sourceNodeId: string;
     targetSystemId: string;
   };
-  /** A dotted endpoint, in any block, that resolves nowhere; its edge is dropped (#3655). */
+  /** A dotted endpoint, in any block, that resolves nowhere: no logical view draws its edge (#3655). */
   "cross-system-ref-unresolved": { ref: string };
   /**
    * An authored edge references a node id that exists nowhere in the merged
-   * model. The edge is dropped during view extraction (the resolved endpoint
+   * model. No logical view draws the edge (the resolved endpoint
    * node is preserved — see §S6 / TPL-2170); this warning surfaces the
    * silent drop. Dotted refs (`Sys.Svc`) are `cross-system-ref-unresolved`.
    */
   "unresolved-edge-endpoint": { from: string; to: string; unresolvedId: string };
   /**
    * An authored edge names an endpoint that exists in the merged model but is
-   * not a peer at the scope where the edge is declared, so the edge is dropped
-   * from every view (#2075). The canonical form anchors the edge at its source
-   * block (`domain A { -> B }`) or, for a cross-domain entity relation, names
-   * the target qualified (`OtherDomain.Entity`).
+   * not a peer at the scope where the edge is declared, so no logical view
+   * draws it (#2075); the deploy view can (#4524). The canonical form anchors
+   * the edge at its source block (`domain A { -> B }`) or, for a cross-domain
+   * entity relation, names the target qualified (`OtherDomain.Entity`).
    *
    * An edge between two children of the container is drawn on the container's
    * own view, so it is not reported either (#4050). Any other endpoint is *at
@@ -158,7 +158,8 @@ export interface WarningParamsByKind {
    * (not per id — see the detector's comment):
    *
    * - container is a `system` → that block's own children, plus the top-level
-   *   orphan `domain`s the drawio exporter splices into the root frame;
+   *   orphan `domain`s, which no system's frame holds (the exception in the
+   *   spec's "Endpoint scope");
    * - container has a declaring parent → the container's own id (the
    *   self-anchored source) plus that parent's children;
    * - container is top-level → its own id plus the other orphans the
@@ -188,7 +189,7 @@ export interface WarningParamsByKind {
    * implicit service edge.
    *
    * Warning register per ADR-1386: an edge the author wrote is silently absent
-   * from every diagram, which is a defect rather than a style-school fact.
+   * from every logical view, which is a defect rather than a style-school fact.
    */
   "edge-endpoint-not-at-scope": {
     from: string;
@@ -221,7 +222,8 @@ export interface WarningParamsByKind {
      */
     candidates?: string[];
     /**
-     * The change that gets the edge drawn, which picks the hint:
+     * The change that gets the edge drawn (but for the exception in the spec's
+     * "Endpoint scope"), which picks the hint:
      *
      * - `spell`: write the target as one of {@link candidates};
      * - `qualify`: name the other domain's entity as `Domain.Entity`, or by its whole path;
@@ -261,7 +263,14 @@ export interface WarningParamsByKind {
     /** each reachable match, by full path, so the author can qualify further */
     candidates: Array<{ kind: string; path: string }>;
   };
-  "cyclic-dependency": { cyclePath: string[] };
+  "cyclic-dependency": {
+    /** a shortest cycle through the first edge written between two nodes of the group, its start repeated at the end; `[A, A]` for an edge from `A` to itself */
+    cyclePath: string[];
+    /** the other nodes that can reach `cyclePath` and be reached from it; always empty for an edge from a node to itself */
+    alsoInCycle: string[];
+    /** for each step of `cyclePath` that no edge is written for between its two nodes, the first-written edge that makes the one depend on the other; the ends are paths below the system, and it is empty when every step is written */
+    via: Array<{ from: string; to: string }>;
+  };
   "delivers-target-not-client": { serviceId: string; targetId: string };
   /**
    * A `client` declared the same `capability <name>` more than once. The
@@ -428,7 +437,7 @@ export interface WarningParamsByKind {
   };
   /**
    * Value-level diagnostics produced by `validateStyleValues` (Phase 3).
-   * Surfaced in the App's WarningPanel via the compile pipeline; the
+   * Surfaced in the App's DiagnosticsPanel via the compile pipeline; the
    * LSP path emits the same checks as parser-level Diagnostics in
    * `validateDocument`.
    */

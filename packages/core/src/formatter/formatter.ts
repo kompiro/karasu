@@ -3,6 +3,9 @@ import { annotationParamKind } from "../parser/parser-keywords.js";
 import { Lexer } from "../lexer/lexer.js";
 import { TokenType, type SourceRange, type Token } from "../types/tokens.js";
 import { quoteId } from "./quote-id.js";
+import { importLine } from "./import-line.js";
+import { operationsLine } from "./operations-line.js";
+import { tagLiteral } from "./tag-literal.js";
 import { clientResourceLine } from "./client-resource-line.js";
 import { quoteString, emitDescription } from "./quote-string.js";
 import type {
@@ -11,7 +14,6 @@ import type {
   KrsEdge,
   DeployBlock,
   DeployNode,
-  ImportDeclaration,
   OrganizationBlock,
   TeamNode,
   MemberNode,
@@ -211,7 +213,7 @@ class Printer {
       const leadingToks = this.extractLeading(prevEndLine + 1, imp.loc.start.line - 1);
       out.push(...this.renderLeading(leadingToks, ""));
       const trail = this.extractTrailing(imp.loc.start.line);
-      out.push(this.renderImport(imp) + trail);
+      out.push(importLine(imp) + trail);
       prevEndLine = imp.loc.end.line;
     }
 
@@ -448,16 +450,6 @@ class Printer {
     return [...this.renderLeading(inner, indent + "  "), close + trail];
   }
 
-  // ── Import ────────────────────────────────────────────────────────────────
-
-  private renderImport(imp: ImportDeclaration): string {
-    if (imp.ids.length === 0) return `import ${quoteString(imp.path)}`;
-    // Bare ids are stored as `["Foo"]`; multi-segment paths as `["A", "B", "C"]`.
-    // Re-join each path with "." to round-trip through the formatter.
-    const formatted = imp.ids.map((entry) => entry.path.map(quoteId).join(".")).join(", ");
-    return `import { ${formatted} } from ${quoteString(imp.path)}`;
-  }
-
   // ── Top-level dispatch ────────────────────────────────────────────────────
 
   private renderTopLevel(block: HasLoc): string[] {
@@ -482,7 +474,7 @@ class Printer {
     const indent = "  ".repeat(depth);
     const keyword = kindToKeyword(node.kind);
 
-    // Declaration parts: keyword id [tags] @annotations
+    // Declaration parts: keyword id [tags] @annotations #edgeId
     // Resource dot-notation refs serialise each segment separately so the
     // joined id (which contains a `.`) does not get wrapped in quotes.
     const idText =
@@ -490,8 +482,11 @@ class Printer {
         ? `${quoteId(node.ref.parent)}.${quoteId(node.ref.child)}`
         : quoteId(node.id);
     const decl: string[] = [keyword, idText];
-    if (node.tags.length > 0) decl.push(`[${node.tags.join(", ")}]`);
+    if (node.tags.length > 0) decl.push(`[${node.tags.map(tagLiteral).join(", ")}]`);
     decl.push(...renderAnnotations(node.annotations, node.annotationParams));
+    // The id of the usecase -> resource edge. As on an edge, dropping it
+    // deletes an `edge#<id>` style selector's target (#4248).
+    if (node.kind === "resource" && node.authorId !== undefined) decl.push(`#${node.authorId}`);
 
     const trail = this.extractTrailing(node.loc.start.line);
     const rawPropLines = this.renderProperties(node, indent + "  ");
@@ -632,7 +627,7 @@ class Printer {
       Array.isArray(node.properties.operations) &&
       node.properties.operations.length > 0
     ) {
-      lines.push(`${indent}operations ${this.renderOperations(node.properties.operations)}`);
+      lines.push(operationsLine(node.properties.operations, indent));
     }
     // Client-only. Neither was printed until #3101, so `karasu fmt` and
     // format-on-save deleted every `resource` / `capability` line of a client.
@@ -654,19 +649,6 @@ class Printer {
       lines.push(this.renderLink(link, indent));
     }
     return lines;
-  }
-
-  private renderOperations(
-    ops: readonly { verb: string; decoratedAs?: readonly string[] }[],
-  ): string {
-    return ops
-      .map((op) => {
-        if (op.decoratedAs && op.decoratedAs.length > 0) {
-          return `${quoteId(op.verb)}:${op.decoratedAs.join(",")}`;
-        }
-        return quoteId(op.verb);
-      })
-      .join(", ");
   }
 
   /** `capability <name>`, or the block form when it carries a label or description. */
@@ -711,7 +693,7 @@ class Printer {
     // block form is the line that opens the block.
     const trail = this.extractTrailing(edge.loc.start.line);
     const arrow = edgeArrow(edge.kind);
-    const tags = edge.tags.length > 0 ? ` [${edge.tags.join(", ")}]` : "";
+    const tags = edge.tags.length > 0 ? ` [${edge.tags.map(tagLiteral).join(", ")}]` : "";
     // The author's `#<id>` is data, not decoration. Dropping it here silently
     // deleted an `edge#<id>` style selector's target (#2543).
     const id = edge.authorId !== undefined ? ` #${edge.authorId}` : "";
@@ -907,6 +889,9 @@ class Printer {
     if (member.label !== undefined) props.push(`${indent}  label ${quoteString(member.label)}`);
     if (member.properties.description !== undefined) {
       props.push(this.renderDescription(member.properties.description, `${indent}  `));
+    }
+    for (const link of member.properties.links) {
+      props.push(this.renderLink(link, `${indent}  `));
     }
     if (member.properties.slack !== undefined)
       props.push(`${indent}  slack ${quoteString(member.properties.slack)}`);

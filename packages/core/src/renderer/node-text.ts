@@ -1,15 +1,9 @@
+import { nodePathRefId } from "../parser/node-path.js";
 import type { ResolvedNodeStyle } from "../types/style.js";
 import type { DisplayMode, LayoutNode, Rect } from "./layout-types.js";
 import { iconViewBox, type SvgIconDef } from "../shapes/shape-registry.js";
 import { metaGlyph, type MetaGlyphName } from "./meta-glyphs.js";
-import {
-  DY_CENTER,
-  DY_HANGING,
-  el,
-  escapeXml,
-  truncateToWidth,
-  wrapToWidth,
-} from "./svg-builder.js";
+import { DY_CENTER, DY_HANGING, el, escapeXml, wrapToWidth } from "./svg-builder.js";
 import {
   CHAR_WIDTH,
   NODE_PADDING_X,
@@ -26,6 +20,8 @@ import {
   META_GLYPH_GAP,
 } from "./rendering-constants.js";
 import { shapeInsetsOf, ZERO_INSETS } from "./node-style.js";
+import type { NameCardControl } from "./card-control.js";
+import type { TitleFitter } from "./title-lane.js";
 
 // Ratio of the description font size (and its estimated char width) to the
 // node's base font size in the *rendered* SVG. Unified with layout.ts's
@@ -71,6 +67,8 @@ export function renderSlottedText(
   textColor: string,
   fontSize: number,
   displayDesc: string | undefined,
+  /** Fits an icon-mode title beside the corner lane. */
+  fitTitle: TitleFitter,
 ): string[] {
   const labelSlot = iconDef.labelSlot;
   if (!labelSlot) return [];
@@ -86,10 +84,19 @@ export function renderSlottedText(
 
   // Icon-mode label truncation
   const iconMode = displayMode === "icon";
+  const labelFontSize = iconMode ? ICON_LABEL_FONT_SIZE : fontSize;
   const truncatedLabel = iconMode
-    ? truncateToWidth(node.label, ICON_LABEL_MAX_WIDTH, ICON_LABEL_CHAR_WIDTH, ICON_LABEL_CJK_WIDTH)
+    ? fitTitle({
+        label: node.label,
+        x: labelX,
+        y: labelY,
+        anchor: labelAnchor,
+        fontSize: labelFontSize,
+        maxWidth: ICON_LABEL_MAX_WIDTH,
+        charWidth: ICON_LABEL_CHAR_WIDTH,
+        cjkWidth: ICON_LABEL_CJK_WIDTH,
+      })
     : node.label;
-  const labelFontSize = iconMode ? 13 : fontSize;
 
   children.push(
     el(
@@ -186,9 +193,11 @@ export function renderDefaultText(
   textColor: string,
   fontSize: number,
   displayDesc: string | undefined,
-  hasMetaRow: boolean,
   applyShapeInsets: boolean,
   displayMode: DisplayMode | undefined,
+  /** Fits an icon-mode title beside the corner lane. */
+  fitTitle: TitleFitter,
+  nameControl: NameCardControl,
 ): string[] {
   const children: string[] = [];
   // Icon mode gives every card the same fixed width (ICON_CARD_WIDTH), so the
@@ -209,8 +218,8 @@ export function renderDefaultText(
   // Shape-aware content box (#2366 proposal F): insets are content-safe
   // boundaries, clearance per side is max(padding, inset), and the stack
   // centres on the clearance box — exactly the box measureNode reserved —
-  // so a cylinder's text sits below the top ellipse and a user card's text
-  // centres on the card, not the bounding box.
+  // so the text of a card with a medallion sits below it and centres on the
+  // card, not the bounding box.
   const insets = applyShapeInsets ? shapeInsetsOf(style, node.width, node.height) : ZERO_INSETS;
   const clearLeft = Math.max(NODE_PADDING_X, insets.left);
   const clearRight = Math.max(NODE_PADDING_X, insets.right);
@@ -240,7 +249,8 @@ export function renderDefaultText(
           DESC_MAX_LINES,
         )
     : [];
-  const textLines = 1 + descLines.length + (node.properties.role ? 1 : 0) + (hasMetaRow ? 1 : 0);
+  const textLines =
+    1 + descLines.length + (node.properties.role ? 1 : 0) + (hasMetaRow(node) ? 1 : 0);
   const clearTop = Math.max(NODE_PADDING_Y, insets.top);
   const clearBottom = Math.max(NODE_PADDING_Y, insets.bottom);
   let textY = node.y + clearTop + (node.height - clearTop - clearBottom) / 2;
@@ -261,12 +271,16 @@ export function renderDefaultText(
       },
       escapeXml(
         iconMode
-          ? truncateToWidth(
-              node.label,
-              iconTextWidth,
-              ICON_LABEL_CHAR_WIDTH * labelScale,
-              ICON_LABEL_CJK_WIDTH * labelScale,
-            )
+          ? fitTitle({
+              label: node.label,
+              x: textX,
+              y: textY,
+              anchor: "middle",
+              fontSize,
+              maxWidth: iconTextWidth,
+              charWidth: ICON_LABEL_CHAR_WIDTH * labelScale,
+              cjkWidth: ICON_LABEL_CJK_WIDTH * labelScale,
+            })
           : node.label,
       ),
     ),
@@ -367,10 +381,9 @@ export function renderDefaultText(
     nextY += fontSize + 4;
   }
 
-  // Meta row: link count + team
-  if (hasMetaRow) {
-    children.push(...renderMetaRow(node, style, nodeId, textX, nextY, clearLeft, clearRight));
-  }
+  children.push(
+    ...renderMetaRow(node, style, nodeId, textX, nextY, clearLeft, clearRight, nameControl),
+  );
 
   return children;
 }
@@ -432,11 +445,13 @@ function renderCountChip(
   );
 }
 
+/** Whether a card has a link count or a team to show in its meta row. */
+const hasMetaRow = (node: LayoutNode): boolean => node.linkCount > 0 || !!node.properties.team;
+
 /**
  * Link-count / team meta row rendered below a default-text-stack node's
- * badges (Issue #914 / team grouping). `hasMetaRow` (checked by the caller)
- * guarantees at least one of link count / team is present; both, only one,
- * or the layout (left/right split when both) branch on that here.
+ * badges (Issue #914 / team grouping). Empty for a card with neither; with
+ * both, the link count goes left and the team right.
  *
  * #2366 proposals D + E: the emoji (🔗 / 👥) became vector glyphs, and the
  * row inherits the node's own text color at META_TEXT_OPACITY instead of
@@ -450,6 +465,7 @@ function renderMetaRow(
   nextY: number,
   clearLeft: number,
   clearRight: number,
+  nameControl: NameCardControl,
 ): string[] {
   const children: string[] = [];
   const metaFontSize = Math.round(style.fontSize * META_FONT_RATIO);
@@ -460,7 +476,12 @@ function renderMetaRow(
   const linkChip = (x: number, anchor: "start" | "middle"): string =>
     el(
       "g",
-      { "data-link-button": nodeId, ...buttonAttrs, opacity: META_TEXT_OPACITY },
+      {
+        "data-link-button": nodeId,
+        ...nameControl?.("controlLinks", { name: node.label, count: String(node.linkCount) }),
+        ...buttonAttrs,
+        opacity: META_TEXT_OPACITY,
+      },
       ...metaChip(
         "link",
         String(node.linkCount),
@@ -472,10 +493,18 @@ function renderMetaRow(
         style.fontFamily,
       ),
     );
+  const { teamPath } = node.properties;
+  const teamPathAttr = teamPath ? { "data-team-path": nodePathRefId(teamPath) } : {};
   const teamChip = (teamId: string, x: number, anchor: "end" | "middle"): string =>
     el(
       "g",
-      { "data-team-button": teamId, ...buttonAttrs, opacity: META_TEXT_OPACITY },
+      {
+        "data-team-button": teamId,
+        ...teamPathAttr,
+        ...nameControl?.("controlTeam", { team: node.properties.teamLabel ?? teamId }),
+        ...buttonAttrs,
+        opacity: META_TEXT_OPACITY,
+      },
       ...metaChip(
         "team",
         teamChipText(node.properties.teamLabel ?? teamId),

@@ -10,8 +10,8 @@
 
 ## 受け入れ条件
 
-- [x] `package.json` の `files` が `["dist/index.js", "dist/app/", "THIRD_PARTY_NOTICES.md"]` と完全一致する（ディレクトリ全体の `"dist"` glob には退行しない。`dist/app/` は #3017 で足した `karasu serve` のプレビュー app で、pack のたびに空にして詰め直す。[AT-3017](3017-serve-from-npm-package.md)）
-  > ✅ Automated — `packages/cli/src/packaging.test.ts` › `ships only the bundle, the preview app and the third-party notices` / `never falls back to a whole-directory dist glob`
+- [x] `package.json` の `files` が `["dist/index.js", "dist/app/", "dist/reference/", "THIRD_PARTY_NOTICES.md"]` と完全一致する（ディレクトリ全体の `"dist"` glob には退行しない。`dist/app/` は #3017 で足した `karasu serve` のプレビュー app で、pack のたびに空にして詰め直す。[AT-3017](3017-serve-from-npm-package.md)。`dist/reference/` は #3015 で足した `karasu reference` の資料で、build のたびに作り直す。[AT-3015](3015-cli-reference.md)）
+  > ✅ Automated — `packages/cli/src/packaging.test.ts` › `ships only the bundle, the preview app, the reference docs and the third-party notices` / `never falls back to a whole-directory dist glob`
 
 - [x] `bin.karasu` が `./dist/index.js` を指し、その対象が `files` に含まれる
   > ✅ Automated — `packages/cli/src/packaging.test.ts` › `points the bin at the bundle that files ships`

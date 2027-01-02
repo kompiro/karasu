@@ -48,11 +48,13 @@ scope:
 
 ## 既知の対処パターン
 
-（未確立）#3240 の Design Doc は、依存元を依存先がインストールできるようになるまで承認待ちのキューにも入れない形を提案している。`changeset pack` の公開計画（`publish-plan.json`。依存の順のグループに分かれ、`devDependencies` は数えない）の先頭のグループだけを stage し、承認されて npm に載ったら次の run で次のグループを stage する。承認する人が順序を守る必要が無いので、画面から承認しても崩れない。いまの `changeset publish` も同じ計画の順に公開するので、まとめて公開するあいだは順序が守られている。
+#3240 で、依存元を依存先がインストールできるようになるまで承認待ちのキューにも入れない形にした（`scripts/release/stage.mts`）。`changeset pack` の公開計画（`publish-plan.json`。依存の順のグループに分かれ、`devDependencies` は数えない）の先頭のグループだけを stage し、承認されて npm に載ったら次の run で次のグループを stage する。承認する人が順序を守る必要が無いので、画面から承認しても崩れない。いまの `changeset publish` も同じ計画の順に公開するので、まとめて公開するあいだは順序が守られている。
 
 ## 関連テスト
 
-（未確立）#3240 の実装で、承認の順序の導出と、順序の違反の検出を `scripts/release/` のテストに置く予定。
+- `scripts/release/stage.test.ts`: 公開計画のグループの読み取り（`readPlan`）と、先頭のグループだけを stage し、完全一致の依存先が npm に載るまで依存元を出さないこと（`firstGroup`）。この 1 つの仕組みを fixture で固定するテストで、この仕組みを通らない新しい公開・承認の経路は赤くならないので、チェックリストの印にはしない。なお `firstGroup` が依存の版を読むのはリリースのコミットのソースの `package.json` で、tarball の `package.json` ではない（2 つ目の項目は満たしていない）
+- `scripts/release/release-state.test.ts`: 順序の違反の検出（`orderViolations`。`confirm.mts` が release-confirm の run で呼び、トレインの Issue に知らせる）。同じく 1 つの検出器を固定するテスト
+- `scripts/release/released-packages.test.ts`: `packages/` の公開するパッケージがすべて `RELEASED_PACKAGES` に載ることを、ディレクトリを列挙して確かめる。順序の導出と検出は `RELEASED_PACKAGES` だけから引くので、最後の項目の前半（足したパッケージが自動で入る）はここで赤くなる。後半（一覧を 1 か所から引く）は、別のスクリプトに手書きの一覧を足しても赤くならないので、印は付けない
 
 ## 関連 TPL
 

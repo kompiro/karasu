@@ -6,9 +6,10 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
-import type { Diagnostic, KrsFile, SystemNode } from "../types/ast.js";
+import type { Diagnostic } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
 import { mergeMembership, parseBoundaryScopeKey } from "../types/ast.js";
+import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import {
@@ -18,12 +19,7 @@ import {
 import { resolveStyles } from "../resolver/style-resolver.js";
 import { render } from "../renderer/svg-renderer.js";
 import { resolveFacetOverlay } from "../renderer/facet-overlay.js";
-import {
-  buildGroupLabelIndex,
-  buildTeamLabelIndex,
-  declaredGroupIds,
-  declaredGroupOrderOf,
-} from "../renderer/group-labels.js";
+import { buildGroupLabelIndex, declaredGroupOrderOf } from "../renderer/group-labels.js";
 import type { CategoryId } from "../renderer/category-collapse.js";
 import { bundleSingleLevelViews } from "../renderer/drill-down-svg.js";
 
@@ -31,10 +27,11 @@ import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
-import { extractView } from "../view/view-extract.js";
-import { viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
-import { withUnassignedSystem } from "../view/unassigned-system.js";
-import { extractOrgView } from "../view/org-view-extract.js";
+import { extractComparedViews } from "../view/compare-slices.js";
+import { foreignEdges, viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
+import { alignTopLevelPaths } from "./align-top-level-paths.js";
+import { resolveDeployDiffStyles } from "../renderer/deploy-styles.js";
+import { canvasScopeOf, withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
 import { ImportResolver, type ResolvedProject } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -43,11 +40,12 @@ import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 
 import { diffSystemViewSlices, type EdgeDiffMeta, type NodeDiffMeta } from "../diff/view-diff.js";
 import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
-import { diffOrgViewSlices } from "../diff/org-view-diff.js";
+import { toDiffStateMaps } from "../diff/diff-state-maps.js";
+import { diffOrgViews } from "../diff/org-view-diff.js";
+import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
 import { collectModelWarnings } from "../resolver/model-warnings.js";
-import { physicalTargetsOf } from "../spec/infra-index.js";
 
 /**
  * Resolve the before / after project entries and concatenate their resolver
@@ -70,15 +68,13 @@ async function resolveBeforeAfter(
   afterResolved: ResolvedProject;
   diagnostics: Diagnostic[];
 }> {
-  const [beforeResolved, afterResolved] = await Promise.all([
+  const [before, after] = await Promise.all([
     new ImportResolver(fs).resolve(beforeEntryPath),
     new ImportResolver(fs).resolve(afterEntryPath),
   ]);
-  return {
-    beforeResolved,
-    afterResolved,
-    diagnostics: [...beforeResolved.diagnostics, ...afterResolved.diagnostics],
-  };
+  const [beforeResolved, afterResolved] = alignTopLevelPaths(before, after);
+  const diagnostics = [...before.diagnostics, ...after.diagnostics];
+  return { beforeResolved, afterResolved, diagnostics };
 }
 
 /**
@@ -134,18 +130,6 @@ function collectAfterWarnings(
 }
 
 /**
- * `systems` with the system named `primaryId` moved to the front, when it is
- * there and not already first; otherwise `systems` itself.
- */
-function withPrimaryFirst<T extends { id: string }>(
-  systems: T[],
-  primaryId: string | undefined,
-): T[] {
-  const i = primaryId === undefined ? -1 : systems.findIndex((s) => s.id === primaryId);
-  return i <= 0 ? systems : [systems[i], ...systems.slice(0, i), ...systems.slice(i + 1)];
-}
-
-/**
  * The id a card path ends in: the card's own id, under which the bare-id maps
  * hold it.
  */
@@ -173,21 +157,6 @@ function unionRanking(
   return ranking;
 }
 
-/**
- * Flatten diff metadata maps into the plain `Map<id, state>` shape the
- * renderers consume for `data-diff-state` stamping.
- */
-function toDiffStateMaps(diffed: {
-  nodes: Map<string, NodeDiffMeta>;
-  edges: Map<string, EdgeDiffMeta>;
-}): { nodeDiffState: Map<string, string>; edgeDiffState: Map<string, string> } {
-  const nodeDiffState = new Map<string, string>();
-  for (const [id, meta] of diffed.nodes) nodeDiffState.set(id, meta.state);
-  const edgeDiffState = new Map<string, string>();
-  for (const [key, meta] of diffed.edges) edgeDiffState.set(key, meta.state);
-  return { nodeDiffState, edgeDiffState };
-}
-
 export interface SystemDiffCompileResult {
   diagramType: "system";
   svg: string;
@@ -202,7 +171,7 @@ export interface SystemDiffCompileResult {
    * one entry and this map holds each card's own.
    */
   nodeDiffByPath: Map<string, NodeDiffMeta>;
-  /** Diff metadata per edge key (`from->to`). */
+  /** Per edge (`edgeDiffKey`) and per endpoint pair (`edgeKey`), as `DiffedView.edges`. */
   edgeDiff: Map<string, EdgeDiffMeta>;
 }
 
@@ -287,22 +256,16 @@ export async function compileSystemDiff(
   diagnostics.push(...validateProjectEdgeIdUniqueness(beforeResolved.krsFile));
   diagnostics.push(...validateProjectEdgeIdUniqueness(afterResolved.krsFile));
 
-  const beforeSystems = withUnassignedSystem(beforeResolved.krsFile);
-  const afterSystems = withUnassignedSystem(afterResolved.krsFile);
-
-  // The root's primary frame is built from the first system and carries the
-  // in-place expansion (#1921). Put after's first system first on the before
-  // side too, so both sides build that frame from the same system the same way
-  // and the diff pairs it by id (#3126, TPL-3126).
-  const sliceOf = (systems: SystemNode[], file: KrsFile) =>
-    extractView(systems, viewPath ?? [], [], [], expandedContainers, physicalTargetsOf(file));
-  const beforeSlice = sliceOf(
-    withPrimaryFirst(beforeSystems, afterSystems[0]?.id),
+  const { before, after } = extractComparedViews(
     beforeResolved.krsFile,
+    afterResolved.krsFile,
+    viewPath ?? [],
+    groupBy ? undefined : expandedContainers,
   );
-  const afterSlice = sliceOf(afterSystems, afterResolved.krsFile);
-  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges));
-  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges));
+  const { systems: beforeSystems, slice: beforeSlice } = before;
+  const { systems: afterSystems, slice: afterSlice } = after;
+  diagnostics.push(...assignEdgeCanonicalIds(beforeSlice.childEdges, foreignEdges(beforeSlice)));
+  diagnostics.push(...assignEdgeCanonicalIds(afterSlice.childEdges, foreignEdges(afterSlice)));
 
   const diffed = diffSystemViewSlices(
     beforeSlice,
@@ -376,15 +339,12 @@ export async function compileSystemDiff(
   // (#3126), so a removed `Admin.Api` takes back what it declared rather than
   // what the same-named winner did.
   //
-  // An entry that is not a card (a system frame, a ghost user) has no card path
+  // An entry that is not a card (a system frame) has no card path
   // and keeps the key it always had: on a drilled canvas the canvas scope plus
   // the id, on the root view the before-side nodePathIndex path, and the bare id
   // as the last resort (matching the parse-time fallback for unresolvable refs).
   const cardIds = new Set([...diffed.nodesByPath.keys()].map(lastSegment));
-  const diffScope =
-    diffed.slice.containerNode !== null
-      ? [...diffed.slice.ancestorChain.map((n) => n.id), diffed.slice.containerNode.id]
-      : [];
+  const diffScope = canvasScopeOf(diffed.slice);
   const removedNonCardKeys: string[] = [];
   for (const [id, meta] of diffed.nodes) {
     if (meta.state !== "removed" || cardIds.has(id)) continue;
@@ -398,12 +358,7 @@ export async function compileSystemDiff(
     ...[...diffed.nodesByPath].filter(([, meta]) => meta.state === "removed").map(([key]) => key),
     ...removedNonCardKeys,
   ];
-  const mergedOwnerIndex = new Map<string, string>(afterResolved.krsFile.ownerIndex);
-  for (const key of removedKeys) {
-    if (mergedOwnerIndex.has(key)) continue;
-    const formerTeam = beforeResolved.krsFile.ownerIndex.get(key);
-    if (formerTeam !== undefined) mergedOwnerIndex.set(key, formerTeam);
-  }
+  const teams = mergeTeamSides(beforeResolved.krsFile, afterResolved.krsFile, removedKeys);
   // Same backfill for the boundary axis (#1822 P2b): a removed node returns to
   // its former boundary frame instead of the trailing un-grouped band. Now that
   // membership is 1:N the backfill restores the node's whole before-side
@@ -507,8 +462,11 @@ export async function compileSystemDiff(
   const afterDeclaredOrder = declaredGroupOrderOf(afterResolved.krsFile, groupBy);
   const mergedDeclaredGroupOrder = [...afterDeclaredOrder];
   const afterDeclaredSet = new Set(afterDeclaredOrder);
+  // A team whose organization alone changed is still declared after (#4237).
+  const declaredAfter = (id: string): boolean =>
+    afterDeclaredSet.has(id) || (groupBy === "team" && teams.movedKeys.has(id));
   for (const groupId of declaredGroupOrderOf(beforeResolved.krsFile, groupBy)) {
-    if (!afterDeclaredSet.has(groupId)) mergedDeclaredGroupOrder.push(groupId);
+    if (!declaredAfter(groupId)) mergedDeclaredGroupOrder.push(groupId);
   }
 
   // Group labels resolve from the after model; a group the after model no
@@ -520,14 +478,13 @@ export async function compileSystemDiff(
   const groupLabels = buildGroupLabelIndex(afterResolved.krsFile, groupBy);
   const beforeGroupLabels = buildGroupLabelIndex(beforeResolved.krsFile, groupBy);
   if (groupLabels && beforeGroupLabels) {
-    const afterDeclared = declaredGroupIds(afterResolved.krsFile, groupBy);
     for (const [id, label] of beforeGroupLabels.model) {
-      if (afterDeclared.has(id)) continue;
+      if (declaredAfter(id)) continue;
       if (!groupLabels.model.has(id)) groupLabels.model.set(id, label);
     }
     for (const [scope, labels] of beforeGroupLabels.scoped) {
       for (const [id, label] of labels) {
-        if (afterDeclared.has(id)) continue;
+        if (declaredAfter(id)) continue;
         let target = groupLabels.scoped.get(scope);
         if (target === undefined) {
           target = new Map<string, string>();
@@ -538,21 +495,7 @@ export async function compileSystemDiff(
     }
   }
 
-  // Owner-chip labels follow the group-label rule above, for the same reason:
-  // after wins, and only a team the after model no longer *declares* backfills
-  // its before label, so a `removed` node's chip still names its former owner
-  // (#2157). The guard is on declaration, not on presence in the label map —
-  // `buildTeamLabelIndex` only holds teams that declare a label, so keying off
-  // it would resurrect a deleted label for a team that still exists (the #1886
-  // stale-state guard, applied to the owner-chip label space).
-  const teamLabels = buildTeamLabelIndex(afterResolved.krsFile);
-  const afterTeams = declaredGroupIds(afterResolved.krsFile, "team");
-  for (const [teamId, label] of buildTeamLabelIndex(beforeResolved.krsFile)) {
-    if (afterTeams.has(teamId)) continue;
-    if (!teamLabels.has(teamId)) teamLabels.set(teamId, label);
-  }
-
-  const svg = render(diffed.slice, styles, undefined, mergedOwnerIndex, displayMode, undefined, {
+  const svg = render(diffed.slice, styles, undefined, teams.ownerIndex, displayMode, undefined, {
     nodeDiffState,
     edgeDiffState,
     nodeDiffMeta: diffed.nodes,
@@ -565,8 +508,11 @@ export async function compileSystemDiff(
     scopedBoundaryMembership: mergedScopedBoundaryMembership,
     declaredGroupOrder: mergedDeclaredGroupOrder,
     groupLabels,
-    teamLabels,
-    collapsedGroups,
+    teamLabels: teams.labels,
+    collapsedGroups:
+      groupBy === "team" && collapsedGroups
+        ? collapsedTeamKeys(collapsedGroups, mergedDeclaredGroupOrder)
+        : collapsedGroups,
     collapsedCategories,
     interactive,
     nodeControls,
@@ -643,8 +589,8 @@ export async function compileDeployDiff(
 
   // Orphan-wrap so `realizes` targets that point at top-level (unassigned)
   // services/domains resolve to their declared labels (see extractDeployView).
-  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId);
-  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId);
+  const beforeSlice = extractModelDeployView(beforeResolved.krsFile, selectedDeployId, false);
+  const afterSlice = extractModelDeployView(afterResolved.krsFile, selectedDeployId, false);
 
   const diffed = diffDeployViewSlices(beforeSlice, afterSlice);
 
@@ -655,29 +601,19 @@ export async function compileDeployDiff(
     options.annotationBadgeLabels,
     displayMode,
   );
-  const deployUnits = [
-    ...diffed.slice.containers.flatMap((c) => c.units),
-    ...diffed.slice.unclassifiedUnits,
-  ];
-  const styles = resolveStyles(
-    afterResolved.krsFile.systems,
+  const styles = resolveDeployDiffStyles(
+    beforeResolved.krsFile,
+    afterResolved.krsFile,
     resolveSheets,
-    deployUnits,
-    undefined,
-    [...afterResolved.krsFile.services, ...afterResolved.krsFile.domains],
-    undefined,
-    afterResolved.krsFile.nodePathRanking,
-    // The deploy canvas draws its unit-to-unit edges with the style of the
-    // service edge they stand for, looked up by from / to / kind (#2791).
-    NO_CYCLIC_TAG,
+    diffed.slice,
   );
 
-  const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
+  // Per card, not per unit: one unit is a card in each container it realizes.
+  const diffStates = toDiffStateMaps({ ...diffed, nodes: diffed.nodesByCard });
   const containerDiffStateMap = new Map<string, string>(diffed.containers);
 
   const svg = renderDeploy(diffed.slice, styles, displayMode, {
-    nodeDiffState,
-    edgeDiffState,
+    ...diffStates,
     containerDiffState: containerDiffStateMap,
     emptyLabels: emptyStateLabels,
     theme,
@@ -687,7 +623,7 @@ export async function compileDeployDiff(
   return {
     diagramType: "deploy",
     svg: injectDiffStyle(svg),
-    diagnostics,
+    diagnostics: [...diagnostics, ...(diffed.slice.edgeDiagnostics ?? [])],
     warnings: collectAfterWarnings(afterResolved, theme, options.annotationBadgeLabels),
     nodeDiff: diffed.nodes,
     edgeDiff: diffed.edges,
@@ -740,10 +676,11 @@ export async function compileOrgDiff(
     afterEntryPath,
   );
 
-  const beforeSlice = extractOrgView(beforeResolved.krsFile.organizations, viewPath ?? []);
-  const afterSlice = extractOrgView(afterResolved.krsFile.organizations, viewPath ?? []);
-
-  const diffed = diffOrgViewSlices(beforeSlice, afterSlice);
+  const diffed = diffOrgViews(
+    beforeResolved.krsFile.organizations,
+    afterResolved.krsFile.organizations,
+    viewPath ?? [],
+  );
 
   const resolveSheets = assembleDiffSheets(
     beforeResolved,
@@ -763,11 +700,26 @@ export async function compileOrgDiff(
     NO_CYCLIC_TAG,
   );
 
+  const beforeStyles = resolveStyles(
+    beforeResolved.krsFile.systems,
+    resolveSheets,
+    undefined,
+    beforeResolved.krsFile.organizations,
+    undefined,
+    undefined,
+    undefined,
+    NO_CYCLIC_TAG,
+  );
+  fillRemovedOrgStyles(styles, beforeStyles, diffed);
+
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 
   const svg = _renderOrgView(diffed.slice, styles, displayMode, undefined, {
     nodeDiffState,
     edgeDiffState,
+    teamDiffState: new Map(
+      [...(diffed.byTeam ?? [])].map(([team, own]) => [team, toDiffStateMaps(own)]),
+    ),
     emptyLabels: emptyStateLabels,
     theme,
   });
@@ -816,9 +768,9 @@ export interface BundledDiffCompileResult {
  * with CSS-only tab navigation.
  *
  * Views that don't apply on either side are skipped:
- * - deploy: omitted when neither side has a deploy block
+ * - deploy: omitted when neither side draws a deploy unit
  * - org:    omitted when neither side has any team
- * - system: omitted when neither side has any system / service / domain
+ * - system: omitted when there is no node, and no second system to draw a frame for
  *
  * Mirrors `buildAllViewsSvgProject` (the non-diff bundled variant) but
  * composes `compile{System,Deploy,Org}Diff` outputs instead of fresh renders.
@@ -837,17 +789,17 @@ export async function buildAllViewsSvgDiffProject(
   const before = beforeResolved.krsFile;
   const after = afterResolved.krsFile;
 
+  // A view applies when it draws something, as two empty systems do (#4353).
+  const sides = [before, after];
+  const systems = sides.map(withUnassignedSystem);
   const hasSystem =
-    before.systems.length > 0 ||
-    after.systems.length > 0 ||
-    before.services.length > 0 ||
-    after.services.length > 0 ||
-    before.domains.length > 0 ||
-    after.domains.length > 0;
-  const hasDeploy = before.deploys.length > 0 || after.deploys.length > 0;
-  const hasOrg =
-    (before.organizations?.flatMap((o) => o.teams).length ?? 0) > 0 ||
-    (after.organizations?.flatMap((o) => o.teams).length ?? 0) > 0;
+    systems.some((side) => side.length > 1 || side.some((s) => s.children.length > 0)) ||
+    new Set(systems.flat().map((s) => s.id)).size > 1;
+  const hasDeploy = sides.some((side) => {
+    const view = extractModelDeployView(side);
+    return view.containers.length > 0 || view.unclassifiedUnits.length > 0;
+  });
+  const hasOrg = sides.some((side) => side.organizations.some((o) => o.teams.length > 0));
 
   const compileOpts = {
     beforeEntryPath,

@@ -57,7 +57,7 @@ UI / surface を変える PR（特にリファクタ・リネーム・control �
   - karasu の主要 E2E スイート（`e2e.yml` / `vscode-e2e.yml`）は path filter 化済み。今後 **新しい gated スイートを足すとき**（label / 特定 path / schedule でしか走らないチェック）は、その検証対象を変える PR で必ず起動するトリガ条件になっているかを設計時に確認する。
 - **path filter を Required check へ昇格（さらなる構造的対処）**: path filter は「対象を触らない PR では走らない」ため、Required 化しても pending で止まらないよう paired stub が要る。app E2E（`Playwright`）は ADR-1866（#1867）で Required status check 化し、`paths` に一致しない PR には paired stub `e2e-skip.yml` が同名 check を報告して pending を防ぐ。stub 側の `paths-ignore` は実チェックの `paths` と厳密に同期させる（[TPL-1480]）。これで「対象を触る PR では必ず実チェックが Required として走る」経路が保証される。
 - **同 PR で grep → トリガ確認 → テスト更新**: surface を変える PR で `packages/e2e` / `packages/vscode-e2e` を変更セレクタで grep し、ヒットしたら対象スイートがその PR で起動することを確認し、stale なアサーションを同 PR で直す。
-- **nightly セーフティネット**: `e2e-nightly.yml` が全スイートを定期実行し、失敗時に `ci: nightly-e2e` ラベルの Issue を起票する。ただしこれは最後の砦であり、マージ前検出の代替にはならない（検出遅延 = 切り分けコスト）。
+- **nightly セーフティネット**: `e2e-nightly.yml` が全スイートを定期実行し、失敗時に `ci: nightly-e2e` ラベルの Issue を起票する。VS Code E2E は `vscode-e2e.yml` が週 1 回 main で走り、`ci: weekly-vscode-e2e` の Issue を起票する（#3724）。ただしこれは最後の砦であり、マージ前検出の代替にはならない（検出遅延 = 切り分けコスト）。
 - #1725 では `at-0014` AC-5 を「docs dropdown を開く → `↗ Reference` menuitem をクリック」に修正して回復した。
 
 ## 関連テスト
@@ -66,5 +66,5 @@ UI / surface を変える PR（特にリファクタ・リネーム・control �
 - `packages/e2e/tests/at-0014-memory-project-mode-unification.spec.ts`（AC-5 — reference pop-out 起動経路。stale 化した実例）
 - `.github/workflows/e2e.yml`（app E2E のトリガ定義 — path filter, ADR-1729 / Required check, ADR-1866）
 - `.github/workflows/e2e-skip.yml`（Required check `Playwright` の paired stub — `paths` 非一致 PR の pending を防ぐ, #1867）
-- `.github/workflows/vscode-e2e.yml`（VS Code E2E のトリガ定義 — path filter, ADR-1742）
+- `.github/workflows/vscode-e2e.yml`（VS Code E2E のトリガ定義 — path filter, ADR-1742。週 1 回の main での run も持つ）
 - `.github/workflows/e2e-nightly.yml`（遅延検出のセーフティネット）

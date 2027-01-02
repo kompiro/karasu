@@ -29,7 +29,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { AccountStore } from "./accounts.js";
-import { GALLERY_KEY_SPACES, type GalleryKeySpace } from "./gallery-keys.js";
+import { GALLERY_KEY_SPACES, type GalleryKey, type GalleryKeySpace } from "./gallery-keys.js";
 import { GalleryStore } from "./gallery-store.js";
 import { SessionStore } from "./sessions.js";
 import { SubmissionStore } from "./submissions.js";
@@ -123,6 +123,172 @@ describe("account purge coverage", () => {
     const left = await remaining(kv);
     expect(left.length).toBe(SPACES.length);
     expect(left.every((key) => key.includes("420"))).toBe(true);
+  });
+});
+
+/**
+ * A KV whose listing lags its deletes: a deleted key keeps coming back from
+ * `list` for `lag` more calls, the way Cloudflare KV re-lists a key whose
+ * delete has not propagated yet. `Infinity` is a listing that never catches
+ * up, which is what a delete that did not stick looks like from the purge.
+ *
+ * Only the listing lags. `get` and the stored entries see the delete at once,
+ * so `keys()` is what is really left.
+ */
+class LaggingListKV extends MemoryKV {
+  private readonly ghosts = new Map<string, number>();
+  /** Every prefix `list` was asked for, so a test can tell who swept. */
+  readonly listed: string[] = [];
+  /** How many deleted keys `list` has handed back, so a test can tell the lag bit. */
+  reappeared = 0;
+
+  constructor(private readonly lag: number) {
+    super();
+  }
+
+  override async delete(key: string): Promise<void> {
+    if (this.keys().includes(key)) this.ghosts.set(key, this.lag);
+    await super.delete(key);
+  }
+
+  override async list(options?: { prefix?: string; cursor?: string; limit?: number }) {
+    const page = await super.list(options);
+    const prefix = options?.prefix ?? "";
+    const after = options?.cursor;
+    this.listed.push(prefix);
+    // Re-listed keys join the page like live ones: in key order, after the
+    // cursor, and within the limit, so the page still means what a caller that
+    // walks the cursor expects.
+    const live = new Set(page.keys.map((key) => key.name));
+    const ghosts = [...this.ghosts]
+      .filter(([key, left]) => left > 0 && key.startsWith(prefix) && !live.has(key as GalleryKey))
+      .filter(([key]) => after === undefined || key > after)
+      .map(([key]) => key as GalleryKey);
+    const merged = [...page.keys, ...ghosts.map((name) => ({ name }))]
+      .sort((a, b) => (a.name < b.name ? -1 : 1))
+      .slice(0, options?.limit ?? 1000);
+    for (const { name } of merged) {
+      const left = this.ghosts.get(name);
+      if (left !== undefined && ghosts.includes(name)) {
+        this.ghosts.set(name, left - 1);
+        this.reappeared += 1;
+      }
+    }
+    const complete = page.list_complete && merged.length === page.keys.length + ghosts.length;
+    return {
+      keys: merged,
+      list_complete: complete,
+      cursor: complete ? undefined : merged[merged.length - 1]?.name,
+    };
+  }
+}
+
+describe("account purge under a listing that lags its deletes (TPL-2284)", () => {
+  it("counts each record once and leaves nothing when the listing catches up", async () => {
+    // A key re-listed before its delete propagates is the same record. Every
+    // space goes through the facade, so a new store that counts deletes
+    // rather than records reports more than it deleted here. At least one
+    // space's listing must have handed a deleted key back, or the case says
+    // nothing.
+    const relisted: GalleryKeySpace[] = [];
+    for (const space of SPACES) {
+      const kv = new LaggingListKV(2);
+      await SEEDERS[space](kv, ACCOUNT);
+      const counts = await new GalleryStore(kv).purgeAccount(ACCOUNT);
+      expect({ space, count: counts[space] }).toEqual({ space, count: 1 });
+      expect({ space, left: kv.keys() }).toEqual({ space, left: [] });
+      if (kv.reappeared > 0) relisted.push(space);
+    }
+    expect(relisted.length).toBeGreaterThan(0);
+  });
+
+  it("does not report success while the listing it swept still shows the account", async () => {
+    // A single call cannot know a listing is complete. A purge that found the
+    // account's keys by listing them, and then resolved while that listing
+    // still hands them back, tells someone their account is gone on the
+    // strength of one look; it has to fail so the purge is run again. A space
+    // whose purge never lists its prefix (the account record, deleted by
+    // exact key) has to have removed its records for real instead. A sweep
+    // that listed a prefix other than its space's own is filed in that branch
+    // here; the `420` case above is what catches one that lists too broadly.
+    // At least one space must list, or the case says nothing.
+    const results: { space: GalleryKeySpace; swept: boolean; outcome: string; left: string[] }[] =
+      [];
+    for (const space of SPACES) {
+      const kv = new LaggingListKV(Infinity);
+      await SEEDERS[space](kv, ACCOUNT);
+      kv.listed.length = 0;
+      const outcome = await new GalleryStore(kv).purgeAccount(ACCOUNT).then(
+        () => "resolved",
+        () => "rejected",
+      );
+      const prefix = `${GALLERY_KEY_SPACES[space].prefix}/`;
+      const swept = kv.listed.some((listed) => listed.startsWith(prefix));
+      results.push({ space, swept, outcome, left: kv.keys() });
+    }
+    const swept = results.filter((result) => result.swept);
+    const exact = results.filter((result) => !result.swept);
+    expect(swept.map(({ space, outcome }) => ({ space, outcome }))).toEqual(
+      swept.map(({ space }) => ({ space, outcome: "rejected" })),
+    );
+    expect(exact.map(({ space, outcome, left }) => ({ space, outcome, left }))).toEqual(
+      exact.map(({ space }) => ({ space, outcome: "resolved", left: [] })),
+    );
+    expect(swept.length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * A KV whose listing has not caught up with recent writes: a key put while
+ * `hiding` is on stays out of `list` until `reveal()`, the way a record
+ * written during a purge can be missing from that purge's listing. `get`
+ * sees it at once.
+ */
+class LateWritesKV extends MemoryKV {
+  hiding = true;
+  private readonly hidden = new Set<string>();
+
+  override put(key: string, value: string, options?: Parameters<MemoryKV["put"]>[2]) {
+    if (this.hiding) this.hidden.add(key);
+    return super.put(key, value, options);
+  }
+
+  reveal(): void {
+    this.hidden.clear();
+  }
+
+  override async list(options?: { prefix?: string; cursor?: string; limit?: number }) {
+    const page = await super.list(options);
+    return { ...page, keys: page.keys.filter((key) => !this.hidden.has(key.name)) };
+  }
+}
+
+describe("account purge run again after a late write shows up (TPL-2284)", () => {
+  it("deletes on the second run what the first run's listing could not see", async () => {
+    // One call cannot see a record its listing has not caught up with, so
+    // the purge is complete only once it is run again after the listing
+    // catches up. The second run, on the same store, has to find and delete
+    // what the first missed, and between them every record is counted once:
+    // a purge that remembered "this account is done" would leave it behind.
+    // A space found by listing deletes nothing on the first run, and at least
+    // one space must, or the case says nothing.
+    const missedFirst: GalleryKeySpace[] = [];
+    for (const space of SPACES) {
+      const kv = new LateWritesKV();
+      await SEEDERS[space](kv, ACCOUNT);
+      kv.hiding = false;
+      const store = new GalleryStore(kv);
+      const first = await store.purgeAccount(ACCOUNT);
+      kv.reveal();
+      const second = await store.purgeAccount(ACCOUNT);
+      expect({ space, total: first[space] + second[space], left: kv.keys() }).toEqual({
+        space,
+        total: 1,
+        left: [],
+      });
+      if (first[space] === 0) missedFirst.push(space);
+    }
+    expect(missedFirst.length).toBeGreaterThan(0);
   });
 });
 

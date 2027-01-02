@@ -1,7 +1,7 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
 import { openViewTab } from "../fixtures/tabs.js";
-import { expectNoWarningMatching } from "../fixtures/editor.js";
+import { expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 
 /**
  * AT-0057: Top-level service declarations.
@@ -47,8 +47,7 @@ test.describe("AT-0057 Top-level service declarations", () => {
     await expect(preview).toContainText("認証");
     await expect(preview).toContainText("決済");
 
-    const warningPanel = page.locator(".warning-panel");
-    await expect(warningPanel).toBeVisible();
+    const warningPanel = await openDiagnostics(page);
     await expect(warningPanel).toContainText(/認証.*not assigned to any system/);
   });
 

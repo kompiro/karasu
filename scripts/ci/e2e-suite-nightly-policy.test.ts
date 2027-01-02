@@ -32,10 +32,7 @@ const E2E_RUNNERS = [
 ];
 
 /** Suites with no run outside PRs, and why. Each entry is a gap until it is removed. */
-const NO_UNATTENDED_RUN: Record<string, string> = {
-  "@karasu-tools/vscode-e2e":
-    "A gap (#3724): vscode-e2e.yml runs only on PRs that touch its paths. The VS Code jobs are long and not required (#3330), and a scheduled run has no tracking Issue to report to yet, unlike e2e-nightly.yml.",
-};
+const NO_UNATTENDED_RUN: Record<string, string> = {};
 
 interface Suite {
   readonly dir: string;
@@ -121,6 +118,7 @@ describe("every E2E suite runs outside PRs (TPL-976)", () => {
 
   it("reads the triggers it relies on", () => {
     expect(workflowRunsUnattended("e2e-nightly.yml")).toBe(true);
+    expect(workflowRunsUnattended("vscode-e2e.yml")).toBe(true);
     expect(workflowRunsUnattended("e2e.yml")).toBe(false);
     expect(filtered("xvfb-run -a pnpm --filter @karasu-tools/vscode-e2e test")).toEqual([
       "@karasu-tools/vscode-e2e",

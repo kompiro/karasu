@@ -39,7 +39,7 @@ const viewer = mountViewer(document.getElementById("root")!, {
   // VS Code reads every keydown in a webview as its own keybinding too, so
   // the app's chords (mod+1..4, mod+shift+f, mod+shift+p) would fire twice.
   keyboardShortcuts: false,
-  onRevealNode: (nodeId, filePath) => post({ type: "revealNode", nodeId, filePath }),
+  onRevealNode: (nodeId, filePath, path) => post({ type: "revealNode", nodeId, filePath, path }),
   onOpenExternal: (url) => post({ type: "openExternal", url }),
 });
 
@@ -58,8 +58,7 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     case "refresh":
       // Anything may have changed unseen (a file outside the watched folders):
       // forget it all and compile again, keeping the view.
-      fs.reset();
-      viewer.filesChanged([entryPath]);
+      viewer.filesChanged([entryPath, ...fs.reset()]);
       break;
     case "filesChanged":
       // The cache forgets first, so the recompile the viewer starts reads anew.
@@ -70,7 +69,7 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
       viewer.setTheme(message.theme);
       break;
     case "highlight":
-      viewer.highlight(message.nodeId, message.attribute);
+      viewer.highlight(message.nodeId, message.attribute, message.declaredAt);
       break;
   }
 });

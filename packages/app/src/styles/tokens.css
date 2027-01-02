@@ -26,6 +26,7 @@
   --z-floating-panel: 100; /* panels floating over the diagram: facet overview, node and edge detail panels.
                               Below --z-panel, so the focus canvas and its pill cover them */
   --z-panel: 200; /* slide-in panels and the node focus pill and focus canvas over the preview */
+  --z-canvas-panel: 300; /* a detail panel opened from the focus canvas, above it */
   --z-context-menu: 1000; /* canvas right-click context menus */
   --z-dialog: 2000; /* modal dialogs — legacy .dialog-overlay + shadcn Dialog */
   --z-menu: 3000; /* portalled menus — shadcn DropdownMenu (above dialogs so in-dialog menus work) */

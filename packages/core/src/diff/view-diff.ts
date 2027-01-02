@@ -1,38 +1,22 @@
 import type { KrsEdge, KrsNode } from "../types/ast.js";
-import { edgeKey, edgeKindKey } from "../view/edge-key.js";
+import { edgeDiffKey, edgeKey, edgeKindKey } from "../view/edge-key.js";
+import type { DiffState, EdgeDiffMeta, NodeDiffMeta } from "./diff-meta.js";
+import { pairEdgesOneByOne } from "./pair-edges.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
+import { cardPathIn, modelPathIn } from "../view/unassigned-system.js";
 import {
+  frameCardsOf,
+  splicedPath,
   systemFrameKey,
   type DomainEdgeDetail,
+  type ExpandedFrame,
+  type FrameCards,
+  type GhostUser,
   type SystemFrameEdges,
   type ViewSlice,
 } from "../view/view-slice.js";
 
-export type DiffState = "unchanged" | "added" | "removed" | "changed";
-
-export interface NodeDiffMeta {
-  state: DiffState;
-  changes?: {
-    label?: { before?: string; after?: string };
-    annotations?: { added: string[]; removed: string[] };
-    description?: { before?: string; after?: string };
-  };
-}
-
-export interface EdgeDiffMeta {
-  state: DiffState;
-  changes?: {
-    /**
-     * Set when both sides had an aggregated implicit edge between the same
-     * service pair but the underlying constituent domain edges differ.
-     */
-    domainEdges?: {
-      added: DomainEdgeDetail[];
-      removed: DomainEdgeDetail[];
-    };
-  };
-}
+export type { DiffState, EdgeDiffMeta, NodeDiffMeta };
 
 export interface DiffedView {
   /** Union ViewSlice — passed to the existing layout/render pipeline. */
@@ -48,23 +32,28 @@ export interface DiffedView {
    * each card (`LayoutNode.path`, in `nodePathRefId` form), for every system
    * frame on the multi-system root (#3126). A card reads its own state here, so
    * `Admin.Api` no longer shows the state `nodes` holds for `Shop.Api` (#2934).
-   * Ghosts and system frames carry no path and stay in `nodes` only.
+   * A ghost user is here under its own path too. System frames stay in `nodes`
+   * only, and the other ghosts have no state.
    */
   nodesByPath: Map<string, NodeDiffMeta>;
   /**
-   * Diff state keyed by {@link edgeKey}.
-   * Matches the LayoutEdge identification used by edge-layer; sync/async
-   * pairs that share endpoints are treated as a single edge for diff purposes.
+   * Diff state of each edge under its {@link edgeDiffKey} (endpoints, kind and
+   * authored label, #4102), and of each endpoint pair under its {@link edgeKey}:
+   * the pair's one state when all its edges share it, `changed` when they
+   * differ. The renderer reads an edge's own entry first (`edgeDiffStateOf`)
+   * and falls back on the pair's.
    */
   edges: Map<string, EdgeDiffMeta>;
 }
 
 /**
- * Compare-mode identity of an edge. Defined in `view/edge-key.ts` (#3111), so
- * view extraction can key its dedup sets on the same injective form without
- * importing from `diff/`; re-exported here because it is public API.
+ * The two keys of {@link DiffedView.edges}: `edgeDiffKey`, the compare-mode
+ * identity of one edge (#4102), and `edgeKey`, the endpoint pair's. Defined in
+ * `view/edge-key.ts` (#3111), so view extraction can key its dedup sets on the
+ * same injective form without importing from `diff/`; re-exported here because
+ * they are public API.
  */
-export { edgeKey } from "../view/edge-key.js";
+export { edgeDiffKey, edgeKey } from "../view/edge-key.js";
 
 function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] | undefined {
   const out: NonNullable<NodeDiffMeta["changes"]> = {};
@@ -91,35 +80,78 @@ function nodeChanges(before: KrsNode, after: KrsNode): NodeDiffMeta["changes"] |
  * the canvas scope plus the card's id, with the expanded service in between for
  * a domain spliced in by in-place expansion (#1921 / #2917). The same rule as
  * layout's `canvasPathOf` and, on the multi-system root, the primary frame's
- * `framePathOf`, whose scope is the first system, or nothing for the "Unassigned"
- * pseudo-system (its children are top-level nodes).
+ * `framePathOf`, whose scope is the first system. The "Unassigned" pseudo-system
+ * is left out of every scope: its children are top-level nodes (#4357).
  */
 function canvasCardPathOf(slice: ViewSlice): (id: string) => string[] {
-  const container = slice.containerNode;
-  const scope =
-    container === null ||
-    (container.id === UNASSIGNED_SYSTEM_ID && slice.ancestorChain.length === 0)
-      ? []
-      : [...slice.ancestorChain.map((n) => n.id), container.id];
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of slice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
-  return (id) => {
-    const parent = expandedParentOf.get(id);
-    return parent !== undefined ? [...scope, parent, id] : [...scope, id];
-  };
+  return (id) => cardPathIn(slice, splicedPath(slice, id));
 }
 
 /**
  * The full path the layout stamps on a card of a non-primary system frame on
- * the multi-system root: the system plus the child id, or the id alone in the
- * "Unassigned" pseudo-system (its children are top-level nodes). The same rule
- * as `layoutMultipleSystems`' `framePathOf`; in-place expansion is primary-only,
- * so no expanded service sits in between.
+ * the multi-system root: the system plus the child id, in the form of the
+ * indexes (`modelPathIn`). The same rule as `layoutMultipleSystems`' `framePathOf`.
  */
-function frameCardPathOf(systemId: string): (id: string) => string[] {
-  return systemId === UNASSIGNED_SYSTEM_ID ? (id) => [id] : (id) => [systemId, id];
+function frameCardPathOf(
+  system: KrsNode,
+  expanded: Pick<ViewSlice, "splicedCards">,
+): (id: string) => string[] {
+  return (id) => modelPathIn(system, [system.id, ...splicedPath(expanded, id)]);
+}
+
+/**
+ * The frames of the services expanded in place on either side. A domain that only
+ * before has is a card of the canvas too, so its service's frame has to hold it, and
+ * a removed service still needs its frame for the edges that ended on it (#4383).
+ */
+function unionExpandedFrames(
+  before: readonly ExpandedFrame[],
+  after: readonly ExpandedFrame[],
+): ExpandedFrame[] {
+  const union = new Map(after.map((frame) => [frame.containerId, frame]));
+  for (const frame of before) {
+    const kept = union.get(frame.containerId);
+    const memberIds = [...new Set([...(kept?.memberIds ?? []), ...frame.memberIds])];
+    union.set(frame.containerId, { ...(kept ?? frame), memberIds });
+  }
+  return [...union.values()];
+}
+
+const NO_CARDS: FrameCards = { childNodes: [], expandedFrames: [], splicedCards: new Map() };
+
+/** The cards `slice` has in the frame `key` (`systemFrameKey`), none when it has no such frame. */
+function cardsInFrame(slice: ViewSlice, key: string): FrameCards {
+  const index = slice.systems.findIndex((_, i) => systemFrameKey(slice.systems, i) === key);
+  return index < 0 ? NO_CARDS : frameCardsOf(slice, index);
+}
+
+/** The cards of both sides in one frame, each one's state recorded under its path. */
+function diffFrameCards(
+  before: FrameCards,
+  after: FrameCards,
+  record: (cards: Pick<ViewSlice, "splicedCards">) => (id: string, meta: NodeDiffMeta) => void,
+): FrameCards {
+  // A domain of an expanded service that only before has is a card here as well.
+  const splicedCards = new Map([...before.splicedCards, ...after.splicedCards]);
+  return {
+    childNodes: diffNodeArray(before.childNodes, after.childNodes, record({ splicedCards })),
+    expandedFrames: unionExpandedFrames(before.expandedFrames, after.expandedFrames),
+    splicedCards,
+  };
+}
+
+/**
+ * `slice` with the text each `resource` card draws as the card's own label: the label of
+ * what it names, or its id when it names nothing. Each side's model answers that for
+ * itself, so a union of the cards cannot look it up in the map of one side (#4551).
+ */
+function withDrawnLabels(slice: ViewSlice): ViewSlice {
+  const childNodes = slice.childNodes.map((node) =>
+    node.kind === "resource"
+      ? { ...node, label: slice.resourceLabelMap.get(node.id) ?? node.label ?? node.id }
+      : node,
+  );
+  return { ...slice, childNodes, resourceLabelMap: new Map() };
 }
 
 function diffNodeArray(
@@ -175,23 +207,7 @@ function diffEdgeArray(
   after: readonly KrsEdge[],
   diff: Map<string, EdgeDiffMeta>,
 ): KrsEdge[] {
-  const beforeByKey = new Map(before.map((e) => [edgeKey(e), e]));
-  const merged: KrsEdge[] = [];
-  const seen = new Set<string>();
-
-  for (const edge of after) {
-    const key = edgeKey(edge);
-    diff.set(key, { state: beforeByKey.has(key) ? "unchanged" : "added" });
-    merged.push(withoutCyclic(edge));
-    seen.add(key);
-  }
-  for (const edge of before) {
-    const key = edgeKey(edge);
-    if (seen.has(key)) continue;
-    diff.set(key, { state: "removed" });
-    merged.push(withoutCyclic(edge));
-  }
-  return merged;
+  return pairEdgesOneByOne(before, after, diff, (e) => e).map(({ edge }) => withoutCyclic(edge));
 }
 
 /**
@@ -218,8 +234,8 @@ function detailKey(d: DomainEdgeDetail): string {
 }
 
 /**
- * For each aggregated implicit edge present in both slices, set-diff the
- * constituent domain edges. Produces a union detail map annotated with
+ * For each derived service edge present in both slices, an aggregate or a
+ * single passthrough (#4179), set-diff the constituent domain edges. Produces a union detail map annotated with
  * per-row diffState and, when the set differs, updates the owning edge's
  * diff meta to `changed` with a `changes.domainEdges` payload.
  */
@@ -232,18 +248,18 @@ function diffImplicitEdgeDetails(
   const merged = new Map<string, DomainEdgeDetail[]>();
   const keys = new Set<string>([...before.keys(), ...after.keys()]);
   // The details map is keyed `edgeKindKey` (derived-edges' `groupKey`). Its
-  // diff state lives under `edgeKey` of the same edge, so map one to the other
+  // diff state lives under the keys of the same edge, so map one to the other
   // through the edges themselves: cutting the detail key at its first `#`
   // misreads an endpoint that carries `#` or `->` (#2819).
-  const edgeDiffKeyOf = new Map<string, string>();
+  const ownerOf = new Map<string, KrsEdge>();
   for (const edge of edges) {
-    edgeDiffKeyOf.set(edgeKindKey(edge), edgeKey(edge));
+    ownerOf.set(edgeKindKey(edge), edge);
   }
 
   for (const key of keys) {
     const b = before.get(key);
     const a = after.get(key);
-    const edgeDiffKey = edgeDiffKeyOf.get(key);
+    const owner = ownerOf.get(key);
 
     if (b === undefined || a === undefined) {
       // Only one side has details. Leave the underlying edge's state as-is
@@ -283,18 +299,47 @@ function diffImplicitEdgeDetails(
     }
     merged.set(key, rows);
 
-    if ((added.length > 0 || removed.length > 0) && edgeDiffKey !== undefined) {
-      const meta = edgeDiff.get(edgeDiffKey);
-      if (meta && meta.state === "unchanged") {
-        edgeDiff.set(edgeDiffKey, {
-          state: "changed",
-          changes: { domainEdges: { added, removed } },
-        });
+    if ((added.length > 0 || removed.length > 0) && owner !== undefined) {
+      // The edge's own entry, which the renderer reads first (#4102), and its
+      // pair's, which an unchanged pair now folds to `changed` with it.
+      for (const diffKey of [edgeDiffKey(owner), edgeKey(owner)]) {
+        const meta = edgeDiff.get(diffKey);
+        if (meta && meta.state === "unchanged") {
+          edgeDiff.set(diffKey, {
+            state: "changed",
+            changes: { domainEdges: { added, removed } },
+          });
+        }
       }
     }
   }
 
   return merged;
+}
+
+/**
+ * The users of both sides. One user has one key on both, and no other card has it,
+ * as `extractComparedViews` keys them (#4346).
+ */
+function diffGhostUsers(
+  before: ViewSlice,
+  after: ViewSlice,
+  nodeDiff: Map<string, NodeDiffMeta>,
+  nodeDiffByPath: Map<string, NodeDiffMeta>,
+  edgeDiff: Map<string, EdgeDiffMeta>,
+): Pick<ViewSlice, "ghostUsers" | "ghostUserEdges"> {
+  const byKey = new Map(after.ghostUsers.map((user) => [user.key, user]));
+  for (const user of before.ghostUsers) if (!byKey.has(user.key)) byKey.set(user.key, user);
+  const keyed = ({ node, key }: GhostUser): KrsNode => ({ ...node, id: key });
+  diffNodeArray(before.ghostUsers.map(keyed), after.ghostUsers.map(keyed), (key, meta) => {
+    nodeDiff.set(key, meta);
+    // By path too, so a removed user keeps the style and the facets it had.
+    nodeDiffByPath.set(nodePathRefId(byKey.get(key)!.path), meta);
+  });
+  return {
+    ghostUsers: [...byKey.values()],
+    ghostUserEdges: diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff),
+  };
 }
 
 /**
@@ -316,6 +361,7 @@ function diffSystemFrames(
   before: ViewSlice,
   after: ViewSlice,
   edgeDiff: Map<string, EdgeDiffMeta>,
+  cardsOf: ReadonlyMap<string, FrameCards>,
 ): ReadonlyMap<string, SystemFrameEdges> | undefined {
   const b = before.systemEdges;
   const a = after.systemEdges;
@@ -350,6 +396,7 @@ function diffSystemFrames(
       edges,
       implicitEdgeDetails,
       edgeDiffState: new Map([...frameDiff].map(([key, meta]) => [key, meta.state])),
+      cards: cardsOf.get(frame),
     });
   }
   return merged;
@@ -374,15 +421,23 @@ function diffSystemFrames(
  * when cards in two frames share it (ADR-2934). Without it the tie falls to the
  * path's key text.
  *
- * Aggregated implicit edges, ghost domains/systems, and resource label maps
- * are taken from `after` for now — refining their diff semantics is tracked
- * separately (see ADR-650).
+ * A `resource` card carries the label it draws on its own side, and is compared by
+ * it (#4551). The union slice has no `resourceLabelMap` entries for that reason.
+ *
+ * Ghost domains, systems and entities are taken from `after` for now: refining
+ * their diff semantics is tracked separately (see ADR-650).
+ *
+ * The ghosts of the two slices are taken as they are keyed. `extractComparedViews`
+ * keys them apart from the cards of both sides (#4346); slices extracted one by one
+ * may share an id between a card of one side and a ghost of the other.
  */
 export function diffSystemViewSlices(
-  before: ViewSlice,
-  after: ViewSlice,
+  beforeSlice: ViewSlice,
+  afterSlice: ViewSlice,
   ranking: ReadonlyMap<string, readonly (readonly string[])[]> = new Map(),
 ): DiffedView {
+  const before = withDrawnLabels(beforeSlice);
+  const after = withDrawnLabels(afterSlice);
   const nodeDiffByPath = new Map<string, NodeDiffMeta>();
   const edgeDiff = new Map<string, EdgeDiffMeta>();
   const recordCard =
@@ -400,40 +455,38 @@ export function diffSystemViewSlices(
   const beforeSystems = byFrame(before.systems);
   const afterSystems = byFrame(after.systems);
 
-  // The primary frame stays in `childNodes`, which carries in-place expansion
-  // (#1921). Its before side is the same system's: `before.childNodes` only when
-  // before's first system is that system too. Keyed by the path the layout will
-  // stamp on each card of the union slice, whose canvas scope and expanded
-  // frames are the after side's (see `slice` below), so a removed card is keyed
-  // the way it is drawn.
+  // The primary frame stays in the slice itself. Its before side is the same system's,
+  // which need not be before's first one. A card is keyed by the path the layout will
+  // stamp on it, whose canvas scope is the after side's (see `slice` below). When after
+  // has no system at all, that scope says nothing about the primary: the multi-system
+  // layout then scopes it by its system, as it does every frame.
   const primary = unionSystems[0];
-  const beforePrimaryChildren =
-    primary === undefined || before.systems[0]?.id === primary.id
-      ? before.childNodes
-      : (beforeSystems.get(primary.id)?.children ?? []);
-  // When after has no system at all (the whole model was deleted), the primary
-  // is a before-only system and after's canvas scope says nothing about it. The
-  // multi-system layout then scopes the frame by the system, as it does every
-  // frame; a lone system goes through the single-canvas layout, which scopes it
-  // by after's (empty) container like any other card.
-  const primaryPathOf =
-    primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-      ? frameCardPathOf(primary.id)
-      : canvasCardPathOf(after);
-  const childNodes = diffNodeArray(
-    beforePrimaryChildren,
-    after.childNodes,
-    recordCard(primaryPathOf),
+  const primaryCards = diffFrameCards(
+    primary === undefined
+      ? frameCardsOf(before, 0)
+      : cardsInFrame(before, systemFrameKey(unionSystems, 0)),
+    frameCardsOf(after, 0),
+    ({ splicedCards }) =>
+      recordCard(
+        primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
+          ? frameCardPathOf(primary, { splicedCards })
+          : canvasCardPathOf({ ...after, splicedCards }),
+      ),
   );
-  // Every other frame: the layout places `sys.children`, so the union system
-  // node carries the union of the frame's children, removed ones included.
+  // Every other frame by itself. The union system node carries the children of both
+  // sides, as an expanded service is no card and still a node of its system.
+  const frameCards = new Map<string, FrameCards>();
   const systems = unionSystems.map((sys, i) => {
     if (i === 0) return sys;
     const key = systemFrameKey(unionSystems, i);
+    const cards = diffFrameCards(cardsInFrame(before, key), cardsInFrame(after, key), (spliced) =>
+      recordCard(frameCardPathOf(sys, spliced)),
+    );
+    frameCards.set(key, cards);
     const children = diffNodeArray(
       beforeSystems.get(key)?.children ?? [],
       afterSystems.get(key)?.children ?? [],
-      recordCard(frameCardPathOf(sys.id)),
+      () => {},
     );
     return { ...sys, children };
   });
@@ -442,12 +495,17 @@ export function diffSystemViewSlices(
   for (const [id, meta] of systemDiff) nodeDiff.set(id, meta);
   const childEdges = diffEdgeArray(before.childEdges, after.childEdges, edgeDiff);
   const crossSystemEdges = diffEdgeArray(before.crossSystemEdges, after.crossSystemEdges, edgeDiff);
-  const ghostUsers = diffNodeArray(before.ghostUsers, after.ghostUsers, nodeDiff);
-  const ghostUserEdges = diffEdgeArray(before.ghostUserEdges, after.ghostUserEdges, edgeDiff);
+  const { ghostUsers, ghostUserEdges } = diffGhostUsers(
+    before,
+    after,
+    nodeDiff,
+    nodeDiffByPath,
+    edgeDiff,
+  );
 
   const slice: ViewSlice = {
     containerNode: after.containerNode,
-    childNodes,
+    ...primaryCards,
     childEdges,
     ancestorChain: after.ancestorChain,
     ghostUsers,
@@ -470,8 +528,7 @@ export function diffSystemViewSlices(
       edgeDiff,
       [...childEdges, ...crossSystemEdges, ...ghostUserEdges],
     ),
-    systemEdges: diffSystemFrames(before, after, edgeDiff),
-    expandedFrames: after.expandedFrames,
+    systemEdges: diffSystemFrames(before, after, edgeDiff, frameCards),
   };
 
   return { slice, nodes: nodeDiff, nodesByPath: nodeDiffByPath, edges: edgeDiff };

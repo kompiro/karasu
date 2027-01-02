@@ -2,15 +2,15 @@
 name: branch-review
 description: >
   Review a branch diff (or a past PR) the way karasu needs: follow each change out of the diff to
-  its callers in other packages, the prose that describes it, the en/ja twin, bundled copies, the
-  rules whose paths match and the TPLs that name the changed files; keep only findings it verified;
+  its callers in other packages, the prose that describes it, the en/ja twin, the rules
+  whose paths match and the TPLs that name the changed files; keep only findings it verified;
   say whether this PR caused each one; and print a verdict and a table in Japanese for the
   maintainer plus English rows for the local review record. Runs forked, with no implementation
   context. Pass nothing for the current branch against origin/main, a PR number, a PR number
   with a commit (`123@<sha>`) to read the PR as it was at that commit, or a branch.
   Trigger when the user says: "ブランチをレビュー", "差分をレビュー", "branch-review",
   "review this branch", "review PR <n> with branch-review", or similar phrases.
-argument-hint: "[<PR number> | <PR number>@<sha> | <branch>]"
+argument-hint: "[<PR number> | <PR number>@<sha> | <branch> [base=<ref>]]"
 context: fork
 agent: general-purpose
 model: sonnet
@@ -33,7 +33,8 @@ model: sonnet
 **レビューは読むだけで行う。** ファイルの編集・コミット・push・PR へのコメントをしない。書き換えて確かめたい
 ときは scratchpad にコピーして行う。テストの実行はしてよいが、テストは作業ツリーのコードで走るので、
 `git status --porcelain` が空で、`git rev-parse HEAD` と `git rev-parse $HEAD_REV`（`HEAD_REV` は下の 1.）が同じ
-コミットを指すときだけ結果を根拠にする。
+コミットを指すときだけ結果を根拠にする。ほかの場所の `node_modules` へのリンクやコピーを作って `pnpm` を走らせない
+（`pnpm` がリンク先を消して入れ直そうとする）。依存の入った作業ツリーが無ければテストは走らせず、「確認していない範囲」に書く。
 
 ## 1. 対象を決める
 
@@ -57,6 +58,18 @@ fetch する（上の表）。
 この skill で `origin/<name>`（`origin/main` を含む）と書いた ref は、remote-tracking の `refs/remotes/origin/<name>` を
 指す。git のコマンドに渡すときはこの完全な形で書く。同名の tag や手元のブランチ（`origin/main` という名前のものなど）が
 あると、短い形はそちらを指す。
+
+ブランチ名のとき、そのブランチをチェックアウトしている worktree があれば（`git worktree list --porcelain`）、以後の
+コマンドをどれもその worktree で実行する（`cd <path> && …`。fork では `cd` が次のコマンドに残らないことがある）。呼んだセッションが
+別のフォルダにいても、対象のブランチの作業ツリーを読める。その worktree に未コミットの変更があれば、引数が空のときと同じく
+「確認していない範囲」に書く。
+
+ブランチ名の後に `base=<ref>` があれば（base が `main` でないブランチ）、`BASE` を決めるときの `origin/main` をその ref に替え、
+先に fetch する。
+
+差分が空なら（`git diff --quiet $BASE $HEAD_REV` が成功する）、レビューするものが無い。「指摘なし」とは書かず、差分が空だったことを
+`BASE` と `HEAD_REV` を添えて報告して止まる。2 つが同じコミットなら、対象を読み違えた可能性があるとも書く（`main` のチェックアウトから
+引数なしで呼んだときなど）。
 
 差分は `git diff $BASE $HEAD_REV`、ファイルの一覧は `git diff --name-status $BASE $HEAD_REV`。
 `HEAD_REV` が作業ツリーと違うときは、ファイルを `git show $HEAD_REV:<path>` で、検索を
@@ -108,14 +121,14 @@ CI が検査している部分は、その検査の script を実行する step 
 check の名前と結果だけでは決めない。変更したパスによっては、同じ名前の check が検査を走らせない skip の stub
 （`.github/workflows/*-skip.yml`）で通る。`gh api repos/kompiro/karasu/commits/$HEAD_REV/check-runs` で run を引き、
 `gh run view <run id> --json jobs --jq '.jobs[].steps[] | "\(.name) \(.conclusion)"'` で、その script の step が
-`success` になっていることを確かめる。そうでない（push 前のブランチ、stub だけが走った、落ちている）ときは、作業ツリーが `$HEAD_REV` なら同じ検査を手元で走らせ（`pnpm -s lint:skill-reference-bundle-sync` など、
+`success` になっていることを確かめる。そうでない（push 前のブランチ、stub だけが走った、落ちている）ときは、作業ツリーが `$HEAD_REV` なら同じ検査を手元で走らせ（`pnpm -s lint:cli-reference-links` など、
 `package.json` の同名の script）、そうでなければ中身を直接比べるか、「確認していない範囲」に書く。
 
 | 変更したもの | 一緒に確かめるもの | CI が見ている部分（ここでは見ない） |
 | --- | --- | --- |
 | 構文・解決・スタイル・整形（`packages/core/src/` の lexer / parser / resolver / style / formatter） | `docs/spec/*.md` と `*.ja.md` の該当箇所の記述、LSP の補完・hover・診断（`packages/lsp`）、`packages/vscode/syntaxes/*.tmLanguage.json`、`examples/` と AT の `krs` | 日英の見出しの構造（`spec-structure-sync`）、fence が parse できるか（`krs-fences`） |
-| 診断コード・warning | `docs/spec/diagnostics.md` / `.ja.md` の説明文、`packages/i18n/src/en.ts` / `ja.ts` のメッセージ | catalog にコードがあるか（`diagnostics-catalog.test.ts`） |
-| `docs/spec/**` | skill の本文（`packages/skills/skills/*/SKILL.md`）が spec の内容を述べている箇所の記述 | 同梱コピー（`packages/skills/skills/*/reference/`）がソースと一致するか（`skill-reference-bundle-sync`） |
+| 診断コード・warning | `docs/spec/diagnostics.md` / `.ja.md` の説明文、`packages/i18n/src/diagnostics/*.ts` の英語と日本語のメッセージ | catalog にコードがあるか（`diagnostics-catalog.test.ts`） |
+| `docs/spec/**` | skill の本文（`packages/skills/skills/*/SKILL.md`）が spec の内容を述べている箇所の記述 | `karasu reference` が出す資料の原本とリンク先があるか（`cli-reference-links`） |
 | CLI のコマンド・オプション・出力 | `docs/tools/**`・`docs/guide/**`・skill（`packages/skills/skills/**`・`.claude/skills/**`）の手順と、そこに書かれた期待する出力 | コマンド名が存在するか（`skill-cli-refs`） |
 | app の UI・ショートカット | `docs/tools/**` の説明、AT、`packages/e2e` | ショートカットの一覧（`app-shortcut-docs-sync`） |
 | レビュー・CI・workflow の仕組み（`scripts/**`・`.github/**`） | `docs/process.md`・`docs/process/**`・`.claude/rules/**`・`.claude/skills/**`・PR テンプレートの記述 | ADR の assumptions（`adr:check-assumptions`） |
@@ -193,6 +206,8 @@ ID は変わったことがあるので、パスでは判定せず、E と同じ
 ````
 **判定: <要修正 | 修正の推奨あり | 指摘なし>**（<Critical と Major の件数。うち「以前から」か差分外の件数>）
 
+対象: `<BASE の SHA>`..`<HEAD_REV の SHA>`
+
 | # | 重大度 | 場所 | 何が起きるか | 原因 | 確かめた方法 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Major | `path/to/file.ts:42` | <どんな入力や状況で、何が起きるか> | この PR | <方法> |
@@ -224,10 +239,7 @@ ID は変わったことがあるので、パスでは判定せず、E と同じ
   「修正の推奨あり」。扱いを決めるのは呼んだ側なので、判定には「以前から」と「（差分外）」も同じに数え、その件数を添える（4. を参照）
 - 表は重い順に並べる。原因が「以前から」の指摘は、同じ重大度の中で後ろに置く
 - 英語の行は、PR 本文のローカルレビューの記録（`docs/process/review.md`「ローカルレビューの記録」）に移すためのもので、
-  対応（`disposition`）は空にしておく。対応と、直さないときの原則の ID を決めて記録を書くのは呼んだ側である。`reviewer` の `branch-review` は
-  review.md が挙げる名前（`engineering` など）に無いので、呼んだ側は `local-review-record.ts render` に
-  `--reviewers "/branch-review (forked), coderabbit CLI --deep"` のように、このスキルを名指す `Reviewers:` の行を渡す
-  （省くと `/engineering:code-review` と書かれる）。`--reviewers` を渡すと `--cli-skipped` は使われないので、CLI を
-  回せなかったときは `--reviewers "/branch-review (forked), coderabbit CLI skipped: <理由>"` と行の中に書く
+  対応（`disposition`）は空にしておく。対応と、直さないときの原則の ID を決めて記録を書くのは呼んだ側である（`Reviewers:` の書き方は
+  review.md「手順 8 の 1 回目に足すレビュアー」）
 - 表の「（差分外）」と原因は英語の行にも残す。差分外の指摘は `where` の後に ` (outside diff)` を付け、原因が「以前から」の
   指摘は `finding` の頭に `Pre-existing: ` を付ける

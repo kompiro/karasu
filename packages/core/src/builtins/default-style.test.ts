@@ -7,6 +7,7 @@ import {
   BUILTIN_STYLE_SOURCE_LIGHT,
 } from "./default-style.js";
 import { REFERENCE_DATA } from "./reference-data.js";
+import { unquoteString } from "../formatter/quote-string.js";
 
 describe("BUILTIN_STYLE_SOURCE", () => {
   it("is a non-empty string", () => {
@@ -313,9 +314,11 @@ describe("getBuiltinStyleSheet — annotation badge labels (#1508)", () => {
 
   it("escapes quotes and backslashes in injected labels", () => {
     const sheet = getBuiltinStyleSheet("dark", { deprecated: 'say "no" \\ stop' });
-    expect(annotationRule(sheet, "deprecated")?.properties["badge-label"]).toBe(
-      '"say "no" \\ stop"',
-    );
+    // The declaration keeps the value in its escaped form (#3523), and the
+    // resolver reads it back as the label that was injected.
+    const text = annotationRule(sheet, "deprecated")?.properties["badge-label"] ?? "";
+    expect(text).toBe('"say \\"no\\" \\\\ stop"');
+    expect(unquoteString(text)).toBe('say "no" \\ stop');
   });
 
   it("buildBuiltinStyleSource leaves no placeholder behind", () => {

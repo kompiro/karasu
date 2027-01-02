@@ -4,7 +4,10 @@ import type { KrsEdge } from "./edge.js";
 import type { ClientResource, ClientCapability } from "./client.js";
 import type { ResourceOperation } from "../spec/operations.js";
 import type { DIAGNOSTIC_SEVERITY } from "./diagnostic-severity.js";
+import type { EdgeDiagnosticParams } from "./edge-diagnostic-params.js";
 import type { ImportDiagnosticParams } from "./import-diagnostic-params.js";
+import type { RelatedLocation } from "./related-location.js";
+import type { RenderDiagnosticParams } from "./render-diagnostic-params.js";
 
 export type LogicalNodeKind =
   | "system"
@@ -43,9 +46,9 @@ export const INFRA_KIND_SET: ReadonlySet<string> = new Set(INFRA_BLOCK_KINDS);
  * `owner-affordance-kinds.test.ts`.
  *
  * Narrower than {@link OWNS_TARGET_KINDS} below on purpose, and for the same
- * reason {@link DEPLOY_AFFORDANCE_KIND_SET} is: an owned infra block renders as
- * a cylinder / cloud whose corners the rectangular chip geometry does not fit,
- * so widening this needs shape-aware chip placement first, not another kind.
+ * reason {@link DEPLOY_AFFORDANCE_KIND_SET} is: an owned infra block used to
+ * render as a stretched cylinder / cloud whose corners the chip did not fit. It
+ * is a rounded card since #4376; whether it should carry a chip is open.
  *
  * **This gates the card, not the whole system view.** *Group by: team* resolves
  * frame membership from the ungated `ownerIndex` (grouping is id-based, by
@@ -67,7 +70,7 @@ export const OWNABLE_KIND_SET: ReadonlySet<string> = new Set(OWNABLE_LOGICAL_KIN
  * `client` for both `realizes` and `owns`, and ADR-1632 decided infra for
  * `realizes` only. Single source of
  * truth for the kind question, which one check asks: `invalid-owns`
- * (`resolver/warnings.ts`). Its sibling `owns-target-not-found` used to read this
+ * (`resolver/realizes-owns-warnings.ts`). Its sibling `owns-target-not-found` used to read this
  * set too, and drifted from it on infra until Issue #2408 — but since #2442 that
  * check no longer asks about kinds at all: existence means "a node with this id
  * exists", so it accepts any declared node and leaves every kind refusal here.
@@ -95,7 +98,7 @@ export const OWNS_TARGET_KIND_SET: ReadonlySet<string> = new Set(OWNS_TARGET_KIN
  * ADR-1720 decided `client` for both), but their answer is one list, and a
  * second literal spelling of one list is the TPL-1720 hazard: `realizes` has
  * two readers — the ambiguity check in `parser/reference-validation.ts` and
- * the existence check in `resolver/warnings.ts` — and a fourth infra kind
+ * the existence check in `resolver/realizes-owns-warnings.ts` — and a fourth infra kind
  * would have had to be remembered in each. Several readers sharing one
  * constant is what that TPL asks for. Split the alias into its own array only
  * when an ADR makes a kind ownable but not realizable, so the divergence is
@@ -109,9 +112,9 @@ export const REALIZES_TARGET_KIND_SET: ReadonlySet<string> = new Set(OWNS_TARGET
  * unit `realizes` them — service / domain / client (ADR-1720).
  *
  * Infra blocks are deliberately excluded even though they are valid `realizes`
- * targets (ADR-1632): they render as cylinders / clouds whose corners the
- * rectangular button geometry does not fit. Widening this set therefore needs a
- * shape-aware button placement first, not just another kind (Issue #2157).
+ * targets (ADR-1632): they used to render as stretched cylinders / clouds whose
+ * corners the button did not fit (Issue #2157). They are rounded cards since
+ * #4376; whether they should carry the button is open.
  */
 export const DEPLOY_AFFORDANCE_KIND_SET: ReadonlySet<string> = new Set([
   "service",
@@ -132,7 +135,7 @@ export type DeployNodeKind =
 
 // ─── 共通 ─────────────────────────────────────────
 
-export type { LinkEntry, NodeIdPath } from "./common.js";
+export type { DocumentStatus, LinkedDocument, LinkEntry, NodeIdPath } from "./common.js";
 
 export interface BaseNodeFields {
   id: string;
@@ -595,7 +598,14 @@ export interface KrsFile {
   /** Top-level `facet` declarations (#2065 Part B). The reference side is `BaseNodeFields.facets`. */
   facets: FacetBlock[];
   legends: LegendBlock[];
+  /** Each owned node's primary owner, as a bare team id: the public view of {@link ownerTeamKeys}. */
   ownerIndex: Map<string, string>;
+  /**
+   * Each owned node's primary owner as its `teamKey` (organization included),
+   * keyed like {@link ownerIndex}. What a view frames, labels and links by: two
+   * organizations' teams can share the bare id (#4237).
+   */
+  ownerTeamKeys: Map<string, string>;
   /**
    * Every `boundary` a node is declared in, in declaration order (P2b, #2178).
    *
@@ -678,6 +688,8 @@ export interface KrsFile {
   nodeFileIndex: Map<string, string>;
   /** The defining file of each node, keyed by its full path (`nodePathRefId`). */
   nodeFileIndexByPath: Map<string, string>;
+  /** The defining file of each team and member, keyed by path, organization first (#4237). */
+  orgFileIndexByPath: Map<string, string>;
 }
 
 /**
@@ -748,46 +760,6 @@ export function mergeMembership(
   }
 }
 
-/**
- * Group id of a *scoped* boundary on the grouping axis: the declaring scope
- * path plus the boundary id, in the same injective JSON encoding as
- * {@link boundaryScopeKey}. A scoped boundary's identity is (declaring scope,
- * id) — #2036 — so everything keyed by its group id (frame container id,
- * collapse state, stub id) must carry both dimensions (TPL-1352): a
- * bare id would fuse same-named boundaries across scopes into one collapse
- * key. Top-level boundaries keep their bare id — the flat form is one
- * model-wide declaration, so one shared collapse state is its identity.
- *
- * (A top-level boundary whose quoted id happens to spell a full JSON array
- * could collide with this space; treated as pathological and not defended.)
- */
-export function scopedBoundaryGroupId(scopePath: readonly string[], boundaryId: string): string {
-  return boundaryScopeKey([...scopePath, boundaryId]);
-}
-
-/**
- * The author-facing name inside a group id: the boundary id for a scoped
- * group id (the last element of its JSON encoding), the id itself otherwise.
- * Used wherever a group id is *displayed* — collapse-stub labels and the
- * frame-title fallback — so the scope qualifier never leaks into the diagram.
- */
-export function displayGroupId(groupId: string): string {
-  if (!groupId.startsWith("[")) return groupId;
-  try {
-    const parts: unknown = JSON.parse(groupId);
-    if (
-      Array.isArray(parts) &&
-      parts.length > 0 &&
-      parts.every((p): p is string => typeof p === "string")
-    ) {
-      return parts[parts.length - 1];
-    }
-  } catch {
-    // Not a scoped group id — fall through to the raw id.
-  }
-  return groupId;
-}
-
 export function createEmptyKrsFile(): KrsFile {
   return {
     styleImports: [],
@@ -805,6 +777,7 @@ export function createEmptyKrsFile(): KrsFile {
     facets: [],
     legends: [],
     ownerIndex: new Map(),
+    ownerTeamKeys: new Map(),
     boundaryMembership: new Map(),
     scopedBoundaryMembership: new Map(),
     facetIndex: new Map(),
@@ -813,6 +786,7 @@ export function createEmptyKrsFile(): KrsFile {
     nodePathRanking: new Map(),
     nodeFileIndex: new Map(),
     nodeFileIndexByPath: new Map(),
+    orgFileIndexByPath: new Map(),
   };
 }
 
@@ -831,7 +805,8 @@ export type { DiagnosticSeverity } from "./diagnostic-severity.js";
  *
  * See ADR-34.
  */
-export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
+export interface DiagnosticParamsByCode
+  extends EdgeDiagnosticParams, ImportDiagnosticParams, RenderDiagnosticParams {
   // ── Token / parse structure ─────────────────────────────────────────────
   "token-type-mismatch": { expected: string; got: string; value: string };
   "unexpected-token-root": { tokenType: string; value: string };
@@ -873,7 +848,6 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
   // (`@depracated`). Rejected: an error, kept out of the model (#2677).
   "annotation-possible-typo": { annotation: string; suggestion: string };
   "link-url-scheme-not-allowed": { url: string; scheme: string };
-  "edge-source-mismatch": { from: string; parentId: string };
   "client-resource-invalid-kind": { kind: string; name: string };
   "unknown-resource-operation": { operation: string; resourceId: string };
   "duplicate-resource-operation": { operation: string; resourceId: string };
@@ -941,10 +915,6 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
   // `domain` at the same depth and a multi-match is uniform by construction
   // (multi-tenant broadcast). A code that can never fire is a code that lies
   // about what the checker looks at, so there is none (#2549).
-  "duplicate-edge-id": { authorId: string };
-  "duplicate-edge-label": { label: string };
-  "two-way-edge": { written: string; arrow: string };
-  "ambiguous-edge-base": { fromId: string; toId: string; arrow: "->" | "-->"; base: string };
 
   // ── Style parser ────────────────────────────────────────────────────────
   "style-token-type-mismatch": { expected: string; got: string; value: string };
@@ -971,22 +941,9 @@ export interface DiagnosticParamsByCode extends ImportDiagnosticParams {
    */
   "style-unknown-icon": { property: string; name: string };
 
-  // ── Renderer: what a view resolved ──────────────────────────────────────
-  // Stated by the laid-out view, not by the parser, and so carries no `loc`:
-  // whether a membership can be drawn depends on where the cards landed, which
-  // only exists after layout. Emitted per render, and only under
-  // `groupBy: "boundary"` — the other axes draw no boundary frames.
-  //
-  // Distinct from `duplicate-boundary-assignment` on purpose (TPL-1386): that
-  // one states a fact about the *model* ("this node is in two boundaries"),
-  // this one states a fact about *this drawing* ("that frame could not reach
-  // it, so it is on the card as a tab"). Folding them together would make the
-  // model diagnostic change with the viewport.
-  "boundary-membership-not-drawn": { nodeId: string; boundaryId: string };
-
   // ── App-level synthetic diagnostics ─────────────────────────────────────
   // Constructed by the app when compile() throws, to surface a generic
-  // error in the diagnostic banner without pulling in exception details.
+  // error in the diagnostics panel without pulling in exception details.
   "app-project-compile-error": Record<string, never>;
   "app-org-parse-error": Record<string, never>;
   // Generic fallback for tests and ad-hoc callers that need a Diagnostic
@@ -1000,9 +957,6 @@ export type DiagnosticCode = keyof DiagnosticParamsByCode;
 /**
  * Discriminated union over `code`. Destructuring by `code` narrows `params`
  * to the right shape automatically.
- *
- * Prior shape carried `message: string` — removed in Phase B.2 of the i18n
- * rollout (see ADR-34).
  */
 export type Diagnostic = {
   [K in DiagnosticCode]: {
@@ -1010,6 +964,8 @@ export type Diagnostic = {
     code: K;
     params: DiagnosticParamsByCode[K];
     loc?: SourceRange;
+    /** Other declarations it is about, beside the one at `loc` (#3762). */
+    related?: RelatedLocation[];
   };
 }[DiagnosticCode];
 

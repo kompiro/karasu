@@ -15,7 +15,7 @@ scope:
   concerns: [security, deployment]
 assumptions:
   - "grep: packages/nest/src/routes/gallery.ts :: sandbox allow-scripts allow-downloads allow-popups"
-  - "grep: packages/nest/wrangler.toml :: run_worker_first = \\[\"/\\*\", \"!/assets/\\*\"\\]"
+  - "grep: packages/nest/cloudflare.config.ts :: runWorkerFirst: \\[\"/\\*\", \"!/assets/\\*\"\\]"
   - "symbol: packages/app/src/viewer/mount-viewer.tsx :: mountViewer"
   - "file: packages/app/viewer.html"
   - "file: packages/app/vite.viewer.config.ts"

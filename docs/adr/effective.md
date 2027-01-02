@@ -69,12 +69,21 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2317](2317-preview-toolbar-density.md) — プレビューの操作を 2 面に分ける — 図を変える操作はドリルパスの行、持ち出す操作はツールバー
 - [ADR-2461](2461-accent-ink-and-composited-contrast.md) — 色の上の文字は per-theme のインクで、半透明クロームの上の文字は合成後の色で判定する
 - [ADR-2535](2535-locale-ja-exact-subtag.md) — 日本語判定は主要サブタグの完全一致で行い、Windows の言語名だけを明示的に許す
+- [ADR-3179](3179-diagnostics-list-under-diagram.md) — app の診断は図に重ねず、図の下の 1 つの一覧に出す
+- [ADR-3181](3181-fit-focus-canvas.md) — focus canvas は、線の区間を詰め、0.75 倍までの縮小で接続先の名前まで読める大きさに開く
 - [ADR-3598](3598-first-run-tour-resume.md) — 初回体験のツアーを localStorage の記録と入口の URL で再開し、deep link の復元は指すファイルを待つ
 - [ADR-3599](3599-first-run-step-completion.md) — 初回体験のツアーは、ステップが頼んだ操作をしたことを示すだけで、進むのは訪問者に任せる
 - [ADR-3600](3600-first-run-understand-evolve-tours.md) — 初回体験の Understand と Evolve を同じ機構のガイドにし、シーンは開いているバッファを読み直さない
 - [ADR-3601](3601-first-run-second-sample.md) — Design a service split のガイドに給与システムの題材を同梱し、Step 1 で切り替えられるようにする
 - [ADR-3689](3689-feedback-discussions-category.md) — フィードバックは GitHub Discussions の Feedback カテゴリで受け、アプリはガイドの最後のステップからだけリンクする
 - [ADR-3883](3883-fit-diagram-to-pane.md) — プレビューの図をペインの縦にも収め、「全体を表示」で戻せるようにする
+- [ADR-3932](3932-preview-layers-and-edge-details.md) — 図の上に開く面は開いた元の面の 1 つ上に出し、Esc は 1 つずつ閉じる。線の説明とリンクは focus canvas からも開く
+- [ADR-4060](4060-pan-selects-nothing-and-focus-label-width.md) — プレビューの図の上のドラッグは文字を選択せず、Relations のラベルは描かれる幅に合わせて折り返す
+- [ADR-4075](4075-ask-about-file-changed-in-another-tab.md) — 別のタブで変わったファイルは、ディスクと比べて気づき、未保存の編集が無ければ読み直し、あれば差分を見せて聞く
+- [ADR-4289](4289-auto-switch-once-per-opening.md) — 自動タブ切替はファイルを開くたびに 1 回、そのファイルのコンパイル結果で行う
+- [ADR-4478](4478-follow-other-tabs.md) — 別のタブの書き込みは BroadcastChannel の知らせで追い、届かなかった分はタブに戻ったときに読み直す
+- [ADR-4495](4495-assist-icon-without-label.md) — 文字の場所が無いカードと線の操作だけを、アイコンだけで表示する
+- [ADR-4523](4523-one-tab-stop-for-the-diagram.md) — 図と focus canvas は Tab で 1 回だけ止まり、中は矢印キーで動く
 - [ADR-9009](9009-toolbar-icon-label.md) — ツールバーボタンはアイコン+テキストラベル必須
 - [ADR-9010](9010-memory-project-mode-unification.md) — MemoryMode と ProjectMode の統一 — Reducer + `KarasuPreviewColumn`
 - [ADR-9011](9011-editor-diagnostics-display.md) — Editor 診断表示 — Monaco マーカー + Preview エラーオーバーレイ
@@ -210,6 +219,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3421](3421-remove-copilot-gh-aw-workflows.md) — Copilot で推論する gh-aw の workflow を外し、個人の課金で動かせるまで戻さない
 - [ADR-3504](3504-low-adr-pr-without-draft.md) — Low の ADR の PR は draft を経ずに作り、ゲートはその create を 1 つの形だけ通す
 - [ADR-3514](3514-ready-gate-reads-pr-it-acts-on.md) — gh pr ready のゲートは --repo をそのまま渡して同じ PR を読み、base は PR の base コミットで判定する
+- [ADR-3528](3528-failing-run-blocks-despite-paired-stub.md) — paired stub が同名の check を success で報告しても、実 run の失敗はマージを止める（Playwright と Check で確認）
 - [ADR-3542](3542-high-pr-review-scope.md) — High の PR で人間が読む範囲を、合意済みの Design Doc で絞り、仕様の文面が一致したファイルは Medium に数える
 - [ADR-3571](3571-prd-as-issues.md) — PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic をその sub-issue にする
 - [ADR-3575](3575-dependabot-triage-2026-11-02.md) — Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP 11 と SDK 1.x は ADR の assumptions を次の major に上げる差し替え PR で入れる
@@ -217,19 +227,34 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3673](3673-low-pr-merger-workflow.md) — Low の PR は、main に固定した workflow が GitHub App の名義でマージする
 - [ADR-3751](3751-dependabot-triage-2026-11-09.md) — Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types/vscode 1.144 は ExTester の上限で floor を動かせないので close する
 - [ADR-3786](3786-review-tier-outside-domain-links.md) — Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする
+- [ADR-3797](3797-empty-core-dist-before-pack.md) — @karasu-tools/core は pack の前に dist/ を空にする
 - [ADR-3799](3799-pages-functions-security-boundary.md) — app の Pages Functions を security 境界に数え、function が直接 import するモジュールを esbuild の解決で境界に保つ
 - [ADR-3818](3818-trial-pr-keeps-issue-open.md) — 試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く
+- [ADR-3819](3819-refs-line-backs-pr.md) — Design Doc のパスを書いた Refs の行でも、合意済みの Design Doc が PR を裏付ける
+- [ADR-3827](3827-functions-import-graph-guard.md) — Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはディレクトリ単位で理由を付けて認める
 - [ADR-3870](3870-dependabot-triage-2026-11-16.md) — Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は差し替え PR で入れ、同じ base の lock を続けてマージして壊した main を直す
 - [ADR-3896](3896-review-decision-principles.md) — レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うものにだけ答える
 - [ADR-3915](3915-dependabot-triage-2026-11-23.md) — Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と dompurify は差し替え PR で入れ、rebase で版が繰り上がった 3 本は分析し直してマージする
+- [ADR-3923](3923-open-verify-session.md) — 実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す
+- [ADR-3927](3927-function-line-budget.md) — いちばん外側の関数に行数の上限を設け、超えている関数は関数ごとに pin する
 - [ADR-3944](3944-approve-rerun-independent-of-vscode.md) — release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す拡張の版は出し直さない
 - [ADR-3965](3965-dependabot-triage-2026-11-30.md) — Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompurify・knip・oxlint は差し替え PR で入れ、rebase で動いた 6 版は分析し直してマージする
 - [ADR-3969](3969-session-handoff-issue-or-pr.md) — セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確かめてから動く
 - [ADR-3977](3977-dependabot-security-2026-12-03.md) — Dependabot security alert 2026-12-03（minimatch は lsp group を vscode-languageclient 12 へ対で上げて直し、cross-spawn は同じ major の中で、開発時だけの tar・glob・minimatch は major をまたいで override する）
 - [ADR-4005](4005-dependabot-triage-2026-12-07.md) — Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま採用し、rebase で動いた 8 版は分析し直してマージする
+- [ADR-4020](4020-record-untagged-vscode-release.md) — 公開済みなのにタグが無い拡張の版は、再実行の record がタグを打つ
 - [ADR-4028](4028-merger-closes-linked-issues.md) — Low PR merger の App に Issues の書き込み権限を足し、マージした PR の Closes で Issue が閉じるようにする
 - [ADR-4094](4094-file-issues-by-effect.md) — PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは PR の記録に残す
 - [ADR-4129](4129-dependabot-triage-2026-12-14.md) — Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint だけ差し替え PR で入れ、要らなくなった override の tar@7 を消す
+- [ADR-4164](4164-dependabot-security-2026-12-20.md) — Dependabot security alert 2026-12-20（semver は @vscode/test-electron の宣言レンジの中なので、override を足さず lock の解決し直しだけで 7.8.6 に上げる）
+- [ADR-4194](4194-code-review-in-step-8.md) — packages/ を変える High の PR では、手順 8 で組み込みの /code-review も 1 回当てる
+- [ADR-4230](4230-dependabot-triage-2026-12-21.md) — Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 本の差し替え PR で入れ、VS Code の floor を 1.150 に上げる
+- [ADR-4257](4257-core-stays-typescript-after-rust-spike.md) — core は TypeScript のままにし、Rust / wasm への移植は spike の記録として残す
+- [ADR-4258](4258-dependabot-security-2026-12-24.md) — Dependabot security alert 2026-12-24（domutils の 6 件は、svgo が求める css-select 6 を override で 7 に上げ、domutils 4 系の修正版に乗せる）
+- [ADR-4331](4331-hosted-mcp-server.md) — Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモデルを保存もログ出力もしない
+- [ADR-4384](4384-dependabot-triage-2026-12-25.md) — Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScript 7.1 は差し替え PR で、12 月のリリースの前に入れる
+- [ADR-4435](4435-dependabot-triage-2026-12-29.md) — Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま採用し、`azure/login` は pre-release の前に手動の workflow で確かめる
+- [ADR-4474](4474-lowered-pin-is-not-high.md) — 関数の行数の pin を下げるか消すだけの変更は、PR を High にしない
 - [ADR-9001](9001-monorepo.md) — モノレポ構成の採用
 - [ADR-9020](9020-npm-trusted-publishing-oidc.md) — npm publish を Trusted Publishing（GitHub OIDC）に移行し `NPM_TOKEN` を廃止する
 
@@ -257,10 +282,13 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-1062](1062-crud-matrix-view.md) — CRUD マトリクスビュー（usecase × resource）を派生プロジェクションとして提供する
 - [ADR-1104](1104-translate-crud-bindings.md) — translate adapter で usecase → resource バインディング + 任意 CRUD 装飾を emit する
 - [ADR-1935](1935-wrangler-translate-adapter.md) — --from wrangler translate adapter と「adapter を採る基準」
+- [ADR-3015](3015-cli-reference-command.md) — skill が読む資料は CLI に同梱し、karasu reference で出す
 - [ADR-3258](3258-serve-import-resolution.md) — karasu serve は配信ディレクトリをまるごとブラウザのメモリに写して import を解決する
 - [ADR-3418](3418-serve-loopback-and-host-check.md) — `karasu serve` を loopback で listen し、ローカルでない `Host` の `/api/*` を拒否する
 - [ADR-3426](3426-render-src-ssrf-guard.md) — `/render?src=` の SSRF 対策を、解決後のアドレスとリダイレクトの各ホップで行う
 - [ADR-3654](3654-cli-diagnostic-codes.md) — 診断に重大度によらない KRS の ID を振り、人には行の接頭辞で、機械には check --format json で届ける
+- [ADR-3790](3790-translate-canonical-ids.md) — translate が入力から作る id は 1 つの関数で canonicalize し、利用者が明示した名前は書き換えずに検査する
+- [ADR-4406](4406-apply-merges-into-existing-system.md) — `karasu apply` は、同じ `system` に入力を混ぜ、入力をすべて反映するか、断る
 - [ADR-9013](9013-cli-serve-mode.md) — CLI `karasu serve` モード — ローカル `.krs` のリアルタイムプレビュー
 
 ## core-concepts
@@ -318,6 +346,10 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3655](3655-edge-target-settled-once.md) — エッジの宛先はモデルを作るときに 1 回だけ決め、宛先があるエッジは描くか報告する
 - [ADR-3702](3702-edge-style-kind-key-disjoint.md) — 解決済み edge スタイルの kind 無しキーと kind 付きキーを重ならないようにする
 - [ADR-4050](4050-block-draws-edges-between-its-children.md) — ブロックは自分の子どうしのエッジを自分のビューに描き、描けないエッジのヒントは直し方をそのまま写せる形で示す
+- [ADR-4102](4102-compare-edges-one-by-one.md) — 比較モードは辺を両端・種類・書かれたラベルで 1 本ずつ対応付け、ラベルか種類が変わった辺は消えた辺と足された辺として描く
+- [ADR-4385](4385-cyclic-edges-routed-like-others.md) — 循環に入る edge も、ほかの edge と同じ配線に載せる
+- [ADR-4493](4493-edge-style-per-edge.md) — 線のスタイルは、セレクターが見分ける線ごとに持つ
+- [ADR-4497](4497-deploy-lines-one-per-edge.md) — deploy の図も、書いた edge を 1 本ずつ描く
 - [ADR-9019](9019-edge-direction-style.md) — `.krs.style` の edge `direction` プロパティ — 矢印の流れる向きを 5 値 enum で指定
 
 ## navigation
@@ -337,7 +369,13 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2249](2249-permalink-generation-seam.md) — permalink 面と karasu-nest の境界 — 解決は本体、生成は nest、合流点は repo
 - [ADR-2259](2259-permalink-payload-cap.md) — repo-backed permalink の payload 上限 — degrade せず診断を返す
 - [ADR-2818](2818-cross-navigation-highlight-id-space.md) — クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる
+- [ADR-2935](2935-node-path-handovers.md) — 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か所で行う
+- [ADR-3059](3059-focus-canvas-drill-down.md) — focus canvas では、子を持つカードごとにボタンを付け、そこから下の階層へ降りる
 - [ADR-3113](3113-top-level-same-id-drill.md) — system の段のない path は、トップレベルのノードとして先に解決する
+- [ADR-3285](3285-restore-tab-after-first-compile.md) — deep link の復元は、索引の中身ではなく、開いたファイルのコンパイルが済んだことを待つ
+- [ADR-4138](4138-non-ascii-anchors.md) — ドリルダウンのアンカーは全言語の文字と数字を残し、2 つの id が共有するアンカーは最初のレベルだけが持つ
+- [ADR-4241](4241-org-anchor-with-organization.md) — team のアンカーは organization と team の id で書き、team の id だけの形は読むために残す
+- [ADR-4357](4357-top-level-node-path-form.md) — トップレベルのノードの path は擬似 system の段を省き、同じ id の system があるときだけ付ける
 
 ## parser
 
@@ -371,6 +409,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2571](2571-fmt-annotation-parameters.md) — アノテーションのパラメータを emit 1 箇所に畳み、値の種類ごとに正準形を 1 つ決める
 - [ADR-2707](2707-annotation-param-value-lexing.md) — 引用符なしのアノテーションパラメータ値を壊さずに拒否する
 - [ADR-3752](3752-optional-string-stops-at-next-edge.md) — 任意で続く要素を読む reader は、後の行で始まる次の edge を読まない
+- [ADR-3766](3766-label-on-later-line.md) — edge と link の label は、target や URL が終わる行にだけ書ける
 - [ADR-3767](3767-required-value-stops-at-next-edge.md) — 必須の値を読む reader も、後の行で始まる次の edge を読まない
 - [ADR-9008](9008-ast-restructure-discriminated-union.md) — AST 再構成 — Discriminated Union とプロパティブロック
 
@@ -458,6 +497,7 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3022](3022-edge-label-disclosure.md) — edge ラベルを段階的に開示する — canvas は置けるラベルだけを描き、全文は focus canvas で読む
 - [ADR-3026](3026-same-row-channel-route.md) — 同じ行の 2 枚を結ぶエッジを、行の上下の行間チャネルで回す
 - [ADR-3027](3027-mutual-edge-pair-merge.md) — 見た目が同じ両方向の edge の組を、card を動かさずに両端に矢印のある 1 本の線で描く
+- [ADR-3035](3035-description-cut-by-card-lines.md) — カードの description は文字数でなく、カードの行に収まる分だけを描く
 - [ADR-3036](3036-withheld-label-room.md) — 置けなかったラベルの分だけ、行間のチャネルと行内の隙間を開く（候補から選ぶ）
 - [ADR-3088](3088-channel-lane-order-by-turn.md) — 行間チャネルのレーンを、run がつながる縦線の向きで並べる
 - [ADR-3090](3090-crossing-marks-follow-edge-focus.md) — 交差マーク（ホップ・junction chip・trunk band）をエッジの減光に追随させる
@@ -466,7 +506,15 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3134](3134-same-channel-fold.md) — 同じ行間チャネルに降りる corridor / mixed route を、チャネルの中で 1 本の run につなぐ
 - [ADR-3154](3154-frame-bounded-gutters.md) — ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する
 - [ADR-3155](3155-label-placement-frame-borders.md) — ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない
+- [ADR-3253](3253-all-layers-edge-hover-from-app.md) — 全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する
 - [ADR-3309](3309-same-row-whole-side-stubs.md) — 同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいまで広げて試す
+- [ADR-4096](4096-expand-in-every-system-frame.md) — system が 2 つ以上ある図でも、どの system の service もその場で展開する
+- [ADR-4098](4098-self-loop-around-a-corner.md) — 自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く
+- [ADR-4135](4135-ghost-label-beside-its-line.md) — ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost の線の順に越える
+- [ADR-4237](4237-same-id-team-keys.md) — team は organization から始まるパスで引き、チーム間の依存の表示名だけは重なるときにパスを足す
+- [ADR-4286](4286-svg-survives-svgo-defaults.md) — 書き出した SVG は、svgo の既定の設定を通してもリンクと表示が壊れない形にする
+- [ADR-4347](4347-service-on-both-sides.md) — 表示中のサービスを呼び、そこから呼ばれてもいる別システムのサービスは、左右に 1 枚ずつ描く
+- [ADR-4376](4376-infra-medallion-cards.md) — database・queue・storage は、キーワードを変えずに、user と同じメダリオン付きのカードで描く
 - [ADR-9005](9005-svg-icon-file-import.md) — SVGアイコンファイルの外部インポート方式
 - [ADR-9007](9007-interactive-svg-rendering.md) — インタラクティブ SVG レンダリングと NodeDetailPanel
 - [ADR-9015](9015-all-diagrams-bundled-svg.md) — 全ビュー統合バンドル SVG（buildAllViewsSvg）
@@ -485,7 +533,17 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2442](2442-owns-existence-any-declared-node.md) — owns の存在検査は kind を問わない（system は kind 拒否として報告し、invalid-owns は拒否した kind を名指す）
 - [ADR-2596](2596-node-path-index-merged-model.md) — nodePathIndex はマージ後のモデルで再構築し、多重判定は宣言単位で行う
 - [ADR-2791](2791-cyclic-flag-at-model-construction.md) — `KrsEdge.cyclic` をモデル構築時に導出し、`analyze()` を読むだけのパスにする
+- [ADR-3720](3720-named-import-label-reconcile.md) — 既にあるブロックに届くどの import も S3 で値を決め、中身の無い service の label と description は定義に無いときだけ埋める
+- [ADR-3726](3726-import-coupled-warnings-decline.md) — import 先で解決しうる参照の警告 4 種は import が残る file で判定せず、facet と handles の 2 種は出し続ける
+- [ADR-3762](3762-diagnostic-related-locations.md) — 診断が指すほかの宣言は、役割の付いた場所の配列 related で持つ
+- [ADR-3809](3809-reopen-unions-list-fields.md) — 再オープンした system のタグ・アノテーション・facets・link は、どれかを選ばず和集合にする
+- [ADR-3847](3847-merge-writes-only-own-blocks.md) — import のマージは自分が作ったブロックにだけ書き込み、ほかのブロックはコピーしてから書き換える
+- [ADR-4047](4047-bare-id-import-placed-last.md) — 素の id の import は、ファイルのほかの import をすべて merge したあとで置く
 - [ADR-4048](4048-same-id-arrival.md) — import で届いたノードが既にある id と出会ったときの扱いを、import の形によらず 1 つの規則で決める
+- [ADR-4234](4234-infra-reopen-by-distance.md) — 再オープンした database / queue / storage の値は、system と同じく entry からの距離で決め、リストは和集合にする
+- [ADR-4389](4389-cyclic-edges-by-component.md) — 循環に入る edge を強連結成分で決め、警告はかたまりごとに 1 件にする
+- [ADR-4404](4404-cycles-written-inside-nodes.md) — 循環は同じ親の子どうしの edge をまとめて探し、赤く描くのは system の直接の子の間だけにする
+- [ADR-4417](4417-cycles-between-services-and-outside-systems.md) — 循環の警告は domain の呼び出しと system の外の node も数え、赤く描くのは直接書いた循環だけにする
 
 ## styling
 
@@ -524,6 +582,8 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-3289](3289-tpl-index-daily-regeneration.md) — TPL の索引は PR に含めず、ADR の生成物と同じ毎日の再生成 PR で生成する
 - [ADR-3429](3429-synthetic-edge-style-fixtures.md) — 合成エッジのスタイル解決テストは、本物の受け渡しと同じ `extraEdges` で渡し、`.krs` から SVG までの柵と組にする
 - [ADR-3706](3706-tpl-recall-keys-remeasured.md) — 変更ファイルから TPL を引く鍵に、ガードの印と後から足した接頭辞を含める
+- [ADR-3918](3918-deprecate-tpl-without-consumer.md) — 当てるコードが無くなった TPL-2374 と TPL-2379 を deprecated にする
+- [ADR-4160](4160-review-md-rules-from-tpls.md) — TPL のチェックリストのうちレビューでしか判定できない項目を REVIEW.md の規則にし、引用を検査で保つ
 - [ADR-9012](9012-app-testing-strategy.md) — `packages/app` のテスト戦略 — `@testing-library/react` + renderHook + ARIA
 
 ## vscode
@@ -534,4 +594,5 @@ See also: [dependency graph](graph.md), per-topic detail under [graph/](graph/).
 - [ADR-2456](2456-lsp-custom-request-duplicate-jsonrpc.md) — LSP の position drift は position encoding ではなく vscode-jsonrpc の二重コピーだった
 - [ADR-2782](2782-vscode-floor-capped-by-extester.md) — VS Code の floor を 1.137 に上げ、ExTester の vscode-max を上限として機械チェックする
 - [ADR-2996](2996-vscode-shared-viewer.md) — VS Code 拡張の preview は app の viewer を webview で動かし、ファイルはホストへの要求で読み書きする
+- [ADR-3070](3070-vscode-floor-follows-extester.md) — VS Code の floor は最新の @types/vscode ではなく ExTester の bump に合わせて動かす
 - [ADR-9014](9014-vscode-extension-lsp-first.md) — VSCode 拡張 — LSP-first アーキテクチャと段階的フェーズ計画

@@ -1,8 +1,9 @@
+import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode } from "../types/ast.js";
-import { displayGroupId } from "../types/ast.js";
 import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
-import type { ViewSlice } from "../view/view-slice.js";
+import { splicedPath, type ViewSlice } from "../view/view-slice.js";
+import { canvasScopeOf, cardPathIn, isUnassignedSystem } from "../view/unassigned-system.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
@@ -12,7 +13,7 @@ import {
   gutterReservations,
   type FrameSides,
 } from "./layout-reservations.js";
-import { markParallelBundles } from "./edge-routing-bundles.js";
+import { bundleCanvasEdges } from "./port-bulge.js";
 import { CONTAINER_PADDING, getLayoutConstants } from "./layout-constants.js";
 import { computeLayers } from "./layer-assignment.js";
 import { placeExternalServicesOnSides } from "./external-columns.js";
@@ -23,14 +24,8 @@ import {
   nestContainers,
   normalizeCoordinates,
 } from "./layout-geometry.js";
-import { computeLayoutEdges, portResolver, runRoutingChain } from "./layout-edges.js";
-import {
-  bandGapReservations,
-  placeGhostUsers,
-  placeGhostBands,
-  placeCallerGhostSystems,
-  placeOutgoingGhostSystems,
-} from "./ghost-layout.js";
+import { computeLayoutEdges, drawLoops, portResolver, runRoutingChain } from "./layout-edges.js";
+import { bandGapReservations, placeGhosts } from "./ghost-layout.js";
 import {
   canvasFacetMembership,
   canvasLayoutHints,
@@ -40,6 +35,7 @@ import {
 } from "./layout-grouping.js";
 import { layoutMultipleSystems } from "./layout-multi-system.js";
 import { prepareCanvasGrouping } from "./canvas-grouping.js";
+import { expansionFrameMeta, seatExpandedFrames } from "./expansion-band.js";
 import {
   GROUP_FRAME_TITLE_GAP,
   buildGroupFrames,
@@ -48,6 +44,7 @@ import {
   type FrameReach,
 } from "./group-frames.js";
 import {
+  cardLookupsOf,
   makeLayoutNode,
   makeOwnerResolver,
   measureNode,
@@ -202,21 +199,32 @@ function layoutInner(
   const inheritedAnnotations = buildInheritedAnnotations(
     viewSlice.containerNode ? [viewSlice.containerNode] : viewSlice.systems,
   );
-  const effectiveAnnotations = (n: KrsNode): string[] =>
-    n.annotations.length > 0 ? n.annotations : (inheritedAnnotations.get(n.id) ?? n.annotations);
+  const effectiveAnnotations = (n: KrsNode): string[] => {
+    if (n.annotations.length > 0) return n.annotations;
+    // Two expanded services may each hold a domain of one id (#4383).
+    const spliced = viewSlice.splicedCards?.get(n.id);
+    if (spliced) return [...spliced.serviceAnnotations];
+    // A system's own child inherits nothing; a domain elsewhere may have its id.
+    if ((viewSlice.containerNode?.kind ?? "system") === "system") return n.annotations;
+    return inheritedAnnotations.get(n.id) ?? n.annotations;
+  };
   const measureCtx: MeasureContext = {
     displayMode,
     shapeForNode: options.shapeForNode,
+    chipZoneFor: options.chipZoneFor,
+    borderWidthFor: options.borderWidthFor,
     effectiveAnnotations,
-    drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    ...cardLookupsOf(viewSlice),
   };
 
   // Multi-system root view: lay out all systems side by side. The same path
   // also handles a lone synthesized "Unassigned" pseudo-system, so it still
   // gets its own labeled frame instead of rendering as a frameless peer list.
   const isUnassignedOnly =
-    viewSlice.systems.length === 1 && viewSlice.systems[0].id === "__unassigned__";
-  if (viewSlice.systems.length > 1 || isUnassignedOnly) {
+    viewSlice.systems.length === 1 && isUnassignedSystem(viewSlice.systems[0]);
+  // A model of top-level nodes alone keeps the canvas it has had while one is expanded (#4383).
+  const isExpanded = viewSlice.expandedFrames.length > 0;
+  if (viewSlice.systems.length > 1 || (isUnassignedOnly && !isExpanded)) {
     // Each system stacks its own rows side by side, so there is no canvas-wide
     // row ordinal to reserve channel capacity on: the root view keeps its
     // default gaps (#2608 slice A's stated limit; see the parent's Slice status).
@@ -232,22 +240,13 @@ function layoutInner(
   // ancestor chain), which is the scope a top-level-looking `system X { boundary
   // … }` declares into. Resolved after the multi-system dispatch: the root view
   // resolves membership per system frame, not from this scope.
-  const scopePath =
-    viewSlice.containerNode !== null
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
+  const scopePath = canvasScopeOf(viewSlice);
   const canvasMembership = canvasMembershipFor(scopePath, options);
   // A domain spliced onto this canvas by in-place expansion (#1921) sits under
   // its expanded service, not directly under the canvas scope, so its full
   // path carries that service (#2917: `Shop.Api.Orders`, not `Shop.Orders`).
-  const expandedParentOf = new Map<string, string>();
-  for (const frame of viewSlice.expandedFrames) {
-    for (const memberId of frame.memberIds) expandedParentOf.set(memberId, frame.containerId);
-  }
-  const canvasPathOf = (nid: string): string[] => {
-    const expandedParent = expandedParentOf.get(nid);
-    return expandedParent !== undefined ? [...scopePath, expandedParent, nid] : [...scopePath, nid];
-  };
+  const canvasPathOf = (nid: string): string[] =>
+    cardPathIn(viewSlice, splicedPath(viewSlice, nid));
   const canvasHints = canvasLayoutHints(options, viewSlice.childNodes, canvasPathOf);
   // ownerIndex is keyed by full path (#2548): a real canvas node's path is
   // the canvas scope plus its id (plus the expanded service for a spliced
@@ -375,9 +374,9 @@ function layoutInner(
         y: box.y,
         width: box.width,
         height: box.height,
-        // The node's full path, which `data-node-path` carries (#2917); the
-        // same path the owner lookup above resolves.
+        // `data-node-path` (#2917), the path the owner lookup above resolves.
         path: canvasPathOf(nid),
+        tableLinks: measureCtx.tableLinksOf?.(krsNode),
       }),
     );
   }
@@ -412,12 +411,7 @@ function layoutInner(
   // via the shared helper the multi-system path also uses (#1884).
   if (groupBands && (groupIndex || isExpanding)) {
     const expandMeta = isExpanding
-      ? (groupId: string) => {
-          const frame = viewSlice.expandedFrames.find((f) => f.containerId === groupId);
-          return frame
-            ? { label: frame.label, expanded: true, nodeId: frame.containerId }
-            : undefined;
-        }
+      ? expansionFrameMeta(viewSlice.expandedFrames, (id) => cardPathIn(viewSlice, [id]))
       : undefined;
     // Expansion frames enclose their own members (by container), not the team
     // buckets `groupIdOf` would report for an `owns` model (#1921).
@@ -468,11 +462,8 @@ function layoutInner(
   }
 
   // Place ghost nodes; the ghost band (#2823) reports a row the width budget cut.
-  placeGhostUsers(viewSlice, layoutNodes, containers, measureCtx);
   const ghostBand = { remap: remapGhostEndpoint, widthBudget, bandGaps };
-  const bandBound = placeGhostBands(viewSlice, layoutNodes, containers, measureCtx, ghostBand);
-  placeCallerGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
-  placeOutgoingGhostSystems(viewSlice, layoutNodes, containers, ownerOf, measureCtx);
+  const bandBound = placeGhosts(viewSlice, layoutNodes, containers, ownerOf, measureCtx, ghostBand);
 
   // Move [external] services to side columns before edges are computed, so
   // anchors re-pick sides from the new positions (#1728). Skipped in group-by
@@ -489,26 +480,9 @@ function layoutInner(
         canvasHints,
       );
 
-  // Boundary-frame boxes for in-place-expanded containers, keyed by the expanded
-  // service id, so a service-level edge whose endpoint was expanded anchors on
-  // the frame border instead of dropping (#1921).
-  const expandedFrameRects = isExpanding
-    ? new Map(
-        containers
-          .filter((c) => c.expanded && c.nodeId !== undefined)
-          .map((c) => [c.nodeId!, c] as const),
-      )
-    : undefined;
-  // Give each expanded frame a layer (its band's top row) so `computeEdgePoints`
-  // picks the correct vertical anchor for edges touching it — otherwise the
-  // frame id is absent from `layers`, defaults to layer 0, and a top-tier→frame
-  // edge is mis-routed as same-layer (#1921).
-  if (isExpanding && groupBands) {
-    for (const frame of viewSlice.expandedFrames) {
-      const band = groupBands.get(frame.containerId);
-      if (band) layers.set(frame.containerId, band.min);
-    }
-  }
+  // Where an edge ends whose service was expanded in place (`expansion-band.ts`).
+  const expandedFrameRects =
+    isExpanding && groupBands ? seatExpandedFrames(containers, groupBands, layers) : undefined;
 
   // Compute all edges (regular + ghost)
   const layoutEdges = computeLayoutEdges(
@@ -552,21 +526,17 @@ function layoutInner(
   // Annotate parallel-edge bundles (edges sharing `(from, to)`) so the
   // renderer can slide labels along the edge instead of stacking them at
   // the midpoint. Also nudges perpendicular whatever the passes above left
-  // co-located — ghost/cyclic, which `distributePorts` skips by kind, and
-  // frame-anchored edges, whose endpoints it cannot look up (#2477).
-  // See ADR-1185 and ADR-2477.
-  markParallelBundles(
-    layoutEdges,
-    (nodeId) => layoutNodes.get(nodeId) ?? expandedFrameRects?.get(nodeId),
-  );
+  // co-located: ghosts, and frame-anchored edges (ADR-1185, ADR-2477).
+  bundleCanvasEdges(layoutNodes, layoutEdges, portResolver(options), expandedFrameRects);
 
-  // Normalize coordinates and compute dimensions
-  normalizeCoordinates(containers, layoutNodes, layoutEdges);
+  const labels = drawLoops(layoutNodes, layoutEdges, containers, options, expandedFrameRects);
+  normalizeCoordinates(containers, layoutNodes, layoutEdges, labels);
   const { width: totalWidth, height: totalHeight } = computeTotalDimensions(
     containers,
     layoutNodes,
     layoutEdges,
     displayMode,
+    labels,
   );
 
   // Crossing marks (#1859 P2c-C, extended to the ungrouped view in #1956). Derived

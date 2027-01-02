@@ -50,7 +50,7 @@
  * artifact and hide the fault.
  */
 import { Parser } from "@karasu-tools/core";
-import { assertStructureOnly, StructureOnlyViolation } from "../redact/redact.js";
+import { assertStructureOnly, locateFindings, StructureOnlyViolation } from "../redact/redact.js";
 import { MAX_SUBMISSION_BYTES, MAX_TITLE_LENGTH } from "../store/submissions.js";
 
 export type SubmissionRejection =
@@ -152,11 +152,9 @@ function firstCredentialViolation(
       assertStructureOnly(field.text);
     } catch (cause) {
       if (!(cause instanceof StructureOnlyViolation)) throw cause;
-      const kinds = [...new Set(cause.findings.map((finding) => finding.ruleId))];
-      const where = locate(field.text, kinds);
       return (
         `The ${field.label} contains something credential-shaped ` +
-        `(${where}) and was not stored.`
+        `(${locate(field.text)}) and was not stored.`
       );
     }
   }
@@ -164,29 +162,34 @@ function firstCredentialViolation(
 }
 
 /**
- * Turn rule ids into `rule at line N` where a line can be pinned.
- *
- * `Finding` carries the rule and the secret's length but no offset, so the
- * lines are recovered by scanning again line by line. One rule
- * (`private-key-block`) spans lines on purpose and a single-line pass cannot
- * see it — that one is reported without a line rather than with a wrong one.
+ * How many lines a refusal names per rule. A document at the size cap can hold
+ * tens of thousands of findings, and listing every line made a message of
+ * hundreds of kilobytes; the first few are enough to start removing them.
  */
-function locate(text: string, ruleIds: readonly string[]): string {
-  const lines = new Map<string, number[]>();
-  text.split("\n").forEach((line, index) => {
-    try {
-      assertStructureOnly(line);
-    } catch (cause) {
-      if (!(cause instanceof StructureOnlyViolation)) throw cause;
-      for (const finding of cause.findings) {
-        lines.set(finding.ruleId, [...(lines.get(finding.ruleId) ?? []), index + 1]);
-      }
-    }
-  });
-  return ruleIds
-    .map((ruleId) => {
-      const found = lines.get(ruleId);
-      return found === undefined ? ruleId : `${ruleId} at line ${found.join(", ")}`;
+const MAX_LINES_PER_RULE = 10;
+
+/**
+ * Turn findings into `rule at line N` for each rule that fired.
+ *
+ * The lines come from the scan itself (`locateFindings`), not from scanning
+ * each line again: that put every rule on every line, and a 1 MiB document of
+ * blank lines holding one token took seconds against a 5-second CPU limit
+ * (#3667). A finding that spans lines (`private-key-block`) is reported on the
+ * line where it begins.
+ */
+function locate(text: string): string {
+  // A rule's findings come in document order, so a Set keeps the lines sorted.
+  const lines = new Map<string, Set<number>>();
+  for (const { ruleId, line } of locateFindings(text)) {
+    const found = lines.get(ruleId) ?? new Set<number>();
+    found.add(line);
+    lines.set(ruleId, found);
+  }
+  return [...lines]
+    .map(([ruleId, found]) => {
+      const shown = [...found].slice(0, MAX_LINES_PER_RULE).join(", ");
+      const more = found.size - MAX_LINES_PER_RULE;
+      return `${ruleId} at line ${shown}${more > 0 ? ` and ${more} more` : ""}`;
     })
     .join("; ");
 }

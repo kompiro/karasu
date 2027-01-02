@@ -1,6 +1,13 @@
 ---
 paths:
   - "packages/app/**/*.tsx"
+  - "packages/app/src/components/focus-canvas/*.ts"
+  - "packages/app/src/test-guards/button-label.ts"
+  - "packages/core/src/renderer/canvas-controls.ts"
+  - "packages/core/src/renderer/card-control.ts"
+  - "packages/core/src/renderer/corner-buttons.ts"
+  - "packages/core/src/renderer/node-card.ts"
+  - "packages/core/src/renderer/node-text.ts"
   - "packages/app/**/*.css"
 ---
 
@@ -10,6 +17,16 @@ karasu adopted shadcn/ui in [ADR-1368](../../docs/adr/1368-adopt-shadcn-ui.md).
 **All buttons use the shadcn `Button` primitive** (`@/components/ui/button`).
 The legacy `toolbar-btn` / `toolbar-btn--actionable` / `toolbar-btn--<name>`
 class system is deprecated — no new code should add those classes.
+
+The `Button` rule above does not apply to a control drawn inside the diagram's
+SVG (`packages/core/src/renderer/`, `components/focus-canvas/*.ts`). Draw a new
+one as an SVG element with `role="button"`, `tabindex="0"` and an `aria-label`,
+and only where the viewer answers it: a static SVG has no buttons. SVG has no
+Enter and Space of its own: `useControlKeys` presses the controls of the diagram,
+and `FocusCanvas` those of its canvas. Each of the two is one Tab stop with the
+arrow keys inside (`useArrowKeys`, ADR-4523), so a new control joins a row in
+`packages/app/src/keyboard/control-rows.ts`. Of the sections below, only the Label rule
+applies to it.
 
 ## The two tiers map to Button variants
 
@@ -54,18 +71,33 @@ enforce it.
 <Button variant="actionable">↗</Button>
 ```
 
-The one exception a caller may use without asking is the `×` in the corner of
-a panel that closes it (kompiro's decision,
-[#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
-It still needs an `aria-label`. The app tests fail on any other icon-only
-button they render. They do not see a button no test renders, a `<button>`
-with another role (`tab`, `option`), or a label that CSS hides (only
-`aria-hidden`, `hidden` and `sr-only` count as hidden). The exceptions they let
-through, the split button's caret half (a menu trigger) included, are the
-selectors in
+A caller may use these two exceptions without asking. Both still need an
+`aria-label`.
+
+- **The `×` in the corner of a panel** that closes it (kompiro's decision,
+  [#3833](https://github.com/kompiro/karasu/pull/3833#issuecomment-6919618256)).
+- **An icon on a card or a line of the diagram that has no room for text**
+  ([ADR-4495](../../docs/adr/4495-assist-icon-without-label.md)): with a label it
+  would take room from the node's title, description or badge, or from the line's
+  label. ⓘ, `D` and 📖 share the row of the card's title, ⊕/⊖ sit on its corner, and
+  the ⓘ of a line stands before the label.
+
+Being on a card is not enough. To tell the sides apart, picture the control with
+its label on the narrowest card and the shortest line label. If the node's or the
+line's text is covered, cut or pushed, or the card has to grow, the icon stands
+alone. If not, it has the label, as **↓ Drill down** across the lower edge of a
+card and the `⇄ Relations` pill do. Outside the drawing (toolbars, panels, menus,
+dialogs) a control always has the label, but for the corner `×`.
+
+The app tests fail on any other icon-only button they render. They do not see a
+button no test renders, a `<button>` with another role (`tab`, `option`), or a
+label that CSS hides (only `aria-hidden`, `hidden` and `sr-only` count as
+hidden). The exceptions they let through, the split button's caret half (a menu
+trigger) included, are the selectors in
 `packages/app/src/test-guards/button-label.ts` (`BUTTON_LABEL_EXEMPTIONS`).
-A new panel's corner `×` reuses one of the close classes listed there or adds
-its own selector with the reason.
+A new button of either kind reuses one of the classes listed there or adds its
+own selector with the reason, which names the text that a label would take room
+from.
 
 ## Toggle buttons use `aria-pressed`
 

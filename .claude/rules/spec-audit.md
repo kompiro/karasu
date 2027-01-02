@@ -17,11 +17,10 @@ Issue 化するとき。
 `service Payment "Payment Service"` は、parser が一度も受け付けたことのない形を
 spec が読者に教えていた例である。
 
-`syntax.md` / `tags-annotations.md` / `diagnostics.md` は
-reverse-architecture スキルが**同じ内容を同梱している**（#2574。スキルは karasu
-以外のリポジトリで動くので `docs/` を参照できない）。編集したら同じコミットで
-`pnpm run lint:skill-reference-bundle-sync --write` を実行し、コピーも含める —
-検証は `pnpm run lint:skill-reference-bundle-sync`（引数なし）が drift ゼロで通ること。
+`syntax.md` / `style.md` / `tags-annotations.md` / `diagnostics.md` は、CLI の build が
+リンクだけを書き換えて同梱し、`karasu reference` が出す（#3015。写しは repo に無い）。
+名前を変えるときは `packages/cli/src/reference-topics.ts` も直す。検証は
+`pnpm run lint:cli-reference-links` が通ること。
 
 ## 新規セクションには proactive TPL を同梱する
 
@@ -48,12 +47,12 @@ grep は false positive を生む。
    kind 名を推測して grep する（例: "defined in multiple files" →
    `style-conflict`）
 2. **発行箇所** — kind 名で repo-wide grep。警告系は
-   `packages/core/src/resolver/warnings.ts`（`analyze()`）に集約されて
-   いることが多い
-3. **i18n メッセージ** — `packages/i18n/src/render-warning.ts` と
-   `en.ts` / `ja.ts`。仕様の例示メッセージに対応する i18n キーを grep
+   規則の種類ごとの `packages/core/src/resolver/*-warnings.ts`（束ねるのは
+   `warnings.ts` の `analyze()`）にあることが多い
+3. **i18n メッセージ** — 規則の種類ごとの `packages/i18n/src/diagnostics/*.ts`
+   （key・英語・日本語・renderer が 1 ファイルにある）。仕様の例示メッセージに対応する i18n キーを grep
    するのが最短の検出経路
-4. **UI 表示 / 抑制** — `WarningPanel`（app）と
+4. **UI 表示 / 抑制** — `DiagnosticsPanel`（app）と
    `packages/lsp/src/diagnostics.ts`（LSP は単一ドキュメント文脈で
    一部 warning を意図的に抑制している。kind ごとの扱いは
    `packages/lsp/src/single-document-context.ts` の台帳にある）

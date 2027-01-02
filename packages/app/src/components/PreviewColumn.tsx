@@ -1,14 +1,21 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import type { NodeMetadata } from "@karasu-tools/core";
+import { useIsEntityViewDrawn } from "../hooks/useEntityView.js";
+import { useEndUnanswerable } from "../hooks/useNodeDetailsRequest.js";
 import { DiagramTabBar } from "./DiagramTabBar.js";
+import { EntityViewPane } from "./EntityViewPane.js";
 import { BreadcrumbBar } from "./BreadcrumbBar.js";
 import { PreviewPane } from "./PreviewPane.js";
 import { AllLayersFrame } from "./AllLayersFrame.js";
-import { WarningPanel } from "./WarningPanel.js";
+import { DiagnosticsPanel } from "./DiagnosticsPanel.js";
+import { useDiagnosticsOpen } from "../hooks/useDiagnosticsOpen.js";
 import { openReferenceWindow } from "../utils/open-reference-window.js";
 import { CrudMatrixPanel } from "./CrudMatrixPanel.js";
 import { buildSvgExportFilename } from "../utils/build-svg-export-filename.js";
 import { usePreview } from "../state/preview-context.js";
+import { useToolbarBottom } from "../hooks/useToolbarBottom.js";
+import { DocumentSplit } from "./DocumentPane.js";
+import { LevelDocuments } from "./LevelDocuments.js";
 import { useActiveViewData } from "../state/active-view-data.js";
 import { ShareDialog } from "./ShareDialog.js";
 import { useShareDialog } from "../hooks/useShareDialog.js";
@@ -45,6 +52,7 @@ export function PreviewColumn() {
     orgView,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     deployBlocks,
     selectedDeployBlockId,
     onDeployBlockChange,
@@ -62,8 +70,7 @@ export function PreviewColumn() {
     teamDependencySvg,
     hasTeamDependencyView,
     isEntityViewOpen,
-    entityViewSvg,
-    entityViewDiagnostics,
+    entityView,
     hasEntityView,
     onExportDrawio,
     hasKrsSource,
@@ -77,36 +84,7 @@ export function PreviewColumn() {
   const { t } = useTranslation();
   const [exportError, setExportError] = useState<string | null>(null);
   const [facetOverviewOpen, setFacetOverviewOpen] = useState(false);
-  // Surfaces that float over the diagram cannot use a constant offset: the
-  // toolbar's height depends on locale and width, so it is measured and
-  // published as `--preview-toolbar-bottom` — the toolbar's bottom edge,
-  // measured from the top of `.preview-column`, which is the containing block
-  // those surfaces position against.
-  //
-  // What is published is the *offset*, not the height, because the offset is
-  // what every consumer needs. Publishing the height instead is what caused
-  // #2492: read as an offset it left out the diagram tab bar above the toolbar,
-  // and the facet overview panel started 28px inside the toolbar. One number
-  // with one meaning leaves no such choice to make.
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current;
-    if (!toolbar) return;
-    const publish = () => {
-      const bottom = toolbar.offsetTop + toolbar.getBoundingClientRect().height;
-      toolbar.parentElement?.style.setProperty(
-        "--preview-toolbar-bottom",
-        `${Math.round(bottom)}px`,
-      );
-    };
-    publish();
-    // jsdom has no ResizeObserver. The one-shot publish above is enough there;
-    // re-measuring on wrap is a browser-only concern.
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(publish);
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, []);
+  const toolbarRef = useToolbarBottom();
 
   const shareAvailable = !!hasKrsSource && !!getShareBundle;
   const { shareOrigin } = useContext(PreviewToolbarSlotContext);
@@ -137,9 +115,7 @@ export function PreviewColumn() {
     return () => window.clearTimeout(id);
   }, [exportError]);
 
-  const svg = view.svg;
-  const diagnostics = view.diagnostics;
-  const viewPath = view.viewPath;
+  const { svg, diagnostics, viewPath } = view;
   // One diagram per project, view, drill path and deploy block: moving to
   // another one starts at the initial zoom and pan (#3178). Switching projects
   // keeps this pane mounted, so the project root is part of the key. An edit
@@ -151,6 +127,8 @@ export function PreviewColumn() {
     viewPath,
   ]);
   const onDrillDown = view.onBreadcrumbNavigate;
+  const { systems } = systemView;
+  const systemIds = useMemo(() => new Set(systems.map(({ id }) => id)), [systems]);
 
   const exportFilename = buildSvgExportFilename(activeView, {
     breadcrumbItems: view.breadcrumbItems,
@@ -176,9 +154,16 @@ export function PreviewColumn() {
   // What a reader outside the preview (the first-run tour, #3599) sees as
   // "the team dependencies are on screen": the same condition that draws them.
   useShowingSignal("team-dependencies", showTeamDependencies);
-  // Entity sub-mode: only while drilled into a domain that actually has an
-  // entity view (mirrors org Tree View, but scoped to the system view).
-  const showEntityView = activeView === "system" && isEntityViewOpen && hasEntityView;
+  // Entity sub-mode. It follows the drawing on screen, not `hasEntityView` (#4533).
+  const isEntityViewDrawn = useIsEntityViewDrawn(isEntityViewOpen, systemView);
+  const shownEntityView = activeView === "system" && isEntityViewDrawn ? entityView : undefined;
+  const showEntityView = shownEntityView !== undefined;
+  const listedDiagnostics = shownEntityView?.diagnostics ?? view.diagnostics;
+  const diagnosticsList = useDiagnosticsOpen(
+    view.settledEntryPath,
+    listedDiagnostics,
+    view.warnings,
+  );
   // "Fit to screen" (#3883). The toolbar's button and the command both ask here,
   // and whichever pane is on screen answers. The matrix and the all-layers
   // iframe are not panes that zoom, so there it does nothing; nor while the
@@ -186,6 +171,11 @@ export function PreviewColumn() {
   // sub-mode is drawn over the all-layers iframe while both are on.
   const [fitRequest, setFitRequest] = useState(0);
   const showSubMode = showEntityView || showOrgTreeView || showTeamDependencies;
+  // An entity view left from the level before covers nothing of the one on its way (#3083).
+  const staysCovered = showEntityView ? isEntityViewOpen && hasEntityView : showSubMode;
+  // An entity's details are the entity view's to answer, which is drawn over all layers.
+  const isAnswered = detailsRequest?.inEntityView && showEntityView;
+  useEndUnanswerable(detailsRequest, isAnswered || (!staysCovered && !showAllLayersIframe));
   const diagramCovered = useAppSignals().showing.has("focus-canvas");
   const fitAvailable =
     activeView !== "matrix" && !diagramCovered && (showSubMode || !showAllLayersIframe);
@@ -208,8 +198,8 @@ export function PreviewColumn() {
   // `handleExport` picks the entity/tree-view SVG or the all-layers SVG over
   // `svg` when those modes are active; keep the button's disabled state aligned
   // with what the click handler would actually export.
-  const exportAvailable = showEntityView
-    ? !!entityViewSvg
+  const exportAvailable = shownEntityView
+    ? !!shownEntityView.svg
     : showOrgTreeView
       ? !!orgTreeExportSvg
       : showTeamDependencies
@@ -226,8 +216,8 @@ export function PreviewColumn() {
   }
 
   function exportCurrentSvg() {
-    if (showEntityView && entityViewSvg) {
-      onExportSvg(entityViewSvg, exportFilename.replace(/\.svg$/, "-entity.svg"));
+    if (shownEntityView) {
+      onExportSvg(shownEntityView.svg, exportFilename.replace(/\.svg$/, "-entity.svg"));
       return;
     }
     if (showOrgTreeView && orgTreeExportSvg) {
@@ -290,10 +280,12 @@ export function PreviewColumn() {
           selectedDeployBlockId={selectedDeployBlockId}
           onDeployBlockChange={onDeployBlockChange}
         />
-        <CrudMatrixPanel
-          systems={systemView.systems}
-          physicalTargets={systemView.physicalTargets}
-        />
+        <DocumentSplit>
+          <CrudMatrixPanel
+            systems={systemView.systems}
+            physicalTargets={systemView.physicalTargets}
+          />
+        </DocumentSplit>
       </div>
     );
   }
@@ -355,6 +347,7 @@ export function PreviewColumn() {
             onNavigate={systemView.onBreadcrumbNavigate}
           />
         )}
+        {activeView === "system" && !showAllLayersIframe && <LevelDocuments />}
         {activeView === "org" && !showOrgTreeView && !showTeamDependencies && (
           <BreadcrumbBar
             items={orgView.breadcrumbItems}
@@ -363,44 +356,23 @@ export function PreviewColumn() {
         )}
         <PreviewViewControls onOpenFacetOverview={() => setFacetOverviewOpen(true)} />
       </div>
-      {showEntityView ? (
-        /* The entity sub-mode goes through `PreviewPane` like every other
-           diagram (#2800). It used to inject its SVG into a bare
-           `overflow: auto` div, which left it the one view with no
-           `.preview-container` — so no fit-to-pane, and no zoom or pan
-           (#2799). A domain's ER diagram is the surface where "show me the
-           whole shape" matters most, and on a real model it is far wider than
-           any pane (36,053px for Dify's IdentityAccess).
-
-           `nodeMetadata` is deliberately empty rather than the system view's
-           map: entities are filtered out of the system slice
-           (`resource-promotion.ts`), so the map holds no entity — but a bare
-           `resource X` promoted into the usecase view carries the *entity's*
-           id, so passing it would answer a click on entity `X` with the
-           resource's detail panel.
-
-           The two `PreviewPane`s share this child slot, so without distinct
-           keys React keeps one instance across the toggle and the entity
-           view's zoom, pan and any open detail panel or edge menu carry into
-           the usecase view (and back), anchored to a diagram that is no longer
-           drawn. A scale fitted to a 36k-px ER diagram means nothing on a
-           usecase canvas, so each mode starts fresh — which is also what the
-           usecase view did before #2800, when the entity pane was a `<div>`
-           and toggling unmounted it. #2799 weighed keeping a zoom per mode
-           and kept the reset. */
-        <PreviewPane
-          key="entity-view"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--entity"
-          svg={entityViewSvg ?? ""}
-          diagnostics={entityViewDiagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
-        />
-      ) : showOrgTreeView ? (
-        /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
+      <DocumentSplit>
+        {shownEntityView ? (
+          /* The `PreviewPane`s share this child slot, so without distinct keys React
+           keeps one instance across the toggle and the entity view's zoom, pan and
+           any open detail panel or edge menu carry into the usecase view (and back),
+           anchored to a diagram that is no longer drawn. A scale fitted to a 36k-px
+           ER diagram means nothing on a usecase canvas, so each mode starts fresh.
+           #2799 weighed keeping a zoom per mode and kept the reset. */
+          <EntityViewPane
+            key="entity-view"
+            entityView={shownEntityView}
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            systemIds={systemIds}
+          />
+        ) : showOrgTreeView ? (
+          /* The org tab's two sub-modes follow the entity view onto `PreviewPane`
            (#2799). Both were bare `overflow: auto` divs, so neither could be
            fitted, zoomed or panned — the failure ADR-309 left open as "大規模
            組織での SVG サイズ上限": a wide org tree could only ever be read
@@ -411,13 +383,12 @@ export function PreviewColumn() {
            has to reach these panes too rather than leaving them silently
            stale.
 
-           `nodeMetadata` is empty for the reason the entity pane's is: the map
-           is keyed by another view's ids. A team card never reaches it — its
-           click is taken by `onTeamToggle` first — but a member card carries
-           only `data-node-id`, so it falls through to the node lookup, and a
-           member id that collides with a system node id would open that
-           node's detail panel. With the map empty, a member click opens
-           nothing, as it did before.
+           `nodeMetadata` is empty because the map is keyed by another view's
+           ids. A team card never reaches it — its click is taken by
+           `onTeamToggle` first — but a member card has no toggle, so it
+           falls through to the node lookup, and a member id that collides
+           with a system node id would open that node's detail panel. With
+           the map empty, a member click opens nothing, as it did before.
 
            Each sub-mode gets its own `key`, like the entity and diagram panes:
            these branches share one child slot, so without distinct keys React
@@ -427,65 +398,72 @@ export function PreviewColumn() {
            the diagrams have different coordinate systems and extents, and a
            scale and offset carried over from one lands the reader off-canvas
            in the next. */
-        <PreviewPane
-          key="org-tree"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--org-tree"
-          svg={orgTreeSvg ?? ""}
-          diagnostics={diagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
-          onTeamToggle={onTeamToggle}
-        />
-      ) : showTeamDependencies ? (
-        <PreviewPane
-          key="team-dependencies"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          className="preview-pane--team-dependencies"
-          svg={teamDependencySvg ?? ""}
-          diagnostics={diagnostics}
-          nodeMetadata={NO_NODE_METADATA}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
-        />
-      ) : showAllLayersIframe ? (
-        <AllLayersFrame svg={activeAllLayersSvg} />
-      ) : (
-        <PreviewPane
-          key="diagram"
-          diagramKey={diagramKey}
-          fitRequest={fitRequest}
-          svg={svg}
-          diagnostics={diagnostics}
-          viewPath={viewPath}
-          nodeMetadata={nodeMetadata}
-          nodeMetadataByPath={nodeMetadataByPath}
-          onDrillDown={onDrillDown}
-          onContainerClick={view.onContainerClick}
-          onDeployButtonClick={view.onDeployButtonClick}
-          onTeamButtonClick={view.onTeamButtonClick}
-          onCategoryToggle={view.onCategoryToggle}
-          onGroupToggle={view.onGroupToggle}
-          onExpandToggle={view.onExpandToggle}
-          onOwnedServiceClick={view.onOwnedServiceClick}
-          highlightedNodeId={view.highlightedNodeId}
-          highlightAttribute={view.highlightAttribute}
-          onClearHighlight={view.onClearHighlight}
-          onJumpToEditor={onJumpToEditor}
-          nodeDiff={view.nodeDiff}
-          nodeDiffByPath={view.nodeDiffByPath}
-          styleTargetPath={view.styleTargetPath}
-          onPickEdgeDirection={view.onPickEdgeDirection}
-          readOnly={readOnly}
-          currentFilePath={currentFilePath}
-          displayRoot={displayRoot}
-        />
-      )}
-      <WarningPanel
+          <PreviewPane
+            key="org-tree"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            className="preview-pane--org-tree"
+            svg={orgTreeSvg ?? ""}
+            diagnostics={diagnostics}
+            nodeMetadata={NO_NODE_METADATA}
+            onTeamToggle={onTeamToggle}
+          />
+        ) : showTeamDependencies ? (
+          <PreviewPane
+            key="team-dependencies"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            className="preview-pane--team-dependencies"
+            svg={teamDependencySvg ?? ""}
+            diagnostics={diagnostics}
+            nodeMetadata={NO_NODE_METADATA}
+          />
+        ) : showAllLayersIframe ? (
+          <AllLayersFrame svg={activeAllLayersSvg} />
+        ) : (
+          <PreviewPane
+            key="diagram"
+            diagramKey={diagramKey}
+            fitRequest={fitRequest}
+            svg={svg}
+            diagnostics={diagnostics}
+            viewPath={viewPath}
+            nodeMetadata={nodeMetadata}
+            nodeMetadataByPath={nodeMetadataByPath}
+            systemIds={systemIds}
+            detailsRequest={detailsRequest}
+            svgViewPath={view.svgViewPath}
+            onDrillDown={onDrillDown}
+            onContainerClick={view.onContainerClick}
+            onDeployButtonClick={view.onDeployButtonClick}
+            onTeamButtonClick={view.onTeamButtonClick}
+            onGhostClick={view.onGhostClick}
+            onCategoryToggle={view.onCategoryToggle}
+            onGroupToggle={view.onGroupToggle}
+            folds={view.folds}
+            onExpandToggle={view.onExpandToggle}
+            onOwnedServiceClick={view.onOwnedServiceClick}
+            highlightedNodeId={view.highlightedNodeId}
+            highlightAttribute={view.highlightAttribute}
+            highlightedNodePath={view.highlightedNodePath}
+            onClearHighlight={view.onClearHighlight}
+            onJumpToEditor={onJumpToEditor}
+            nodeDiff={view.nodeDiff}
+            nodeDiffByPath={view.nodeDiffByPath}
+            styleTargetPath={view.styleTargetPath}
+            onPickEdgeDirection={view.onPickEdgeDirection}
+            readOnly={readOnly}
+          />
+        )}
+      </DocumentSplit>
+      <DiagnosticsPanel
+        diagnostics={listedDiagnostics}
         warnings={view.warnings}
+        open={diagnosticsList.open}
+        onToggle={diagnosticsList.toggle}
+        height={diagnosticsList.height}
+        onMeasure={diagnosticsList.onMeasure}
+        modelPath={diagnosticsList.modelPath}
         currentFilePath={currentFilePath}
         displayRoot={displayRoot}
       />

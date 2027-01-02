@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useCommandRegistry } from "../keyboard/command-context.js";
 import { useCommand } from "../keyboard/use-command.js";
+import { runFromPalette } from "../keyboard/palette-origin.js";
 import type { Command } from "../keyboard/command-types.js";
 
 /** Id of the command that opens the palette — excluded from the palette's own list. */
@@ -28,13 +29,16 @@ export function CommandPalette() {
   const [commands, setCommands] = useState<Command[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** What had focus as the palette opened: its input takes it next. */
+  const originRef = useRef<Element | null>(null);
 
   const openPalette = useCallback(() => {
+    if (!open) originRef.current = document.activeElement;
     setCommands(registry.getCommands());
     setQuery("");
     setSelectedIndex(0);
     setOpen(true);
-  }, [registry]);
+  }, [open, registry]);
 
   useCommand({
     id: PALETTE_COMMAND_ID,
@@ -60,7 +64,7 @@ export function CommandPalette() {
 
   const runCommand = useCallback((command: Command) => {
     setOpen(false);
-    command.run();
+    runFromPalette(originRef.current, command.run);
   }, []);
 
   const onInputKeyDown = useCallback(
@@ -100,26 +104,29 @@ export function CommandPalette() {
           placeholder="Type a command…"
           aria-label="Search commands"
           role="combobox"
-          aria-expanded
-          aria-controls="command-palette-list"
+          aria-expanded={filtered.length > 0}
+          aria-controls={filtered.length > 0 ? "command-palette-list" : undefined}
           aria-activedescendant={
             filtered[selectedIndex] ? `command-palette-option-${selectedIndex}` : undefined
           }
           spellCheck={false}
           className="w-full border-0 border-b border-[color:var(--border-strong)] bg-transparent px-4 py-3 text-sm text-[color:var(--text-primary)] outline-none placeholder:text-[color:var(--text-secondary)]"
         />
-        <ul
-          id="command-palette-list"
-          role="listbox"
-          aria-label="Commands"
-          className="max-h-[320px] overflow-y-auto py-1"
-        >
-          {filtered.length === 0 ? (
-            <li role="none" className="px-4 py-3 text-sm text-[color:var(--text-secondary)]">
+        {/* A listbox must own an option, so the empty state replaces it (ARIA 1.2, #3867). */}
+        {filtered.length === 0 ? (
+          <div className="py-1">
+            <div className="px-4 py-3 text-sm text-[color:var(--text-secondary)]">
               No matching commands
-            </li>
-          ) : (
-            filtered.map((command, index) => (
+            </div>
+          </div>
+        ) : (
+          <ul
+            id="command-palette-list"
+            role="listbox"
+            aria-label="Commands"
+            className="max-h-[320px] overflow-y-auto py-1"
+          >
+            {filtered.map((command, index) => (
               <li key={command.id} role="none">
                 <button
                   type="button"
@@ -138,9 +145,9 @@ export function CommandPalette() {
                   )}
                 </button>
               </li>
-            ))
-          )}
-        </ul>
+            ))}
+          </ul>
+        )}
       </DialogContent>
     </Dialog>
   );

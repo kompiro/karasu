@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
+import { importFormOf, type ImportForm } from "./import-form";
 import { ImportResolver, type ResolvedProject } from "./import-resolver";
 import { Parser } from "../parser/parser";
 import { createEmptyKrsFile } from "../types/ast";
@@ -21,8 +22,11 @@ import type { DiagnosticParamsByCode, KrsFile } from "../types/ast";
 //    id, so a block kind that starts reopening without joining `REOPEN` goes
 //    red too.
 //
-// The import shapes are a list kept here: the resolver has no closed set of
-// them to enumerate. What is closed is the set of `KrsFile` arrays.
+// The import shapes of 1 are built from `FORMS`, which is keyed by the forms the
+// resolver switches on (`ImportForm`): a form added there does not typecheck
+// until it has a row, and that row is reached alone, twice, and through a cycle
+// (TPL-1381). The rows of 2 write their imports out, so a new form does not join
+// them by itself.
 
 type ArrayKeys<T> = {
   // An optional array counts too; the key check below then needs createEmptyKrsFile to set it.
@@ -102,50 +106,84 @@ function errors(result: ResolvedProject): string[] {
   return result.diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
 }
 
+/** A project whose entry is `index.krs`. `lib` is where the case's source sits. */
+interface Shape {
+  lib: string;
+  files: Record<string, string>;
+}
+
+interface FormCase {
+  /** What the rows call the form. */
+  name: string;
+  /** Where the imported file sits. */
+  lib: string;
+  /** The line that imports it, from a file beside `index.krs`. */
+  line: string;
+  /** Whether the line brings the whole file, or only the nodes it names. */
+  whole: boolean;
+}
+
+/** One case per import form the resolver has. */
+const FORMS = {
+  wildcard: { name: "whole-file", lib: "lib.krs", line: `import "lib.krs"\n`, whole: true },
+  directory: { name: "directory", lib: "lib/one.krs", line: `import "lib/"\n`, whole: true },
+  named: {
+    name: "named",
+    lib: "lib.krs",
+    line: `import { Anchor } from "lib.krs"\n`,
+    whole: false,
+  },
+} satisfies Record<ImportForm, FormCase>;
+
+const FORM_CASES: FormCase[] = Object.values(FORMS);
+
+it.each(Object.entries(FORMS))("the %s case is an import of that form", (form, { line }) => {
+  expect(Parser.parse(line).value.nodeImports.map(importFormOf)).toEqual([form]);
+});
+
+/** Each form as the only import of the file. */
+const ONCE: Record<string, Shape> = Object.fromEntries(
+  FORM_CASES.map(({ name, lib, line }) => [
+    `${name} import`,
+    { lib, files: { "index.krs": line } },
+  ]),
+);
+
 /**
- * The ways a file's content can reach the entry. `lib` is where the case's
- * source sits; `files` are the other files, with the entry at `index.krs`.
- * The shapes that reach `lib.krs` twice answer the second reach from the
- * resolver's per-file cache (`resolvedCache`), which exercises TPL-1383 items
- * 2 and 3 for that cache.
+ * Each form beside a whole-file import of the same file, so that the file is
+ * reached twice. The second reach is answered from the resolver's per-file
+ * cache (`resolvedCache`), which exercises TPL-1383 items 2 and 3 for that
+ * cache.
  */
-const SHAPES: Record<string, { lib: string; files: Record<string, string> }> = {
-  "whole-file import": {
-    lib: "lib.krs",
-    files: { "index.krs": `import "lib.krs"\n` },
-  },
-  "directory import": {
-    lib: "lib/one.krs",
-    files: { "index.krs": `import "lib/"\n` },
-  },
-  "named, then whole-file import of the same file": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import { Anchor } from "lib.krs"\nimport "lib.krs"\n`,
-    },
-  },
-  "whole-file, then named import of the same file": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "lib.krs"\nimport { Anchor } from "lib.krs"\n`,
-    },
-  },
-  "diamond: a named branch, then a whole-file branch (cached re-reach)": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "a.krs"\nimport "b.krs"\n`,
-      "a.krs": `import { Anchor } from "lib.krs"\n`,
-      "b.krs": `import "lib.krs"\n`,
-    },
-  },
-  "diamond: two whole-file branches (cached re-reach)": {
-    lib: "lib.krs",
-    files: {
-      "index.krs": `import "a.krs"\nimport "b.krs"\n`,
-      "a.krs": `import "lib.krs"\n`,
-      "b.krs": `import "lib.krs"\n`,
-    },
-  },
+const TWICE: Record<string, Shape> = Object.fromEntries(
+  FORM_CASES.flatMap(({ name, lib, line }) => {
+    const whole = `import "${lib}"\n`;
+    return [
+      [
+        `${name}, then whole-file import of the same file`,
+        { lib, files: { "index.krs": line + whole } },
+      ],
+      [
+        `whole-file, then ${name} import of the same file`,
+        { lib, files: { "index.krs": whole + line } },
+      ],
+      [
+        `diamond: a ${name} branch, then a whole-file branch (cached re-reach)`,
+        {
+          lib,
+          files: { "index.krs": `import "a.krs"\nimport "b.krs"\n`, "a.krs": line, "b.krs": whole },
+        },
+      ],
+    ];
+  }),
+);
+
+/** The shapes that bring the whole file across, whatever else they do. */
+const SHAPES: Record<string, Shape> = {
+  ...Object.fromEntries(
+    FORM_CASES.filter((f) => f.whole).map(({ name }) => [`${name} import`, ONCE[`${name} import`]]),
+  ),
+  ...TWICE,
 };
 
 /**
@@ -167,7 +205,7 @@ async function project(files: Record<string, string>): Promise<InMemoryFileSyste
 
 async function resolveShape(
   c: SourceCase,
-  shape: { lib: string; files: Record<string, string> },
+  shape: Shape,
 ): Promise<{ alone: ResolvedProject; merged: ResolvedProject }> {
   const beside = Object.fromEntries(
     Object.entries(c.files ?? {}).map(([name, content]) => [`${dirOf(shape.lib)}${name}`, content]),
@@ -233,14 +271,7 @@ describe("every top-level KrsFile array reaches the importer (TPL-1383, TPL-2169
   // `styleImports` reaching the merged model is half of item 4: the sheet must
   // also be loaded into the cascade. Named imports carry the file's sheets too,
   // though they carry only the named nodes.
-  const styleShapes = {
-    ...SHAPES,
-    "named import only": {
-      lib: "lib.krs",
-      files: { "index.krs": `import { Anchor } from "lib.krs"\n` },
-    },
-  };
-  it.each(Object.entries(styleShapes))(
+  it.each(Object.entries({ ...ONCE, ...TWICE }))(
     "%s: a sheet the imported file @imports is in the cascade, once",
     async (_name, shape) => {
       const { merged } = await resolveShape(TOP_LEVEL.styleImports, shape);
@@ -248,6 +279,34 @@ describe("every top-level KrsFile array reaches the importer (TPL-1383, TPL-2169
       expect(merged.styleSheets.map((s) => s.sheetId)).toEqual([
         `/p/${dirOf(shape.lib)}lib.krs.style`,
       ]);
+    },
+  );
+});
+
+// ─── S5: re-reach and cycles, by import form (TPL-1381) ──────────────────────
+
+describe("only a true cycle draws circular-import, whatever the import form (TPL-1381)", () => {
+  const circular = (result: ResolvedProject) =>
+    result.diagnostics.filter((d) => d.code === "circular-import");
+
+  it.each(Object.entries(TWICE))(
+    "%s: reaching a file twice is not a cycle",
+    async (_name, shape) => {
+      const { merged } = await resolveShape(TOP_LEVEL.services, shape);
+      expect(circular(merged)).toEqual([]);
+    },
+  );
+
+  it.each(FORM_CASES)(
+    "a $name import of a file that imports back is one",
+    async ({ lib, line }) => {
+      const fs = await project({
+        "index.krs": `import "a.krs"\n`,
+        "a.krs": line,
+        [lib]: `import "${"../".repeat(lib.split("/").length - 1)}a.krs"\n${ANCHOR}`,
+      });
+      const result = await new ImportResolver(fs).resolve("/p/index.krs");
+      expect(circular(result).map((d) => d.params)).toEqual([{ filePath: "/p/a.krs" }]);
     },
   );
 });
@@ -267,6 +326,11 @@ interface ReopenCase {
   properties: Record<ReopenProperty, true | { absent: string }>;
   /** The error two same-id children of this kind's block draw. */
   collision: string;
+  /**
+   * The named import that brings block `B` for one of its children, `child`
+   * (the entries between the braces), or the reason no named import does.
+   */
+  namedImport: ((child: string) => string) | { absent: string };
   /** Block `B` with the given properties and one child per id. */
   block(props: Partial<Record<ReopenProperty, string>>, children: readonly string[]): string;
   read(file: KrsFile, property: ReopenProperty): string | undefined;
@@ -294,6 +358,7 @@ const REOPEN = {
     key: "systems",
     properties: { label: true, description: true },
     collision: "duplicate-node-in-system",
+    namedImport: (child) => `B.${child}`,
     block: (props, children) =>
       `system B {\n${propLines(props)}${children.map((c) => `  client ${c}\n`).join("")}}\n`,
     read: (f, p) => {
@@ -306,6 +371,7 @@ const REOPEN = {
     key: "deploys",
     properties: { label: true, description: { absent: "`DeployBlock` has no description" } },
     collision: "duplicate-node-in-deploy",
+    namedImport: (child) => child,
     block: (props, children) =>
       `deploy B {\n${propLines(props)}${children
         .map((c) => `  oci ${c} {\n    runtime "Docker"\n  }\n`)
@@ -317,6 +383,7 @@ const REOPEN = {
     key: "organizations",
     properties: { label: true, description: true },
     collision: "duplicate-team-in-organization",
+    namedImport: { absent: "No named import names a team: an organization arrives whole only." },
     block: (props, children) =>
       `organization B {\n${propLines(props)}${children.map((c) => `  team ${c} { label "${c}" }\n`).join("")}}\n`,
     read: (f, p) => {
@@ -328,19 +395,24 @@ const REOPEN = {
 } satisfies Record<ReopenKind, ReopenCase>;
 
 /**
- * Arrays whose blocks merge by id across files but whose properties S3 does
- * not reconcile, each with the rule that applies instead. An entry here must
+ * Arrays whose blocks merge by id across files but whose conflicts S3 does not
+ * report, each with the rule that applies instead. An entry here must
  * keep merging by id (asserted below), so the list cannot outlive the fact.
  */
 const MERGED_WITHOUT_S3: Partial<Record<TopLevelKey, string>> = {
   databases:
     "S4.5: shared infra merges its body with an `infra-redeclared-across-files` info; " +
-    "the root entry's label wins silently (TPL-1385).",
+    "the label closest to the entry wins silently (TPL-1385, #4234).",
   queues: "S4.5, as for databases.",
   storages: "S4.5, as for databases.",
 };
 
 const REOPEN_ROWS = Object.entries(REOPEN) as [ReopenKind, ReopenCase][];
+
+/** The named import of a kind that has one, as a list of zero or one. */
+function namedImportsOf(c: ReopenCase): ((child: string) => string)[] {
+  return typeof c.namedImport === "function" ? [c.namedImport] : [];
+}
 
 /** Which arrays merge two same-id blocks from two files into one. */
 async function arraysThatMergeById(): Promise<TopLevelKey[]> {
@@ -406,6 +478,46 @@ describe("every block kind reopened across files follows S3 / S4 (TPL-2168)", ()
           ]);
         },
       );
+
+      // Item 7: a named import that brings the block for one of its children
+      // decides the block's value by the same rule, into a block already
+      // there or before one arrives (#3720).
+      for (const named of namedImportsOf(c)) {
+        it.each(["y-first", "x-first"] as const)(
+          `${property}: a named import of a child decides it by the same rule (%s)`,
+          async (order) => {
+            const lines = [`import "y.krs"\n`, `import { ${named("FromXChild")} } from "x.krs"\n`];
+            const fs = await project({
+              "index.krs": (order === "y-first" ? lines : lines.reverse()).join(""),
+              "y.krs": `import "z.krs"\n${c.block({}, ["FromY"])}`,
+              "z.krs": c.block({ [property]: "FromZ" }, ["FromZChild"]),
+              "x.krs": c.block({ [property]: "FromX" }, ["FromXChild", "NotImported"]),
+            });
+            const result = await new ImportResolver(fs).resolve("/p/index.krs");
+            expect(c.read(result.krsFile, property)).toBe("FromX");
+            expect(c.children(result.krsFile).sort()).toEqual([
+              "FromXChild",
+              "FromY",
+              "FromZChild",
+            ]);
+            const conflicts = result.diagnostics.filter(
+              (d) => d.code === "system-property-conflict",
+            );
+            expect(conflicts.map((d) => [d.params, d.loc?.file])).toEqual([
+              [
+                {
+                  blockId: "B",
+                  blockKind: kind,
+                  property,
+                  chosen: "FromX",
+                  ignored: "FromZ",
+                },
+                "/p/z.krs",
+              ],
+            ]);
+          },
+        );
+      }
 
       // Item 4: which value is adopted follows the entry, so swapping the
       // entry and the file it imports swaps the value.

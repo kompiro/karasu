@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { translate } from "./index.js";
+import { check } from "../check.js";
 
 // Capture stdout and stderr instead of writing to the real process
 function captureOutput(): { stdout: () => string; stderr: () => string; restore: () => void } {
@@ -520,6 +521,130 @@ paths:
     expect(out).toContain('usecase CancelOrder { label "POST /orders/{id}/cancel" }');
     expect(out).not.toContain("ManageOrders");
     expect(out).not.toContain("description");
+  });
+});
+
+// #3790: names with `}` / `{` / spaces in the input produced ids that did not
+// parse. The output of translate must pass `karasu check`.
+describe("translate E2E — output passes check (#3790)", () => {
+  let tmpDir: string;
+  let savedExitCode: typeof process.exitCode;
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), "karasu-e2e-3790-"));
+    savedExitCode = process.exitCode;
+    process.exitCode = undefined;
+  });
+
+  afterEach(() => {
+    process.exitCode = savedExitCode;
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  /** Translate `input` to a file, then run `check --format json` on it. */
+  async function translateThenCheck(
+    fileName: string,
+    input: string,
+    options: Parameters<typeof translate>[1],
+  ): Promise<{ krs: string; errors: { code: string; message: string }[]; stderr: string }> {
+    const inputPath = join(tmpDir, fileName);
+    const outPath = join(tmpDir, "index.krs");
+    writeFileSync(inputPath, input);
+    const capture = captureOutput();
+    try {
+      await translate(inputPath, { ...options, output: outPath });
+      await check(outPath, { format: "json" });
+    } finally {
+      capture.restore();
+    }
+    const report = JSON.parse(capture.stdout()) as {
+      diagnostics: { severity: string; code: string; message: string }[];
+    };
+    return {
+      krs: readFileSync(outPath, "utf-8"),
+      errors: report.diagnostics.filter((d) => d.severity === "error"),
+      stderr: capture.stderr(),
+    };
+  }
+
+  it("the Issue's OpenAPI reproduction passes check", async () => {
+    const { krs, errors } = await translateThenCheck(
+      "api.yaml",
+      `openapi: 3.0.0
+info: { title: "Orders }", version: "1" }
+paths:
+  /x}:
+    get: { responses: { "200": { description: ok } } }
+`,
+      { from: "openapi" },
+    );
+    expect(errors).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
+    expect(krs).toContain("service Orders {");
+    expect(krs).toContain("usecase ManageX {");
+  });
+
+  it("a compose realizes label with a brace passes check", async () => {
+    const { krs, errors, stderr } = await translateThenCheck(
+      "docker-compose.yml",
+      `services:
+  api:
+    image: api:1
+    labels:
+      karasu/realizes: "Foo }"
+`,
+      { from: "compose" },
+    );
+    expect(errors).toEqual([]);
+    expect(krs).toContain("    realizes Foo\n");
+    expect(stderr).toContain('realizes target "Foo }" for "api" is not a node id; emitted "Foo"');
+  });
+
+  it("a non-ASCII --system name passes check", async () => {
+    const { krs, errors } = await translateThenCheck(
+      "api.yaml",
+      `openapi: 3.0.0
+info: { title: "Orders", version: "1" }
+paths:
+  /orders:
+    get: {}
+`,
+      { from: "openapi", system: "注文" },
+    );
+    expect(errors).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
+    expect(krs).toContain("system 注文 {");
+  });
+
+  it("ids that were valid before are unchanged", async () => {
+    const { krs, errors } = await translateThenCheck(
+      "api.yaml",
+      `openapi: "3.0.0"
+info:
+  title: Pet Store API
+paths:
+  /pets:
+    get: {}
+  /pets/{petId}:
+    get: {}
+  /order-items:
+    post: {}
+  /v1/users_:
+    get: {}
+`,
+      { from: "openapi", emitBindings: true },
+    );
+    expect(errors).toEqual([]);
+    for (const line of [
+      "service PetStoreAPI {",
+      "domain PetStoreAPIApi {",
+      "usecase ManagePets {",
+      "resource PetsResource {",
+      "usecase ManageOrderItems {",
+      "usecase ManageUsers_ {",
+    ]) {
+      expect(krs).toContain(line);
+    }
   });
 });
 

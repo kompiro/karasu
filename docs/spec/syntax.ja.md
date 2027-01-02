@@ -54,6 +54,76 @@ system Shop {
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — lexer は parser が拒否すべき入力を黙って捨ててはならない。`lexer-discard.test.ts` が全ての非 ASCII の code point をこの表と突き合わせ、捨てる ASCII の集合を完全一致で固定する。
 
+## 文と改行
+
+1 つの文は複数の行に分けて書いてよい。エッジは矢印・接続先・タグ・`#<id>`・プロパティ
+ブロックの前で、宣言は id の前で、引用符付きの値を取るプロパティは値の前で、
+[path](#ノード参照の-path-記法) はドットか段の前で改行できる。
+
+```krs
+system Shop {
+  service
+    Web {
+      label
+        "Web フロント"
+    }
+  service Api {
+    domain Order {
+      usecase PlaceOrder {
+        resource OrderDB.Orders {
+          operations replace:delete,
+            create
+        }
+      }
+    }
+  }
+  database OrderDB { table Orders {} }
+
+  Web
+    ->
+    Api "calls"
+    [async]
+    #checkout
+    { description "カートを送る" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
+}
+```
+
+次のものは後の行に続けられない。
+
+- **カンマ区切りのリスト。** 最初の要素はキーワードと同じ行に書く。区切りとその後ろの
+  要素は、直前の要素が終わった行に書く。`operations` の動詞に続く CRUD の語
+  （`list:read, update`）は 1 つの要素の中なので、後の行に続けられる
+  （[§ カンマ区切りの値リスト](#カンマ区切りの値リスト)を参照）。
+- **エッジと `link` のラベル。** エッジの接続先、`link` の URL が終わる行に書く。接続先や
+  URL のすぐ次に来る文字列が後の行にあるとき、その行に `->` か `-->` が続けば次のエッジの
+  起点になり、続かなければ `label-on-later-line` エラーになる。
+- **`entity` の `table` の参照先。** path の最初の id は、キーワードと同じ行に書く。
+- **`client` の引用符付きの storage id に続く名前。** 後の行に書くと、引用符付きの文字列の
+  ほうが名前として読まれる
+  （[§ usecase から client の storage を参照する](#usecase-から-client-の-storage-を参照するexperimental)を参照）。
+
+```krs invalid
+system Shop {
+  service Web {
+    link "https://example.com/web"
+      "Runbook"   // label-on-later-line
+  }
+  service Api {}
+
+  Web -> Api
+    "calls"       // label-on-later-line
+}
+```
+
+自分の行でエッジを始める id と文字列（`Web -> Api`）は、前の文にまだ値が足りないときも、
+次の文の始まりになる。
+
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — reader は次の文を始める token を読まない。`label-on-later-line.test.ts` が、ラベルを書く行と、エッジの途中で改行できる位置を固定する。
+
 ---
 
 ## 概念の全体像
@@ -223,6 +293,21 @@ ER ビューを得る。ダンプ内に無いテーブルへの外部キーは�
 どちらのキャンバスにも描かれず、通常の `edge-endpoint-not-at-scope` 警告が出る
 （`table` の peer は自身のストアの leaf である）。
 
+**畳んだ group。** boundary でグループ化したキャンバスでは、枠を 1 枚のカード
+`id（table の数）` に畳める。畳んだカードは 1 行に 1 枚ずつではなく、group に属さない table と
+同じ行に並ぶ。畳んでも、失われる関連は無い:
+
+- 同じカードから同じカードへ向かう同じ種別（`->` / `-->`）の関連は 1 本の線になり、線はその本数を示す。
+  ラベルのある関連 1 本だけを表す線は、そのラベルを示す。アプリでは、線かラベルを押すと、その線が
+  表す関連の一覧が、それぞれのラベルと印つきで出る。
+- 線が無タグの色になるのは、含む関連がすべて確認済みのときだけ。`[projected]` が混ざれば
+  `[projected]` の見た目に、そうでなく `[inferred]` が混ざれば `[inferred]` の見た目になる。
+  `.krs.style` の `edge`、`edge[async]`、`edge[projected]` はこの線にも当たる。`edge#<id>` や自分で付けた
+  タグの規則は関連 1 本のことなので、この線には当たらない。
+- 同じ group の table どうしの関連は描かれない。その本数は、カードのツールチップに出る。
+
+`[external]` の table を畳んだカードも、グループ化の有無によらず、同じように関連を保つ。
+
 **差分は描くだけでなく報告される。** `karasu coverage` は `database` ごとに両集合を突き合わせ、
 順序付き `{from, to}` leaf ペアの一覧を 4 つ報告する（`unmappedButReferenced` と同じ形で、
 physical 節と `--format json` の両方に出る）: `recordedWithoutProjection`（ストアが表明した関連を
@@ -328,20 +413,46 @@ system Shop {
 | `description` | `description "<説明>"` | 全種別 | ノードの説明文（複数行は `"""..."""` 形式） |
 | `role` | `role "<ロール名>"` | user | actor archetype、または「この user が何をするか」の一行要約。**authz primitive ではない**（`requires role = ...` 述語も RBAC permission bundle も存在しない） — [ADR-832](../adr/832-no-runtime-authz-modeling.md) と [ADR-1281](../adr/1281-user-role-keyword-clarification.md) 参照 |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | この service が配布する client（BFF / SSR パターン）。レンダラーは各エントリを service から参照先 `client` への破線エッジとして描画する |
-| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可 |
+| `link` | `link "<URL>" "<ラベル>"` | 全種別 | 関連ドキュメントへのリンク（複数可）。ラベルは省略可で、URL が終わる行に書く。URL のすぐ次に来る文字列が後の行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ `label-on-later-line` エラーになる（[§ 文と改行](#文と改行)） |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | client 上の操作と紐づくローカルストレージ。複数可。省略できる id は usecase の `resource <ClientId>.<Id>` の解決先になる（experimental）。client resource storage kinds は下記参照 |
 | `capability` | `capability <name>` または `capability <name> { label "..." description "..." }` | client | client が要求するデバイス / ブラウザの capability（camera、geolocation、notification など）。複数可。client capability は下記参照 |
 
 すべてのプロパティは省略可。`link` は同一ノード内に複数記述できる。
 使用可能な種別以外で記述した場合はエラーを出す。
 
-`link` の URL は `http:` / `https:` / `mailto:` の絶対 URL を推奨する。
-それ以外のスキーム（例: `javascript:`）や相対パスは
+`link` の URL には `http:` / `https:` / `mailto:` の絶対 URL か、
+[プロジェクト内の文書](#プロジェクト内の文書)のパスを書く。
+それ以外のスキーム（例: `javascript:`）やパスは
 `link-url-scheme-not-allowed` 警告の対象になる。リンク自体はモデルに保持
 される（フォーマットしても元ソースから消えない）が、リンク URL を
 クリック可能な `<a href>` として描画するプレビューパネルは `http:` /
 `https:` / `mailto:` のリンクのみを表示する（`javascript:` href は
 アプリの origin で実行されてしまうため）。
+
+#### プロジェクト内の文書
+
+`link` は、プロジェクトの中にある Markdown ファイルも指せる。境界がそこにある理由を
+書いたノートなどである。
+
+```krs
+domain Gallery {
+  link "./notes/Gallery.md" "設計ノート"
+}
+```
+
+- URL は `.md` で終わる相対パスで、`?`・`#`・`%`・`\` を含まない。空白や日本語の
+  ファイル名はそのまま書く。`import` のパスと同じく、その行を書いた `.krs` ファイルからの
+  相対パスで、`..` も使える。
+- すべてのノード、エッジ、`facet` ブロックで使える。`organization`・`team`・`member`・`boundary` の
+  `link` を出すパネルは無いので、そこに書いたパスは `link-url-scheme-not-allowed` になる。
+- app は、カードのボタン、詳細パネル、パンくず、ファイルツリーから、ファイルを図の横に
+  開く。ファイルはプロジェクトの中になければならない。外に出るパスと、ファイルが無い
+  パスは `link-file-not-found` 警告になり、ボタンは出ない。カードの 🔗 の数は文書を数えない。
+- CLI では、作業ディレクトリをプロジェクトとみなす。エントリのファイルがその外にあれば、
+  そのファイルのフォルダとする。`karasu serve` では、配信ディレクトリである。
+  VS Code のプレビューでは、エントリのファイルを含むワークスペースのフォルダ、無ければ
+  そのファイルのフォルダである。
+- 共有リンクのように、プロジェクトのファイルを読めない場所では、詳細パネルに名前とパスだけを出す。
 
 > Related TPLs: TPL-168 — `外部から来る input は trust boundary を越える前に validate / canonicalize する`
 
@@ -818,6 +929,31 @@ entity は前向き設計・ボトムアップの正当な中間状態。v1 で�
 bare な `table orders` は `expected-id-after` を、leaf より先に続くパス（`table OrderDB.orders.extra`、
 または `orders` の後のドット）は `infra-path-too-long` を出す。どちらも対応は記録しない。
 
+entity の詳細パネルは、対応するテーブルの名前と、そのテーブルの `link` を出す。テーブルを説明する
+文書は `table` に 1 回だけ書けば、entity からも読める:
+
+```krs
+system Shop {
+  service OrderService {
+    domain Ordering {
+      entity Order {
+        table OrderDB.orders
+        link "./notes/order.md" "Order のメモ"
+      }
+    }
+  }
+  database OrderDB {
+    table orders {
+      link "./notes/orders-table.md" "orders のテーブル定義"
+    }
+  }
+}
+```
+
+entity のカードにある文書のボタンは、両方の[文書](#プロジェクト内の文書)を数える。両方が同じ文書を
+`link` していれば、entity 自身のものとして 1 回だけ出す。テーブルの説明とカラムは出さない。参照の指す
+テーブルが無ければパネルにそう書く。`[external]` の entity では書かない。
+
 **関連 — 関連 1 つ = edge 1 本。** entity 間の関連は既存の edge 構文
 （`->` 同期 / `-->` 非同期）を、参照を保持する側の entity ブロック内で宣言する。
 service / domain 間の依存 edge と異なり、entity の関連は両方向に読める 1 つの事実
@@ -836,6 +972,18 @@ service / domain 間の依存 edge と異なり、entity の関連は両方向�
   ものを取る。もう一方は丸ごとの path（`Shop.Crm.Customers.Customer`）で指す。
 - カーディナリティタグ（`[n:1]` / `[n:m]`）と、entity 関連の domain エッジへの
   畳み上げは **v1 の対象外** — 関連は当面ラベルのみ。
+
+domain ごとの **entity ビュー**では、別の domain の entity への（または、からの）関連の相手が、
+薄い **ghost** として描かれる。ghost は domain の枠の外に帯になって並び、位置は関連の向きで
+決まる。この domain を参照する ghost は枠の**上**、この domain から参照される ghost は枠の**下**に
+置かれ、両方向の関連を持つ ghost は多いほう（同数なら下）に置かれる。同じ側に 1 つの domain の
+ghost が 2 つ以上あれば、その domain を見出しにした薄い枠に入る。1 つだけなら、カードの下に
+domain の名前が書かれる。図の中の別の domain（表示中の domain を含む）が同じラベルを持ち、
+ラベルの違う service に属するか、どの service にも属さないときは、見出しとカードの下の名前に
+service も書かれる（`Web › Account`）。トップレベルの domain には service が無いので、ラベルだけの
+ままになる。帯は、図が画面に近い縦横比になるように折り返される。同じ domain の entity に一致しない
+**bare** な id は、別の domain の entity には解決**されず**、entity ビューに描かれない（描くには
+限定子付きで書く）。
 
 **配置。** `entity` は `domain` の子としてのみ有効。それ以外の場所で宣言すると
 `entity-not-in-domain` を出し、その entity は破棄される。
@@ -904,6 +1052,11 @@ service が共有するかで判定し、こちらは所有境界の越境で判
 
 エッジは `system`・`service`・`domain` ブロックの内部に記述できる。
 
+ラベルは省略でき、接続先が終わる行に書く。接続先のすぐ次に来る文字列が後の
+行にあるとき、その行に矢印が続けば次のエッジの起点になり、続かなければ
+`label-on-later-line` エラーになる
+（[§ 文と改行](#文と改行)を参照）。
+
 エッジの向きは 1 つである。両向きの矢印（`<->`・`<-->`）は `two-way-edge` エラーに
 なる。代わりに、両端からエッジを 1 本ずつ書く。ただし `entity` の関連は、参照を持つ側から
 1 本だけ書く。
@@ -950,10 +1103,14 @@ team の依存も出ない。信号はエラーだけであり、起点となる
 描かれる。**端点がどこまで届くかは綴りではなく構造で決まる**: bare id はエッジの
 すぐ隣にあるものを指し、path は**system を名指してその中へ降りる**。
 
+この節の規則は**論理ビュー**のものである。論理ビューとは、システムビュー、その下のブロックのビュー、entity ビューを
+指す。deploy ビューは、両端を [`realizes`](#共有-infra-を-realize-するstore-kind) しているデプロイ単位どうしを線で結ぶので、
+どの論理ビューにも描画されないエッジを描くことがある。
+
 ブロック `C` の隣にあるノードの集合を `peers(C)` と書く:
 
-- `system` ブロック内 — そのブロック自身の直下の子（およびルートビューが並べて
-  差し込むトップレベルの `domain`）
+- `system` ブロック内 — そのブロック自身の直下の子と、トップレベルの `domain`。後者は
+  システムの枠には入らないが、隣にあるものとして数える（この節の後半の例外）
 - それ以外のブロック内 — そのブロック自身とその兄弟
 
 そのうえで:
@@ -1023,7 +1180,7 @@ peer は import マージ後の**ブロック単位**で数える。別ファイ
 した peer を指してもよい。**同一ファイル内**の同 id `system` ブロック 2 つは
 マージされず、peer も別々になる。
 
-そのスコープより **深い位置**にあるノードを端点に指すと、エッジはどのビューにも
+そのスコープより **深い位置**にあるノードを端点に指すと、エッジはどの論理ビューにも
 描画されない。典型は、ドメイン間の依存を `system` スコープへ持ち上げた形:
 
 ```krs
@@ -1032,7 +1189,7 @@ system Shop {
     domain Ordering { usecase Place {} }
     domain Billing  { usecase Charge {} }
   }
-  Ordering -> Billing   // ✗ どこにも描画されない — edge-endpoint-not-at-scope で報告される
+  Ordering -> Billing   // ✗ どの論理ビューにも描画されない — edge-endpoint-not-at-scope で報告される
 }
 ```
 
@@ -1046,10 +1203,18 @@ domain Ordering {
 ```
 
 したがって、参照先が存在するエッジは、どのブロックで宣言しても、参照先をどう綴っても、
-いずれかのビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
-どちらかになる。例外は、`system` ブロックからトップレベルの `domain` へのエッジである。
-このエッジは draw.io の書き出しだけが描画し、どの診断も報告しない。ヒントは、エッジが
-描画されるようになる直し方を示す:
+いずれかの論理ビューに描画されるか、`edge-endpoint-not-at-scope` として報告されるかの
+どちらかになる。例外は、`system` ブロック `C` に書いた、トップレベルの `domain` を起点か参照先に持つエッジのうち、
+次の 2 つである:
+
+- 両端が `peers(C)` に属する
+- トップレベルの `domain` が起点で、参照先が、いずれかの `system` の下にあるノードの丸ごとの path である
+
+このエッジはどの診断も報告せず、システムビューは SVG でも draw.io の書き出しでも描画しない。描画しうるのは
+deploy ビューだけで、1 つの `deploy` ブロックのデプロイ単位が両端を `realizes` しているときに限る。
+
+`edge-endpoint-not-at-scope` のヒントは、エッジが描画されるようになる直し方を示す。ただし、直した結果が
+上の例外のエッジになるときは描画されない:
 
 - **参照先を書き直す。** `Checkout.Payment` が指すノードの path は `Shop` から始まる
   ので、この参照は path ではなく断片である。ヒントは anchor された綴り
@@ -1059,7 +1224,7 @@ domain Ordering {
 - **別のブロックで宣言する。** 上の例のように、起点のブロックで、そこから描画される綴りの
   参照先を書いて宣言するか、それを囲むブロックで宣言する。`domain` → `service` のエッジと、`domain` から別の system への
   エッジは、囲んでいる `service` で宣言すれば描画される
-- **別のブロックをつなぐ。** 両端を一緒に描くビューが 1 つも無い場合。`entity` →
+- **別のブロックをつなぐ。** 両端を一緒に描く論理ビューが 1 つも無い場合。`entity` →
   `usecase` の関連がその例である
 
 qualified の端点が kind または深さの異なる 2 つ以上のノードに届いたときは
@@ -1069,7 +1234,7 @@ broadcast であり沈黙する。同一ファイル内の同 id `system` ブロ
 
 端点がどこにも解決しない場合は別のケースで、どのブロックでも bare は
 `unresolved-edge-endpoint`（§S6）、qualified は `cross-system-ref-unresolved` として
-報告される。そのエッジはどのビューにも描画されない。これらの診断は
+報告される。そのエッジはどの論理ビューにも描画されない。これらの診断は
 [診断と規則のリファレンス](diagnostics.md)にカタログ化されている。
 
 > Related TPLs:
@@ -1097,7 +1262,7 @@ system Shop {
 }
 ```
 
-`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。識別子 1 つで書けない端点は、この id の中で文字列リテラルになる。`"a b" -> c` の id は `"a b"->c` で、セレクタは `edge#a b->c` ではなく `edge#"a b"->c` と書く。正確な規則は [識別子 1 つで書けない端点](style.ja.md#識別子-1-つで書けない端点) を参照。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる。
+`#<id>` トークンは任意ラベルとタグの後ろに置く。エッジ id はプロジェクト内で一意でなければならず、重複は `duplicate-edge-id` エラーになる。`#<id>` を省略すると、エッジは計算 canonical id `<from><arrow><to>`（同期は `->`、非同期は `-->`）にフォールバックする。識別子 1 つで書けない端点は、この id の中で文字列リテラルになる。`"a b" -> c` の id は `"a b"->c` で、セレクタは `edge#a b->c` ではなく `edge#"a b"->c` と書く。正確な規則は [識別子 1 つで書けない端点](style.ja.md#識別子-1-つで書けない端点) を参照。同じ計算 base を共有する 2 つのエッジでどちらにも `#<id>` が無い場合は `ambiguous-edge-base` 警告が出て、エッジ単位のスタイルセレクタはどちらにも一致しなくなる（ビューの外へ出るエッジは、中のエッジから base を奪わない。[エッジ ID セレクタ](style.ja.md#エッジ-id-セレクタedgeid)）。
 
 同じサフィックスは `usecase` ブロックの `resource` 行にも付けられ、合成された usecase→resource エッジに id を与えられる:
 
@@ -1188,7 +1353,8 @@ system Shop {
 
 限定子付きの target（`OtherSystem.Svc`）は cross-system の経路に乗る。宣言元
 サービスのビューに相手 system が ghost として描かれ、相手サービスのビューには
-宣言元が caller ghost として描かれる。
+宣言元が caller ghost として描かれる。呼ぶ側の ghost は左、呼ばれる側の ghost は右に
+置くので、両方に当たるサービスは左右に 1 枚ずつカードを持つ。
 
 明示的なサービス間エッジは、どちらの綴りで書いても、同じペアに対して
 cross-service のドメインエッジから派生する暗黙エッジを抑止する（下記参照）。
@@ -1368,6 +1534,11 @@ service が realize 済みの infra ノードに依存し（usecase が `resourc
 store の両方が realize されているとき、deploy 図は service のコンテナから realize 先 store のコンテナへ依存エッジを
 描く（[ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)）。
 
+deploy 図は、system の realize 済みの子どうしの間に書いたエッジを、2 つが別の system にあるときも、system の図と同じように 1 本ずつ、それぞれの
+ラベルとスタイルで描く。どの system にも入らない realize 済みの node から出るエッジと、そこへ向かうエッジも同じである。service のブロックと system のブロックに同じエッジを書いても、線は 1 本である。参照先が service より下で終わる path のエッジ（`-> Shop.Order.Cart`）は、
+deploy 図には線が出ない。別の service の中のそうした node を bare id で指すエッジ（`Checkout -> Cart`）は、その id を持つコンテナが 1 つだけなら線が出ることがある。1 つのコンテナが複数の system の node を表すとき、ラベルが同じで、どのスタイル規則でも見分けられないエッジは 1 本にする（1 つの system が同じエッジを何本も書いていれば、最も多い system の本数）。
+`resource` から導いた線は、2 つのコンテナの間に、書いたエッジの線が無いときだけ描く（[ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)）。
+
 > スコープ: これは `deploy` の **ランタイム契約層**（どの concrete な形態がストアを裏付けるか）に収まる。
 > インフラのトポロジ（リージョン・AZ・クラスタ・ノード）は依然として対象外（[concepts.ja.md](../concepts.ja.md) 参照）。
 > 決定は [ADR-1632](../adr/1632-infra-physical-realize.md)。
@@ -1488,6 +1659,7 @@ organization TechCorp {
     member alice {
       label "Alice Yamamoto"
       description "ECチームのテックリード"
+      link "https://example.com/alice"
       slack "@alice"
       github "alice-yamamoto"
     }
@@ -1521,7 +1693,7 @@ organization TechCorp {
 - team ID は同一 organization 内で一意。重複するとエラーになる。
 - パース時に `ownerIndex`（`node full path → team id`、#2548）が構築され、論理図のノードから所有チームを逆引きできる。各 `owns` 参照は構築時に接尾辞規則で展開される。
 - `owns` の対象になれるのは下の表の kind（深さは問わない）。infra の **leaf**（`table` / `queue-item` / `bucket`）と `capability` は所有の単位ではなく、`invalid-owns` で報告される。
-- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（矩形のチップが円柱・雲の角に収まらないため。deploy ボタンと同じ制約）。その所有関係はシステムビューでは *Group by: team* のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、*Group by: team* のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
+- 所有関係はシステムビューの**所有されるノードのカード上**に team チップ（人型グループのベクターグリフ、`data-meta-glyph="team"`）として描画される。対象は論理 kind のみ（`service` / `domain` / `client`）— 所有された infra ブロックにチップは出ない（deploy ボタンも出ない）。その所有関係はシステムビューでは *Group by: team* のフレーム（id で解決する）に、また org view に現れる。チップの表示は team の `label`（無ければ id）で、*Group by: team* のフレームと同じ名乗りになる。クリック時の遷移先は team の **id** で解決する。
 
 `owns` の対象になれる kind:
 
@@ -1582,6 +1754,7 @@ team の直下に `member` を宣言して個人を記述する。
 |-----------|------|------|
 | `label` | `label "<表示名>"` | 図上の表示名 |
 | `description` | `description "<説明>"` | メンバーの説明文 |
+| `link` | `link "<URL>" "<ラベル>"` | 関連ドキュメントへのリンク（複数可、ラベルは省略可） |
 | `slack` | `slack "<ハンドル>"` | Slack ハンドル |
 | `github` | `github "<ユーザー名>"` | GitHub ユーザー名 |
 
@@ -1983,7 +2156,7 @@ legend domain "データアクセス" {
   `ref` は、**中立的なフォールバック swatch** で描画される。これにより
   `[human]` / `[ai]` のような意味的アノテーション / タグも凡例に表示される。
 - 一致するルールも該当ノードも無い `ref` は**フッターから省略**され、
-  warning panel に `legend-ref-unresolved` が表示される。
+  診断パネルに `legend-ref-unresolved` が表示される。
 - `.class` セレクタはパーサーが受け付けるが、`.krs.style` にクラス概念が
   ないため現状は常に未解決扱い（[`style.ja.md`](style.ja.md) 参照）。
 
@@ -2088,7 +2261,7 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 素の id（`import { ECommerce }`）も引き続き機能する — id が一意に定まる場合は最も簡潔な形式であり続ける。
 
-素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
+素の id が `system` の**中**のノードを名指すとき、ノードは import 元のファイルにある同じ id の `system` に入る。`system` は、そのファイルが宣言したものでも、どれかの `import` の行が持ち込んだものでもよい。その `system` が無ければ何も読み込まれず、`import-target-not-placed`（warning）がそれを知らせる。path で書けば、ノードは `system` ごと入る:
 
 ```krs
 // index.krs（services.krs の中身: system ECPlatform { service ECommerce { … } }）
@@ -2108,7 +2281,7 @@ system Backoffice {
 }
 ```
 
-この warning は、ファイルのすべての `import` の行を読んでから決まる。その path で持ち込まれるものを、ほかの行がすべて持ち込んでいれば出ない。1 つの id が、import 先で複数のもの（2 つの `system` のそれぞれのノード、`system`、トップレベルの `service`、deploy unit）を指すことがある。どれも入らなかったときにだけ出る。
+`import` の行の順番には依らない（S7）。後の行が `system` を持ち込めば、この warning は出ない。1 つの id が、import 先で複数のもの（2 つの `system` のそれぞれのノード、`system`、トップレベルの `service`、deploy unit）を指すことがある。どれも入らなかったときにだけ出る。
 
 #### 失敗時の挙動
 
@@ -2151,16 +2324,17 @@ importer が吸収するもの:
 
 同じ id の `system` が複数ファイルに現れた場合（importer 自身のファイルと imported ファイル、あるいは複数の imported ファイル）、重複として扱わず **1 つに merge** する:
 
-- **system 本体プロパティ**（`label` / `description` / タグ）: **import グラフの root に近いファイル**で書かれた宣言が勝つ。root とは `ImportResolver.resolve(entryPath)` に渡された `entryPath` — 実用上は App / VS Code 拡張で開いているファイル、または `karasu render` に渡したファイル。resolver は import グラフを bottom-up に traverse し、root 側で未設定のフィールドだけを imported 側の値で埋める。
-  - 「近い」は root からの最短の import 経路で測り、`import` 行の順には依らない。深いファイルから埋めた値はそのファイルの距離を持ち続けるので、1 段下のファイルは 2 段下から運ばれた値に勝つ。距離が同じなら、先にマージしたファイル（先の `import`）が勝つ。これは whole-file import・directory import と、`system` 全体の named import（`import { S }`）での規則で、すでにあるブロックへの path import（`import { S.A }`）と deploy unit の named import はまだブロックのプロパティを照合しない（#3720）。
-  - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指す。
+- **system 本体プロパティ**（`label` / `description`）: **import グラフの root に近いファイル**で書かれた宣言が勝つ。root とは `ImportResolver.resolve(entryPath)` に渡された `entryPath` — 実用上は App / VS Code 拡張で開いているファイル、または `karasu render` に渡したファイル。resolver は import グラフを bottom-up に traverse し、root 側で未設定のフィールドだけを imported 側の値で埋める。
+  - 「近い」は root からの最短の import 経路で測り、`import` 行の順には依らない。深いファイルから埋めた値はそのファイルの距離を持ち続けるので、1 段下のファイルは 2 段下から運ばれた値に勝つ。距離が同じなら、先にマージしたファイル（先の `import`）が勝つ。これはブロックを持ち込むどの import でも同じで、whole-file import・directory import、`system` 全体の named import（`import { S }`）、ブロックを通る path import（`import { S.A }`）、deploy unit の named import が当たる。`system` の子の素の id の import（`import { A }`）は子だけを持ち込み、ブロックのプロパティは持ち込まない。
+  - 2 つのファイルが異なる non-empty 値で衝突した場合、root に近い側が採用され、`system-property-conflict` 警告が出る。警告は採用値と無視値を持ち、負けた側の宣言の位置を指し、採用された側の宣言の場所も示す。
+- **タグ・アノテーション・`facets`・`link` 行**: すべての宣言のものの和集合で、診断は出ない。root に近いファイルのものが先に並び（距離と同じ距離での決め方は上と同じ）、2 回宣言されたものは 1 つにまとまる（`link` は URL とラベルが同じもの。文書は、解決した後のパスとラベルが同じもの）。アノテーションのパラメータ（`@deprecated(until: "…")`）は、それを書いたいちばん近い宣言のものになる。これは上の、`system` のブロックを持ち込むどの import でも同じで、ブロックを通る path import も当たる（#3809）。
 - **children**: id ごとに find-or-create で union。異なる id なら問題なく union される。merge 後の system に既にある id へ child が届いたときは、どう import したかではなく、両者がどの宣言かで決まる:
   - **同じ宣言**が 2 回、または分かれて届いた（`import { S.A.B }` のあとに `import { S }`）: 届いたものがすべてそろった 1 つのノードになる。診断は出ない
-  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる
+  - path import が作った**場所**と宣言: 宣言が場所を埋める。先にあった子は残り、`label`・プロパティ・エッジ・境界は宣言のものになる。宣言が中身の無い `service` なら、`label` と `description` は下の規則に従う
   - **別々の宣言**: `duplicate-node-in-system` エラーになり、先のものが残る。2 つ目をどの import 形が持ち込んだか（ファイル全体、`import { S }`、`import { A }`、`import { S.A }`）は問わない。`database` / `queue` / `storage` は、エラーにせず合わせる（S4.5）
   - **kind が違う**: 同じエラーになる。兄弟の id は kind によらず一意なので、`client A` と `service A` は、片方に中身が無くても衝突する。`A` を通る path import（`import { S.A.B }`）が別の kind に当たると、`A` を報告し、`B` は入らない
-  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグとアノテーションは、先に届いたもののうち書かれているものが、`label` とプロパティは先に届いたほうのものが残る（#3720）。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
-  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、次のうち最初に当てはまるところに入る:
+  - **中身の無い `service`**（子・エッジ・境界がどれも無い）は、「定義は別の場所にある」という意味なので、2 つ目の宣言には数えない。どちらが先に届いても 1 つのノードになる。子・エッジ・境界・`label`・プロパティは中身のあるほうのものになり、path import が足した部分は残る。定義に `label` や `description` が無ければ、中身の無い側の値で埋める。定義の値とは定義に書かれた値で、path import が定義を通っただけのときも同じである。ほかから埋めた値は数えない。タグとアノテーションは、中身の無い側に書かれていればそれが勝ち、facet は両方を合わせる。中身の無いもの同士も 1 つのノードになり、タグ・アノテーション・`label`・`description` は、先に届いたもののうちそれぞれ書かれているものが、ほかのプロパティは先に届いたほうのものが残る。トップレベルでも同じである。ただしトップレベルでは、別々の宣言の中身か部分をそれぞれ持つ 2 つの `service` は、同じ中身の無い宣言が両方の背後にあっても、並んだまま残る
+  - **素の id で名指したトップレベルの `service`**（`import { A }`）は、そのファイルのほかの import をすべて merge したあとで（S7）、次のうち最初に当てはまるところに入る:
     1. それを求める `system` のすべて。求めるのは、中身の無い `A` を宣言した `system` と、`A` を端点とするエッジを直下に持ち、`system` の中に中身つきで書かれた `A` も、別の kind の `A` も持たない `system` である。エッジの端点は、`S` に書いた `S.A.B` のように、その `system` から `A` を通る完全な path でもよい。定義が入ったあとも求めるままなので、別の定義が続けて届くと、そこで衝突になる
     2. path import が `A` を（全体でも部分でも）置いた `system` のうち、その中身が `system` の中に書かれたものでないもののすべて
     3. `system` の中に中身つきで書かれた `A` を持つ `system`。そこで衝突になる。届いた `A` に中身が無ければ衝突せず、該当する `system` のすべてに入る
@@ -2199,7 +2373,7 @@ system Legacy {
 
 ### S4. 同名 deploy / organization ブロックの merge
 
-S3 と同じ規則を `deploy.nodes`（oci / k8s / vm / …）と `organization.teams`（および member）に適用する。`realizes` / `owns` の relation は union される。`import "p.krs"` は `system` だけでなく `deploy` / `organization` も同時に取り込む — 物理ビュー / 組織ビュー専用の別 import 形式は存在しない。
+S3 と同じ規則を `deploy.nodes`（oci / k8s / vm / …）と `organization.teams`（および member）に適用する。`realizes` / `owns` の relation は union される。S3 が和集合にするものうち、`organization` が持つのは `link` 行だけで、`deploy` は何も持たない（どちらもタグ・アノテーション・`facets` を取らない）。`import "p.krs"` は `system` だけでなく `deploy` / `organization` も同時に取り込む — 物理ビュー / 組織ビュー専用の別 import 形式は存在しない。
 
 ### S5. DAG 経由再到達と真の循環
 
@@ -2223,7 +2397,7 @@ b.krs:      import "a.krs"   // ← circular-import 警告
 
 edge `A -> B` の片方の endpoint が解決できない（merged モデルに target id が存在しない）とき、resolver は:
 
-- edge を drop し、`unresolved-edge-endpoint` 警告を発する — 未解決 id と edge の source location を含む
+- edge をどの論理ビューにも描かず、`unresolved-edge-endpoint` 警告を発する — 未解決 id と edge の source location を含む
 - **解決できた側のノードは drop しない**。あるファイルで宣言されたノードは、その outbound / inbound edge が解決できるか否かに関わらずモデルの一部である
 
 `realizes` / `owns` / `handles` などの cross-reference にも同じ規則を適用する — source ノードは残り、relation のみ警告と共に消える。
@@ -2236,8 +2410,8 @@ edge `A -> B` の片方の endpoint が解決できない（merged モデルに 
 
 S3 と同じ規則を `database` / `queue` / `storage` にも適用する（複数ファイルで同じ id を宣言した場合、または 1 つの import グラフ内で複数の `system` ブロックに同じ infra id が現れた場合）:
 
-- **facet 所属**（`facets`）: union。各宣言の facet id を重複を除いて残す（root entry のものが先）。2 つ目のファイルがブロックを入れた facet も落ちない
-- **本体プロパティ**（`label` / `description` / タグ）: root-entry-wins で silent。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
+- **タグ・アノテーション・`facets`・`link` 行**: S3 と同じく、すべての宣言のものの和集合にする。root に近いファイルのものが先に並び、同じものは 1 つにまとめ、アノテーションのパラメータはそれを書いたいちばん近い宣言のものを使う（#4234）。2 つ目のファイルがブロックを入れた facet も落ちない
+- **本体プロパティ**（`label` / `description`）: S3 と同じ距離と同じ距離での決め方で、root に近いファイルの宣言が勝ち、そこに無い値は深いファイルの値で埋める。距離が同じとき、`system` の中のブロックを素の id で名指したもの（`import { UserDB }`）は、行の順番に依らず、ほかの import の形が持ち込んだものに譲る。それらの後に merge されるためである（S7）。ブロックの中への path import（`import { UserDB.users }`）でも同じで、宣言がブロック自身について書いたことを持ち込む。S3 と異なり、衝突する non-empty 値があっても warning は出ない（共有 infra は移行途中で複数箇所に同じ宣言が散在しやすく、property warning がノイズになるための意図的な非対称）
 - **children**（`table` 宣言などのリーフ）: id ごとに find-or-create で merge。DAG 再到達（同一インスタンスが複数経路で到達）は silent に dedup。**異なる** 宣言で `(id, kind)` が衝突した場合 — 例: 片方が `table users { ... cols A ... }`、もう片方が `table users { ... cols B ... }` — 先勝ちで後者は drop され、`infra-leaf-redeclared-silently` **info** 診断で「捨てた宣言があった」事実を surface する（build は止めない）
 - **診断**: `infra-redeclared-across-files` **info** 診断が、infra が複数箇所で宣言された事実を id と kind 付きで surface する — 修正方法は指示しない。1 つの宣言が分かれて届いたもの（`import { UserDB.users }` のあとにファイル全体）は、再宣言に数えない。2 つ目の宣言がファイル全体で届いても、名指しで届いても同じで、`system` の中のブロック（`import { Shop.UserDB }`）でも変わらない
 
@@ -2280,16 +2454,15 @@ system Blog {
 
 `mergedFile` の順序は以下で決まる:
 
-1. import 宣言は各ファイル内で source order で処理される
+1. import 宣言は各ファイル内で source order で処理される。ただし、素の id のエントリ（`import { A }`）が `system` の中のノードかトップレベルの `service` を名指すときは、そのファイルのほかの import をすべて merge するまで待つ。そのあと、`system` の中のノードを source order で置き、続けてトップレベルの `service` を source order で置く
 2. ディレクトリ import はファイル名のアルファベット順で展開される
 3. ノードは merged コレクションへの初回登場時に挿入される（以降の merge は find-or-create で既存エントリを変更するだけ）
 
 同じプロジェクトは常に同じ merged AST を生成する。
 
-`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は次の 2 つである:
+だから、素の id の import がノードをどこに置くかは、その行の位置に依らない。`system` や、そのノードを求めるエッジは、後の行で届いてもよい。ほかの import の形が持ち込んだノードと衝突したときは、そちらが残る。
 
-- 素の id の import。ノードは、その行を読んだ時点で `system` に置き場所があればそこに入る。だから、そこで衝突するかどうかと、`import-target-not-placed` が出るかどうかも行の位置で決まる（#4047）
-- 1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）（#3720、#3809、#4070）
+`import` の行を入れ替えると、merge 後のノードの並び順と、別々の宣言が衝突したときにどちらが残るかは変わりうる。衝突があるかどうかは変わらない。衝突が無ければ、どの順序でもノードは同じで、診断のコードと対象の id も同じである（同じ診断が出る回数は変わりうる）。例外は、1 つのブロックの背後に複数の宣言があり、上の規則がどれのものかを決めていないか、先のもの（entry からの距離が同じとき、中身の無い宣言どうし）と決めているときの `label`・ほかのプロパティ・タグ・facet・境界と、それらについての診断（`system-property-conflict`、`contains-target-not-found` など）である（#3809、#4070）。
 
 > **関連 TPL**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG 経由再到達は循環ではない（S5）
@@ -2299,7 +2472,7 @@ system Blog {
 > - [TPL-2170](../test-perspectives/TPL-2170-dangling-edge-preserves-node.md) — 未解決 edge endpoint は残存ノードを drop しない（S6）
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — 物理の `resource` / `table` dot 記法を含め、すべての cross-reference 形式に resolver 側の検証と unresolved warning がある（S6）
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — 同名 `database` / `queue` / `storage` の再宣言は union merge、info 診断（S4.5）
-> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system` と infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S5）
+> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — `system`・`deploy`・`organization`・infra block の再オープンや、import したノードへの path import が変えるのは import した側だけで、同じファイルのほかの import の中身は変えない（S2 / S3 / S4 / S4.5 / S5、「パス構文」）
 > - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — どの import の形と順序でも、ノードは診断なしに減らず、1 つの宣言が同じ場所に 2 つ描かれない。ただし、トップレベルの中身の無い `service` が 2 つの定義の背後にあるときを除く（S3 / S5 / S7、「パス構文」）
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — import が複数の system に置いた定義のエッジは、最後の system だけでなく、どの system でも、1 つの system に置いたときと同じく描かれるか報告される（S2）
 

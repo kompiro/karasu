@@ -23,8 +23,8 @@ import type { BrowserContext, Page } from "@playwright/test";
  * (`[data-radix-popper-content-wrapper]`); that wrapper passes when a token
  * gives its content the value.
  *
- * Monaco keeps its own stacking inside the editor (and in its context view);
- * those subtrees are skipped. SVG elements are skipped: the diagram does not
+ * Monaco keeps its own stacking inside the editor, the diff editor (and in its
+ * context view); those subtrees are skipped. SVG elements are skipped: the diagram does not
  * stack with z-index.
  *
  * Two ways in, one probe. `installZIndexProbe` adds an init script to a
@@ -75,7 +75,7 @@ declare global {
  */
 function probeScript(tokenNames: string[]): void {
   const LOCAL_LITERALS = new Set(["0", "1"]);
-  const SKIP = ".monaco-editor, .context-view";
+  const SKIP = ".monaco-editor, .monaco-diff-editor, .context-view";
   const RADIX_WRAPPER = "[data-radix-popper-content-wrapper]";
   // Values no surface uses, one per token, set on an element while probing it.
   const SENTINEL_BASE = 7_654_300;

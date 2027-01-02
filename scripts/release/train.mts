@@ -159,7 +159,7 @@ export function marketplaceStatus(show: VsceShow, version: string): MarketplaceS
   return found.some((v) => !isPreRelease(v)) ? "stable" : "prerelease-only";
 }
 
-export type ReleaseTagDecision = "published" | "check-marketplace";
+export type ReleaseTagDecision = "published" | "untagged" | "tagged-elsewhere";
 
 /**
  * Whether the stable `karasu-vscode@<version>` tag already says the version is
@@ -168,11 +168,16 @@ export type ReleaseTagDecision = "published" | "check-marketplace";
  * commit is this pipeline's own record of the publish, which does not lag
  * like the Marketplace listing `vsce show` reads. Without the tag, or with a
  * tag on another commit (`karasu-vscode@0.1.2` is one), the tag decides
- * nothing and the stricter `vsce show` check runs (TPL-2786).
+ * nothing and the stricter `vsce show` check runs (TPL-2786). The two are told
+ * apart because they differ when `vsce show` says the version is published:
+ * a missing tag means an earlier attempt published and then failed to record
+ * it, so `record` still has to run (#4020), while a tag on another commit is an
+ * old record that must not move.
  */
 export function releaseTagDecision(tagTarget: string | null, commit: string): ReleaseTagDecision {
   if (commit === "") throw new Error("the build commit is required");
-  return tagTarget !== null && tagTarget === commit ? "published" : "check-marketplace";
+  if (tagTarget === null) return "untagged";
+  return tagTarget === commit ? "published" : "tagged-elsewhere";
 }
 
 // ------------------------------------------------------------------ CLI

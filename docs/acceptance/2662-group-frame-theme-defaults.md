@@ -17,7 +17,7 @@ type: product
 
 ### AC-1: 未指定のコンテナ枠が両テーマで palette の色を描く
 
-- [x] AT-A: *Group by: team* の team frame（合成 id `__group_payments__`）が、dark / light それぞれで `palette.mutedBorder` の outline を描く
+- [x] AT-A: *Group by: team* の team frame（合成 id `__group_["Org","payments"]__`）が、dark / light それぞれで `palette.mutedBorder` の outline を描く
 
   > ✅ Automated — `packages/core/src/renderer/container-frame-theme-defaults.test.ts` › unpainted container frames take the theme's chrome (dark|light, #2662) › the team frame outlines in the palette's muted border
 

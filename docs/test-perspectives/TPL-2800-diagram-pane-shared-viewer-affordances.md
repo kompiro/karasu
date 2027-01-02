@@ -6,7 +6,7 @@ date: 2026-09-11
 applicable_to:
   - "既存ビューの中に「描く図を差し替えるサブモード」を追加するとき（entity view / org tree view / team dependencies のような boolean で切り替わる表示）"
   - "レンダリング済み SVG / HTML をアプリ側の DOM に流し込む描画面を新設するとき"
-  - "ビューア操作（フィット・ズーム・パン・詳細パネル・診断バナー）を持つコンポーネントに、それを持たない兄弟描画面が並ぶとき"
+  - "ビューア操作（フィット・ズーム・パン・詳細パネル）を持つコンポーネントに、それを持たない兄弟描画面が並ぶとき"
 known_consumers:
   - preview-pane
   - entity-view
@@ -17,7 +17,7 @@ discovered_from:
   - issue: "#2799"
   - issue: "#3178"
   - issue: "#3883"
-  - root_cause_file: 'packages/app/src/components/PreviewColumn.tsx:className="preview-pane--entity"'
+  - root_cause_file: 'packages/app/src/components/EntityViewPane.tsx:className="preview-pane--entity"'
   - root_cause_file: "packages/app/src/hooks/usePaneTransform.ts:non-passive wheel listener"
 related_to:
   - TPL-219
@@ -38,9 +38,9 @@ scope:
 描画面が複数あるとき、**操作系を持つ経路と持たない経路が並存する**と、ユーザーから見て
 同じ「図」なのに触れる操作が面ごとに違う、という形で壊れる。
 
-操作系（フィット・ズーム・パン・詳細パネル・診断バナー）は 1 つのコンポーネントに
-実装され、そのコンポーネントを**通った図だけ**がそれを得る。サブモードを
-`dangerouslySetInnerHTML` で素の `<div>` に流し込むのは書くのが一番速いので、
+操作系（フィット・ズーム・パン・詳細パネル）は 1 つのコンポーネントに
+実装され、そのコンポーネントを**通った図だけ**がそれを得る。サブモードの
+SVG を `InjectedHtml` で素の入れ物に流し込むのは書くのが一番速いので、
 サブモードが増えるたびにコピーされる。**追加したサブモードがどのコンポーネントを
 通っているかは、機能のテスト（「entity が描かれているか」）では検出できない** —
 描かれてはいるからである。
@@ -66,7 +66,7 @@ scope:
 図を描く新しい描画面・サブモードを追加するとき:
 
 - [ ] その面は共有ビューアコンポーネントを通っているか（アプリ内で
-      `dangerouslySetInnerHTML` を検索し、新しい呼び出しが増えていないか確認する）。
+      `<InjectedHtml` と `srcDoc=` を検索し、図を流し込む箇所が増えていないか確認する）。
       CI の `pnpm run lint`（oxlint）が、`InjectedHtml` 以外の流し込み、`AllLayersFrame` 以外の `srcDoc`、
       `.oxlintrc.json` の許可リストに無いファイルからの `InjectedHtml` の import を拒む（`srcdoc` の代入と
       `React.createElement` も拒む） [guard: `.github/workflows/ci.yml`]
@@ -86,7 +86,8 @@ scope:
   #2800 では system view の `nodeMetadata` を entity view に渡さず空マップにした
   — entity は system スライスから除外される一方、usecase view に昇格した
   `resource X` が entity の id を持つため、渡すと entity クリックに resource の
-  詳細パネルが答えてしまう（面が違えば id 空間も違う）
+  詳細パネルが答えてしまう（面が違えば id 空間も違う）。#4532 からは、entity view が
+  自分のカードから作ったメタデータを渡す
 - **素の `<div>` が持っていた操作は、共有コンポーネント側の prop として移す。**
   #2799 の org Tree View はペイン自身の `onClick` でチーム展開を受けていたので、
   `PreviewPane` に `onTeamToggle` を足し、`[data-team-id]` の分岐を末尾の
@@ -113,7 +114,7 @@ scope:
 
 ## 到達状態
 
-アプリ内で図を描く面は 2 経路だけで、どちらも理由が記録されている:
+アプリ内で図を描く面は 3 経路だけで、どれも理由が記録されている:
 
 - **`PreviewPane`** — system / deploy / org の各ビューと、entity・org tree・
   team dependencies の 3 サブモード。#2799 のマージ時点で、サブモードが素の
@@ -121,13 +122,17 @@ scope:
 - **All Layers の `<iframe srcDoc>`** — 意図的な例外。全階層を縦積みした SVG 文書の
   ハッシュリンクを親ページの URL に漏らさず、表示とエクスポートを同じ文字列にする
   ために iframe で隔離している（[ADR-22](../adr/22-svg-export-two-phase.md)）
+- **focus canvas**（`packages/app/src/components/focus-canvas/FocusCanvas.tsx`） — 意図的な
+  例外。選んだエッジかノードの周りだけをラベル全文で描き直す 2 枚目の canvas
+  （[ADR-3022](../adr/3022-edge-label-disclosure.md)）で、移動（同 ADR の決定 10）と
+  開く倍率（[ADR-3181](../adr/3181-fit-focus-canvas.md)）は自分で持つ
 
-確認は両方の注入経路を検索する。`dangerouslySetInnerHTML` だけを検索すると
-`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・チャットの
+確認は両方の注入経路を検索する。`InjectedHtml` だけを検索すると
+`srcDoc` の面を見落とす。残りのヒットは詳細パネル・アウトライン・リファレンスの
 テキストとアイコン（pictogram）で、図ではない。
 
 ```
-grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
+grep -rn "<InjectedHtml\|srcDoc=" packages/app/src --include=*.tsx --exclude=*.test.tsx
 ```
 
 ## 関連テスト
@@ -138,14 +143,14 @@ grep -rn "dangerouslySetInnerHTML\|srcDoc" packages/app/src --include=*.tsx
 - `packages/e2e/tests/at-2800-entity-view-pane-layout.spec.ts` — entity ペインの
   共有コンテナ・フィット・ホイールズーム、usecase ↔ entity でズームを持ち越さないこと
 - `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)`
-  — 共有コンテナ経由のレンダリングと、entity view 自身の診断バナー
+  — 共有コンテナ経由のレンダリングと、entity view 自身の診断が図の下の一覧に出ること
 - `packages/e2e/tests/at-2799-org-tab-pane-layout.spec.ts` — org Tree View と
   Team Dependencies の共有コンテナ・フィット・ホイールズーム・ドラッグパン、
   Tree View → Dependencies でズームを持ち越さないこと、移設後もチームカードの
   クリックで展開できること
 - `packages/app/src/components/PreviewColumn.test.tsx` ›
   `org tab panes go through the shared preview pane (#2799)` — 両ペインの構造、
-  `onTeamToggle` の発火、org ビューの診断が両モードのバナーに出ること、
+  `onTeamToggle` の発火、org ビューの診断が両モードで図の下の一覧に出ること、
   2 サブモード間でズームを持ち越さないこと
 - `packages/app/src/components/PreviewPane.test.tsx` ›
   `keeps the zoom when the same diagram re-renders, and resets it for another diagram`

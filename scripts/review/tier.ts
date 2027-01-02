@@ -20,7 +20,7 @@
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { matchesGlob, posix } from "node:path";
+import { join, matchesGlob, posix } from "node:path";
 import {
   CONFIG_FILES,
   type ConfigTexts,
@@ -39,10 +39,12 @@ import {
 import {
   checkTestChanges,
   closedIssueNumbers,
+  type RefsLine,
   type Waiver,
   isRunnerConfig,
   isTestFile,
   isTestInput,
+  refsLines,
   TEST_GLOBS,
   visibleBody,
   weakensTests,
@@ -117,6 +119,9 @@ const SECURITY_TIER_GLOBS: readonly string[] = [
   // page, permalink resolution, the SVG `/render?format=png` rasterizes.
   // `tier.test.ts` keeps every module a function imports on this list.
   "packages/app/src/render/**",
+  // Fetches a stranger's repository through the import resolver and bundles its
+  // files into the payload a permalink answers with (#3827).
+  "packages/core/src/share/synthesize.ts",
   // Writes the `/render` query's `bg` into the OGP frame's SVG (#3773).
   "packages/core/src/renderer/ogp-frame.ts",
   // DOMPurify and `dangerouslySetInnerHTML`.
@@ -283,6 +288,45 @@ export function packageJsonTier(before: string | null, after: string | null): Ti
   return moved || lifecycleMoved ? "high" : "medium";
 }
 
+/** The function-length cap and pins (#3927), the one file under `scripts/lint/**` read by content. */
+const FUNCTION_BUDGET = "scripts/lint/function-budget.json";
+
+/** The cap and pins `text` holds, or null when it is anything but exactly those two. */
+function readFunctionBudget(text: string): { max: number; pins: Record<string, number> } | null {
+  let budget: unknown;
+  try {
+    budget = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const isObject = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  const isLineCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+  if (!isObject(budget) || Object.keys(budget).sort().join() !== "max,pins") return null;
+  const { max, pins } = budget;
+  if (!isLineCount(max) || !isObject(pins) || !Object.values(pins).every(isLineCount)) return null;
+  return { max, pins: pins as Record<string, number> };
+}
+
+/**
+ * Medium when the change raises no pin, adds none and leaves the cap alone,
+ * High otherwise (Issue #4474). The parsed values are compared, as the check
+ * itself reads them, not the lines. A function that shrinks must lower its pin in the same PR, so that
+ * edit only tightens the budget. Raising a pin, adding a line (a key rewritten
+ * for a rename is one) or moving the cap can loosen it, and a file added,
+ * removed or of another shape says nothing. Medium rather than Low: a change to
+ * the budget alone does not merge without a human.
+ */
+export function functionBudgetTier(before: string | null, after: string | null): Tier {
+  const a = before === null ? null : readFunctionBudget(before);
+  const b = after === null ? null : readFunctionBudget(after);
+  if (a === null || b === null || a.max !== b.max) return "high";
+  const onlyTightens = Object.entries(b.pins).every(
+    ([key, pin]) => Object.hasOwn(a.pins, key) && pin <= a.pins[key],
+  );
+  return onlyTightens ? "medium" : "high";
+}
+
 // ---------------------------------------------------------------------------
 // Diff parsing
 
@@ -444,7 +488,7 @@ export interface ChangedFile {
   path: string;
   status: FileStatus;
   hunks: Hunk[];
-  /** Both sides, for `package.json`, ADRs and AT records; `null` where the file does not exist. */
+  /** Both sides, for `package.json`, the function budget, ADRs and AT records; `null` where the file does not exist. */
   before?: string | null;
   after?: string | null;
 }
@@ -455,6 +499,12 @@ export interface Classification {
   securityReview: boolean;
   /** Why the tier is what it is, one line per cause, for the check's log. */
   reasons: string[];
+  /**
+   * The `reasons` that put the change at its tier, for the PR page and the body's
+   * `## Risk`, which copies them as they are (Issue #3984). Empty on a Low change.
+   * At most {@link TIER_REASONS} files, then a line that counts the rest.
+   */
+  tierReasons: string[];
   /**
    * Every changed file with its own tier, strictest first (Issue #3543). For the
    * reading an agreed Design Doc narrows (Issue #3542): `boundary` when it is on
@@ -1453,9 +1503,14 @@ function fileTier(
   if (isPackageJson(f.path)) {
     return stricter(pathTier(f.path), packageJsonTier(f.before ?? null, f.after ?? null));
   }
+  // A mode-only change has no hunks, and its two texts would read as no change.
+  if (f.path === FUNCTION_BUDGET && f.hunks.length > 0) {
+    return functionBudgetTier(f.before ?? null, f.after ?? null);
+  }
   if (f.path.startsWith("docs/adr/")) return adrFileTier(f);
   const byPath = pathTier(f.path);
-  // Nothing below lowers a High path: the review machinery, rules and specs are
+  // Nothing below lowers a High path (the function budget, read above, is the one
+  // file that can be lighter than its path): the review machinery, rules and specs are
   // read by a human however small the change is.
   if (byPath === "high") return "high";
   if (isTestFile(f.path)) {
@@ -1548,6 +1603,9 @@ const isSecurityChange = (f: ChangedFile): boolean =>
     ? !isNewFile(f) && isSecurityTest(f.path) && weakensTests(f)
     : matchesAny(f.path, SECURITY_GLOBS));
 
+/** Files {@link Classification.tierReasons} names before it counts the rest. */
+const TIER_REASONS = 10;
+
 export function classifyChange(input: {
   files: readonly ChangedFile[];
   author: string;
@@ -1558,6 +1616,7 @@ export function classifyChange(input: {
   agreed?: readonly string[];
 }): Classification {
   const reasons: string[] = [];
+  const fileReasons: { tier: Tier; reason: string }[] = [];
   // No change at all is not a reason to skip the human: treat it as Medium.
   let tier: Tier = input.files.length === 0 ? "medium" : "low";
   if (input.files.length === 0) reasons.push("no changed files");
@@ -1585,12 +1644,13 @@ export function classifyChange(input: {
       t === "high" && !boundary && decisionOnly(f.path) && (input.agreed ?? []).includes(f.path);
     if (agreed) t = "medium";
     if (rank(t) > rank("low")) {
-      reasons.push(
+      const reason =
         `${name}: ${t}${agreed ? " (the text the backing Design Doc agreed)" : ""}` +
-          (outside.length > 0
-            ? ` (adds a link outside karasu's domains: ${outside.join(", ")})`
-            : ""),
-      );
+        (outside.length > 0
+          ? ` (adds a link outside karasu's domains: ${outside.join(", ")})`
+          : "");
+      reasons.push(reason);
+      fileReasons.push({ tier: t, reason });
     }
     files.push({
       path: name,
@@ -1605,15 +1665,24 @@ export function classifyChange(input: {
   // A stable sort keeps the diff's order within a tier.
   files.sort((a, b) => rank(b.tier) - rank(a.tier));
 
+  // What no file explains goes first: an empty change, an author off the list.
+  const tierReasons = input.files.length === 0 ? [...reasons] : [];
   if (!TRUSTED_AUTHORS.has(input.author)) {
     tier = "high";
-    reasons.push(`author ${input.author} is not on the trusted list`);
+    const reason = `author ${input.author} is not on the trusted list`;
+    reasons.push(reason);
+    tierReasons.unshift(reason);
   }
+  const deciding = fileReasons.filter((f) => f.tier === tier).map((f) => f.reason);
+  tierReasons.push(...deciding.slice(0, TIER_REASONS));
+  const rest = deciding.length - TIER_REASONS;
+  if (rest > 0) tierReasons.push(`${rest} more ${rest === 1 ? "file is" : "files are"} ${tier}`);
 
   return {
     tier,
     securityReview: input.files.some(isSecurityChange),
     reasons,
+    tierReasons,
     files,
   };
 }
@@ -1675,25 +1744,50 @@ export interface DesignCheck {
  * The Design Doc that backs a PR, so its agreed content need not be read again
  * (Issue #3542). Every rule
  * falls to "none" when in doubt (TPL-3286): the doc is the one Design Doc at the
- * merge base with main whose 「引き金 Issue」 line links an Issue the PR closes;
- * the PR does not change it; main's tip has the same blob; and every commit on
+ * merge base with main whose 「引き金 Issue」 line links an Issue the PR closes,
+ * or, when there is none, one a `Refs #N` line of the PR names together with the
+ * doc's path (#3819: a PR that finishes one step of a plan leaves the Issue
+ * open); the PR does not change it; main's tip has the same blob; and every commit on
  * main that ever changed it was a Design-tier change, which kompiro read.
  */
 export function backingDesignDoc(input: {
   baseRefName: string;
   closes: readonly number[];
+  refs?: readonly RefsLine[];
   changed: readonly string[];
   facts: DesignDocFacts;
 }): Backing {
   const none = (reason: string): Backing => ({ state: "none", reason });
   if (input.baseRefName !== "main") return none("the PR's base is not main");
-  if (input.closes.length === 0) return none("the PR closes no Issue");
-  const candidates = input.facts
+  const refs = input.refs ?? [];
+  if (input.closes.length === 0 && refs.length === 0) return none("the PR closes no Issue");
+  const docs = input.facts
     .docsAtMergeBase()
     .filter((d) => DESIGN_DOC.test(d.path) && d.path !== "docs/design/TEMPLATE.md")
-    .filter((d) => triggerIssues(d.text).some((n) => input.closes.includes(n)));
+    .map((d) => ({ path: d.path, issues: triggerIssues(d.text) }));
+  const linking = (issues: readonly number[]) =>
+    docs.filter((d) => d.issues.some((n) => issues.includes(n)));
+  let candidates = linking(input.closes);
   if (candidates.length === 0) {
-    return none("no Design Doc links an Issue the PR closes on its 引き金 Issue line");
+    // Every doc of a named Issue, not only the named one: two docs are still in doubt.
+    const named = refs.filter((r) => linking([r.issue]).some((d) => r.docs.includes(d.path)));
+    candidates = linking(named.map((r) => r.issue));
+  }
+  if (candidates.length === 0) {
+    for (const { issue } of refs) {
+      const [doc] = linking([issue]);
+      if (doc) {
+        return none(
+          `${doc.path} links #${issue}, but no line that starts with "Refs #${issue}" names ` +
+            `that path; add it if the PR is a step of that Design Doc`,
+        );
+      }
+    }
+    return none(
+      input.closes.length === 0
+        ? "the PR closes no Issue, and no Design Doc links the Issue of a Refs line"
+        : "no Design Doc links an Issue the PR closes on its 引き金 Issue line",
+    );
   }
   if (candidates.length > 1) {
     return none(
@@ -2035,6 +2129,37 @@ export function tierSummary(input: {
   return [...lines, ""].join("\n");
 }
 
+/** Workflow-command data: a newline or a `%` would end the message or be read as an escape. */
+const commandData = (text: string): string =>
+  text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+
+/**
+ * The annotation that says on the PR's Checks tab why the PR is above Low (Issue
+ * #3984): the job summary shows only on the run's page. `null` on a Low PR. One
+ * annotation for all the reasons, because GitHub shows ten notices a step and
+ * drops the rest without a word.
+ */
+export function tierNotice(input: {
+  /** The tier of the PR's label, or `null` without one. */
+  label: Tier | null;
+  effective: Tier;
+  /** The tier of the change alone. */
+  tier: Tier;
+  tierReasons: readonly string[];
+}): string | null {
+  if (input.effective === "low") return null;
+  const why =
+    input.effective === input.tier
+      ? []
+      : [
+          input.label === null
+            ? `The PR has no tier label, which counts as ${input.effective}. Its change is ${input.tier}.`
+            : `The label "risk: ${input.label}" raises the PR. Its change is ${input.tier}.`,
+        ];
+  const lines = [...why, ...input.tierReasons];
+  return `::notice title=Review tier is ${input.effective}::${commandData(lines.join("\n"))}`;
+}
+
 /**
  * Whether a PR's local review record is waived because the PR is the daily
  * regeneration of the ADR and TPL indexes (Issues #3416, #3289): a Low PR whose diff changes only
@@ -2220,6 +2345,7 @@ function changedFiles(base: string, head: string): ChangedFile[] {
     const f: ChangedFile = { path: d.path, status: d.status, hunks: d.hunks };
     if (
       isPackageJson(d.path) ||
+      d.path === FUNCTION_BUDGET ||
       ADR_RECORD.test(d.path) ||
       AT_RECORD.test(d.path) ||
       isTestFile(d.path) ||
@@ -2463,6 +2589,7 @@ function designAgreement(input: {
   baseRef: string;
   head: string;
   closes: readonly number[];
+  refs: readonly RefsLine[];
   files: readonly ChangedFile[];
 }): { backing: Backing; agreed: string[] } {
   let mergeBase: string;
@@ -2472,6 +2599,7 @@ function designAgreement(input: {
     backing = backingDesignDoc({
       baseRefName: input.baseRefName,
       closes: input.closes,
+      refs: input.refs,
       changed: input.files.map((f) => f.path),
       facts: designDocFacts(mergeBase),
     });
@@ -2497,6 +2625,74 @@ function designAgreement(input: {
   }
 }
 
+const CLASSIFIER = "scripts/review/tier.ts";
+
+/**
+ * This file and every repo file it imports statically. `tier-self-check.test.ts`
+ * runs this file and fails when the list is not what Node loaded at startup.
+ */
+export const CLASSIFIER_FILES: readonly string[] = [
+  CLASSIFIER,
+  "scripts/adr/generated.ts",
+  "scripts/review/local-review-record.ts",
+  "scripts/review/principles.ts",
+  "scripts/review/test-changes.ts",
+];
+
+/**
+ * The workflows that may give a tier. `review-tier-policy.test.ts` holds the first
+ * to run on every change with nothing that skips it, and `low-pr-merger-triggers.test.ts`
+ * holds the second to run from `main`. A workflow added here needs its own.
+ */
+export const JUDGING_WORKFLOWS: readonly string[] = ["review-tier.yml", "low-pr-merger.yml"];
+
+/**
+ * Refuses to give a tier in a workflow that is not one of {@link JUDGING_WORKFLOWS}
+ * (TPL-3286): one that judges only when the PR opens, or skips some paths, would let
+ * a PR through on an old or missing judgment. So it gets no tier from this file. (The PR
+ * that adds one already fails `tier-importers.test.ts`.) GitHub sets the variable and does not let a
+ * workflow override it.
+ */
+function assertJudgingWorkflow(): void {
+  const ref = process.env.GITHUB_WORKFLOW_REF ?? "";
+  const workflow = /\/\.github\/workflows\/([^/@]+)@/.exec(ref)?.[1];
+  if (workflow !== undefined && JUDGING_WORKFLOWS.includes(workflow)) return;
+  throw new Error(
+    `${workflow ?? "an unnamed workflow"} may not give a review tier. ` +
+      `Read the \`Review tier\` check instead, or add the workflow to JUDGING_WORKFLOWS in ` +
+      `${CLASSIFIER} with a test that holds when it runs.`,
+  );
+}
+
+/**
+ * Refuses to judge a PR in CI from a classifier that is not the base's: a PR that
+ * edits it must not decide its own tier (TPL-3286). Every command that gives a
+ * tier asks this first, so a workflow step that runs the wrong copy is refused
+ * however it starts it, and the workflows need no scan for the ways to do so. It
+ * cannot stop a PR that removes this check from the copy it runs: the tests of the
+ * check go red there. While the base has no classifier (the PR that adds it), any copy may
+ * judge. A local run judges with the working copy, and gates nothing.
+ *
+ * It throws rather than adding to `errors`: the workflow is at fault, not the PR,
+ * and the Low PR merger comments on a PR whose `errors` are not empty. The merger
+ * also lands here when `main` moved after its checkout, and its next run judges.
+ */
+function assertMayJudge(baseRef: string): void {
+  if (process.env.GITHUB_ACTIONS !== "true") return;
+  assertJudgingWorkflow();
+  if (gitShow(baseRef, CLASSIFIER) === null) return;
+  const root = join(import.meta.dirname, "../..");
+  const differing = CLASSIFIER_FILES.filter(
+    (file) => readFileSync(join(root, file), "utf-8") !== gitShow(baseRef, file),
+  );
+  if (differing.length > 0) {
+    throw new Error(
+      `this classifier is not the copy on ${baseRef} (${differing.join(", ")}). ` +
+        `Run ${CLASSIFIER} from a checkout of the base, not of the PR.`,
+    );
+  }
+}
+
 /** What the `Review tier` check found on one head of a PR. */
 export type PrCheck =
   /** The PR's head is not the one asked for: a push arrived. */
@@ -2506,6 +2702,11 @@ export type PrCheck =
       head: string;
       /** The classification, as the check logs it. */
       summary: Record<string, unknown>;
+      /** The tier of the PR's label, or `null` without one. */
+      label: Tier | null;
+      /** The tier of the change alone, and the reasons that decided it. */
+      tier: Tier;
+      tierReasons: string[];
       /** The stricter of the label and the change. */
       effective: Tier;
       /** Every changed file with its own tier, for the job summary. */
@@ -2527,7 +2728,8 @@ export type PrCheck =
  * Low PR merger, Issue #3673, judges the head it read the checks of). A tier
  * below High also needs a valid local review record, and any tier's record and its
  * `## Decided by Claude` section must agree. Git and GitHub failures
- * other than an Issue read throw.
+ * other than an Issue read throw, and so does a classifier in CI that is not the
+ * base's ({@link assertMayJudge}).
  */
 export function checkPr(pr: string, head?: string): PrCheck {
   const fields = JSON.parse(
@@ -2555,6 +2757,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
   ]);
   const view: PrView = { ...fields, bodyHtml };
   const baseRef = `origin/${view.baseRefName}`;
+  assertMayJudge(baseRef);
   const files = changedFiles(baseRef, view.headRefOid);
   const labeled = labelTier(view.labels.map((l) => l.name));
   const plain = classifyChange({ files, author: view.author.login });
@@ -2567,6 +2770,7 @@ export function checkPr(pr: string, head?: string): PrCheck {
           baseRef,
           head: view.headRefOid,
           closes: closedIssues(view),
+          refs: refsLines(view.bodyHtml, REPO),
           files,
         })
       : { backing: { state: "none", reason: "the PR is not High" } as Backing, agreed: [] };
@@ -2675,6 +2879,9 @@ export function checkPr(pr: string, head?: string): PrCheck {
     state: "checked",
     head: view.headRefOid,
     summary,
+    label: labeled,
+    tier: result.tier,
+    tierReasons: result.tierReasons,
     effective: tier,
     files: result.files,
     trustedAuthor: TRUSTED_AUTHORS.has(view.author.login),
@@ -2692,7 +2899,7 @@ export function checkExitCode(result: { errors: string[]; unreadable: string[] }
 }
 
 const USAGE = `usage:
-  tier.ts classify [--base <ref>] [--head <rev>] [--author <login>] [--closes <n>[,<n>...]]
+  tier.ts classify [--base <ref>] [--head <rev>] [--author <login>] [--closes <n>[,<n>...]] [--refs <n>=<design doc>]
   tier.ts check --pr <n> [--head <sha>]
     exit 0 passes, 1 breaks a rule, 3 the head is not <sha>, 4 something could not be read
   tier.ts same-change --from <rev> [--to <rev>] [--base <ref>]
@@ -2703,6 +2910,7 @@ function main(argv: string[]): number {
   const base = flag(rest, "--base") ?? "origin/main";
 
   if (cmd === "classify") {
+    assertMayJudge(base);
     const author = flag(rest, "--author") ?? run("gh", ["api", "user", "--jq", ".login"]).trim();
     const head = flag(rest, "--head") ?? "HEAD";
     const files = changedFiles(base, head);
@@ -2712,13 +2920,19 @@ function main(argv: string[]): number {
       .split(",")
       .filter((n) => /^\d+$/.test(n))
       .map(Number);
+    // `--refs <n>=<design doc>`: the PR will have a `Refs #<n>` line naming that doc.
+    const refFlag = flag(rest, "--refs");
+    const ref = /^(\d+)=(\S+)$/.exec(refFlag ?? "");
+    if (rest.includes("--refs") && ref === null) throw new Error(USAGE);
+    const refs = ref ? [{ issue: Number(ref[1]), docs: [ref[2]] }] : [];
     const { backing, agreed } =
-      closes.length > 0
+      closes.length > 0 || refs.length > 0
         ? designAgreement({
             baseRefName: base.replace(/^origin\//, ""),
             baseRef: base,
             head,
             closes,
+            refs,
             files,
           })
         : { backing: null, agreed: [] };
@@ -2731,7 +2945,14 @@ function main(argv: string[]): number {
     const pr = flag(rest, "--pr");
     if (pr === undefined) throw new Error(USAGE);
     const head = flag(rest, "--head");
-    const result = checkPr(pr, head);
+    let result: PrCheck;
+    try {
+      result = checkPr(pr, head);
+    } catch (e) {
+      // An annotation on the PR, on top of the stack in the log.
+      console.error(`::error::${(e instanceof Error ? e.message : String(e)).split("\n")[0]}`);
+      throw e;
+    }
     if (result.state === "moved") {
       console.error(`::error::PR #${pr} is at ${result.head}, not ${head}: a push arrived.`);
       return 3;
@@ -2747,6 +2968,8 @@ function main(argv: string[]): number {
       }
     }
     if (summary) appendFileSync(summary, tierSummary(result));
+    const notice = tierNotice(result);
+    if (notice !== null) console.log(notice);
     for (const e of [...result.errors, ...result.unreadable]) console.error(`::error::${e}`);
     return checkExitCode(result);
   }

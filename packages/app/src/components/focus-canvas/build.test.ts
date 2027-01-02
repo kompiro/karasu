@@ -3,17 +3,16 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "@karasu-tools/core";
+import { translate } from "@karasu-tools/i18n";
 import {
   buildFocusCanvas,
   canFocus,
   edgesOf,
-  labelTextWidth,
   readFocusSource,
-  wrapLabel,
-  type Box,
   type FocusDrawing,
-  type Point,
 } from "./build.js";
+import type { Point } from "./lane-path.js";
+import type { Box, Focus } from "./focus-types.js";
 
 // The dense canvas slice A was measured on: 10 domains, 41 labelled edges,
 // 27 pairs, 14 of them with edges in both directions.
@@ -47,6 +46,44 @@ function collisions(d: FocusDrawing): string[] {
     for (const other of labels.slice(i + 1)) {
       if (overlaps(box, other.box)) {
         found.push(`label ${lane.from}->${lane.to} on label ${other.lane.from}->${other.lane.to}`);
+      }
+    }
+  });
+  d.drills.forEach(({ id, box }, i) => {
+    for (const c of d.cards) {
+      if (c.id !== id && overlaps(box, c.box)) found.push(`button of ${id} on card ${c.id}`);
+    }
+    for (const l of labels) {
+      if (overlaps(box, l.box)) found.push(`button of ${id} on label ${l.lane.from}->${l.lane.to}`);
+    }
+    for (const other of d.drills.slice(i + 1)) {
+      if (overlaps(box, other.box)) found.push(`button of ${id} on button of ${other.id}`);
+    }
+    for (const lane of d.lanes) {
+      if (lane.points.some((p) => inside(p, box, 0))) {
+        found.push(`line ${lane.from}->${lane.to} through button of ${id}`);
+      }
+    }
+    if (box.x < 0 || box.y < 0 || box.x + box.width > d.width || box.y + box.height > d.height) {
+      found.push(`button of ${id} outside the canvas`);
+    }
+  });
+  d.infos.forEach(({ edge, box }, i) => {
+    for (const c of d.cards) {
+      if (overlaps(box, c.box)) found.push(`ⓘ of edge ${edge} on card ${c.id}`);
+    }
+    for (const l of labels) {
+      // Its press area may reach the text it stands in front of, and not another's.
+      const glyph = { x: box.x + 4, y: box.y + 4, width: 16, height: 16 };
+      if (overlaps(glyph, l.box))
+        found.push(`ⓘ of edge ${edge} on label ${l.lane.from}->${l.lane.to}`);
+    }
+    for (const other of [...d.infos.slice(i + 1), ...d.drills]) {
+      if (overlaps(box, other.box)) found.push(`ⓘ of edge ${edge} on another button`);
+    }
+    for (const lane of d.lanes) {
+      if (lane.points.some((p) => inside(p, box, 0))) {
+        found.push(`line ${lane.from}->${lane.to} through ⓘ of edge ${edge}`);
       }
     }
   });
@@ -102,6 +139,31 @@ describe("readFocusSource", () => {
     expect(readFocusSource(svg).edges.map((e) => e.label)).toEqual(["W"]);
   });
 
+  it("reads the text and the breakdown of an aggregated edge, and its authored label in full (#3058)", () => {
+    const edge = (attributes: string) => `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-edge-from="Api" data-edge-to="Store" ${attributes} class="krs-edge">
+<line x1="0" y1="0" x2="10" y2="0" stroke="#D97706"/>
+<g data-domain-edges="[]"><rect width="120" height="18"/><text fill="#D97706"><tspan class="krs-edge__cue">→ </tspan>2 domain edges</text></g></g></svg>`;
+    const [plain] = readFocusSource(edge("")).edges;
+    expect(plain.label).toBe("2 domain edges");
+    expect(plain.details).toEqual({ domainEdges: [] });
+    const [both] = readFocusSource(edge('data-edge-label="reserves stock"')).edges;
+    expect(both.label).toBe("reserves stock");
+    expect(both.details?.edge?.label).toBe("reserves stock");
+  });
+
+  it("has details for an edge whose only link is a document, and none for a refused scheme (#4479)", () => {
+    const edge = (link: object) => `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-edge-from="Api" data-edge-to="Store" data-edge-links="${JSON.stringify([link]).replaceAll('"', "&quot;")}" class="krs-edge">
+<line x1="0" y1="0" x2="10" y2="0" stroke="#94A3B8"/></g></svg>`;
+    const detailsOf = (link: object) => readFocusSource(edge(link)).edges[0].details;
+    for (const status of ["found", "missing", undefined]) {
+      const document = { path: "/projects/p/notes/a.md", status };
+      expect(detailsOf({ url: "./notes/a.md", document })?.edge?.links).toHaveLength(1);
+    }
+    expect(detailsOf({ url: "javascript:alert(1)" })).toBeNull();
+  });
+
   it("returns an empty source for markup that is not a diagram", () => {
     expect(readFocusSource("").cards.size).toBe(0);
     expect(readFocusSource("<div>no diagram</div>").edges).toEqual([]);
@@ -114,6 +176,30 @@ describe("buildFocusCanvas on the dense canvas", () => {
   const pairs = [
     ...new Map(source.edges.map((e) => [[e.from, e.to].sort().join("|"), e] as const)).values(),
   ];
+
+  it("gives the labels of a side no more room than the longest of them needs (#3181)", () => {
+    for (const id of ids) {
+      const d = buildFocusCanvas(source, { kind: "node", id });
+      const centre = d.cards.at(-1)!.box;
+      for (const side of [
+        d.lanes.filter((l) => l.to === id && l.label!.x < centre.x),
+        d.lanes.filter((l) => l.from === id && l.label!.x > centre.x),
+      ]) {
+        if (side.length === 0) continue;
+        const widest = Math.max(...side.map((l) => l.label!.width));
+        const left = Math.min(...side.map((l) => l.label!.x));
+        const neighbours = d.cards.slice(0, -1).map((c) => c.box);
+        // The labels, 18 px from the card beside them, and the 84 px the lanes fan out in.
+        const zone =
+          left < centre.x
+            ? centre.x -
+              Math.max(...neighbours.filter((b) => b.x < centre.x).map((b) => b.x + b.width))
+            : Math.min(...neighbours.filter((b) => b.x > centre.x).map((b) => b.x)) -
+              (centre.x + centre.width);
+        expect(zone).toBeCloseTo(Math.ceil(widest) + 18 + 84, 3);
+      }
+    }
+  });
 
   it("draws every node with nothing colliding", () => {
     for (const id of ids) {
@@ -192,15 +278,180 @@ describe("buildFocusCanvas on the dense canvas", () => {
   });
 
   it("keeps arrowhead ids apart under different prefixes", () => {
-    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, "x-");
+    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, { idPrefix: "x-" });
     expect(d.svg).toContain('id="x-arrow-0"');
     expect(d.svg).not.toContain('id="focus-canvas-arrow-0"');
+  });
+});
+
+// The button that opens the level inside a card (#3059).
+describe("the drill-down button", () => {
+  const drillLabel = translate("en", "focusCanvas.drillDown");
+  const boxOf = (d: FocusDrawing, id: string) => ({
+    card: d.cards.find((c) => c.id === id)!.box,
+    button: d.drills.find((b) => b.id === id)?.box,
+  });
+
+  it.each(["en", "ja"] as const)("collides with nothing on the dense canvas (%s)", (locale) => {
+    const label = translate(locale, "focusCanvas.drillDown");
+    // The fixture's domains have no children; here each has one.
+    const nested = dense.replace(/^( *domain (\w+) \{)$/gm, "$1\n      usecase In$2 {}");
+    const source = readFocusSource(compile(nested, { viewPath: ["Umami", "UmamiApp"] }).svg);
+    // `McpTools` is the ghost of a domain of another service.
+    const own = [...source.cards.keys()].filter((id) => id !== "McpTools");
+    expect(own).toHaveLength(9);
+    const focuses: Focus[] = [
+      ...[...source.cards.keys()].map((id) => ({ kind: "node", id }) as const),
+      ...source.edges.map(({ from, to }) => ({ kind: "edge", from, to }) as const),
+    ];
+    for (const focus of focuses) {
+      const d = buildFocusCanvas(source, focus, { drillLabel: label });
+      expect(d.drills.map((b) => b.id)).toEqual(
+        d.cards.map((c) => c.id).filter((id) => own.includes(id)),
+      );
+      expect({ focus, collisions: collisions(d) }).toEqual({ focus, collisions: [] });
+    }
+  });
+
+  // `Ledger` is in both boundaries, and `Wallet` stands between it and the frame
+  // of `pci`: that one is a tab on its lower border.
+  const tabbed = readFocusSource(
+    compile(
+      `system Payments {
+  service Checkout { domain A {} }
+  service Ledger { domain B {} }
+  service Wallet { domain C {} }
+  service CardVault { domain D {} }
+  Checkout -> Ledger "record"
+  Ledger -> Wallet "debit"
+  Ledger -> CardVault "tokenize"
+}
+boundary payments { label "Payments" contains Checkout contains Ledger contains Wallet }
+boundary pci { label "PCI scope" contains Ledger contains CardVault }`,
+      { groupBy: "boundary" },
+    ).svg,
+  );
+
+  it("goes below a boundary tab, and gives the row and the canvas its height", () => {
+    expect([...tabbed.cards.values()].filter((c) => c.drill?.tabbed).map((c) => c.id)).toEqual([
+      "Ledger",
+    ]);
+    // The tabbed card in the middle, among the neighbours, and at either end of a pair.
+    const focuses: Focus[] = [
+      { kind: "node", id: "Ledger" },
+      { kind: "node", id: "Checkout" },
+      { kind: "edge", from: "Checkout", to: "Ledger" },
+      { kind: "edge", from: "Ledger", to: "Wallet" },
+    ];
+    for (const focus of focuses) {
+      const d = buildFocusCanvas(tabbed, focus, { drillLabel });
+      const { card, button } = boxOf(d, "Ledger");
+      expect(button!.y).toBe(card.y + card.height);
+      expect(collisions(d)).toEqual([]);
+      // The canvas keeps its margin below the button.
+      expect(d.height - (button!.y + button!.height)).toBeGreaterThanOrEqual(28);
+    }
+    // Another card in the row below it.
+    const [toLedger] = tabbed.edges.filter((e) => e.from === "Checkout");
+    const below = { ...tabbed, edges: [toLedger, { ...toLedger, to: "Wallet" }] };
+    const stacked = buildFocusCanvas(below, { kind: "node", id: "Checkout" }, { drillLabel });
+    expect(stacked.cards.map((c) => c.id)).toEqual(["Ledger", "Wallet", "Checkout"]);
+    const wallet = boxOf(stacked, "Wallet").card;
+    const { button: above } = boxOf(stacked, "Ledger");
+    expect(wallet.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(18);
+    expect(collisions(stacked)).toEqual([]);
+    // Where that card is the tallest thing on the canvas, the canvas grows by the button.
+    const lone = {
+      ...tabbed,
+      edges: tabbed.edges.filter((e) => e.from === "Checkout"),
+    };
+    for (const focus of focuses) {
+      const source = focus.kind === "node" ? lone : tabbed;
+      const plain = buildFocusCanvas(source, focus);
+      const d = buildFocusCanvas(source, focus, { drillLabel });
+      expect({ focus, grows: d.height - plain.height }).toEqual({ focus, grows: 20 });
+    }
+  });
+
+  it("stands across the lower border of a card without a tab, one with a `◇ planned` badge too", () => {
+    const source = readFocusSource(
+      compile(`system S {
+  service Api { domain A {} }
+  service Next @planned { domain B {} }
+  Api -> Next "calls"
+}`).svg,
+    );
+    expect(source.cards.get("Next")!.markup).toContain("◇");
+    const d = buildFocusCanvas(source, { kind: "node", id: "Api" }, { drillLabel });
+    for (const id of ["Api", "Next"]) {
+      const { card, button } = boxOf(d, id);
+      expect(button!.y + button!.height / 2).toBe(card.y + card.height);
+      expect(button!.x + button!.width / 2).toBe(card.x + card.width / 2);
+    }
+  });
+
+  it("is on no card without its label", () => {
+    const d = buildFocusCanvas(tabbed, { kind: "node", id: "Ledger" });
+    expect(d.drills).toEqual([]);
+    expect(d.svg).not.toContain("data-focus-drill");
   });
 });
 
 // #3180: a lane that opens the edge focus took a press only on its 1.5px stroke
 // and on the glyphs of its label; between two words, or two lines, of a label
 // the press fell through to the background.
+describe("the ⓘ of a line with details (#3058)", () => {
+  const info = { has: () => false, name: (subject: string) => `Details of ${subject}` };
+  // Every other edge has a description, and every third has no label.
+  let n = 0;
+  const detailed = denseSvg.replace(/<g data-edge-from="[^>]*>/g, (g) => {
+    n += 1;
+    const plain = n % 3 === 0 ? g.replace(/ data-edge-label="[^"]*"/, ' data-edge-label=""') : g;
+    return n % 2 === 0 ? plain.replace("<g ", '<g data-edge-description="Why." ') : plain;
+  });
+  const source = readFocusSource(detailed);
+  const detailsAt = (id: string) =>
+    source.edges.filter((e) => e.details && (e.from === id || e.to === id)).length;
+
+  it("is on the lines with details only, and collides with nothing on any canvas", () => {
+    expect(source.edges.filter((e) => e.details)).toHaveLength(20);
+    expect(source.edges.filter((e) => e.details && !e.label).length).toBeGreaterThan(3);
+    for (const id of source.cards.keys()) {
+      const d = buildFocusCanvas(source, { kind: "node", id }, { info });
+      expect({ id, found: collisions(d) }).toEqual({ id, found: [] });
+      expect({ id, infos: d.infos.length }).toEqual({ id, infos: detailsAt(id) });
+    }
+    for (const { from, to } of source.edges) {
+      const d = buildFocusCanvas(source, { kind: "edge", from, to }, { info });
+      expect({ from, to, found: collisions(d) }).toEqual({ from, to, found: [] });
+    }
+  });
+
+  it("wraps the labels as without it, and leaves the lines without details where they were", () => {
+    const focus: Focus = { kind: "node", id: "Identity" };
+    const lines = (d: FocusDrawing) => d.lanes.map((l) => l.lines);
+    expect(lines(buildFocusCanvas(source, focus, { info }))).toEqual(
+      lines(buildFocusCanvas(source, focus)),
+    );
+    const plain = readFocusSource(denseSvg);
+    expect(buildFocusCanvas(plain, focus, { info }).svg).toBe(buildFocusCanvas(plain, focus).svg);
+  });
+
+  it("takes a press on 24 × 24, as a button beside the line's own", () => {
+    const d = buildFocusCanvas(source, { kind: "node", id: "Identity" }, { info });
+    expect(d.infos.every(({ box }) => box.width === 24 && box.height === 24)).toBe(true);
+    const doc = new DOMParser().parseFromString(d.svg, "image/svg+xml");
+    const buttons = [...doc.querySelectorAll("[data-focus-edge]")];
+    expect(buttons).toHaveLength(d.infos.length);
+    for (const b of buttons) {
+      expect(b.parentElement!.closest('[role="button"]')).toBeNull();
+      // → reaches it from its line.
+      const lane = b.previousElementSibling!;
+      expect(b.getAttribute("aria-label")).toBe(`Details of ${lane.getAttribute("aria-label")}`);
+    }
+  });
+});
+
 describe("lane hit areas (#3180)", () => {
   const source = readFocusSource(denseSvg);
   const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml");
@@ -258,8 +509,8 @@ describe("lane hit areas (#3180)", () => {
 });
 
 describe("cards that are not boxes (#3031)", () => {
-  // A database is a cylinder <path>, a queue a path with arcs, a cloud a
-  // curve: none of them has a <rect> frame. An edge to one must still be drawn.
+  // A store is a <rect> with a medallion above it, a hexagon a <polygon>, an
+  // icon whatever it draws. An edge to one must still be drawn.
   const example = readFileSync(
     resolve(__dirname, "../../../../../examples/en/feature-samples/boundary-clusters.krs"),
     "utf8",
@@ -269,7 +520,7 @@ describe("cards that are not boxes (#3031)", () => {
   it("reads a database card and draws the edge to it", () => {
     const db = source.cards.get("OrderDB")!;
     expect(db).toBeDefined();
-    expect(db.markup).toMatch(/^<g[^>]*>\s*<path/);
+    expect(db.markup).toMatch(/^<g[^>]*>\s*<rect[^>]*>\s*<circle/);
     expect(db.box.width).toBeGreaterThan(0);
     expect(db.box.height).toBeGreaterThan(0);
     const d = buildFocusCanvas(source, { kind: "node", id: "Checkout" });
@@ -296,6 +547,36 @@ describe("cards that are not boxes (#3031)", () => {
     expect(collisions(d)).toEqual([]);
   });
 
+  it.each([
+    ["database", "Hub"],
+    ["user", "Hub"],
+  ])(
+    "ends every lane of a busy %s on its drawn border, below the medallion (#4376)",
+    (kind, id) => {
+      const many = Array.from({ length: 10 }, (_, i) => `S${i}`);
+      const edges = many.flatMap((s) =>
+        kind === "user" ? [`${id} -> ${s} "uses"`] : [`${s} -> ${id} "reads"`],
+      );
+      const { svg } = compile(`system S {
+  ${kind} ${id} { label "Hub" }
+  ${many.map((s) => `service ${s}`).join("\n  ")}
+  ${edges.join("\n  ")}
+}`);
+      const s2 = readFocusSource(svg);
+      const r = Number(/<circle[^>]* r="([\d.]+)"/.exec(s2.cards.get(id)!.markup)![1]);
+      const onHub = (d: FocusDrawing) => {
+        const box = d.cards.find((c) => c.id === id)!.box;
+        return d.lanes.map((l) => l.points[l.to === id ? l.points.length - 1 : 0].y - box.y);
+      };
+      const node = onHub(buildFocusCanvas(s2, { kind: "node", id }));
+      expect(node).toHaveLength(10);
+      const [from, to] = kind === "user" ? [id, "S0"] : ["S0", id];
+      const edge = onHub(buildFocusCanvas(s2, { kind: "edge", from, to }));
+      expect(edge).toHaveLength(1);
+      for (const y of [...node, ...edge]) expect(y).toBeGreaterThan(r);
+    },
+  );
+
   it("applies a translate on the card's own group", () => {
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg">` +
@@ -308,7 +589,7 @@ describe("cards that are not boxes (#3031)", () => {
     });
   });
 
-  it("measures a cylinder from its path and ellipse, not from a missing rect", () => {
+  it("measures a card from its path and ellipse when it has no rect", () => {
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg">` +
       `<g data-node-id="Db"><path d="M10 25 L10 75 A50 15 0 0 0 110 75 L110 25 A50 15 0 0 1 10 25"/>` +
@@ -338,28 +619,54 @@ describe("canFocus", () => {
   });
 });
 
-describe("wrapLabel", () => {
-  it("wraps between words within the width", () => {
-    const lines = wrapLabel(
-      "authorizes every request via @/permissions (canViewWebsiteSection, canViewReport) and parseRequest/checkAuth",
+describe("a domain of an expanded service with an id that is taken (#4383)", () => {
+  const sourceWith = (domain: string) =>
+    readFocusSource(
+      compile(
+        `system Shop {
+  user Buyer {}
+  service Pay {}
+  service Order { domain Other {} domain ${domain} { ${domain} -> Other "inside" } }
+  Buyer -> Order "buys"
+  Buyer -> Pay "pays"
+}`,
+        { expandedContainers: new Set(["Order"]) },
+      ).svg,
     );
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(300);
+  const outOf = (source: ReturnType<typeof sourceWith>, id: string) =>
+    edgesOf(source, id).outgoing.map((e) => e.label);
+
+  it.each(["Free", "Buyer"])("shows the user its own relations beside a domain %s", (domain) => {
+    const source = sourceWith(domain);
+    expect(outOf(source, "Buyer")).toEqual(["pays"]);
+    expect(outOf(source, domain === "Free" ? "Free" : "Order/Buyer")).toEqual(["inside"]);
   });
 
-  it("cuts a token wider than the line by code point", () => {
-    const lines = wrapLabel(
-      "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
-      120,
-    );
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(labelTextWidth(line)).toBeLessThanOrEqual(120);
-    expect(lines.join("")).toBe(
-      "リクエストごとに権限を確認し認証トークンを検証してから処理を委譲する".repeat(2),
-    );
+  it("leaves the edges on the frame out of the relations of a domain with its id", () => {
+    const source = sourceWith("Order");
+    expect(edgesOf(source, "Order/Order").incoming).toEqual([]);
+    expect(outOf(source, "Order/Order")).toEqual(["inside"]);
+    expect(canFocus(source, { kind: "edge", from: "Buyer", to: "Order" })).toBe(false);
   });
+});
 
-  it("returns nothing for an empty label", () => {
-    expect(wrapLabel("")).toEqual([]);
+describe("a domain with the id of its service (#4345)", () => {
+  const svgWith = (domain: string) =>
+    compile(
+      `system Shop {
+  user Buyer {}
+  Buyer -> Order "asks"
+  service Order { domain ${domain} { ${domain} -> Pay "settles" } domain Pay {} Order -> Web.Front "tells" }
+}
+system Web { service Front { Front -> Shop.Order "calls" } }`,
+      { viewPath: ["Shop", "Order"] },
+    ).svg;
+
+  it.each(["Item", "Order"])("leaves the service's own edges out of the relations of %s", (id) => {
+    const source = readFocusSource(svgWith(id));
+    const { incoming, outgoing } = edgesOf(source, id);
+    expect(incoming).toEqual([]);
+    expect(outgoing.map((e) => e.label)).toEqual(["settles"]);
+    expect(canFocus(source, { kind: "edge", from: "Web.Front", to: id })).toBe(false);
   });
 });

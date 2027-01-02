@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { Diagnostic, EdgeDirection, NodeMetadata } from "@karasu-tools/core";
+import type { NodeDetailsRequest } from "./useNodeDetailsRequest.js";
+import type { EdgeDirection, NodeMetadata } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
 import type { PreviewContextValue } from "../state/preview-context.js";
 import type { SharePayload } from "../utils/inline-share.js";
@@ -15,9 +16,11 @@ interface UsePreviewContextValueArgs {
   highlightedNodeId: string | null;
   /** The attribute `highlightedNodeId` is matched against, set by its producer (#2818). */
   highlightAttribute: HighlightAttribute;
+  highlightedNodePath: string | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917); empty on the deploy view. */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  detailsRequest: NodeDetailsRequest | null;
 
   // Sliced from the `useAppViews` bundle types (#2015 point 8) instead of
   // re-listing each field's type by hand — the field names/types stay the
@@ -25,15 +28,20 @@ interface UsePreviewContextValueArgs {
   system: Pick<
     SystemViewBundle,
     | "svg"
+    | "svgViewPath"
     | "diagnostics"
     | "warnings"
+    | "settledEntryPath"
     | "hasDeployDiagram"
+    | "entityView"
+    | "hasEntityView"
     | "nodeDiff"
     | "nodeDiffByPath"
     | "resolvedSystems"
     | "physicalTargets"
     | "toggleCategory"
     | "toggleGroup"
+    | "folds"
     | "toggleExpand"
     | "groupBy"
     | "setGroupBy"
@@ -48,12 +56,16 @@ interface UsePreviewContextValueArgs {
     | "expansionOverload"
     | "onCollapseAllToggle"
   >;
-  deploy: Pick<DeployViewBundle, "svg" | "diagnostics" | "warnings" | "deployBlocks">;
+  deploy: Pick<
+    DeployViewBundle,
+    "svg" | "diagnostics" | "warnings" | "settledEntryPath" | "deployBlocks"
+  >;
   org: Pick<
     OrgViewBundle,
     | "svg"
     | "diagnostics"
     | "warnings"
+    | "settledEntryPath"
     | "orgTreeSvg"
     | "orgTreeExportSvg"
     | "toggleTeamExpand"
@@ -79,7 +91,7 @@ interface UsePreviewContextValueArgs {
   previewFocused: boolean;
   togglePreviewFocus: () => void;
   /** Already gated by the host (undefined in editor-less modes). */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
 
   isOrgTreeViewOpen: boolean;
   toggleOrgTreeView: () => void;
@@ -89,9 +101,6 @@ interface UsePreviewContextValueArgs {
 
   isEntityViewOpen: boolean;
   toggleEntityView: () => void;
-  entityViewSvg?: string;
-  entityViewDiagnostics: Diagnostic[];
-  hasEntityView: boolean;
 
   styleTargetPath?: string;
   onPickEdgeDirection?: (canonicalId: string, direction: EdgeDirection) => void;
@@ -104,9 +113,22 @@ interface UsePreviewContextValueArgs {
   hasKrsSource?: boolean;
   /** Flattens the project into a share payload (PreviewColumn's Share button). */
   getShareBundle?: () => Promise<SharePayload>;
-  /** Names the document a finding's position is in (banner and warning panel, #2715). */
+  /** Names the document a finding's position is in (the diagnostics panel, #2715). */
   currentFilePath: string | null;
   displayRoot: string | null;
+}
+
+/** The highlight of the views whose cards have a path: the system and the org view. */
+function useNodeHighlightProps({
+  highlightedNodeId,
+  highlightAttribute,
+  highlightedNodePath,
+  nav: { clearHighlight: onClearHighlight },
+}: UsePreviewContextValueArgs) {
+  return useMemo(
+    () => ({ highlightedNodeId, highlightAttribute, highlightedNodePath, onClearHighlight }),
+    [highlightedNodeId, highlightAttribute, highlightedNodePath, onClearHighlight],
+  );
 }
 
 /**
@@ -123,6 +145,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     highlightAttribute,
     nodeMetadata,
     nodeMetadataByPath,
+    detailsRequest,
     system,
     deploy,
     org,
@@ -148,9 +171,6 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     toggleTeamDependencies,
     isEntityViewOpen,
     toggleEntityView,
-    entityViewSvg,
-    entityViewDiagnostics,
-    hasEntityView,
     styleTargetPath,
     onPickEdgeDirection,
     readOnly,
@@ -162,6 +182,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
     displayRoot,
   } = args;
 
+  const highlight = useNodeHighlightProps(args);
   return useMemo<PreviewContextValue>(
     () => ({
       activeView,
@@ -169,15 +190,19 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       onActiveViewChange: navigateActiveView,
       systemView: {
         svg: system.svg,
+        svgViewPath: system.svgViewPath,
         diagnostics: system.diagnostics,
         viewPath,
         breadcrumbItems,
         warnings: system.warnings,
+        settledEntryPath: system.settledEntryPath,
         onBreadcrumbNavigate: navigateViewPath,
         onDeployButtonClick: nav.handleDeployButtonClick,
         onTeamButtonClick: nav.handleTeamButtonClick,
+        onGhostClick: nav.handleGhostClick,
         onCategoryToggle: system.toggleCategory,
         onGroupToggle: system.toggleGroup,
+        folds: system.folds,
         onExpandToggle: system.toggleExpand,
         groupBy: system.groupBy,
         onGroupByChange: system.setGroupBy,
@@ -191,9 +216,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         allCollapsed: system.allCollapsed,
         expansionOverload: system.expansionOverload,
         onCollapseAllToggle: system.onCollapseAllToggle,
-        highlightedNodeId,
-        highlightAttribute,
-        onClearHighlight: nav.clearHighlight,
+        ...highlight,
         nodeDiff: system.nodeDiff,
         nodeDiffByPath: system.nodeDiffByPath,
         systems: system.resolvedSystems,
@@ -203,6 +226,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         svg: deploy.svg,
         diagnostics: deploy.diagnostics,
         warnings: deploy.warnings,
+        settledEntryPath: deploy.settledEntryPath,
         highlightedNodeId,
         highlightAttribute,
         onClearHighlight: nav.clearHighlight,
@@ -214,14 +238,14 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         viewPath,
         breadcrumbItems: orgBreadcrumbItems,
         warnings: org.warnings,
+        settledEntryPath: org.settledEntryPath,
         onBreadcrumbNavigate: navigateViewPath,
-        highlightedNodeId,
-        highlightAttribute,
-        onClearHighlight: nav.clearHighlight,
+        ...highlight,
         onOwnedServiceClick: nav.handleOwnedServiceClick,
       },
       nodeMetadata,
       nodeMetadataByPath,
+      detailsRequest,
       deployBlocks: deploy.deployBlocks,
       selectedDeployBlockId,
       onDeployBlockChange: nav.handleDeployBlockChange,
@@ -249,9 +273,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       hasTeamDependencyView: org.hasTeamDependencyView,
       isEntityViewOpen,
       onEntityViewToggle: toggleEntityView,
-      entityViewSvg,
-      entityViewDiagnostics,
-      hasEntityView,
+      entityView: system.entityView,
+      hasEntityView: system.hasEntityView,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,
@@ -266,8 +289,10 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       navigateViewPath,
       system.hasDeployDiagram,
       system.svg,
+      system.svgViewPath,
       system.diagnostics,
       system.warnings,
+      system.settledEntryPath,
       system.nodeDiff,
       system.nodeDiffByPath,
       system.resolvedSystems,
@@ -275,14 +300,17 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       deploy.svg,
       deploy.diagnostics,
       deploy.warnings,
+      deploy.settledEntryPath,
       deploy.deployBlocks,
       org.svg,
       org.diagnostics,
       org.warnings,
+      org.settledEntryPath,
       org.orgTreeSvg,
       org.toggleTeamExpand,
       system.toggleCategory,
       system.toggleGroup,
+      system.folds,
       system.toggleExpand,
       system.groupBy,
       system.setGroupBy,
@@ -306,8 +334,10 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       orgBreadcrumbItems,
       highlightedNodeId,
       highlightAttribute,
+      highlight,
       nodeMetadata,
       nodeMetadataByPath,
+      detailsRequest,
       selectedDeployBlockId,
       nav,
       isAllLayersOpen,
@@ -325,9 +355,8 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       toggleOrgTreeView,
       isEntityViewOpen,
       toggleEntityView,
-      entityViewSvg,
-      entityViewDiagnostics,
-      hasEntityView,
+      system.entityView,
+      system.hasEntityView,
       styleTargetPath,
       onPickEdgeDirection,
       readOnly,

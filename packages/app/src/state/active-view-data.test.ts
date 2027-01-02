@@ -25,6 +25,7 @@ function makeCtx(activeView: ActiveView): PreviewContextValue {
     hasDeployDiagram: true,
     onActiveViewChange: noop,
     systemView: {
+      settledEntryPath: "/index.krs",
       svg: "<sys/>",
       diagnostics: empty,
       viewPath: ["S"],
@@ -39,6 +40,7 @@ function makeCtx(activeView: ActiveView): PreviewContextValue {
       systems: [],
     },
     deployView: {
+      settledEntryPath: "/index.krs",
       svg: "<dep/>",
       diagnostics: empty,
       warnings: [depWarn],
@@ -48,6 +50,7 @@ function makeCtx(activeView: ActiveView): PreviewContextValue {
       onContainerClick: noop,
     },
     orgView: {
+      settledEntryPath: "/index.krs",
       svg: "<org/>",
       diagnostics: empty,
       viewPath: ["O"],
@@ -78,7 +81,6 @@ function makeCtx(activeView: ActiveView): PreviewContextValue {
     isEntityViewOpen: false,
     onEntityViewToggle: noop,
     hasEntityView: false,
-    entityViewDiagnostics: empty,
     styleTargetPath: "/theme.krs.style",
     onPickEdgeDirection: noop,
     currentFilePath: null,

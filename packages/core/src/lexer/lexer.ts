@@ -456,9 +456,9 @@ export class Lexer {
 
   private readIdentifierOrKeyword(loc: SourceLocation): Token {
     const value = this.readWordTail(this.advance());
-    const kwType = KEYWORDS[value];
-    if (kwType) {
-      return { type: kwType, value, loc };
+    // `hasOwn`: `constructor` and `toString` are names, not entries of the table.
+    if (Object.hasOwn(KEYWORDS, value)) {
+      return { type: KEYWORDS[value], value, loc };
     }
     return { type: TokenType.Identifier, value, loc };
   }

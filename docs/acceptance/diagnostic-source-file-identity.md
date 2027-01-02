@@ -12,7 +12,7 @@ type: product
   - `packages/core/src/parser/parser.ts` / `packages/core/src/parser/style-parser.ts`（range を作る場所でファイルを載せる）
   - `packages/core/src/fs/import-resolver.ts`（各ファイルのパスをパーサーに渡す）
   - `packages/cli/src/compile-system-view.ts`（`formatDiagLoc`）/ `packages/cli/src/diff.ts`
-  - `packages/app/src/utils/diagnostic-location.ts` / `packages/app/src/components/PreviewPane.tsx` / `packages/app/src/components/WarningPanel.tsx`
+  - `packages/app/src/utils/diagnostic-location.ts` / `packages/app/src/components/DiagnosticsPanel.tsx`
 - **仕様**: `docs/spec/diagnostics.md` の「Source locations」節
 
 > 診断の `loc` は行と列しか持たず、消費側はそれをエントリファイルの位置として読んでいた。import 先の構文エラーや
@@ -88,23 +88,23 @@ type: product
 
   > ✅ Automated — `packages/cli/src/diff.e2e.test.ts` › karasu diff: printed positions are not shifted (#2715) › prints a warning at the declaration's own line and column (TC-C6)
 
-### AC-4: app のプレビューバナーが、開いている文書以外の位置にファイル名を付ける
+### AC-4: app の診断パネルが、開いている文書以外の位置にファイル名を付ける
 
 - [x] TC-D1: 開いている文書の位置は `Line N`（日本語 UI では `N 行目`）、別ファイルの位置は `<プロジェクト相対パス>:N` と表示する
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › PreviewPane > diagnostic banner location › shows the open document's positions as a line of it / spells the line label in the UI locale / names the file when the position is in another one (TC-D1)
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › DiagnosticsPanel location > of a diagnostic › is a line of the open document, in the UI locale / names the file when it is another one (TC-D1)
 
 - [x] TC-D2: 同じ行・同じメッセージの診断が 2 ファイルにあっても、ファイル名で区別される
 
-  > ✅ Automated — `packages/app/src/components/PreviewPane.test.tsx` › PreviewPane > diagnostic banner location › keeps same-line diagnostics from different files apart (TC-D2)
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › DiagnosticsPanel location › lists same-offset findings from two files as two items (TC-D2)
 
 - [x] TC-D3: プロジェクトルートの外にあるファイルや、ルートと接頭辞だけ共有する兄弟ディレクトリは短縮しない
 
   > ✅ Automated — `packages/app/src/utils/diagnostic-location.test.ts` › diagnosticLocationLabel (#2715) › shows the full path when the file is not under the display root / does not shorten a sibling directory that merely shares the root's prefix (TC-D3)
 
-- [x] TC-D4: warning パネルも同じ規則で表示する（開いている文書は `Line N`、別ファイルはパス付き、2 ファイルの同じ offset の warning を別項目にする）
+- [x] TC-D4: resolver の warning の行も同じ規則で表示する（開いている文書は `Line N`、別ファイルはパス付き、2 ファイルの同じ offset の warning を別項目にする）
 
-  > ✅ Automated — `packages/app/src/components/WarningPanel.test.tsx` › WarningPanel location › keeps `Line N` for a warning in the open document / spells the line label in the UI locale / names the file for a warning in another one / lists same-offset warnings from two files as two items (TC-D4)
+  > ✅ Automated — `packages/app/src/components/DiagnosticsPanel.test.tsx` › DiagnosticsPanel location > of a warning › is a line of the open document, in the UI locale / names the file when it is another one, DiagnosticsPanel location › lists same-offset findings from two files as two items (TC-D4)
 
 - [x] TC-D5: 比較中のスナップショットは撮影元のプロジェクト上のパスで、プロジェクトの無いモード（memory / serve）はエントリのディレクトリからの相対パスで示す
 

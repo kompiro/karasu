@@ -56,8 +56,8 @@ describe("compile() with groupBy: team", () => {
 
   it("draws one boundary frame per team when grouped", () => {
     const svg = svgOf("team");
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     expect(svg.match(/data-group="true"/g)?.length).toBe(2);
   });
 
@@ -104,11 +104,15 @@ system Shop {
     // payments' members (Billing, Wallet) are folded into one stub …
     expect(collapsed.svg).not.toContain('data-node-id="Billing"');
     expect(collapsed.svg).not.toContain('data-node-id="Wallet"');
-    expect(collapsed.svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(collapsed.svg).toContain(
+      'data-node-id="__group_collapsed_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
     expect(collapsed.svg).toContain("payments (2)");
     // … while the catalog team stays expanded and framed.
     expect(collapsed.svg).toContain('data-node-id="Search"');
-    expect(collapsed.svg).toContain('data-container-id="__group_payments__"');
+    expect(collapsed.svg).toContain(
+      'data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
   });
 
   it("collapsing every team keeps a stub per team (the group-DAG view)", () => {
@@ -118,8 +122,12 @@ system Shop {
       collapsedGroups: new Set(["payments", "catalog"]),
     });
     if (allCollapsed.diagramType !== "system") throw new Error("expected system view");
-    expect(allCollapsed.svg).toContain('data-node-id="__group_collapsed_payments__"');
-    expect(allCollapsed.svg).toContain('data-node-id="__group_collapsed_catalog__"');
+    expect(allCollapsed.svg).toContain(
+      'data-node-id="__group_collapsed_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
+    expect(allCollapsed.svg).toContain(
+      'data-node-id="__group_collapsed_[&quot;Org&quot;,&quot;catalog&quot;]__"',
+    );
     // No owned service card remains.
     for (const id of ["Billing", "Wallet", "Search", "Catalog"]) {
       expect(allCollapsed.svg).not.toContain(`data-node-id="${id}"`);
@@ -196,8 +204,8 @@ describe("compile() with groupBy: team — multi-system root view (#1884)", () =
     // appear at the root. payments/catalog own services only in Shop, so two
     // frames are drawn — inside the Shop system frame.
     const svg = grouped();
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     expect(svg.match(/data-group="true"/g)?.length).toBe(2);
     // PaymentService is un-owned → no frame minted for it.
     expect(svg).toContain('data-node-id="PaymentService"');
@@ -225,11 +233,13 @@ describe("compile() with groupBy: team — multi-system root view (#1884)", () =
     expect(svg).not.toContain('data-node-id="Billing"');
     expect(svg).not.toContain('data-node-id="Wallet"');
     // Stub id is system-scoped in the multi-system root view (#1884).
-    expect(svg).toContain('data-node-id="__group_collapsed_Shop_payments__"');
+    expect(svg).toContain(
+      'data-node-id="__group_collapsed_Shop_[&quot;Org&quot;,&quot;payments&quot;]__"',
+    );
     expect(svg).toContain("payments (2)");
     // catalog stays expanded and framed.
     expect(svg).toContain('data-node-id="Search"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
   });
 
   it("frames a team that owns members in two systems once per system", () => {
@@ -257,7 +267,9 @@ organization Org {
 `;
     const svg = grouped(spanning);
     // Two payments frames (one per system), plus Billing & PaymentService each once.
-    expect(svg.match(/data-container-id="__group_payments__"/g)?.length).toBe(2);
+    expect(
+      svg.match(/data-container-id="__group_\[&quot;Org&quot;,&quot;payments&quot;\]__"/g)?.length,
+    ).toBe(2);
     expect(svg.match(/data-group="true"/g)?.length).toBe(2);
     expect(svg.match(/data-node-id="Billing"/g)?.length).toBe(1);
     expect(svg.match(/data-node-id="PaymentService"/g)?.length).toBe(1);
@@ -269,8 +281,12 @@ organization Org {
     // re-anchored onto the stub — not silently dropped as before the fix.
     const svg = grouped(MULTI, new Set(["catalog"]));
     expect(svg).not.toContain('data-node-id="Search"');
-    expect(svg).toContain('data-node-id="__group_collapsed_Shop_catalog__"');
-    expect(svg).toContain('data-edge-from="__group_collapsed_Shop_catalog__"');
+    expect(svg).toContain(
+      'data-node-id="__group_collapsed_Shop_[&quot;Org&quot;,&quot;catalog&quot;]__"',
+    );
+    expect(svg).toContain(
+      'data-edge-from="__group_collapsed_Shop_[&quot;Org&quot;,&quot;catalog&quot;]__"',
+    );
     expect(svg).toContain('data-edge-to="PaymentGateway.PaymentService"');
   });
 
@@ -299,10 +315,15 @@ organization Org {
 `;
     const svg = grouped(spanning, new Set(["payments"]));
     // One system-scoped stub per system, each present exactly once (no overwrite).
-    expect(svg.match(/data-node-id="__group_collapsed_Shop_payments__"/g)?.length).toBe(1);
-    expect(svg.match(/data-node-id="__group_collapsed_PaymentGateway_payments__"/g)?.length).toBe(
-      1,
-    );
+    expect(
+      svg.match(/data-node-id="__group_collapsed_Shop_\[&quot;Org&quot;,&quot;payments&quot;\]__"/g)
+        ?.length,
+    ).toBe(1);
+    expect(
+      svg.match(
+        /data-node-id="__group_collapsed_PaymentGateway_\[&quot;Org&quot;,&quot;payments&quot;\]__"/g,
+      )?.length,
+    ).toBe(1);
     // The folded members are gone (folded into their per-system stub).
     expect(svg).not.toContain('data-node-id="Billing"');
     expect(svg).not.toContain('data-node-id="PaymentService"');

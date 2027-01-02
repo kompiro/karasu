@@ -1,5 +1,6 @@
 import type { KrsNode, KrsEdge, NodeIdPath } from "../types/ast.js";
 import { nodePathIdentityKey } from "../parser/node-path.js";
+import type { MappedTable } from "./mapped-table.js";
 
 /**
  * A single constituent domain edge that was aggregated into an implicit service edge.
@@ -44,8 +45,15 @@ export type ViewPath = string[];
  */
 interface GhostService {
   node: KrsNode;
-  /** Full path rooted at the frame's system id — the layout key (#2548). */
+  /** Full path rooted at the frame's system id (#2548). */
   path: NodeIdPath;
+  /**
+   * Layout key, and the ghost's end of its edges: the path as `nodePathRefId`
+   * writes it (`Shop.Api`), with more in front of it when that is taken: by
+   * the service on the canvas, a child of it or a user (`"Shop.Api"`, #3490), or by
+   * the card of the same service among the callers (#4347).
+   */
+  key: string;
   /**
    * Labels of the nodes between the frame and this one, joined with ` › `, shown
    * muted under the card. Absent for a direct child, which is every ghost that
@@ -60,12 +68,28 @@ export interface GhostSystem {
 }
 
 /**
- * An edge whose source a view renamed: it is a ghost there, named by the ghost's
- * key (`Portal.Web`). `written` is the edge as the page of its source spells it. A
+ * An edge with an end that a view renamed: it is a ghost there, or a domain of an
+ * expanded service (#4383), named by the card's key (`Portal.Web`). `written` is the edge before that, as the page of
+ * its source spells it or, for an edge to another system or to an entity, as the
+ * model does. A
  * style rule matches either, so `edge[from=Web]` reaches the edge on both pages.
+ * `idTo` is the target in the id of the edge, where the model may write it in more
+ * than one way (#4502).
  */
 export interface RespelledEdge extends KrsEdge {
   written?: KrsEdge;
+  idTo?: string;
+}
+
+export interface GhostUser {
+  node: KrsNode;
+  /**
+   * Layout key, and the user's end of its edges: the bare id, or `<system>.<user>`
+   * when another card on the canvas holds that id (#4345), in a compare on either side (#4346).
+   */
+  key: string;
+  /** Full path of the user, so the card is styled as that node whatever its {@link key}. */
+  path: NodeIdPath;
 }
 
 export interface GhostDomain {
@@ -90,18 +114,25 @@ export interface GhostDomain {
 export interface GhostEntity {
   /** The foreign entity node (its `id` is the bare entity id). */
   node: KrsNode;
-  /** Label of the domain that owns this entity — shown as sub-label on the ghost node. */
+  /**
+   * Label of the domain that owns this entity, shown as the sub-label of the ghost
+   * or as the title of its frame. Where another domain on the canvas shows the same
+   * label from a service of another label, the service comes first (`Web › Account`).
+   */
   parentDomainLabel: string;
   /**
    * Id of the domain that owns this entity. The ghost band (#2823) groups ghost
    * entities per owning domain by this, not by the label, which two domains may
-   * share.
+   * share. The domains of two services may share an id too: the later one goes by
+   * its path (`Billing.Order`), as far up as it takes to tell it apart (#3490).
    */
   parentDomainId: string;
   /**
    * Qualified `<domainId>.<entityId>` key. Ghost entities are keyed and laid out
    * by this (not the bare id) because entity ids are only warning-level unique
    * (`entity-anchor-collision`), so two foreign entities could share a bare id.
+   * Where two share this too (a domain id used in two services), the later one's
+   * key takes in more of its path (`Billing.Order.Item`, #3490).
    */
   key: string;
   /** Full path of the entity, so the card is styled as that node whatever its {@link key}. */
@@ -111,10 +142,12 @@ export interface GhostEntity {
 export interface ViewSlice {
   containerNode: KrsNode | null;
   childNodes: KrsNode[];
-  childEdges: KrsEdge[];
+  childEdges: RespelledEdge[];
   ancestorChain: KrsNode[];
-  ghostUsers: KrsNode[];
-  ghostUserEdges: KrsEdge[];
+  /** Service view only: the users connected to this service. */
+  ghostUsers: GhostUser[];
+  /** Service view only: the edges between them and this service, the user's end being its `key`. */
+  ghostUserEdges: RespelledEdge[];
   /** Root view only: all systems for parallel display. Empty at other levels. */
   systems: KrsNode[];
   /**
@@ -125,7 +158,7 @@ export interface ViewSlice {
   /** Service view only: external systems referenced via cross-system edges (outgoing). */
   ghostSystems: GhostSystem[];
   /** Service view only: the cross-system edges targeting ghost systems (outgoing). */
-  ghostSystemEdges: KrsEdge[];
+  ghostSystemEdges: RespelledEdge[];
   /** Service view only: external systems that call into this service (incoming). */
   callerGhostSystems: GhostSystem[];
   /**
@@ -157,6 +190,8 @@ export interface ViewSlice {
    * matching how {@link GhostEntity} and local child nodes are keyed in layout.
    */
   ghostEntityEdges: RespelledEdge[];
+  /** Entity view only: the table of each card that maps to one, ghosts included (#4532). */
+  mappedTables?: ReadonlyMap<KrsNode, MappedTable>;
   /**
    * Maps dot-notation resource node IDs (e.g. "OrderDB.OrderTable") to the
    * resolved label of the referenced infra sub-resource (e.g. "注文テーブル").
@@ -171,9 +206,9 @@ export interface ViewSlice {
    */
   resourceInferredTagsMap: ReadonlyMap<string, string>;
   /**
-   * Maps `edgeKindKey` of an implicit service edge to the list of constituent domain edges
-   * that were aggregated into a single "N domain edges" implicit service edge.
-   * Only populated for pairs with 2 or more domain edges.
+   * Maps `edgeKindKey` of an implicit service edge to its constituent domain edges:
+   * the ones aggregated into an "N domain edges" edge, or the one a single
+   * passthrough re-anchors (#4179). The detail panel lists them from two rows on.
    */
   implicitEdgeDetails: Map<string, DomainEdgeDetail[]>;
   /**
@@ -193,20 +228,79 @@ export interface ViewSlice {
    * Containers expanded in place (#1921): each entry names a service whose
    * domain children were spliced into `childNodes` as a boundary-frame band.
    * The layout bands the members contiguously and draws a titled frame; empty
-   * on every view except the root system view with expansion active.
+   * on every view except the root system view with expansion active. Of the first
+   * system frame; {@link frameCardsOf} answers for each.
    */
   expandedFrames: ExpandedFrame[];
+  /**
+   * The domains those frames brought onto the canvas, by the id of their card in
+   * `childNodes`. In a compare, the ones of both sides. Read it through
+   * {@link splicedPath}, not from the card's id.
+   */
+  splicedCards?: ReadonlyMap<string, SplicedCard>;
+}
+
+/**
+ * A domain drawn on the system view because its service is expanded in place.
+ * Its card has the domain's id, or a key (`Order/Order`) where another card or an
+ * expanded service has that id (#4383): the canvas knows each card by one id.
+ */
+export interface SplicedCard {
+  serviceId: string;
+  domainId: string;
+  /** What the domain inherits when it has no annotation of its own. */
+  serviceAnnotations: readonly string[];
+}
+
+/** The path of the card `id` below the canvas scope: through its service for a spliced domain. */
+export function splicedPath(slice: Pick<ViewSlice, "splicedCards">, id: string): string[] {
+  const card = slice.splicedCards?.get(id);
+  return card === undefined ? [id] : [card.serviceId, card.domainId];
 }
 
 /**
  * One container expanded in place in the system view (#1921). Its `memberIds`
- * are the domain child ids spliced into the sibling grid; `label` titles the
+ * are the ids of the domain cards spliced into the sibling grid ({@link SplicedCard}); `label` titles the
  * boundary frame the layout draws around that contiguous band.
  */
 export interface ExpandedFrame {
   containerId: string;
   label: string;
   memberIds: string[];
+}
+
+/** The cards of one system frame, and what in-place expansion made of its services. */
+export interface FrameCards {
+  childNodes: KrsNode[];
+  expandedFrames: ExpandedFrame[];
+  splicedCards: ReadonlyMap<string, SplicedCard>;
+}
+
+const NO_SPLICED_CARDS: ReadonlyMap<string, SplicedCard> = new Map();
+
+/**
+ * The cards of the `index`-th system frame of a root canvas. Those of the first one are
+ * the slice's own, which the canvas of a lone system draws; the others are kept beside
+ * their edges (#4096).
+ */
+export function frameCardsOf(
+  slice: Pick<
+    ViewSlice,
+    "childNodes" | "expandedFrames" | "splicedCards" | "systemEdges" | "systems"
+  >,
+  index: number,
+): FrameCards {
+  if (index === 0) {
+    const { childNodes, expandedFrames, splicedCards = NO_SPLICED_CARDS } = slice;
+    return { childNodes, expandedFrames, splicedCards };
+  }
+  return (
+    slice.systemEdges?.get(systemFrameKey(slice.systems, index))?.cards ?? {
+      childNodes: slice.systems[index].children,
+      expandedFrames: [],
+      splicedCards: NO_SPLICED_CARDS,
+    }
+  );
 }
 
 /**
@@ -246,6 +340,8 @@ export interface SystemFrameEdges {
    * one system decide the state of an identically named edge in another.
    */
   edgeDiffState?: ReadonlyMap<string, string>;
+  /** The cards of a frame after the first, read through {@link frameCardsOf}. */
+  cards?: FrameCards;
 }
 
 /**
@@ -305,18 +401,32 @@ export type ViewSpelledEdges = Pick<
   | "callerGhostSystemEdges"
   | "ghostDomainEdges"
   | "ghostEntityEdges"
+  | "systemEdges"
 >;
 
 /**
  * The edges a slice may spell in a way the model does not: the ones a view
  * derives, those to a ghost domain or entity, whose end is the ghost's key
- * (#4038), those of a ghost user, where a whole path to the service is its id, and
+ * (#4038), those of a ghost user, whose end is the user's key (#4345) and where a
+ * whole path to the service is its id, and
  * those of a ghost system, whose service may share its id with one of this system.
  * Every caller of `resolveStyles` with a slice passes these as `extraEdges`.
+ *
+ * An edge that only a system frame has comes first. A compare makes one: it pairs the
+ * edges of `childEdges` across the frames, so a removed line may be in its own frame
+ * alone (#4493).
  */
 export function viewSpelledEdges(slice: ViewSpelledEdges): RespelledEdge[] {
+  const child = new Set(slice.childEdges);
+  const onlyInFrame = [...(slice.systemEdges?.values() ?? [])].flatMap(({ edges }) =>
+    edges.filter((edge) => !child.has(edge)),
+  );
+  return [...onlyInFrame, ...slice.childEdges, ...foreignEdges(slice)];
+}
+
+/** The edges of a slice that `childEdges` does not hold: one end is no card of the canvas. */
+export function foreignEdges(slice: ViewSpelledEdges): RespelledEdge[] {
   return [
-    ...slice.childEdges,
     ...slice.crossSystemEdges,
     ...slice.ghostUserEdges,
     ...slice.ghostSystemEdges,

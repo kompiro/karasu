@@ -106,26 +106,29 @@ export function ProjectPicker({
           placeholder="Search projects…"
           aria-label="Search projects"
           role="combobox"
-          aria-expanded
-          aria-controls="project-picker-list"
+          aria-expanded={filtered.length > 0}
+          aria-controls={filtered.length > 0 ? "project-picker-list" : undefined}
           aria-activedescendant={
             filtered[selectedIndex] ? `project-picker-option-${selectedIndex}` : undefined
           }
           spellCheck={false}
           className="w-full border-0 border-b border-[color:var(--border-strong)] bg-transparent px-4 py-3 text-sm text-[color:var(--text-primary)] outline-none placeholder:text-[color:var(--text-secondary)]"
         />
-        <ul
-          id="project-picker-list"
-          role="listbox"
-          aria-label="Projects"
-          className="max-h-[320px] overflow-y-auto py-1"
-        >
-          {filtered.length === 0 ? (
-            <li role="none" className="px-4 py-3 text-sm text-[color:var(--text-secondary)]">
+        {/* A listbox must own an option, so the empty state replaces it (ARIA 1.2, #3867). */}
+        {filtered.length === 0 ? (
+          <div className="py-1">
+            <div className="px-4 py-3 text-sm text-[color:var(--text-secondary)]">
               No matching projects
-            </li>
-          ) : (
-            filtered.map((project, index) => (
+            </div>
+          </div>
+        ) : (
+          <ul
+            id="project-picker-list"
+            role="listbox"
+            aria-label="Projects"
+            className="max-h-[320px] overflow-y-auto py-1"
+          >
+            {filtered.map((project, index) => (
               <li key={project.id} role="none">
                 <button
                   type="button"
@@ -144,9 +147,9 @@ export function ProjectPicker({
                   )}
                 </button>
               </li>
-            ))
-          )}
-        </ul>
+            ))}
+          </ul>
+        )}
       </DialogContent>
     </Dialog>
   );

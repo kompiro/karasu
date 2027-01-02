@@ -138,10 +138,10 @@ describe("releaseTagDecision", () => {
     expect(releaseTagDecision("abc", "abc")).toBe("published");
   });
 
-  it("falls back to `vsce show` when the tag is missing or on another commit", () => {
-    expect(releaseTagDecision(null, "abc")).toBe("check-marketplace");
+  it("tells a missing tag from one on another commit, and leaves both to `vsce show`", () => {
+    expect(releaseTagDecision(null, "abc")).toBe("untagged");
     // karasu-vscode@0.1.2 points at a commit other than the one that set 0.1.2.
-    expect(releaseTagDecision("other", "abc")).toBe("check-marketplace");
+    expect(releaseTagDecision("other", "abc")).toBe("tagged-elsewhere");
   });
 
   it("refuses to decide without the build commit", () => {
@@ -153,7 +153,7 @@ describe("releaseTagDecision", () => {
     try {
       main(["release-tag", "--tag-target", "", "--commit", "abc"]);
       main(["release-tag", "--tag-target", "abc", "--commit", "abc"]);
-      expect(log.mock.calls).toEqual([["check-marketplace"], ["published"]]);
+      expect(log.mock.calls).toEqual([["untagged"], ["published"]]);
     } finally {
       log.mockRestore();
     }

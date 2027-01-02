@@ -71,6 +71,7 @@ flowchart TD
     ADR_3026["ADR-3026<br/>同じ行の 2 枚を結ぶエッジを、行の上下の行間チャネルで回す"]
     ADR_3027["ADR-3027<br/>見た目が同じ両方向の edge の組を、card を動かさずに両端に矢印のある 1 本の線で描く"]
     ADR_3034["ADR-3034<br/>エッジラベルの探索範囲は約 90px のまま広げない"]
+    ADR_3035["ADR-3035<br/>カードの description は文字数でなく、カードの行に収まる分だけを描く"]
     ADR_3036["ADR-3036<br/>置けなかったラベルの分だけ、行間のチャネルと行内の隙間を開く（候補から選ぶ）"]
     ADR_3088["ADR-3088<br/>行間チャネルのレーンを、run がつながる縦線の向きで並べる"]
     ADR_3090["ADR-3090<br/>交差マーク（ホップ・junction chip・trunk band）をエッジの減光に追随させる"]
@@ -79,7 +80,15 @@ flowchart TD
     ADR_3134["ADR-3134<br/>同じ行間チャネルに降りる corridor / mixed route を、チャネルの中で 1..."]
     ADR_3154["ADR-3154<br/>ドリルダウンのガターは枠の内側のカードで測り、足りない幅を枠の側面に予約する"]
     ADR_3155["ADR-3155<br/>ずらしたエッジラベルは既定位置と同じ側に留め、枠の線に掛けない"]
+    ADR_3253["ADR-3253<br/>全レイヤー表示のエッジの hover は、アプリが iframe に規則を渡して実現する"]
     ADR_3309["ADR-3309<br/>同じ行の経路が stub の席の取り合いで拒否されたとき、最後の候補で席をカードの幅いっぱいま..."]
+    ADR_4096["ADR-4096<br/>system が 2 つ以上ある図でも、どの system の service もその場で展開する"]
+    ADR_4098["ADR-4098<br/>自分自身への edge は、ほかの線の経路が決まった後に、カードの角を回る輪で描く"]
+    ADR_4135["ADR-4135<br/>ghost edge のラベルは自分の線のそばに置き、空きが無ければ枠の線、ほかの ghost..."]
+    ADR_4237["ADR-4237<br/>team は organization から始まるパスで引き、チーム間の依存の表示名だけは重な..."]
+    ADR_4286["ADR-4286<br/>書き出した SVG は、svgo の既定の設定を通してもリンクと表示が壊れない形にする"]
+    ADR_4347["ADR-4347<br/>表示中のサービスを呼び、そこから呼ばれてもいる別システムのサービスは、左右に 1 枚ずつ描く"]
+    ADR_4376["ADR-4376<br/>database・queue・storage は、キーワードを変えずに、user と同じメダリ..."]
     ADR_9005["ADR-9005<br/>SVGアイコンファイルの外部インポート方式"]
     ADR_9007["ADR-9007<br/>インタラクティブ SVG レンダリングと NodeDetailPanel"]
     ADR_9015["ADR-9015<br/>全ビュー統合バンドル SVG（buildAllViewsSvg）"]
@@ -101,6 +110,7 @@ flowchart TD
   ADR_2269["ADR-2269<br/>[styling] team フレームの色は team カードと同じセレクタで指定する — `team` / `#..."]
   ADR_2550["ADR-2550<br/>[parser] nodePathIndex の多重判定を collect-then-decide にして宣言順..."]
   ADR_2818["ADR-2818<br/>[navigation] クロスナビゲーションのハイライトは、手渡す側が名指した 1 つの属性でノード id を突き合わせる"]
+  ADR_2935["ADR-2935<br/>[navigation] 1 つのノードを指す受け渡しは id とパスを運び、カードとの突き合わせは app の 1 か..."]
   ADR_2995["ADR-2995<br/>[project] ギャラリーの公開投稿の OGP 画像を要求時に描き、保存せず edge のキャッシュに置く"]
   ADR_9008["ADR-9008<br/>[parser] AST 再構成 — Discriminated Union とプロパティブロック"]
   ADR_9009["ADR-9009<br/>[app-ui] ツールバーボタンはアイコン+テキストラベル必須"]
@@ -127,6 +137,7 @@ flowchart TD
   ADR_2934 --> ADR_2917
   ADR_2934 --> ADR_2550
   ADR_2958 --> ADR_2631
+  ADR_4237 --> ADR_2934
   ADR_9007 --> ADR_9008
   ADR_9007 --> ADR_21
   ADR_9015 --> ADR_22
@@ -144,6 +155,8 @@ flowchart TD
   ADR_2173 --> ADR_2065
   ADR_2269 --> ADR_1858
   ADR_2818 --> ADR_2714
+  ADR_2935 --> ADR_2917
+  ADR_2935 --> ADR_2818
   ADR_2995 --> ADR_1805
   ADR_9011 --> ADR_9007
   ADR_2906 -.supersedes.-> ADR_2376
@@ -219,6 +232,7 @@ flowchart TD
   class ADR_3026 accepted
   class ADR_3027 accepted
   class ADR_3034 not_adopted
+  class ADR_3035 accepted
   class ADR_3036 accepted
   class ADR_3088 accepted
   class ADR_3090 accepted
@@ -227,7 +241,15 @@ flowchart TD
   class ADR_3134 accepted
   class ADR_3154 accepted
   class ADR_3155 accepted
+  class ADR_3253 accepted
   class ADR_3309 accepted
+  class ADR_4096 accepted
+  class ADR_4098 accepted
+  class ADR_4135 accepted
+  class ADR_4237 accepted
+  class ADR_4286 accepted
+  class ADR_4347 accepted
+  class ADR_4376 accepted
   class ADR_9005 accepted
   class ADR_9007 accepted
   class ADR_9015 accepted
@@ -248,6 +270,7 @@ flowchart TD
   class ADR_2269 ghost
   class ADR_2550 ghost
   class ADR_2818 ghost
+  class ADR_2935 ghost
   class ADR_2995 ghost
   class ADR_9008 ghost
   class ADR_9009 ghost

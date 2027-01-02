@@ -14,6 +14,7 @@ related_to:
   - ADR-2174
   - ADR-2596
   - ADR-2714
+  - ADR-4237
 scope:
   packages: [core]
 assumptions:

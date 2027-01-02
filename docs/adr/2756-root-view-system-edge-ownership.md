@@ -4,7 +4,7 @@ title: root view の各 system フレームは自分の子から導出したエ�
 status: accepted
 date: 2026-09-26
 topic: renderer
-related_to: [ADR-2521, ADR-2223, ADR-681, ADR-1884, ADR-463, ADR-1314]
+related_to: [ADR-2521, ADR-2223, ADR-681, ADR-1884, ADR-463, ADR-1314, ADR-4096]
 scope:
   packages:
     - core

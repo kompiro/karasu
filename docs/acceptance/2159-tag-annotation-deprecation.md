@@ -7,8 +7,8 @@
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)（第 4 状態を状態 (2) に解消）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`tag-not-builtin` / `annotation-not-builtin`）
-  - `packages/core/src/resolver/warnings.ts`（detector + `SYSTEM_ASSIGNED_TAGS`）
-  - `packages/i18n/src/{types,en,ja,render-warning}.ts`
+  - `packages/core/src/resolver/vocabulary-warnings.ts`（detector）、`packages/core/src/builtins/tool-vocabulary.ts`（`SYSTEM_ASSIGNED_TAGS`）
+  - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープは **v1.x の additive な deprecation 診断**のみ。facet construct（Part B）、
 > style セレクタへの deprecation 告知（B8）、v2.0 の閉鎖そのものは対象外。
@@ -41,5 +41,5 @@
 
 ### 手動確認（CI で検証できない項目）
 
-- [ ] M-1: app の WarningPanel で `[cache]` タグ / `@canary` アノテーションを持つモデルを開くと、「効果がない」旨の warning が警告アイコン（info ではない）付きで表示され、詳細行の移行先ガイドが en / ja とも読めること（`.krs language v2.0` で変更 — #2677）
+- [ ] M-1: app で `[cache]` タグ / `@canary` アノテーションを持つモデルを開くと、診断パネル（閉じていれば見出しを押して開く）に、「効果がない」旨の warning が警告アイコン（info ではない）付きで表示され、詳細行の移行先ガイドが en / ja とも読めること（`.krs language v2.0` で変更 — #2677）
 - [ ] M-2: 既存の examples（getting-started / ec-platform / multi-file-system）を app で開いても deprecation warning が 1 件も出ないこと

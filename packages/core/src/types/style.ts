@@ -375,6 +375,12 @@ export interface ResolvedStyles {
   defaultNodeStyle: ResolvedNodeStyle;
   defaultEdgeStyle: ResolvedEdgeStyle;
   /**
+   * How a line that stands for several relations is drawn (#4539), by its kind and mark
+   * (`mergedStyleKey`). Only rules that hold for any such relation reach it: one that
+   * names an edge, or another tag, is about a relation and not about the line.
+   */
+  mergedEdges: ReadonlyMap<string, ResolvedEdgeStyle>;
+  /**
    * Per-node layout hints (e.g. `column`). Only nodes that resolved at
    * least one hint property are present. Empty when no `.krs.style` rule
    * produced a recognized layout hint.
@@ -387,6 +393,15 @@ export interface ResolvedStyles {
    * is empty must not take a same-named node's hint from the bare map.
    */
   layoutHintsByPath: Map<string, ResolvedLayoutHints>;
+  /**
+   * Team and member styles by full path, organization first (`nodePathRefId`).
+   * Two organizations can each have a team of one id, and {@link nodes} holds
+   * one of them (#4237). Not part of {@link nodesByPath}: the org path `Shop.Api`
+   * and the logical path `Shop.Api` spell the same text.
+   */
+  orgNodesByPath: Map<string, ResolvedNodeStyle>;
+  /** {@link layoutHints} for teams, keyed like {@link orgNodesByPath}; `{}` when none resolved. */
+  orgLayoutHintsByPath: Map<string, ResolvedLayoutHints>;
   /**
    * Warnings produced during style resolution itself — e.g. an invalid
    * `column` value. These are surfaced separately from the schema-level

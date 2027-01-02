@@ -4,10 +4,14 @@
  * explicit MeasureContext. Everything here is pure — the context replaced the
  * former module-level set/reset state.
  */
-import type { KrsNode } from "../types/ast.js";
+import type { KrsNode, LinkEntry } from "../types/ast.js";
+import type { FoldedCard } from "./folded-relations.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
+import { displayGroupId, teamPathOf } from "../types/group-key.js";
+import type { ViewSlice } from "../view/view-slice.js";
+import { webLinkCount } from "./corner-buttons.js";
 import { wrapToWidth } from "./svg-builder.js";
-import { getShapeContentInset } from "../shapes/shape-registry.js";
+import { getShapeContentInset, getShapePortFrame } from "../shapes/shape-registry.js";
 import { summarizeDescription } from "./description-summary.js";
 import {
   CHAR_WIDTH,
@@ -26,9 +30,10 @@ import type {
   LayoutNodeProperties,
   DisplayMode,
   LayoutOptions,
+  Rect,
 } from "./layout-types.js";
 
-const ICON_CARD_WIDTH = 160;
+export const ICON_CARD_WIDTH = 160;
 const ICON_CARD_HEIGHT_WITH_DESC = 100;
 const ICON_CARD_HEIGHT_NO_DESC = 56;
 
@@ -38,6 +43,8 @@ const ICON_CARD_HEIGHT_NO_DESC = 56;
  */
 interface CardOwner {
   id: string;
+  /** The team's full path, organization first; absent when the index holds bare ids. */
+  path?: readonly string[];
   label: string;
 }
 
@@ -63,9 +70,10 @@ export function makeOwnerResolver(
 ): OwnerResolver {
   return (kind, id) => {
     if (!OWNABLE_KIND_SET.has(kind)) return undefined;
-    const teamId = ownerIndex?.get(id);
-    if (teamId === undefined) return undefined;
-    return { id: teamId, label: teamLabels?.get(teamId) ?? teamId };
+    const key = ownerIndex?.get(id);
+    if (key === undefined) return undefined;
+    const teamId = displayGroupId(key);
+    return { id: teamId, path: teamPathOf(key), label: teamLabels?.get(key) ?? teamId };
   };
 }
 
@@ -88,6 +96,9 @@ export interface MeasureContext {
   displayMode: DisplayMode | undefined;
   /** `undefined` when the caller has no resolved styles (drawio export, bare-layout tests). */
   shapeForNode: LayoutOptions["shapeForNode"];
+  /** `undefined` for the same callers: without resolved styles no chip is drawn. */
+  chipZoneFor?: LayoutOptions["chipZoneFor"];
+  borderWidthFor?: LayoutOptions["borderWidthFor"];
   /**
    * Required, not optional: a context missing the resolver would silently
    * measure with raw annotations while renderFromLayout resolves styles with
@@ -101,6 +112,19 @@ export interface MeasureContext {
    * its id but drawn with a longer label overflows its box (#3794).
    */
   drawnLabel: (n: KrsNode) => string;
+  /** What the table of an entity links to; set for an entity view. */
+  tableLinksOf?: (n: KrsNode) => readonly LinkEntry[] | undefined;
+}
+
+/** What the cards of `slice` read from it. */
+export function cardLookupsOf({
+  resourceLabelMap,
+  mappedTables,
+}: ViewSlice): Pick<MeasureContext, "drawnLabel" | "tableLinksOf"> {
+  return {
+    drawnLabel: (n) => resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    tableLinksOf: (n) => mappedTables?.get(n)?.links,
+  };
 }
 
 /**
@@ -115,7 +139,7 @@ export interface MeasureContext {
  * old literals' key-presence differences carried no meaning.
  */
 export function makeLayoutNode(
-  node: KrsNode,
+  node: FoldedCard,
   key: string,
   opts: {
     label: string;
@@ -133,6 +157,8 @@ export function makeLayoutNode(
     path?: readonly string[];
     /** See `LayoutNode.sourcePath`. */
     sourcePath?: readonly string[];
+    /** See `LayoutNode.tableLinks`. */
+    tableLinks?: readonly LinkEntry[];
   },
 ): LayoutNode {
   return {
@@ -148,7 +174,8 @@ export function makeLayoutNode(
     descriptionSummary: node.properties.description
       ? summarizeDescription(node.properties.description)
       : undefined,
-    linkCount: node.properties.links.length,
+    linkCount: webLinkCount(node.properties.links),
+    tableLinks: opts.tableLinks,
     hasChildren: node.children.length > 0,
     hasDescription: !!node.properties.description,
     x: opts.x,
@@ -156,6 +183,7 @@ export function makeLayoutNode(
     width: opts.width,
     height: opts.height,
     ghost: opts.ghost ?? false,
+    ...(node.folded ? { folded: node.folded } : {}),
     ...(opts.ghostBand !== undefined ? { ghostBand: opts.ghostBand } : {}),
   };
 }
@@ -170,6 +198,7 @@ function extractLayoutProperties(node: KrsNode, owner?: CardOwner): LayoutNodePr
   if (node.kind === "user") props.role = node.properties.role;
   if (owner) {
     props.team = owner.id;
+    props.teamPath = owner.path;
     props.teamLabel = owner.label;
   }
   if (node.kind === "client" && node.properties.resources.length > 0) {
@@ -188,7 +217,7 @@ export function measureNode(
   /**
    * The card's full path (`LayoutNode.path`), so the shape it is measured for
    * is the one it is drawn with when two nodes share its id (#2934), or a
-   * ghost's `sourcePath`. Ghost users have neither and measure by id.
+   * ghost's `sourcePath`.
    */
   path?: readonly string[],
 ): { width: number; height: number } {
@@ -222,11 +251,11 @@ export function measureNode(
   const roleWidth = role ? estimateTextWidth(role, CHAR_WIDTH * DESCRIPTION_FONT_RATIO) : 0;
 
   // Meta row: link count icon + team chip
-  const hasMetaRow = node.properties.links.length > 0 || !!owner;
+  const hasMetaRow = webLinkCount(node.properties.links) > 0 || !!owner;
   let metaWidth = 0;
   if (hasMetaRow) {
-    if (node.properties.links.length > 0)
-      metaWidth += metaChipWidth(String(node.properties.links.length));
+    if (webLinkCount(node.properties.links) > 0)
+      metaWidth += metaChipWidth(String(webLinkCount(node.properties.links)));
     if (owner) {
       if (metaWidth > 0) metaWidth += CHAR_WIDTH; // spacing
       metaWidth += metaChipWidth(teamChipText(owner.label));
@@ -300,7 +329,58 @@ export function measureNode(
       width = Math.max(width, wantW);
       height = Math.max(height, wantH);
     }
+    const stroke = ctx.borderWidthFor?.(node.id, annotations, path) ?? 0;
+    width = widthClearOfBulge(shapeName!, width, height, stroke / 2, (w) =>
+      ctx.chipZoneFor?.(
+        makeLayoutNode(node, node.id, {
+          label: ctx.drawnLabel(node),
+          annotations,
+          owner,
+          path,
+          tableLinks: ctx.tableLinksOf?.(node),
+          x: 0,
+          y: 0,
+          width: w,
+          height,
+        }),
+      ),
+    );
   }
 
   return { width, height };
+}
+
+/** Least distance between the corner lane and the outside of a medallion's stroke. */
+const BULGE_CLEARANCE = 1;
+
+/**
+ * The width at which the corner lane stops short of the medallion on the top
+ * edge (#4376). The lane is packed from the right corner and hangs below the
+ * border, so on a narrow card a long chip reaches the circle. A px of card
+ * moves the two half a px apart, and may lengthen an elided chip label, hence
+ * the loop.
+ */
+function widthClearOfBulge(
+  shapeName: string,
+  width: number,
+  height: number,
+  /** How far the medallion's stroke reaches past its radius. */
+  halfStroke: number,
+  laneAt: (width: number) => Rect | undefined,
+): number {
+  const frameFn = getShapePortFrame(shapeName);
+  for (let i = 0; i < 25; i++) {
+    const bulge = frameFn?.(width, height).top.bulge;
+    const lane = bulge && laneAt(width);
+    if (!lane || lane.width <= 0) return width;
+    // The lane's left end is a half circle: a chip's pill or a round button.
+    const r = lane.height / 2;
+    const reach = bulge.r + halfStroke + r + BULGE_CLEARANCE;
+    const dy = lane.y + r - bulge.r;
+    if (dy >= reach) return width;
+    const short = width * bulge.at + Math.sqrt(reach * reach - dy * dy) - (lane.x + r);
+    if (short <= 0.25) return width;
+    width = Math.ceil(width + short * 2);
+  }
+  return width;
 }

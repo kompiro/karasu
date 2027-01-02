@@ -6,10 +6,32 @@ import {
   buildLegendFooter,
   el,
   escapeXml,
+  levelLink,
+  svgRoot,
   truncateToWidth,
   renderIconCard,
   diffStateAttr,
 } from "./svg-builder.js";
+import {
+  childLevelLink,
+  nodePathAttr,
+  orgCardPath,
+  styleReader,
+  type RenderOrgOptions,
+} from "./org-card.js";
+import {
+  cardPos,
+  gridLayout,
+  iconCardHeight,
+  iconGridLayout,
+  CARD_WIDTH,
+  CARD_HEIGHT,
+  PADDING,
+  HEADER_HEIGHT,
+  ICON_CARD_WIDTH,
+  ICON_TITLE_HEIGHT,
+  ICON_LABEL_MAX_WIDTH,
+} from "./org-grid.js";
 import { badgeChildren } from "./badge.js";
 import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import { ownsEdgeKey } from "../diff/org-view-diff.js";
@@ -21,43 +43,8 @@ import {
   ICON_DESC_CJK_WIDTH,
   ICON_DESC_MAX_WIDTH,
 } from "./rendering-constants.js";
-import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
-import type { LegendBlock } from "../types/ast.js";
-import type { LegendUsage } from "../legend/usage.js";
-import type { StyleSheet } from "../types/style.js";
-import { type DiagramPalette, type DiagramTheme, resolvePalette } from "./palette.js";
-
-interface RenderOrgOptions {
-  /** Diff state per team / member id. */
-  nodeDiffState?: Map<string, string>;
-  /** Diff state per `ownsEdgeKey(teamId, serviceId)`. */
-  edgeDiffState?: Map<string, string>;
-  /** Localized empty-state labels. English fallback when omitted. */
-  emptyLabels?: EmptyStateLabels;
-  /** Legend blocks (Issue #887). Filtered by scope === "org" or unset. */
-  legends?: LegendBlock[];
-  /** Resolved style sheets for legend `ref` color resolution. */
-  styleSheets?: StyleSheet[];
-  /** Tag/annotation/id/kind usage for legend fallback resolution (Issue #999). */
-  legendUsage?: LegendUsage;
-  /** Diagram theme. Drives the chrome palette. Defaults to `"dark"`. */
-  theme?: DiagramTheme;
-}
-
-// Shape mode constants
-const CARD_WIDTH = 220;
-const CARD_HEIGHT = 120;
-const CARD_GAP = 20;
-const CARDS_PER_ROW = 3;
-const PADDING = 40;
-const HEADER_HEIGHT = 36;
-
-// Icon mode constants
-const ICON_CARD_WIDTH = 160;
-const ICON_TITLE_HEIGHT = 28;
-const ICON_CARD_HEIGHT_SHORT = 56;
-const ICON_CARD_HEIGHT_LONG = 100;
-const ICON_LABEL_MAX_WIDTH = 116; // effective text budget = 116 - 7.5(ellipsis) = 108.5px
+import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
+import { type DiagramPalette, resolvePalette } from "./palette.js";
 
 function cardStyle(style: ResolvedNodeStyle): Record<string, unknown> {
   return {
@@ -95,37 +82,6 @@ function renderPictogramGroup(iconName: string, color: string): string {
   // draws its pictogram in (#2803) — one definition, so the two surfaces
   // cannot drift apart (TPL-2234).
   return pictogramGroup(def, color, PICTOGRAM_OFFSET.x, PICTOGRAM_OFFSET.y) ?? "";
-}
-
-function iconCardHeight(hasDesc: boolean): number {
-  return hasDesc ? ICON_CARD_HEIGHT_LONG : ICON_CARD_HEIGHT_SHORT;
-}
-
-function iconGridLayout(heights: number[]): {
-  positions: Array<{ x: number; y: number }>;
-  totalWidth: number;
-  totalHeight: number;
-} {
-  const positions: Array<{ x: number; y: number }> = [];
-  const rows = Math.ceil(heights.length / CARDS_PER_ROW);
-  const cols = Math.min(heights.length, CARDS_PER_ROW);
-
-  let curY = PADDING;
-  for (let r = 0; r < rows; r++) {
-    const rowStart = r * CARDS_PER_ROW;
-    const rowHeights = heights.slice(rowStart, rowStart + CARDS_PER_ROW);
-    const rowMaxH = Math.max(...rowHeights);
-    for (let c = 0; c < rowHeights.length; c++) {
-      positions.push({ x: PADDING + c * (ICON_CARD_WIDTH + CARD_GAP), y: curY });
-    }
-    curY += rowMaxH + (r < rows - 1 ? CARD_GAP : 0);
-  }
-
-  return {
-    positions,
-    totalWidth: cols * ICON_CARD_WIDTH + (cols - 1) * CARD_GAP + PADDING * 2,
-    totalHeight: curY + PADDING,
-  };
 }
 
 function extractTeamCounts(team: TeamNode): { memberCount: number; subTeamCount: number } {
@@ -211,11 +167,13 @@ function renderTeamCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const id = escapeXml(team.id);
   const label = escapeXml(team.label ?? team.id);
-  const teamDiff = options?.nodeDiffState?.get(team.id);
+  const diffState = options?.teamDiffState?.get(team) ?? options;
+  const teamDiff = diffState?.nodeDiffState?.get(team.id);
   const { memberCount, subTeamCount } = extractTeamCounts(team);
   const hasChildren = team.children.length > 0;
 
@@ -262,7 +220,7 @@ function renderTeamCard(
     // form (#2819): `owns Shop.Api` and `owns "Shop.Api"` name different nodes,
     // so their buttons must not carry one id.
     const serviceId = nodePathRefId(ref);
-    const ownsDiff = options?.edgeDiffState?.get(ownsEdgeKey(team.id, serviceId));
+    const ownsDiff = diffState?.edgeDiffState?.get(ownsEdgeKey(team.id, serviceId));
     parts.push(
       el(
         "g",
@@ -332,6 +290,7 @@ function renderTeamCard(
     {
       transform: `translate(${x},${y})`,
       "data-node-id": id,
+      ...nodePathAttr(path),
       ...(hasChildren ? { "data-has-children": "true" } : {}),
       ...diffStateAttr(teamDiff),
       style: "cursor: pointer",
@@ -345,6 +304,7 @@ function renderMemberCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const id = escapeXml(member.id);
@@ -397,7 +357,12 @@ function renderMemberCard(
   const memberDiff = options?.nodeDiffState?.get(member.id);
   return el(
     "g",
-    { transform: `translate(${x},${y})`, "data-node-id": id, ...diffStateAttr(memberDiff) },
+    {
+      transform: `translate(${x},${y})`,
+      "data-node-id": id,
+      ...nodePathAttr(path),
+      ...diffStateAttr(memberDiff),
+    },
     ...parts,
   );
 }
@@ -407,13 +372,15 @@ function renderTeamIconCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const { memberCount, subTeamCount } = extractTeamCounts(team);
   const hasChildren = team.children.length > 0;
   const descText = formatTeamCountText(memberCount, subTeamCount);
 
-  const teamDiff = options?.nodeDiffState?.get(team.id);
+  const diffState = options?.teamDiffState?.get(team) ?? options;
+  const teamDiff = diffState?.nodeDiffState?.get(team.id);
   const badgeParts = badgeChildren(
     style,
     ICON_CARD_WIDTH - 12,
@@ -430,6 +397,7 @@ function renderTeamIconCard(
     descText,
     overlay,
     wrapperAttrs: {
+      ...nodePathAttr(path),
       ...(hasChildren ? { "data-has-children": "true" } : {}),
       ...diffStateAttr(teamDiff),
       style: "cursor: pointer",
@@ -442,6 +410,7 @@ function renderMemberIconCard(
   x: number,
   y: number,
   style: ResolvedNodeStyle,
+  path: readonly string[] | undefined,
   options?: RenderOrgOptions,
 ): string {
   const details = [member.properties.slack, member.properties.github].filter(Boolean).join(" · ");
@@ -458,26 +427,8 @@ function renderMemberIconCard(
   return renderOrgIconCardCommon(member, x, y, style, {
     iconName: "member",
     descText,
-    wrapperAttrs: diffStateAttr(memberDiff),
+    wrapperAttrs: { ...nodePathAttr(path), ...diffStateAttr(memberDiff) },
   });
-}
-
-function gridLayout(count: number): { totalWidth: number; totalHeight: number } {
-  const cols = Math.min(count, CARDS_PER_ROW);
-  const rows = Math.ceil(count / CARDS_PER_ROW);
-  return {
-    totalWidth: cols * CARD_WIDTH + (cols - 1) * CARD_GAP + PADDING * 2,
-    totalHeight: rows * CARD_HEIGHT + (rows - 1) * CARD_GAP + PADDING * 2,
-  };
-}
-
-function cardPos(index: number): { x: number; y: number } {
-  const col = index % CARDS_PER_ROW;
-  const row = Math.floor(index / CARDS_PER_ROW);
-  return {
-    x: PADDING + col * (CARD_WIDTH + CARD_GAP),
-    y: PADDING + row * (CARD_HEIGHT + CARD_GAP),
-  };
 }
 
 type OrgIconItem =
@@ -491,6 +442,7 @@ function renderOrgViewIconMode(
   childLevelLinks?: Map<string, string>,
   options?: RenderOrgOptions,
 ): string {
+  const styleOf = styleReader(slice, styles);
   if (slice.focusedTeam === null) {
     const teams = slice.teams;
 
@@ -514,7 +466,7 @@ function renderOrgViewIconMode(
     }
 
     const items: OrgIconItem[] = teams.map((team) => {
-      const style = styles.nodes.get(team.id) ?? styles.defaultNodeStyle;
+      const style = styleOf(team);
       const hasDesc = team.children.length > 0;
       return { type: "team", node: team, style, height: iconCardHeight(hasDesc) };
     });
@@ -527,22 +479,25 @@ function renderOrgViewIconMode(
           positions[i].x,
           positions[i].y,
           item.style,
+          slice.teamPaths?.get(item.node),
           options,
         );
-        const linkId = childLevelLinks?.get(item.node.id);
-        return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+        const linkId = childLevelLink(item.node, slice, childLevelLinks);
+        return linkId ? levelLink(linkId, {}, card) : card;
       }
-      return renderMemberIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
+      return renderMemberIconCard(
+        item.node,
+        positions[i].x,
+        positions[i].y,
+        item.style,
+        orgCardPath(item.node, slice),
+        options,
+      );
     });
 
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       ...cards,
     );
@@ -552,13 +507,12 @@ function renderOrgViewIconMode(
   const focused = slice.focusedTeam;
 
   const items: OrgIconItem[] = focused.children.map((child): OrgIconItem => {
+    const style = styleOf(child);
     if (child.kind === "member") {
-      const style = styles.nodes.get(child.id) ?? styles.defaultNodeStyle;
       const details = [child.properties.slack, child.properties.github].filter(Boolean).join(" · ");
       const hasDesc = !!(details || child.properties.description);
       return { type: "member", node: child, style, height: iconCardHeight(hasDesc) };
     }
-    const style = styles.nodes.get(child.id) ?? styles.defaultNodeStyle;
     const hasDesc = child.children.length > 0;
     return { type: "team", node: child, style, height: iconCardHeight(hasDesc) };
   });
@@ -566,14 +520,9 @@ function renderOrgViewIconMode(
   if (items.length === 0) {
     const totalWidth = ICON_CARD_WIDTH + PADDING * 2;
     const totalHeight = 100;
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       el(
         "text",
@@ -592,21 +541,30 @@ function renderOrgViewIconMode(
   const { positions, totalWidth, totalHeight } = iconGridLayout(items.map((i) => i.height));
   const cards = items.map((item, i) => {
     if (item.type === "member") {
-      return renderMemberIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
+      return renderMemberIconCard(
+        item.node,
+        positions[i].x,
+        positions[i].y,
+        item.style,
+        orgCardPath(item.node, slice),
+        options,
+      );
     }
-    const card = renderTeamIconCard(item.node, positions[i].x, positions[i].y, item.style, options);
-    const linkId = childLevelLinks?.get(item.node.id);
-    return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+    const card = renderTeamIconCard(
+      item.node,
+      positions[i].x,
+      positions[i].y,
+      item.style,
+      slice.teamPaths?.get(item.node),
+      options,
+    );
+    const linkId = childLevelLink(item.node, slice, childLevelLinks);
+    return linkId ? levelLink(linkId, {}, card) : card;
   });
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-      width: totalWidth,
-      height: totalHeight,
-    },
+  return svgRoot(
+    totalWidth,
+    totalHeight,
     el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
     ...cards,
   );
@@ -623,6 +581,7 @@ export function renderOrgView(
   if (displayMode === "icon") {
     return renderOrgViewIconMode(slice, styles, palette, childLevelLinks, options);
   }
+  const styleOf = styleReader(slice, styles);
 
   if (slice.focusedTeam === null) {
     // Top-level: show all teams
@@ -649,11 +608,11 @@ export function renderOrgView(
 
     const { totalWidth, totalHeight } = gridLayout(teams.length);
     const cards = teams.map((team, i) => {
-      const style = styles.nodes.get(team.id) ?? styles.defaultNodeStyle;
+      const style = styleOf(team);
       const { x, y } = cardPos(i);
-      const card = renderTeamCard(team, x, y, style, options);
-      const linkId = childLevelLinks?.get(team.id);
-      return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+      const card = renderTeamCard(team, x, y, style, slice.teamPaths?.get(team), options);
+      const linkId = childLevelLink(team, slice, childLevelLinks);
+      return linkId ? levelLink(linkId, {}, card) : card;
     });
 
     // Legend footer (Issue #887). Org view receives every legend block
@@ -675,14 +634,9 @@ export function renderOrgView(
       }
     }
 
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${outerHeight}`,
-        width: totalWidth,
-        height: outerHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      outerHeight,
       el("rect", { width: totalWidth, height: outerHeight, fill: palette.canvasBg }),
       ...cards,
       ...extra,
@@ -697,13 +651,7 @@ export function renderOrgView(
         return {
           id: child.id,
           render: (x: number, y: number) =>
-            renderMemberCard(
-              child,
-              x,
-              y,
-              styles.nodes.get(child.id) ?? styles.defaultNodeStyle,
-              options,
-            ),
+            renderMemberCard(child, x, y, styleOf(child), orgCardPath(child, slice), options),
         };
       }
       return {
@@ -713,11 +661,12 @@ export function renderOrgView(
             child,
             x,
             y,
-            styles.nodes.get(child.id) ?? styles.defaultNodeStyle,
+            styleOf(child),
+            slice.teamPaths?.get(child),
             options,
           );
-          const linkId = childLevelLinks?.get(child.id);
-          return linkId ? el("a", { href: `#${linkId}` }, card) : card;
+          const linkId = childLevelLink(child, slice, childLevelLinks);
+          return linkId ? levelLink(linkId, {}, card) : card;
         },
       };
     });
@@ -725,14 +674,9 @@ export function renderOrgView(
   if (items.length === 0) {
     const totalWidth = CARD_WIDTH + PADDING * 2;
     const totalHeight = 100;
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-        width: totalWidth,
-        height: totalHeight,
-      },
+    return svgRoot(
+      totalWidth,
+      totalHeight,
       el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
       el(
         "text",
@@ -754,14 +698,9 @@ export function renderOrgView(
     return item.render(x, y);
   });
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${totalWidth} ${totalHeight}`,
-      width: totalWidth,
-      height: totalHeight,
-    },
+  return svgRoot(
+    totalWidth,
+    totalHeight,
     el("rect", { width: totalWidth, height: totalHeight, fill: palette.canvasBg }),
     ...renderedItems,
   );

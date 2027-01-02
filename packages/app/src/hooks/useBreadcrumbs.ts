@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import type {
   SystemNode,
   OrganizationBlock,
-  TeamNode,
   ResolvedContainerChain,
+  ResolvedTeamChain,
 } from "@karasu-tools/core";
-import { resolveContainerChain } from "@karasu-tools/core";
+import { resolveContainerChain, resolveTeamChain } from "@karasu-tools/core";
 import type { BreadcrumbItem } from "../components/Breadcrumb.js";
 
 interface UseBreadcrumbsArgs {
@@ -16,7 +16,7 @@ interface UseBreadcrumbsArgs {
 
 interface UseBreadcrumbsResult {
   breadcrumbItems: BreadcrumbItem[];
-  orgBreadcrumbItems: { id: string; label: string }[];
+  orgBreadcrumbItems: BreadcrumbItem[];
 }
 
 export function useBreadcrumbs({
@@ -60,21 +60,33 @@ export function useBreadcrumbs({
     return items;
   }, [resolvedSystems, viewPath]);
 
-  const orgBreadcrumbItems = useMemo<{ id: string; label: string }[]>(() => {
+  const orgBreadcrumbItems = useMemo<BreadcrumbItem[]>(() => {
     if (organizations.length === 0) return [];
 
-    const rootLabel = organizations[0].label ?? organizations[0].id;
-    const items: { id: string; label: string }[] = [{ id: "__org__", label: rootLabel }];
-
-    let teams = organizations.flatMap((o) => o.teams);
-    for (const segment of viewPath) {
-      const team = teams.find((t) => t.id === segment);
-      if (!team) break;
-      items.push({ id: team.id, label: team.label ?? team.id });
-      teams = team.children.filter((c): c is TeamNode => c.kind === "team");
+    // The longest prefix that resolves is shown, as in the system view. The
+    // root names the drilled team's organization (#4149), or the first one. A
+    // path is not cut down to its organization's id alone: a team may have it too.
+    let resolved: ResolvedTeamChain | null = null;
+    const shortest = Math.min(viewPath.length, 2);
+    for (let length = viewPath.length; length >= shortest && resolved === null; length--) {
+      resolved = resolveTeamChain(organizations, viewPath.slice(0, length));
     }
-
-    return items;
+    const organization = resolved?.organization ?? organizations[0];
+    const root = {
+      id: "__org__",
+      label: organization.label ?? organization.id,
+      navigatePath: [],
+    };
+    if (!resolved) return [root];
+    const { teams, path } = resolved;
+    return [
+      root,
+      ...teams.map((team, depth) => ({
+        id: team.id,
+        label: team.label ?? team.id,
+        navigatePath: path.slice(0, path.length - (teams.length - 1 - depth)),
+      })),
+    ];
   }, [organizations, viewPath]);
 
   return { breadcrumbItems, orgBreadcrumbItems };

@@ -4,7 +4,7 @@ title: "i18n key は <feature>.<sub-feature?>.<element>.<state> の最大 4 段�
 status: active
 date: 2026-07-18
 applicable_to:
-  - "`packages/i18n/src/types.ts` の `Translations` 型に新しい key を追加するとき"
+  - "`packages/i18n/src/types.ts` の `Translations` 型か、`packages/i18n/src/diagnostics/` に新しい key を追加するとき"
   - "既存の feature（`preview`, `settings`, `nodeDetail` など）配下に新しい UI サーフェス（ダイアログ・サブパネル・ツールバー内の機能グループ）を追加し、その専用文字列を i18n 化するとき"
   - "spec（`docs/spec/i18n.md`）の key naming 規約自体を変更するとき — その改訂が既存 273 key と drift しないことを確認する"
 known_consumers:
@@ -61,7 +61,7 @@ UI サーフェスが複数生まれるケースで sub-feature セグメント�
 
 ## チェックリスト
 
-`Translations` 型（`packages/i18n/src/types.ts`）に新しい key を追加する
+`Translations` 型（`packages/i18n/src/types.ts`、診断と警告は `packages/i18n/src/diagnostics/`）に新しい key を追加する
 PR で確認する:
 
 - [ ] key の dot-segment 数が 4 以下か（`<feature>.<sub-feature?>.<element>.<state>`）。 [guard: `packages/i18n/src/catalog.test.ts`]

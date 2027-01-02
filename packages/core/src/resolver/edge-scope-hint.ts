@@ -1,7 +1,7 @@
 import type { KrsEdge, KrsNode, NodeIdPath } from "../types/ast.js";
 import type { DeclaredNodePath } from "../parser/reference-validation.js";
 import type { WarningParamsByKind } from "../types/warnings.js";
-import { quoteId } from "../formatter/quote-id.js";
+import { krsPath } from "../formatter/quote-id.js";
 import { nodePathIdentityKey, nodePathKey, resolveNodePathBySuffix } from "../parser/node-path.js";
 import {
   drawsEdgeTarget,
@@ -14,10 +14,12 @@ import { readEdgeTarget } from "./edge-target.js";
 type ScopeParams = WarningParamsByKind["edge-endpoint-not-at-scope"];
 
 /**
- * Which change gets an edge drawn that no view draws, for the hint of
+ * Which change gets an edge drawn that no logical view draws, for the hint of
  * `edge-endpoint-not-at-scope`. Every suggestion is put back through
  * {@link drawsEdgeTarget}, so a hint never sends the author to a spelling or a
  * block that loses the edge again, and it is spelled as the `.krs` takes it.
+ * The exception in docs/spec/syntax.md "Endpoint scope" is accepted there and
+ * not drawn, so a hint can still lead to it.
  */
 interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
   /** Without the arrow, which is the edge's own. */
@@ -25,11 +27,6 @@ interface EdgeScopeFix extends Pick<ScopeParams, "fix" | "candidates"> {
 }
 
 type AuthoredEdge = Pick<KrsEdge, "from" | "to" | "toPath">;
-
-/** A path as the `.krs` spells it, for a hint to copy: `Shop."a.b".Core`. */
-function krsPath(path: NodeIdPath): string {
-  return path.map(quoteId).join(".");
-}
 
 /** The blocks an edge's source names. */
 export interface EdgeSource {

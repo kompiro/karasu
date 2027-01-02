@@ -95,7 +95,7 @@ describe(".vscodeignore (packaged/installed parity — TPL-1024)", () => {
 });
 
 describe("vscode-release workflow (TPL-1480)", () => {
-  it("is manual-only (workflow_dispatch, not push)", () => {
+  it("does not run on push (workflow_dispatch stays available)", () => {
     expect(releaseWorkflow).toContain("workflow_dispatch:");
     expect(releaseWorkflow).not.toMatch(/^\s*push:/m);
   });

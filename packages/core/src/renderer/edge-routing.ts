@@ -1,8 +1,13 @@
+import { edgeDetailAttributes, listingLabel } from "./edge-detail-attributes.js";
+import type { ControlAttributes } from "./card-control.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
+import { arrowMarkerId } from "./arrow-markers.js";
 import type { HopMark, LayoutEdge } from "./layout-types.js";
 import { el, escapeXml } from "./svg-builder.js";
 import { canvasLabel, type LabelWithheld } from "./edge-label-disclosure.js";
 import { pairLabelSegment } from "./mutual-pair.js";
+import { LABEL_BASELINE_LIFT } from "./rendering-constants.js";
+import { isSelfLoop } from "./card-edge.js";
 import { round2 } from "./svg-number.js";
 
 interface Point {
@@ -97,6 +102,9 @@ const STROKE_DASHARRAY: Record<ResolvedEdgeStyle["strokeStyle"], string | undefi
  */
 const CASING_WIDTH = 3;
 
+/** An end of a drawn edge: the id of its node, and the key of the card where that is another. */
+export type EdgeEnd = { id: string; key?: string };
+
 /**
  * One casing per selected facet, widest first, so each is covered by the next
  * narrower one and band `i` is left showing as the annulus
@@ -117,6 +125,7 @@ const CASING_WIDTH = 3;
  * presentation attribute — so on a removed edge the casings would come out red
  * and dashed, losing the facet identity they exist to carry. An inline style
  * outranks that rule, which is what keeps "PII is teal" true in diff mode too.
+ * The app's `!important` copy outranks it, so both skip casings (#4173).
  */
 function renderFacetCasings(
   facets: readonly string[],
@@ -166,6 +175,12 @@ export function renderEdge(
    * everywhere else so a canvas without marks renders byte-identical.
    */
   markIndex?: number,
+  /** The two ends, where the edge calls a card by a key (#4383). */
+  ends: { from: EdgeEnd; to: EdgeEnd } = { from: { id: edge.from }, to: { id: edge.to } },
+  /** See {@link edgeDetailAttributes}. */
+  withDocuments = false,
+  /** What makes the label of a line that lists a button; empty where the viewer answers no press. */
+  listButton: ControlAttributes = {},
 ): string {
   const { fromPoint, toPoint } = edge;
   const points: Point[] = [fromPoint, ...(edge.waypoints ?? []), toPoint];
@@ -196,10 +211,10 @@ export function renderEdge(
   // Hover and hit belong to every drawn edge: the wide invisible hit-line
   // behind the visible stroke keeps the pointer target practical on default
   // 1.5px edges without changing the diagram's visual weight, and
-  // `preview.css` keys the hover highlight and the peer dim (#1186) on
+  // `edge-hover.css` keys the hover highlight and the peer dim (#1186) on
   // `.krs-edge`. A reader can follow any edge they can see, whether or not the
   // author gave it an identity: deploy edges are derived from `realizes`, and
-  // ghost edges never get a canonical id, and a base collision clears one.
+  // ghost edges are drawn without theirs (#4502), and a base collision clears one.
   //
   // `interactive` drives the `krs-edge--interactive` class, and that class is
   // the *right-click* advertisement only: `preview.css` gives it `cursor:
@@ -268,13 +283,7 @@ export function renderEdge(
   // The default anchor and the segment it lies on: the segment's direction is
   // the arrow a paired half's label carries (#3027), so the anchor is found
   // before the text, the same order the placement pass measures in.
-  const defaultAnchor = labelAnchorWithSegment(
-    points,
-    resolveLabelPosition(edge, style),
-    style.labelOffsetX,
-    style.labelOffsetY,
-    ownLabelSegment(edge),
-  );
+  const defaultAnchor = edgeLabelAnchor(edge, points, style);
   const drawn = canvasLabel(edge, style, defaultAnchor.segDir);
   const labelHidden = drawn !== undefined && (drawn.display === "hover" || labelDeferred);
   const labelWithheld: LabelWithheld | undefined =
@@ -301,7 +310,7 @@ export function renderEdge(
       "text",
       {
         x: midX,
-        y: midY - 6,
+        y: midY - LABEL_BASELINE_LIFT,
         "text-anchor": "middle",
         fill: style.color,
         "font-size": `${style.fontSize}px`,
@@ -312,51 +321,24 @@ export function renderEdge(
             escapeXml(drawn.text.slice(drawn.cue.length))
         : escapeXml(drawn.text),
     );
-
-    if (edge.domainEdges && edge.domainEdges.length > 0) {
-      // Wrap in a clickable group so PreviewPane can open a detail panel on click.
-      // A transparent hit rect widens the click target beyond the text bounding box.
-      const hitRect = el("rect", {
-        x: midX - 60,
-        y: midY - 20,
-        width: 120,
-        height: 18,
-        fill: "transparent",
-        "pointer-events": "all",
-      });
-      parts.push(
-        el(
-          "g",
-          {
-            "data-domain-edges": JSON.stringify(edge.domainEdges),
-            style: "cursor:pointer",
-          },
-          hitRect + "\n" + labelText,
-        ),
-      );
-    } else {
-      parts.push(labelText);
-    }
+    parts.push(listingLabel(edge, listButton, labelText, { x: midX, y: midY }));
   }
 
   return el(
     "g",
     {
-      "data-edge-from": edge.from,
-      "data-edge-to": edge.to,
+      "data-edge-from": ends.from.id,
+      "data-edge-to": ends.to.id,
+      "data-edge-from-key": ends.from.key,
+      "data-edge-to-key": ends.to.key,
+      // Which end is on the frame of the service, where a card has its id too (#4345).
+      "data-edge-frame-end": edge.frameEnd?.sharesId ? edge.frameEnd.side : undefined,
       "data-edge-kind": edge.kind,
       "data-edge-canonical-id": edge.canonicalId,
       "data-edge-index": markIndex,
       "data-edge-label": edge.syntheticLabel ? undefined : edge.label || undefined,
       "data-edge-label-withheld": labelWithheld,
-      // The property block's payload, read back by the app to open
-      // EdgeDetailPanel on a left click (#2543). Emitted only when authored, so
-      // a file that writes no block produces byte-identical SVG.
-      "data-edge-description": edge.description,
-      "data-edge-links":
-        edge.links !== undefined && edge.links.length > 0
-          ? JSON.stringify(edge.links.map((l) => ({ url: l.url, label: l.label })))
-          : undefined,
+      ...edgeDetailAttributes(edge, withDocuments),
       // Selected facets this edge belongs to, spelled the way a node card
       // spells them (#2544). Absent while the overlay is off.
       "data-facet-member": facets.length > 0 ? facets.join(" ") : undefined,
@@ -374,7 +356,7 @@ export function renderEdge(
  * (ADR-1185). Extracted so the auto label-placement pass (#2048) computes the
  * same default anchor `renderEdge` would draw.
  */
-export function resolveLabelPosition(edge: LayoutEdge, style: ResolvedEdgeStyle): number {
+function resolveLabelPosition(edge: LayoutEdge, style: ResolvedEdgeStyle): number {
   let position = style.labelPosition;
   if (
     position === 0.5 &&
@@ -437,6 +419,34 @@ export function labelAnchorWithSegment(
   return fractionalLabelAnchor(points, position, offsetX, offsetY);
 }
 
+/** Room between a loop's horizontal run and a label below it. */
+const LABEL_BELOW_GAP = 3;
+
+/**
+ * Where an edge's label goes before the placement pass, for the pass and for
+ * the drawing alike. A label is written above its anchor, which for a loop
+ * around a bottom corner (#4098) is inside the loop, so that one goes below. An
+ * author's `label-offset` moves a loop's label from there.
+ */
+export function edgeLabelAnchor(
+  edge: LayoutEdge,
+  points: Point[],
+  style: ResolvedEdgeStyle,
+): { anchor: Point; segDir: Point } {
+  const { labelOffsetX, labelOffsetY, fontSize } = style;
+  const position = resolveLabelPosition(edge, style);
+  const own = ownLabelSegment(edge);
+  if (!isSelfLoop(edge)) {
+    return labelAnchorWithSegment(points, position, labelOffsetX, labelOffsetY, own);
+  }
+  const { anchor, segDir } = labelAnchorWithSegment(points, position, 0, 0, own);
+  const below = points[1].y > points[0].y ? LABEL_BASELINE_LIFT + fontSize + LABEL_BELOW_GAP : 0;
+  return {
+    anchor: { x: anchor.x + labelOffsetX, y: anchor.y + below + labelOffsetY },
+    segDir,
+  };
+}
+
 /**
  * The segment of an edge's route that belongs to that edge alone, when the rest
  * of the route is shared with its siblings.
@@ -465,6 +475,8 @@ export function labelAnchorWithSegment(
 export function ownLabelSegment(edge: LayoutEdge): number | undefined {
   // A paired half (#3027) starts at the split, beside its partner's half.
   if (edge.pairHalf) return pairLabelSegment(edge);
+  // A loop on one card (#4098) is named beside its horizontal run.
+  if (isSelfLoop(edge)) return 1;
   // The route is `fromPoint, ...waypoints, toPoint`: waypoint `j` is point
   // `j + 1`, so segment `j` arrives at it and segment `j + 1` leaves it.
   if (edge.trunkId !== undefined) return edge.trunkJoin ?? 0;
@@ -557,42 +569,4 @@ function fractionalLabelAnchor(
     anchor: { x: points[points.length - 1].x + offsetX, y: points[points.length - 1].y + offsetY },
     segDir: segDirAt(points, points.length - 2),
   };
-}
-
-/** What an arrowhead takes from the line it ends. */
-type ArrowLine = Pick<ResolvedEdgeStyle, "color" | "strokeWidth">;
-
-/**
- * The id of the arrowhead of a line. It is made from what the arrowhead looks like
- * alone: a file of all pages is one document, where a browser takes the first
- * definition of an id, so an id counted per page could give a line the arrowhead of
- * another page.
- */
-function arrowMarkerId({ color, strokeWidth }: ArrowLine): string {
-  const word = (text: string) =>
-    text.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}`);
-  return `arrow-${word(color)}-${word(String(strokeWidth))}`;
-}
-
-/**
- * The arrowhead of a line, 8 times as wide as the line at rest. Sized in user
- * units: in the default unit, the stroke width, it grew with a stroke the app
- * widens on hover (#3495).
- */
-export function renderArrowMarker(line: ArrowLine): string {
-  const size = 8 * line.strokeWidth;
-  return el(
-    "marker",
-    {
-      id: arrowMarkerId(line),
-      viewBox: "0 0 10 10",
-      refX: 10,
-      refY: 5,
-      markerUnits: "userSpaceOnUse",
-      markerWidth: size,
-      markerHeight: size,
-      orient: "auto-start-reverse",
-    },
-    el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: line.color }),
-  );
 }

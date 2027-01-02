@@ -64,6 +64,7 @@ scope:
 
 - `packages/docs-site/scripts/check-links.ts` — in-site リンク/アンカー未解決でビルドを fail させるガード（本 TPL の主たる担保）。`pnpm --filter @karasu-tools/docs-site run build` と `.github/workflows/pages.yml` で実行される
 - `packages/docs-site/scripts/lib/rewrite.test.ts` — リンク書き換え（route-relative / GitHub URL / アンカー保持）と `collectAnchors`（見出し slug / `<a id>`）の単体テスト
+- `scripts/lint/reference-docs-links.ts`: app と LSP がサイトへ張る絶対 URL（`packages/i18n/src/docs-site-links.ts`）が、両方の locale で公開されているページを指し、`#fragment` を持たないことを確かめる。
 
 ## 派生元 spec
 

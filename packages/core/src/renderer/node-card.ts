@@ -1,5 +1,5 @@
+import { SUB_LABEL_FONT_RATIO, subLabelText } from "./rendering-constants.js";
 import type { ResolvedBoundaryFrames, ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
-import { withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
 import { renderShape } from "./shapes.js";
@@ -14,32 +14,27 @@ import {
   type CornerLane,
   type LaneInset,
 } from "./corner-lane.js";
-import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
-import {
-  getIconDef,
-  iconViewBox,
-  pictogramGroup,
-  PICTOGRAM_OFFSET,
-  type SvgIconDef,
-} from "../shapes/shape-registry.js";
+import { DY_CENTER, el, escapeXml, levelLink } from "./svg-builder.js";
+import { getIconDef, pictogramGroup, PICTOGRAM_OFFSET } from "../shapes/shape-registry.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
 import { DEPLOY_AFFORDANCE_KIND_SET } from "../types/ast.js";
+import type { NameCardControl } from "./card-control.js";
+import { cornerButtonPlaces, cornerButtonsOf, renderCornerButtons } from "./corner-buttons.js";
 import type { DiagramPalette } from "./palette.js";
 import { FACET_DIM_OPACITY } from "./facet-overlay.js";
 import { nodePathRefId } from "../parser/node-path.js";
-import { floor4, round2 } from "./svg-number.js";
+import { iconBodyBox } from "./icon-body-box.js";
 import { renderDefaultText, renderSlottedText } from "./node-text.js";
-import { laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
+import { fitTitleBesideLane, type OccupiedLane, type TitleFitter } from "./title-lane.js";
+import { cardKey, cardNodeId, laneInsetOf, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 
 /**
- * The `childLevelLinks` key of a logical-view card: its node path, without the
- * synthetic Unassigned system segment (a root card drops it and a drilled one
- * keeps it, so both sides of the lookup normalize the same way). Keyed by path,
- * not bare id, because two cards on the multi-system root can share an id and
+ * The `childLevelLinks` key of a logical-view card: its node path, in the
+ * form of the indexes (`modelPathIn`). Keyed by path, not bare id, because two cards on the multi-system root can share an id and
  * only one of them owns the level its anchor names (#2933).
  */
 export function cardLinkKey(path: readonly string[]): string {
-  return nodePathRefId(withoutUnassignedSegment(path));
+  return nodePathRefId(path);
 }
 
 export function renderNode(
@@ -70,10 +65,10 @@ export function renderNode(
    */
   applyShapeInsets = false,
   /**
-   * True when the viewer wires up the per-node buttons (`RenderOptions.nodeControls`).
+   * Set when the viewer wires up the per-node buttons (`RenderOptions.nodeControls`).
    * A static SVG carries no button it cannot honour (#2420).
    */
-  nodeControls = false,
+  nameControl?: NameCardControl,
 ): string {
   const children: string[] = [];
 
@@ -83,9 +78,9 @@ export function renderNode(
   const shapeName = shapeNameOf(style.shape);
   const iconDef = getIconDef(shapeName);
   const isIconShape = typeof style.shape !== "string" && iconDef !== undefined;
-  // An icon that declares text slots is a card design: its 160×100 body is a
-  // card of its own, with its own label / description layout. Icon mode draws
-  // the node on exactly that card, so the body and its slots are used whole.
+  // An icon that declares text slots is a card design: its 160×100 body has
+  // its own label / description layout. Icon mode uses the body and its slots
+  // whole, at one size on every card (see `iconBodyBox`).
   // Shape mode measures the card from the node's text instead, so only the
   // pictogram is taken — it is placed in the card's padding corner at native
   // size and the text is drawn by the stack every other shape uses (#2803).
@@ -109,10 +104,42 @@ export function renderNode(
   if (cornerPictogram) children.push(cornerPictogram);
   else children.push(renderShape(bodyBox.x, bodyBox.y, bodyBox.width, bodyBox.height, style));
 
+  // Corner lane (#2420): the annotation chip and the icon buttons share one
+  // right-packed row, so the chip is measured against the buttons that will be
+  // drawn beside it and the two can never collide.
+  const buttons = nameControl
+    ? cornerButtonsOf(node, canShowDeploy(node, nodeId, serviceIdsWithDeploy))
+    : [];
+  const buttonCount = buttons.length;
+  const laneInset = laneInsetOf(style, node, applyShapeInsets);
+  const annotationsRemoved = diffMeta?.changes?.annotations?.removed ?? [];
+  const packLane = (chipStyle: ResolvedNodeStyle): OccupiedLane => {
+    const packed = packCornerLane(node, chipStyle, buttonCount, palette.badgeFallback, laneInset);
+    // The ghost chip of a removed annotation stands where the chip would.
+    const occupied =
+      !packed.chip && annotationsRemoved.length > 0
+        ? {
+            ...packed.zone,
+            x: packed.zone.x - GHOST_CHIP_WIDTH,
+            width: packed.zone.width + GHOST_CHIP_WIDTH,
+          }
+        : packed.zone;
+    return { lane: packed, occupied };
+  };
+  const fullLane = packLane(style);
+  let lane = fullLane.lane;
+  // An icon card's title is fitted to the card, so it shares the lane's row
+  // with whatever the lane holds, and may take the chip's label from it.
+  const fitTitle: TitleFitter = (line) => {
+    const glyphOnly = style.badgeIcon ? packLane({ ...style, badgeLabel: undefined }) : fullLane;
+    const fitted = fitTitleBesideLane(line, fullLane, glyphOnly);
+    lane = fitted.lane;
+    return fitted.text;
+  };
+
   const textColor = style.color;
   const fontSize = style.fontSize;
   const displayDesc = node.descriptionSummary ?? node.properties.description;
-  const hasMetaRow = node.linkCount > 0 || !!node.properties.team;
 
   // Slots are the icon card's own text layout, so they are read only where the
   // node is drawn on that card: icon mode. Everywhere else the card was
@@ -130,6 +157,7 @@ export function renderNode(
         textColor,
         fontSize,
         displayDesc,
+        fitTitle,
       ),
     );
   } else {
@@ -141,33 +169,13 @@ export function renderNode(
         textColor,
         fontSize,
         displayDesc,
-        hasMetaRow,
         applyShapeInsets,
         displayMode,
+        fitTitle,
+        nameControl,
       ),
     );
   }
-
-  // Corner lane (#2420): the annotation chip and the icon buttons share one
-  // right-packed row, so the chip is measured against the buttons that will be
-  // drawn beside it and the two can never collide.
-  //
-  // Which buttons a node *could* carry is decided by its own data; whether
-  // they are actually drawn is decided by `nodeControls` — a static SVG has
-  // nothing to click, so the i / D affordances would be noise there
-  // (ADR-1821 draws the same line for the category controls).
-  const canShowDeployButton =
-    DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);
-  // Show info button when the node has any metadata worth displaying in the detail panel.
-  // Container nodes (hasChildren) need the button because clicking the body drills down.
-  // Leaf nodes also get the button for discoverability, even though clicking the body also opens the panel.
-  const canShowInfoButton =
-    node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role;
-  const showInfoButton = nodeControls && canShowInfoButton;
-  const showDeployButton = nodeControls && canShowDeployButton;
-  const buttonCount = (showInfoButton ? 1 : 0) + (showDeployButton ? 1 : 0);
-  const laneInset = laneInsetOf(style, node, applyShapeInsets);
-  const lane = packCornerLane(node, style, buttonCount, palette.badgeFallback, laneInset);
 
   // Badge (single merged badge driven by the node's current annotations).
   // When diff metadata reports an annotation-only change, the badge is
@@ -187,38 +195,7 @@ export function renderNode(
   const subLabel = renderSubLabel(node, style, textColor, fontSize);
   if (subLabel) children.push(subLabel);
 
-  // Top-right icon buttons, in lane order: [i] rightmost, then [D].
-  let btnSlot = 0;
-
-  if (showInfoButton) {
-    const btn = lane.buttons[btnSlot++];
-    children.push(
-      renderIconButton(
-        "data-info-button",
-        nodeId,
-        palette.textMuted,
-        "i",
-        { fontSize: "10px", italic: true },
-        btn.cx,
-        btn.cy,
-      ),
-    );
-  }
-
-  if (showDeployButton) {
-    const btn = lane.buttons[btnSlot];
-    children.push(
-      renderIconButton(
-        "data-deploy-button",
-        nodeId,
-        palette.accent,
-        "D",
-        { fontSize: "9px", bold: true },
-        btn.cx,
-        btn.cy,
-      ),
-    );
-  }
+  children.push(...renderCornerButtons(buttons, lane.buttons, node, nodeId, palette, nameControl));
 
   // 縮退 tabs paint last so they sit on top of the card body (#2179).
   children.push(...renderDegradedTabs(node, style, palette, boundaryFrames));
@@ -247,6 +224,10 @@ export function renderNode(
       // The one node this card stands for, where `data-node-id` may name two
       // (#2917). Same text form as a deploy container's id (ADR-2714).
       "data-node-path": node.path ? nodePathRefId(node.path) : undefined,
+      // What its edges call the card, where another one has the id too (#4383).
+      "data-node-key": cardKey(node),
+      // The node a ghost shows (#2935); a click on it opens the level that node is on (#4366).
+      "data-source-node-path": node.sourcePath ? nodePathRefId(node.sourcePath) : undefined,
       "data-node-kind": node.kind,
       "data-has-children": node.hasChildren ? "true" : "false",
       "data-has-description": node.hasDescription ? "true" : "false",
@@ -263,7 +244,7 @@ export function renderNode(
 
   const childLevelId = childLevelLinks?.get(node.path ? cardLinkKey(node.path) : nodeId);
   if (childLevelId) {
-    return el("a", { href: `#${childLevelId}` }, nodeEl);
+    return levelLink(childLevelId, {}, nodeEl);
   }
   return nodeEl;
 }
@@ -271,7 +252,7 @@ export function renderNode(
 /**
  * Concentric rings, one per selected facet the node belongs to.
  *
- * Drawn off the node's bounding box rather than its shape, so a cylinder, a
+ * Drawn off the node's bounding box rather than its shape, so a database, a
  * hexagon and an icon card all get the same treatment (TPL-1001) — matching the
  * outline of every built-in shape would mean a per-shape ring path, and the
  * rings would still read inconsistently between them.
@@ -311,47 +292,6 @@ export function renderFacetRings(
 }
 
 /**
- * The box an external icon's body is drawn into.
- *
- * In icon mode the node box *is* the icon card the icon was drawn for (the
- * fixed 160×100 / 160×56 of `measureNode`), so the body fills it. In shape
- * mode the box is measured from the text, so filling it stretches the drawing
- * off-aspect — a 160×100 viewBox landed in a 286×84 card at `scale(1.79, 0.84)`
- * (#2696). There the body is fitted inside the box instead, keeping its
- * viewBox ratio, and the leftover space goes where the icon has least to say
- * about it (see below).
- *
- * The card frame stays on the full node box either way, so the outline edges
- * and chrome attach to is the one that is drawn (TPL-2385).
- */
-function iconBodyBox(
-  node: LayoutNode,
-  iconDef: SvgIconDef,
-  displayMode: DisplayMode | undefined,
-): Rect {
-  const { width: vw, height: vh } = iconViewBox(iconDef);
-  // A malformed viewBox (non-finite or degenerate) has no ratio to preserve.
-  if (displayMode === "icon" || !(vw > 0) || !(vh > 0)) return node;
-
-  // One scale, floored to the precision the transform is emitted at, and both
-  // sides derived from it: rounding each side on its own would put the two
-  // axes on subtly different scales, which is the distortion being fixed here,
-  // and rounding up would put the drawing outside the box it was fitted into.
-  const scale = floor4(Math.min(node.width / vw, node.height / vh));
-  const width = vw * scale;
-  const height = vh * scale;
-  // The body reaching here is a standalone drawing with no layout of its own to
-  // line up against — a card design's body is not fitted at all in shape mode,
-  // only its pictogram is drawn (see `renderNode`) — so it is centred.
-  return {
-    x: round2(node.x + (node.width - width) / 2),
-    y: round2(node.y + (node.height - height) / 2),
-    width,
-    height,
-  };
-}
-
-/**
  * Card frame for an external icon — the background + border rect drawn before
  * the icon body. An icon body is a pictogram: it has nothing to spend the
  * declared `background-color` / `border-color` / `border-width` on, so without
@@ -385,7 +325,7 @@ export function assignChipZones(
   const applyShapeInsets = layoutResult.shapeInsetsApplied ?? false;
   for (const [mapKey, node] of layoutResult.nodes) {
     // Same element-id rule as the node loop in `render` (#2917).
-    const nodeId = layoutResult.nodeIdentity === "key" ? mapKey : node.id;
+    const nodeId = layoutResult.nodeIdentity === "key" ? mapKey : cardNodeId(node);
     // Stamped here rather than in layout even though layout computes the same
     // rectangle for its port keep-outs (#2422): layout's copy predates
     // `normalizeCoordinates`, which shifts the whole canvas. Recomputing from
@@ -424,13 +364,7 @@ export function chipZoneOf(
       node.id,
       node.path ?? node.sourcePath,
     );
-    const buttonCount =
-      (node.hasDescription || node.linkCount > 0 || !!node.properties.team || !!node.properties.role
-        ? 1
-        : 0) +
-      (DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false)
-        ? 1
-        : 0);
+    const buttonCount = cornerButtonPlaces(node, canShowDeploy(node, nodeId, serviceIdsWithDeploy));
     return packCornerLane(
       node,
       style,
@@ -509,8 +443,8 @@ function renderNodeBadge(
 }
 
 /**
- * Sub-label rendered below the node body — used for ghost domains to name
- * the parent service they belong to (`(parentLabel)`).
+ * Sub-label rendered below the node body, which says where a ghost lives: the
+ * service of a domain, the domain of an entity (`(parentLabel)`).
  */
 function renderSubLabel(
   node: LayoutNode,
@@ -519,7 +453,7 @@ function renderSubLabel(
   fontSize: number,
 ): string | undefined {
   if (!node.subLabel) return undefined;
-  const subLabelFontSize = Math.round(fontSize * 0.75);
+  const subLabelFontSize = Math.round(fontSize * SUB_LABEL_FONT_RATIO);
   return el(
     "text",
     {
@@ -531,67 +465,13 @@ function renderSubLabel(
       "font-size": `${subLabelFontSize}px`,
       "font-family": style.fontFamily,
     },
-    escapeXml(`(${node.subLabel})`),
+    escapeXml(subLabelText(node.subLabel)),
   );
 }
 
-/**
- * A top-right circular icon button — the shared `g > circle + text` affordance
- * behind the "i" info button and the "D" deploy button. The two differ only in
- * their `data-*` attribute, color, glyph, font size, and glyph emphasis
- * (`italic` vs `bold`), all threaded through params. The `<text>` attribute
- * order keeps `font-style` before `font-weight`; whichever `opts` flag is unset
- * is emitted as `undefined` and dropped by `el`, so each button's serialized
- * string stays byte-identical to the pre-merge dedicated helpers.
- *
- * - Info button (Issue #914): drawn on nodes with metadata worth surfacing in
- *   the detail panel (description, links, team, role). Container nodes get it
- *   too even though clicking the body also drills down, for discoverability.
- * - Deploy button: drawn on service/domain nodes that have at least one deploy
- *   unit realizing them, to jump to the deploy view for this node.
- */
-function renderIconButton(
-  dataAttr: string,
+const canShowDeploy = (
+  node: LayoutNode,
   nodeId: string,
-  color: string,
-  glyph: string,
-  opts: { fontSize: string; italic?: boolean; bold?: boolean },
-  btnX: number,
-  btnY: number,
-): string {
-  return el(
-    "g",
-    {
-      [dataAttr]: nodeId,
-      // Interactive-only chrome: `stripInteractiveChrome` removes this class
-      // when the live SVG is exported as a file, so a downloaded diagram
-      // matches one rendered statically (#2420).
-      class: "krs-node-controls",
-      style: "cursor: pointer",
-      "pointer-events": "all",
-    },
-    el("circle", {
-      cx: btnX,
-      cy: btnY,
-      r: 8,
-      fill: "transparent",
-      stroke: color,
-      "stroke-width": 1,
-    }),
-    el(
-      "text",
-      {
-        x: btnX,
-        y: btnY,
-        "text-anchor": "middle",
-        dy: DY_CENTER,
-        fill: color,
-        "font-size": opts.fontSize,
-        "font-family": "sans-serif",
-        "font-style": opts.italic ? "italic" : undefined,
-        "font-weight": opts.bold ? "bold" : undefined,
-      },
-      glyph,
-    ),
-  );
-}
+  serviceIdsWithDeploy: ReadonlySet<string> | undefined,
+): boolean =>
+  DEPLOY_AFFORDANCE_KIND_SET.has(node.kind) && (serviceIdsWithDeploy?.has(nodeId) ?? false);

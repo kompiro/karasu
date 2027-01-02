@@ -1,33 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Dispatch } from "react";
-import type { AppAction, ActiveView, HighlightAttribute } from "../state/app-reducer.js";
-import { buildHash, parseHash } from "./history-hash.js";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { ActiveView, HighlightAttribute } from "../state/app-reducer.js";
+import {
+  buildHash,
+  hashHighlightAttribute,
+  isSameHash,
+  isSameTeamHash,
+  parseHash,
+  samePath,
+} from "./history-hash.js";
+import { NavigationHistoryContext } from "./navigation-history.js";
 import { useLatestRef } from "./useLatestRef.js";
-import type { FileSelectionStatus } from "./useFileSelection.js";
+import { useOrgHashRespelling } from "./useOrgHashRespelling.js";
+import { awaitsOtherFile, type UseHistoryNavigationArgs } from "./history-navigation-args.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
-
-/**
- * The attribute a `:<highlight>` restored from the hash is matched against
- * (#2818). The hash carries no id space of its own; on the deploy view the
- * suffix is what the deploy-jump button and a share link write, a node id,
- * which the deploy view marks on the container realizing it. Every other view
- * marks nodes directly.
- */
-function hashHighlightAttribute(view: ActiveView): HighlightAttribute {
-  return view === "deploy" ? "data-realized-node-id" : "data-node-id";
-}
-
-/** Where the path indexes stand relative to the open entry (#3598). */
-export type PathIndexState = "current" | "compiling" | "failed";
-
-function samePath(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((segment, i) => segment === b[i]);
-}
-
-// ─── Hook ────────────────────────────────────────────────────────────────────
 
 export function useHistoryNavigation({
   activeView,
+  viewResets = 0,
+  tabSettled = true,
+  autoSwitches = 0,
   viewPath,
   currentFilePath,
   nodePathIndex,
@@ -41,46 +32,11 @@ export function useHistoryNavigation({
   onFileChange,
   fileRoot = null,
   pathIndexState = "current",
-}: {
-  activeView: ActiveView;
-  viewPath: string[];
-  currentFilePath: string | null;
-  /** Maps system service/domain IDs to their viewPath in the system/deploy view. */
-  nodePathIndex: Map<string, string[]>;
-  /** Maps org team IDs to the viewPath needed to show that team's children. Optional. */
-  orgPathIndex?: Map<string, string[]>;
-  dispatch: Dispatch<AppAction>;
-  isOrgTreeView: boolean;
-  setIsOrgTreeView: (v: boolean) => void;
-  /** Entity sub-mode: system view drilled into a domain, showing its entity view. */
-  isEntityView: boolean;
-  setIsEntityView: (v: boolean) => void;
-  highlightedNodeId: string | null;
-  /**
-   * Called when popstate (or initial-mount hash) requests a different file.
-   * Implementations should read the file's content and dispatch SELECT_FILE,
-   * and resolve to how the selection ended (#3598).
-   * Optional — when omitted, file changes are not restored from the URL
-   * (used by modes without per-file navigation, e.g. ServeMode/MemoryMode).
-   * Issue #811.
-   */
-  onFileChange?: (path: string) => Promise<FileSelectionStatus>;
-  /**
-   * The open project's root. A hash naming a file outside it is not opened
-   * on mount (#3598): it would open as an empty buffer no project owns.
-   */
-  fileRoot?: string | null;
-  /**
-   * Whether the path indexes come from the entry now open (#3598). They lag a
-   * file switch until the debounced compile lands (`"compiling"`): a drill
-   * resolved against the previous file's index would be dropped. A compile
-   * that settles with errors keeps the previous index (`"failed"`).
-   */
-  pathIndexState?: PathIndexState;
-}): {
+}: UseHistoryNavigationArgs): {
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
 } {
+  const nav = useContext(NavigationHistoryContext);
   // Tracks the current activeView without causing stale closures in effects
   const activeViewRef = useLatestRef(activeView);
 
@@ -93,12 +49,12 @@ export function useHistoryNavigation({
   // When true, state changes are caused by popstate — skip pushing another history entry
   const isProgrammaticNavRef = useRef(false);
 
-  // nodeId extracted from the initial hash, resolved once the relevant path index is ready
+  // nodeId extracted from the initial hash, resolved once the opened file's compile has settled
   const pendingNodeIdRef = useRef<string | null>(null);
   // activeView associated with the pending nodeId (determines which index to use)
   const pendingActiveViewRef = useRef<ActiveView>("system");
-  // highlight extracted from the initial hash, re-applied once the model-derived
-  // index is ready (Issue #1842). On a shared open, the project-seed effect's
+  // highlight extracted from the initial hash, re-applied once the opened file's
+  // compile has settled (Issue #1842). On a shared open, the project-seed effect's
   // SELECT_FILE → VIEW_RESET runs *after* effect ① and wipes the highlight it
   // dispatched on mount. This deferral mirrors the node re-resolution so the
   // selected node stays focus-highlighted.
@@ -110,8 +66,8 @@ export function useHistoryNavigation({
   // SET_ACTIVE_VIEW, so it would read the view being left, not the one the
   // hash names, and overwrite the attribute effect ① set.
   const pendingHighlightAttributeRef = useRef<HighlightAttribute>("data-node-id");
-  // The non-system view the initial hash names, re-applied once the index is
-  // ready (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
+  // The non-system view the initial hash names, re-applied once that compile
+  // has settled (#3208). The seed's VIEW_RESET sets `activeView: "system"` after
   // effect ① restored the tab, the same wipe as the highlight above (TPL-1842:
   // every restored field needs the deferral, not only the node). `system` is
   // what the reset leaves, so it has nothing to restore.
@@ -138,22 +94,40 @@ export function useHistoryNavigation({
   }>({});
   // The drill of a hash move that arrived before the open file's path index
   // (#4145), held until that file's compile settles. It is not part of the
-  // cold-boot restoration above, which waits on an empty index for as long as
-  // it takes: this one is applied or dropped the moment the compile settles.
+  // cold-boot restoration above: Back and Forward end that one.
   const pendingMoveRef = useRef<{
-    nodeId: string;
+    nodeId: string | null;
     activeView: ActiveView;
     filePath: string | null;
+    /**
+     * Set on a move to an entry of another file (#4155): that file's
+     * SELECT_FILE resets the view, so the tab and the highlight wait with the
+     * drill until it lands. `from` is the file open when the move came, until
+     * the move leaves it: going back to it later is the visitor's own move.
+     */
+    across?: { from?: string | null; highlightNodeId: string | null };
   } | null>(null);
-  // The very array that move's drill was dispatched with. Effect ③ knows the
-  // commit it lands in by identity, so nothing is left on if it never lands.
-  const movedPathRef = useRef<string[] | null>(null);
+  // Set while that move's drill is dispatched and not yet committed, to the
+  // commit it was dispatched in: the next one, or a file switch, ends it.
+  const movedFromRef = useRef<{ path: string[]; file: string | null } | null>(null);
+  const viewPathRef = useLatestRef(viewPath);
+  const orgPathIndexRef = useLatestRef(orgPathIndex);
+  // What effect ③ would write now: a move whose file did not open puts it back (#4155).
+  const stateHashRef = useLatestRef(
+    buildHash(activeView, viewPath, {
+      orgTree: isOrgTreeView,
+      entityView: isEntityView,
+      highlight: highlightedNodeId,
+      file: currentFilePath,
+      orgPaths: orgPathIndex,
+    }),
+  );
   // Set when the hash's file did not open, so effect ③ re-checks the
   // restoration without it even if no other state changes.
   const [fileWaitEnded, setFileWaitEnded] = useState(false);
 
   // The visitor's own navigation ends the restoration (#3598): what the hash
-  // could not resolve yet (an empty buffer, a parse error) is dropped rather
+  // could not resolve yet (a file still being read or compiled) is dropped rather
   // than applied later over where they went, and their move is pushed.
   const endRestoreRef = useRef(() => {
     pendingActiveViewRestoreRef.current = null;
@@ -162,6 +136,7 @@ export function useHistoryNavigation({
     restoreTargetRef.current = {};
     restoringDeepLinkRef.current = false;
     pendingMoveRef.current = null;
+    movedFromRef.current = null;
   });
   useEffect(() => registerDeepLinkRestore(() => endRestoreRef.current()), []);
 
@@ -175,15 +150,19 @@ export function useHistoryNavigation({
   // user-initiated file switches (push) from project-switch initialization
   // (replace) and transient null states (skip). Issue #811.
   const prevFilePathRef = useRef<string | null>(currentFilePath);
+  const prevAutoSwitchesRef = useRef(autoSwitches);
+  const prevViewResetsRef = useRef(viewResets);
+  // The open file was opened again, and its tab is not settled yet.
+  const reopeningRef = useRef(false);
+  // The hash of the entry the file was opened on, while its tab is not settled.
+  const openedHashRef = useRef<string | null>(nav.hash());
 
   // ① Parse initial hash on mount and set pending resolution if needed
   useEffect(() => {
-    const parsed = parseHash(location.hash);
+    const parsed = parseHash(nav.hash());
     restoringDeepLinkRef.current = parsed !== null;
     if (!parsed) {
-      history.replaceState(
-        null,
-        "",
+      nav.replace(
         buildHash(activeView, viewPath, {
           orgTree: isOrgTreeView,
           entityView: isEntityView,
@@ -196,7 +175,7 @@ export function useHistoryNavigation({
     // The file load is async; downstream restoration (viewPath, etc.) still
     // proceeds with the parsed values — SELECT_FILE resets viewPath in the
     // reducer, but the deferred-resolution effect ② re-applies the parsed
-    // nodeId once the path index is ready.
+    // nodeId once that file's compile has settled.
     const file = parsed.filePath;
     const inRoot = fileRoot === null || file?.startsWith(`${fileRoot}/`);
     if (file && inRoot && onFileChangeRef.current) {
@@ -219,7 +198,7 @@ export function useHistoryNavigation({
     }
     // Stash the highlight for deferred re-application in effect ②. The immediate
     // dispatch below sets it on mount, but the seed's VIEW_RESET wipes it; the
-    // pending ref restores it once the index is ready (Issue #1842).
+    // pending ref restores it once the compile has settled (Issue #1842).
     if (parsed.highlightNodeId !== null) {
       pendingHighlightRef.current = parsed.highlightNodeId;
       pendingHighlightAttributeRef.current = hashHighlightAttribute(parsed.activeView);
@@ -255,36 +234,42 @@ export function useHistoryNavigation({
     } else {
       pendingNodeIdRef.current = parsed.nodeId;
       pendingActiveViewRef.current = parsed.activeView;
-      // Resolution is deferred to effect ② once the relevant path index is populated
+      // Resolution is deferred to effect ②, for the path index of the file that opens
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
+  // The app's own switch cleared a highlight dispatched before it, and one still
+  // pending for the System tab names nothing on the tab it chose (#3285). A switch
+  // in the file open before the hash's own counts only if that file fails to open.
+  // Before effect ②, whose highlight of this commit is still to land.
+  useEffect(() => {
+    const switched = autoSwitches !== prevAutoSwitchesRef.current || fileWaitEnded;
+    if (!switched || activeViewRef.current === "system") return;
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
+    delete restoreTargetRef.current.highlightedNodeId;
+    if (pendingActiveViewRestoreRef.current === null) pendingHighlightRef.current = null;
+  }, [autoSwitches, currentFilePath, fileWaitEnded, activeViewRef]);
+
   // ② Re-apply the pending view, resolve pendingNodeId and re-apply the
-  // pending highlight once the relevant path index is available.
+  // pending highlight once the opened file's compile has settled.
   useEffect(() => {
     // Not before the hash's file is in, and its own index with it (#3598):
     // its SELECT_FILE resets the view and the drill, so values applied over
     // another file would not last, and the index lags the switch.
-    const fileTarget = restoreTargetRef.current.filePath;
-    if (fileTarget !== undefined && fileTarget !== currentFilePath) return;
+    if (awaitsOtherFile(restoreTargetRef.current.filePath, currentFilePath)) return;
+    // The file is open and compiled once this passes, so its VIEW_RESET has run.
+    // An empty index is an answer too: the model has nothing to drill into (#3285).
     if (pathIndexState === "compiling") return;
     // A compile that settled with errors keeps the previous file's index: the
     // tab and the highlight still apply, and the drill, which only that stale
     // index could resolve, is dropped so the restoration can end.
     const compileFailed = pathIndexState === "failed";
-    // Gate on a populated index: it derives from the seeded file content, so a
-    // non-empty one proves the seed's SELECT_FILE (and its VIEW_RESET) has run.
-    const indexReady =
-      compileFailed ||
-      (!!nodePathIndex && nodePathIndex.size > 0) ||
-      (!!orgPathIndex && orgPathIndex.size > 0);
 
     // The view first (#3208): SET_ACTIVE_VIEW clears viewPath and the
     // highlight, so the node and highlight below must land after it, and an
     // org drill must resolve against the org index of the restored tab.
     if (pendingActiveViewRestoreRef.current !== null) {
-      if (!indexReady) return;
       const view = pendingActiveViewRestoreRef.current;
       pendingActiveViewRestoreRef.current = null;
       restoreTargetRef.current.activeView = view;
@@ -303,21 +288,15 @@ export function useHistoryNavigation({
     if (nodeId !== null && compileFailed) {
       pendingNodeIdRef.current = null;
     } else if (nodeId !== null) {
-      if (!index || index.size === 0) return;
-      const resolvedPath = index.get(nodeId) ?? [];
+      const resolvedPath = index?.get(nodeId) ?? [];
       pendingNodeIdRef.current = null;
       restoreTargetRef.current.viewPath = resolvedPath;
       dispatch({ type: "SET_VIEW_PATH", path: resolvedPath });
     }
 
-    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842).
-    // Gate on a populated index so this lands *after* the SELECT_FILE that
-    // cleared it — the index derives from the seeded file content, so a
-    // non-empty index proves the reset has already happened. This also covers
-    // the highlight-only-at-root case (no pending node), which effect ① could
-    // not defer on its own.
+    // Re-apply the highlight wiped by the seed's VIEW_RESET (Issue #1842),
+    // also when it is all the hash names (no pending node).
     if (pendingHighlightRef.current !== null) {
-      if (!indexReady) return;
       const highlight = pendingHighlightRef.current;
       pendingHighlightRef.current = null;
       restoreTargetRef.current.highlightedNodeId = highlight;
@@ -336,19 +315,43 @@ export function useHistoryNavigation({
   // Resolve the drill of a hash move that came before the index (#4145).
   // Declared before effect ④, so it runs with a new index before the popstate
   // listener is bound to it: a move lands either there or here.
+  // A move to another file waits for that file to open first (#4155).
   useEffect(() => {
     const move = pendingMoveRef.current;
     if (!move) return;
+    const { across } = move;
+    if (across && currentFilePath === across.from) return;
+    if (across) across.from = undefined;
     const sameFile = move.filePath === currentFilePath;
     if (sameFile && pathIndexState === "compiling") return;
     pendingMoveRef.current = null;
-    if (!sameFile || pathIndexState === "failed") return;
-    const found = (move.activeView === "org" ? orgPathIndex : nodePathIndex)?.get(move.nodeId);
-    if (!found) return;
-    const path = [...found];
-    movedPathRef.current = path;
-    dispatch({ type: "SET_VIEW_PATH", path });
-  }, [nodePathIndex, orgPathIndex, pathIndexState, currentFilePath, dispatch]);
+    if (!sameFile) return;
+    const index = move.activeView === "org" ? orgPathIndex : nodePathIndex;
+    const found =
+      move.nodeId === null || pathIndexState === "failed" ? undefined : index?.get(move.nodeId);
+    if (!found?.length && !across) return;
+    // It opened on System: another tab by now is the app's switch, or the visitor's (ADR-4289).
+    const leftSystem = across && move.activeView === "system" && activeViewRef.current !== "system";
+    if (across && !leftSystem) {
+      dispatch({
+        type: "SET_ACTIVE_VIEW",
+        activeView: move.activeView,
+        highlightNodeId: across.highlightNodeId,
+        highlightAttribute: hashHighlightAttribute(move.activeView),
+      });
+    }
+    // A new array even for the root, so effect ③ sees the commit it lands in.
+    movedFromRef.current = { path: viewPathRef.current, file: currentFilePath };
+    dispatch({ type: "SET_VIEW_PATH", path: found && !leftSystem ? [...found] : [] });
+  }, [
+    nodePathIndex,
+    orgPathIndex,
+    pathIndexState,
+    currentFilePath,
+    dispatch,
+    viewPathRef,
+    activeViewRef,
+  ]);
 
   // ③ Sync state changes → hash (Issue #811)
   // Includes `currentFilePath` so file switches participate in browser
@@ -367,10 +370,16 @@ export function useHistoryNavigation({
   // would not restore the project: the auto-`selectFile(index.krs)` after
   // SET_CURRENT_PROJECT triggers a pushState that clears forward history.
   useEffect(() => {
-    // The entry a hash move made already stands for the drill it waited for
-    // (#4145): the write for that commit, and only that one, replaces it.
-    const moveLanded = viewPath === movedPathRef.current;
-    if (moveLanded) movedPathRef.current = null;
+    // The entry a hash move made already names where it goes (#4145, #4155):
+    // nothing is written over it until its drill commits in its file, and the
+    // write for that commit replaces it, even if a later dispatch took the path.
+    // `SELECT_FILE` leaves one shared `[]`, so a file switch ends it as well.
+    const moved = movedFromRef.current;
+    const moveLanded = !!moved && (viewPath !== moved.path || currentFilePath !== moved.file);
+    if (moveLanded) movedFromRef.current = null;
+    const autoSwitched = autoSwitches !== prevAutoSwitchesRef.current;
+    prevAutoSwitchesRef.current = autoSwitches;
+    const moving = pendingMoveRef.current !== null || movedFromRef.current !== null;
     if (isProgrammaticNavRef.current) return;
     const prev = prevFilePathRef.current;
 
@@ -400,15 +409,37 @@ export function useHistoryNavigation({
       entityView: isEntityView,
       highlight: highlightedNodeId,
       file: currentFilePath,
+      orgPaths: orgPathIndexRef.current,
     });
-    if (location.hash !== newHash) {
+    const openedOther = currentFilePath !== prev;
+    if (openedOther) reopeningRef.current = false;
+    else if (viewResets !== prevViewResetsRef.current) reopeningRef.current = true;
+    prevViewResetsRef.current = viewResets;
+    // No entry for the System tab of a file opened again until the app keeps it (ADR-4289).
+    if (tabSettled || activeView !== "system" || viewPath.length > 0) reopeningRef.current = false;
+    if (!isSameHash(nav.hash(), newHash) && !moving && !reopeningRef.current) {
       const isInitialLoad = prev === null && currentFilePath !== null;
-      if (isInitialLoad || restoringDeepLinkRef.current || moveLanded) {
-        history.replaceState(null, "", newHash);
+      const landedInFile = moveLanded && currentFilePath === moved?.file;
+      // An older link to the team on screen (#4241) is respelled, not left behind.
+      const respelled = isSameTeamHash(nav.hash(), newHash, orgPathIndexRef.current);
+      // The app left the empty System tab the file opened on, which Back would show (ADR-4289).
+      const leftEmptyTab = autoSwitched && nav.hash() === openedHashRef.current;
+      if (
+        isInitialLoad ||
+        restoringDeepLinkRef.current ||
+        landedInFile ||
+        respelled ||
+        leftEmptyTab
+      ) {
+        nav.replace(newHash);
       } else {
-        history.pushState(null, "", newHash);
+        nav.push(newHash);
       }
+      // While restoring, this is still the entry the file opened on (#3285).
+      openedHashRef.current = restoringDeepLinkRef.current ? nav.hash() : null;
     }
+    if (openedOther) openedHashRef.current = nav.hash();
+    else if (tabSettled) openedHashRef.current = null;
     if (restoringDeepLinkRef.current) {
       // Effect ② runs before this one in the same commit, so a dispatch it
       // just made is not in this run's state yet: the targets are compared,
@@ -432,36 +463,61 @@ export function useHistoryNavigation({
     }
     prevFilePathRef.current = currentFilePath;
   }, [
+    nav,
     activeView,
+    viewResets,
+    tabSettled,
+    autoSwitches,
     viewPath,
     isOrgTreeView,
     isEntityView,
     highlightedNodeId,
     currentFilePath,
+    orgPathIndexRef,
     // A trigger, not a value this body reads: once the wait for the hash's
     // file ends, the restoration is checked again without that file.
     // eslint-disable-next-line react/exhaustive-effect-dependencies
     fileWaitEnded,
   ]);
 
+  const isOrgLevel = activeView === "org" && !isOrgTreeView;
+  useOrgHashRespelling(isOrgLevel, viewPath, highlightedNodeId, currentFilePath, orgPathIndex);
+
   // ④ popstate handler — browser back/forward
   useEffect(() => {
     const handlePopState = () => {
       // Back / Forward is the visitor's: a restoration still running ends.
       endRestoreRef.current();
-      const parsed = parseHash(location.hash);
+      const parsed = parseHash(nav.hash());
       if (!parsed) return;
 
       isProgrammaticNavRef.current = true;
 
-      // Restore the open file first (Issue #811). Downstream dispatches
-      // happen synchronously below; the async file load completes later
-      // and SELECT_FILE will reset viewPath in the reducer, but by that
-      // point the user-intended viewPath has already been pushed.
-      if (parsed.filePath !== currentFilePathRef.current && onFileChangeRef.current) {
-        if (parsed.filePath) {
-          void onFileChangeRef.current(parsed.filePath);
-        }
+      setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
+      setIsEntityViewRef.current(parsed.isEntityView);
+
+      // An entry of another file (Issue #811) opens that file first. Its
+      // SELECT_FILE resets the view, so the rest of the entry waits for it
+      // and for its index (#4155). A read that does not land drops the move,
+      // and the entry is put back to the file still open.
+      const openFile = currentFilePathRef.current;
+      if (parsed.filePath && parsed.filePath !== openFile && onFileChangeRef.current) {
+        const move = {
+          nodeId: parsed.nodeId,
+          activeView: parsed.activeView,
+          filePath: parsed.filePath,
+          across: { from: openFile, highlightNodeId: parsed.highlightNodeId },
+        };
+        pendingMoveRef.current = move;
+        void onFileChangeRef.current(parsed.filePath).then((status) => {
+          if (status === "opened" || pendingMoveRef.current !== move) return;
+          pendingMoveRef.current = null;
+          if (status === "failed") nav.replace(stateHashRef.current);
+        });
+        queueMicrotask(() => {
+          isProgrammaticNavRef.current = false;
+        });
+        return;
       }
 
       if (parsed.activeView !== activeViewRef.current) {
@@ -478,16 +534,10 @@ export function useHistoryNavigation({
           highlightAttribute: hashHighlightAttribute(parsed.activeView),
         });
       }
-      setIsOrgTreeViewRef.current(parsed.isOrgTreeView);
-      setIsEntityViewRef.current(parsed.isEntityView);
-
       // The diagram and the path index come from separate compiles, and this
       // listener is rebound only after the paint, so a move can arrive with
       // the diagram on screen and the index here still the previous one
       // (#4145). It waits on the root, not on a path of the previous index.
-      // A hash naming another file does not wait: that file's SELECT_FILE
-      // resets the drill.
-      const openFile = currentFilePathRef.current;
       const waits =
         pathIndexState === "compiling" &&
         (parsed.filePath === null || parsed.filePath === openFile);
@@ -508,12 +558,12 @@ export function useHistoryNavigation({
       });
     };
 
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return nav.subscribe(handlePopState);
     // The `*Ref` deps are stable ref objects (their `.current` is read inside
     // the listener, not captured), so listing them satisfies exhaustive-deps
     // without changing when this effect re-registers.
   }, [
+    nav,
     dispatch,
     nodePathIndex,
     orgPathIndex,
@@ -523,11 +573,10 @@ export function useHistoryNavigation({
     onFileChangeRef,
     setIsOrgTreeViewRef,
     setIsEntityViewRef,
+    stateHashRef,
   ]);
 
-  // ─── Public API ─────────────────────────────────────────────────────────────
-  // Hash updates are handled by effect ③ watching state changes.
-
+  // ─── Public API: effect ③ watches the state and updates the hash ────────────
   // The visitor's tab clicks and drills; the restoration's own dispatches
   // and a guide's scene go to `dispatch` directly.
   const navigateActiveView = useCallback(

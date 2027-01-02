@@ -1,9 +1,6 @@
 import { useId, useMemo } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 import {
   renderPictogram,
-  isSafeLinkUrl,
   NODE_DETAIL_PROPERTY_FIELDS,
   NODE_DETAIL_ROLE_EMOJI,
   NODE_DETAIL_TAGS_EMOJI,
@@ -11,20 +8,25 @@ import {
   NODE_DETAIL_KIND_ICON_NAMES,
 } from "@karasu-tools/core";
 import type { NodeMetadata } from "@karasu-tools/core";
-import { Button } from "@/components/ui/button";
 import { useTranslation } from "../i18n/index.js";
+import {
+  DetailPanelFrame,
+  RelationsSection,
+  type DetailPanelPlace,
+  type Relations,
+} from "./DetailPanelFrame.js";
+import { renderMarkdown } from "../utils/render-markdown.js";
 import { InjectedHtml } from "./InjectedHtml.js";
+import { LinkList } from "./LinkList.js";
+import { PhysicalTargetSection } from "./PhysicalTargetSection.js";
 
-interface NodeDetailPanelProps {
+interface NodeDetailPanelProps extends DetailPanelPlace {
   nodeId: string;
   metadata: NodeMetadata;
-  anchorX: number;
-  anchorY: number;
-  onClose: () => void;
   /** Called when user navigates to deploy view from this panel */
   onNavigateToDeploy?: (serviceId: string) => void;
   /** Called when user navigates to org view from this panel */
-  onNavigateToOrg?: (teamId: string) => void;
+  onNavigateToOrg?: (teamId: string, teamPath?: readonly string[]) => void;
   /** Called when user clicks "Jump to editor" to navigate Monaco Editor to this node's source line */
   onJumpToEditor?: () => void;
   /**
@@ -39,7 +41,7 @@ interface NodeDetailPanelProps {
    * (#3057). The panel is the entry that a tap reaches, where the card's hover
    * `Relations` pill never appears. Absent, or a count of 0, hides the button.
    */
-  relations?: { count: number; onOpen: () => void };
+  relations?: Relations;
 }
 
 // Maps node kind to the registered icon name (mirrors ICON_THEME_STYLE_SOURCE
@@ -62,21 +64,19 @@ const KIND_FALLBACK_ICONS: Record<string, string> = {
 export function NodeDetailPanel({
   nodeId,
   metadata,
-  anchorX,
-  anchorY,
   onClose,
   onNavigateToDeploy,
   onNavigateToOrg,
   onJumpToEditor,
   annotationDiff,
   relations,
+  ...place
 }: NodeDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const descriptionHtml = useMemo(() => {
     if (!metadata.description) return "";
-    const raw = marked.parse(metadata.description, { async: false }) as string;
-    return DOMPurify.sanitize(raw);
+    return renderMarkdown(metadata.description);
   }, [metadata.description]);
 
   // Prefer SVG pictogram from the icon registry for consistency with icon cards.
@@ -86,30 +86,7 @@ export function NodeDetailPanel({
   const fallbackIcon = KIND_FALLBACK_ICONS[metadata.kind] ?? "■";
 
   return (
-    <div
-      className="node-detail-panel"
-      // A named landmark, the same contract as EdgeDetailPanel (TPL-1399). Not
-      // `dialog`: an inline side panel that does not take focus, and a second
-      // `dialog` role would collide with any shadcn Dialog open at the time.
-      role="region"
-      aria-labelledby={titleId}
-      // Opt this subtree out of the diagram's native wheel-zoom listener so the
-      // panel's own overflow region scrolls instead of zooming the diagram. A
-      // React synthetic stopPropagation can't stop a native listener on the
-      // ancestor container, so the container reads this attribute instead (#1537).
-      data-wheel-zoom-ignore
-      style={{
-        position: "absolute",
-        left: anchorX,
-        top: anchorY,
-        maxWidth: 360,
-        maxHeight: 400,
-        zIndex: "var(--z-floating-panel)",
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-      onMouseUp={(e) => e.stopPropagation()}
-    >
+    <DetailPanelFrame titleId={titleId} {...place}>
       <div className="node-detail-header">
         {pictogramSvg ? (
           <InjectedHtml as="span" className="node-detail-icon" html={pictogramSvg} />
@@ -131,22 +108,7 @@ export function NodeDetailPanel({
       {metadata.links.length > 0 && (
         <div className="node-detail-section">
           <div className="node-detail-section-title">{t("nodeDetail.links.title")}</div>
-          <ul className="node-detail-links">
-            {/* The parser keeps disallowed-scheme links in the AST (so Format
-                doesn't delete the user's source) but warns; the href-render
-                surface is where they must be excluded. React does not block
-                javascript: hrefs, so this scheme filter is the actual XSS
-                gate, not just defense in depth (#1525). */}
-            {metadata.links
-              .filter((link) => isSafeLinkUrl(link.url))
-              .map((link) => (
-                <li key={link.url}>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">
-                    {link.label || link.url} ↗
-                  </a>
-                </li>
-              ))}
-          </ul>
+          <LinkList className="node-detail-links" links={metadata.links} />
         </div>
       )}
 
@@ -175,14 +137,7 @@ export function NodeDetailPanel({
         </div>
       )}
 
-      {metadata.clientStorage && (
-        <div className="node-detail-section">
-          <div className="node-detail-section-title">{t("nodeDetail.clientStorage.title")}</div>
-          <div className="node-detail-client-storage">
-            {t("nodeDetail.clientStorage.value", metadata.clientStorage)}
-          </div>
-        </div>
-      )}
+      <PhysicalTargetSection metadata={metadata} />
 
       {metadata.capabilities && metadata.capabilities.length > 0 && (
         <div className="node-detail-section">
@@ -280,7 +235,7 @@ export function NodeDetailPanel({
               <button
                 className="node-detail-nav-btn"
                 onClick={() => {
-                  onNavigateToOrg(metadata.team!);
+                  onNavigateToOrg(metadata.team!, metadata.teamPath);
                   onClose();
                 }}
               >
@@ -304,16 +259,7 @@ export function NodeDetailPanel({
         </div>
       )}
 
-      {relations && relations.count > 0 && (
-        <div className="node-detail-section">
-          {/* The panel's older nav buttons predate the shadcn Button
-              (`.claude/rules/app-ui.md`); this one uses it, laid out like
-              them: full width, label at the start. */}
-          <Button className="w-full justify-start" onClick={relations.onOpen}>
-            {t("focusCanvas.relations", { count: relations.count })}
-          </Button>
-        </div>
-      )}
+      <RelationsSection relations={relations} />
 
       {metadata.hasDeployContainer && onNavigateToDeploy && (
         <div className="node-detail-section">
@@ -336,6 +282,6 @@ export function NodeDetailPanel({
           </button>
         </div>
       )}
-    </div>
+    </DetailPanelFrame>
   );
 }

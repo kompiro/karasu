@@ -85,6 +85,14 @@ Open `index.krs` so it is the current file.
 
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)`
 
+- [x] The added edge is drawn as a line, not as a wide bar: the edge's transparent hit line, and the click target of a bundled edge's label, stay transparent (Issue #4173)
+
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)` and `a bundled edge's label target stays unstroked when the bundle changed (#4173)`; the stylesheet the CLI and the VS Code extension embed by `packages/core/src/diff/diff-style.test.ts` › `keeps the hit line, the label's click target, casings and rings out of every %s rule`
+
+- [x] An added edge routed around a card (drawn bent) is green too, as a straight one, and the casing of a facet it belongs to keeps the facet's colour, as does the ring of an added card in that facet
+
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a routed edge takes its colour, and its hit line, facet casing and a card's facet ring do not (#4173)`; the embedded stylesheet by `packages/core/src/diff/diff-style.test.ts` › `strokes a straight and a routed %s edge in its colour` and `keeps the hit line, the label's click target, casings and rings out of every %s rule`
+
 > How the colour is asserted (applies to TC-1 / TC-2 / TC-3 / TC-4 / TC-5 / TC-8 / TC-8a / TC-9): the spec compares the computed `stroke` against the resolved `--diff-color-{added,removed,changed}` token, and separately classifies those tokens as green / red / amber and mutually distinct (`the palette itself is green / red / amber and mutually distinct`). A palette tune therefore does not break the fence, while a lost diff rule or an inverted palette does. What stays manual is the residual perceptual judgment — whether *this* green reads well, including for colour-vision-deficient readers.
 
 ### TC-2: Removed node still appears, in red
@@ -105,6 +113,10 @@ Open `index.krs` so it is the current file.
 
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)`
 
+- [x] On the page of a domain, the card of a `resource` carries the label of its own side (#4551). One that only the before side references keeps the label it had, also when its table or storage is gone or has another label now. One that both sides reference is `changed` when the label it draws changed
+
+> ✅ Automated — `packages/core/src/compile/compare-resource-labels.test.ts` › `the label of a resource card in a compare (#4551)`
+
 ### TC-4: Annotation-only change renders as a badge diff
 
 - [x] `Orders` body is **not** amber — the main rect carries `data-diff-state="unchanged"` so churn on `@deprecated` alone doesn't repaint the whole node
@@ -114,6 +126,10 @@ Open `index.krs` so it is the current file.
 - [x] The `⚠ 廃止予定` badge on `Orders` is decorated with a **green ring** (`<g data-node-badge data-diff-state="added">`)
 
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `an annotation-only change rings the badge and leaves the body undecorated (TC-4)` — the ring takes the added token and stays at full opacity even though its dimmed `unchanged` ancestor would otherwise fade it.
+
+- [x] When the card's label changed too, the card is amber and the badge it gained is still green
+
+> ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `a badge added to a card whose label changed is green, not the card's amber (TC-4)`; the rule order behind it by `packages/core/src/diff/diff-style.test.ts` › `adds no specificity with the exclusions, so a badge's ring still outranks a card's rect rule`
 
 - [x] Clicking `Orders` opens the detail panel; the "⇄ Annotation diff" section lists `+ @deprecated`
 
@@ -276,6 +292,97 @@ deploy Production {
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `deploy view colours the added unit and its ghost edge, red dashed when swapped (TC-9)`
 
 > The file-swap procedure is the pre-#765 form. #765 shipped the in-place **⇄ Swap** control (AT-0062), so the direction can be flipped without touching files, and the specs drive it that way.
+
+
+### TC-10: Edges between the same two nodes are compared one by one (Issue #4102)
+
+- **関連 Issue**: [#4102](https://github.com/kompiro/karasu/issues/4102)
+
+Compare this `before.krs` with an `index.krs` that adds a second edge between the same two services:
+
+```krs
+system Shop {
+  service Api {}
+  service Web {}
+  Api -> Web "asks"
+}
+```
+
+```krs
+system Shop {
+  service Api {}
+  service Web {}
+  Api -> Web "asks"
+  Api --> Web "pays"
+}
+```
+
+- [x] `asks` is drawn `unchanged` and `pays` is drawn `added`; swapped, `pays` is still drawn, as `removed`
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `on a system's page`
+
+- [x] An edge whose label changed (`"asks"` → `"pays"`) is drawn twice: the old one `removed`, the new one `added`. A change of arrow kind (`->` → `-->`) reads the same way
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `draws an edge whose label changed twice, removed and added`
+
+- [x] The same holds in a frame of the multi-system root and on a cross-system edge there
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `in one frame of the multi-system root`
+
+- [x] A collapsed category stub that stands for both edges is decorated `changed`
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `decorates the stub edge when one of two edges to the folded card was added`
+
+The Deploy view draws each edge between two containers as a line of its own, and compares them one by one (Issues #4175, #4497). Compare this `before.krs` with an `index.krs` whose edge reads `"writes"`:
+
+```krs
+system Shop {
+  service Api {}
+  database Db {}
+  Api -> Db "reads"
+}
+deploy Prod {
+  oci api { realizes Api }
+  oci db { realizes Db }
+}
+```
+
+- [x] On the **Deploy** tab, the `api` → `db` line is drawn twice: `reads` removed, `writes` added. A change of arrow kind reads the same way, and removing the first of two edges between `Api` and `Db` leaves the other `unchanged`
+
+> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `draws a relabelled line twice, removed and added`, `draws a line whose arrow kind changed twice, removed and added` and `leaves the other line unchanged when the first of two edges goes`
+
+- [x] A second edge added between `Api` and `Db` is drawn `added`, and the first stays `unchanged`
+
+> ✅ Automated — `packages/core/src/diff/deploy-parallel-edge-diff.test.ts` › `draws a second edge of a pair added, and the first unchanged`
+
+### TC-11: A service edge derived from domain edges changes with them (Issue #4179)
+
+- **関連 Issue**: [#4179](https://github.com/kompiro/karasu/issues/4179)
+
+Compare this `before.krs` with an `index.krs` that adds `domain CatalogB { CatalogB -> OrdersA "writes" }` in `Catalog`, and open `Shop`:
+
+```krs
+system Shop {
+  service Catalog {
+    domain CatalogA { CatalogA -> OrdersA "reads" }
+  }
+  service Orders {
+    domain OrdersA
+  }
+}
+```
+
+- [x] The `Catalog` → `Orders` line is drawn once, `changed`; clicking its label lists `reads` unchanged and `writes` added. Swapped, it lists `writes` removed
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `draws one line, changed, that %s, listing each domain edge's state`
+
+- [x] Renaming the one domain edge (`"reads"` → `"writes"`), or replacing it with another domain edge between the same two services, also draws the line `changed`, listing the old one removed and the new one added
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `draws one line, changed, that %s, listing each domain edge's state`
+
+- [x] An untouched line that stands for one domain edge stays `unchanged`, and its label opens no list, as outside compare mode
+
+> ✅ Automated — `packages/core/src/diff/parallel-edge-diff.test.ts` › `draws an untouched single passthrough unchanged, with nothing to list`
 
 ---
 

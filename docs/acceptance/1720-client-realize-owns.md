@@ -3,7 +3,7 @@
 - **日付**: 2026-06-23
 - **関連 Issue**: [#1720](https://github.com/kompiro/karasu/issues/1720)
 - **関連 ADR**: [ADR-1720](../adr/1720-client-realize-owns-target.md)
-- **対象ファイル**: `packages/core/src/resolver/warnings.ts`, `packages/core/src/parser/parser.ts`
+- **対象ファイル**: `packages/core/src/resolver/realizes-owns-warnings.ts`, `packages/core/src/parser/parser.ts`
 
 ## 受け入れ条件
 
@@ -43,6 +43,18 @@
 
 ### 手動確認
 
-- [ ] app で `index.krs` に `system S { client Web [web] { label "Web" } }`、`deploy { assets WebBundle { realizes Web } }`、`organization O { team t { owns Web } }` を書き、(1) deploy view で `WebBundle` が `Web` のコンテナ内に描画され、(2) org view で team `t` の owned ボタンに `Web` が出て、(3) いずれの view でも警告パネルに realizes / owns 由来の警告が出ないことを目視確認する
+- [ ] app で `index.krs` に下のモデルを書き、(1) deploy view で `WebBundle` が `Web` のコンテナ内に描画され、(2) org view で team `t` の owned ボタンに `Web` が出て、(3) いずれの view でも診断パネル（出ていなければ診断は 0 件。閉じていれば見出しを押して開く）に realizes / owns 由来の警告が出ないことを目視確認する
+
+  ```krs
+  system S {
+    client Web [web] { label "Web" }
+  }
+  deploy "prod" {
+    assets WebBundle { realizes Web }
+  }
+  organization O {
+    team t { owns Web }
+  }
+  ```
 
   > ⏳ Manual — 3 view（system / deploy / org）にまたがる結合結果のため目視で確認する

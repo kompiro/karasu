@@ -43,12 +43,15 @@ function makeStyles(nodeMap: Map<string, ResolvedNodeStyle> = new Map()): Resolv
     edges: new Map(),
     boundaryFrames: { base: {}, byId: new Map() },
     teamFrames: { base: {}, byId: new Map() },
+    mergedEdges: new Map(),
     paintedColors: new Map(),
     paintedColorsByPath: new Map(),
     defaultNodeStyle: DEFAULT_STYLE,
     defaultEdgeStyle: DEFAULT_EDGE_STYLE,
     layoutHints: new Map(),
     layoutHintsByPath: new Map(),
+    orgNodesByPath: new Map(),
+    orgLayoutHintsByPath: new Map(),
     warnings: [],
   };
 }
@@ -408,4 +411,19 @@ describe("renderOrgView", () => {
       expect(svg).not.toContain("data-diff-state");
     });
   });
+});
+
+describe("renderOrgView with level links", () => {
+  it.each(["shape", "icon"] as const)(
+    "returns a drawing in %s mode that declares the prefix its links use (#4286)",
+    (mode) => {
+      const team = makeTeam("backend", { members: [{ id: "alice" }] });
+      const slice: OrgViewSlice = { teams: [team], focusedTeam: null, ancestorChain: [] };
+      const links = new Map([["backend", "org-backend"]]);
+      const svg = renderOrgView(slice, makeStyles(), mode, links);
+      expect(svg).toContain('xlink:href="#org-backend"');
+      expect(svg).toMatch(/^<svg [^>]*xmlns:xlink="/);
+      expect(renderOrgView(slice, makeStyles(), mode)).not.toContain("xlink");
+    },
+  );
 });

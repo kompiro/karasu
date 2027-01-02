@@ -14,10 +14,13 @@
  *    cannot also forge what it is compared with.
  * 3. Shows the result, and anything else in the stage queue of the released
  *    packages, which should be rejected. On confirmation, approves the group
- *    (npm asks for 2FA each time) and stops at the first failure. Only the
- *    files can be checked here: the stage queue does not show the manifest.
- * 4. Waits until npm serves the approved versions and compares their install
- *    fields with the local pack, stopping on a difference.
+ *    (npm asks for 2FA each time) and stops at the first failure, except that
+ *    it waits and retries while npm's automated review of the version has not
+ *    finished (#4395). Only the files can be checked here: the stage queue
+ *    does not show the manifest.
+ * 4. After each approval, waits until npm serves the version and compares its
+ *    install fields with the local pack, stopping on a difference before the
+ *    next version is approved.
  * 5. If the plan has another group, waits (up to an hour) for the release.yml
  *    run of the release commit to end, VS Code and close jobs included, since
  *    GitHub re-runs only an ended run; re-runs it to stage the group, waits
@@ -35,7 +38,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { findTrain, isOnNpm, NPM_REGISTRY, npmPackagesAt, run, runOk } from "./release-state.mts";
 import { preTagOf, readPlan, tagFor, type PlannedRelease } from "./stage.mts";
@@ -145,6 +148,47 @@ export function stageOutcome(jobs: RunJob[]): StageOutcome {
   return { state: "staged" };
 }
 
+export type CommandOutcome = { status: number | null; stderr: string };
+
+/**
+ * Whether `npm stage approve` was refused only because npm's automated review
+ * of the version has not finished (#4395). Any other 409 is a real failure.
+ */
+export const reviewPending = ({ status, stderr }: CommandOutcome): boolean =>
+  status !== 0 && stderr.includes("E409") && /automated review hasn.t finished/.test(stderr);
+
+/**
+ * npm answers "review not finished" only after the 2FA, and the stage queue is
+ * not known to show the state of the review, so every retry costs the
+ * maintainer a 2FA. Hence minutes between retries, not seconds.
+ */
+const REVIEW_RETRY_MINUTES = 3;
+const REVIEW_RETRIES = 10;
+
+/** Approves one staged version, retrying only while npm's automated review is not finished. */
+export async function approveStaged(
+  id: string,
+  approve: () => Promise<CommandOutcome>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  for (let retry = 0; ; retry++) {
+    const outcome = await approve();
+    if (outcome.status === 0) return;
+    if (!reviewPending(outcome)) {
+      throw new Error(`approving ${id} failed (exit ${outcome.status})`);
+    }
+    if (retry === REVIEW_RETRIES) {
+      throw new Error(
+        `npm's automated review of ${id} has not finished after ${REVIEW_RETRIES} retries. Nothing is wrong with the staged version as far as npm says: run pnpm release:approve again later. It starts from the first version not yet approved.`,
+      );
+    }
+    console.log(
+      `npm's automated review of ${id} has not finished. Trying again in ${REVIEW_RETRY_MINUTES} minutes (retry ${retry + 1} of ${REVIEW_RETRIES}); npm will ask for 2FA again.`,
+    );
+    await wait(REVIEW_RETRY_MINUTES * 60_000);
+  }
+}
+
 // ------------------------------------------------------------------ IO
 
 type Options = { commit: string | null; dryRun: boolean; expectTag: string | null };
@@ -167,12 +211,30 @@ function step(message: string): void {
   console.log(`\n==> ${message}`);
 }
 
-/** Runs a command with the terminal attached (builds, 2FA prompts). */
+/** Runs a command with the terminal attached (builds). */
 function attached(cmd: string, args: string[], cwd?: string): void {
   const result = spawnSync(cmd, args, { cwd, stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${cmd} ${args.join(" ")} failed (exit ${result.status})`);
+}
+
+/**
+ * Runs a command with the terminal attached, except that its stderr is also
+ * captured. npm prompts for 2FA only when its stdin and stdout are a terminal,
+ * so those two stay inherited; its errors go to stderr.
+ */
+export function attachedWithStderr(cmd: string, args: string[]): Promise<CommandOutcome> {
+  return new Promise((done, fail) => {
+    const child = spawn(cmd, args, { stdio: ["inherit", "inherit", "pipe"] });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+      process.stderr.write(chunk);
+    });
+    child.on("error", fail);
+    child.on("close", (status) => done({ status, stderr }));
+  });
 }
 
 function stagedItems(name: string): StagedItem[] {
@@ -297,16 +359,13 @@ async function waitFor(
 }
 
 /**
- * Waits until npm serves the approved versions. The next group's plan and
+ * Waits until npm serves an approved version. The next group's plan and
  * release-confirm.yml both read the registry, which can lag behind an approval.
  */
-async function waitForPublished(releases: PlannedRelease[]): Promise<void> {
-  for (const release of releases) {
-    await waitFor(`${release.name}@${release.version} on npm`, () =>
-      isOnNpm(release.name, release.version),
-    );
-  }
-}
+const waitForPublished = (release: PlannedRelease): Promise<void> =>
+  waitFor(`${release.name}@${release.version} on npm`, () =>
+    isOnNpm(release.name, release.version),
+  );
 
 /**
  * Compares the install fields npm now serves with the local pack's package.json.
@@ -314,30 +373,20 @@ async function waitForPublished(releases: PlannedRelease[]): Promise<void> {
  * tarball, and the stage queue does not show it (`npm stage view` has no
  * manifest), so this is the first point where a counterfeit manifest can be
  * seen. It runs right after the approval instead of waiting for the daily
- * release-confirm.yml, and stops before the next group.
+ * release-confirm.yml, and stops before the next version is approved.
  */
-async function checkInstallFields(packed: Map<string, Record<string, unknown>>): Promise<void> {
-  const differing: string[] = [];
-  for (const [spec, manifest] of packed) {
-    // `npm view` prints nothing for a version it does not serve, and one
-    // request may still meet a stale answer right after `waitForPublished`.
-    let served = "";
-    await waitFor(`the metadata of ${spec} on npm`, () => {
-      served = runOk("npm", ["view", spec, "--json", "--registry", NPM_REGISTRY]);
-      return served !== "";
-    });
-    const fields = manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
-    if (fields.length > 0) differing.push(`${spec}: ${fields.join(", ")}`);
-  }
-  if (differing.length > 0) {
-    throw new Error(
-      [
-        "npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:",
-        ...differing,
-      ].join("\n"),
-    );
-  }
-  console.log("Install fields on npm match the local pack.");
+async function differingInstallFields(
+  spec: string,
+  manifest: Record<string, unknown>,
+): Promise<string[]> {
+  // `npm view` prints nothing for a version it does not serve, and one
+  // request may still meet a stale answer right after `waitForPublished`.
+  let served = "";
+  await waitFor(`the metadata of ${spec} on npm`, () => {
+    served = runOk("npm", ["view", spec, "--json", "--registry", NPM_REGISTRY]);
+    return served !== "";
+  });
+  return manifestDifferences(manifest, JSON.parse(served) as Record<string, unknown>);
 }
 
 async function confirm(question: string): Promise<boolean> {
@@ -437,25 +486,46 @@ export async function main(argv: string[]): Promise<void> {
         return;
       }
       for (const check of checks) {
-        step(`Approving ${check.release.name}@${check.release.version}`);
-        attached("npm", ["stage", "approve", check.staged!.id, "--registry", NPM_REGISTRY]);
+        const spec = `${check.release.name}@${check.release.version}`;
+        step(`Approving ${spec}`);
+        await approveStaged(
+          spec,
+          () =>
+            attachedWithStderr("npm", [
+              "stage",
+              "approve",
+              check.staged!.id,
+              "--registry",
+              NPM_REGISTRY,
+            ]),
+          sleep,
+        );
         approvedAny = true;
-      }
-      await waitForPublished(checks.map((check) => check.release));
-      try {
-        await checkInstallFields(packed);
-      } catch (error) {
-        // The train Issue gets the report now, not at the next daily run;
-        // release-confirm.yml tags nothing that differs.
-        step("Starting release-confirm.yml to report on the train Issue");
-        const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
-        if (dispatch.status !== 0) {
+        // Check each version right after its approval: a later one can stop the
+        // run (its review may not finish), and a re-run no longer plans this one.
+        let differing: string[];
+        try {
+          await waitForPublished(check.release);
+          differing = await differingInstallFields(spec, packed.get(spec)!);
+        } catch (error) {
           throw new Error(
-            `${error instanceof Error ? error.message : String(error)}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
+            `${error instanceof Error ? error.message : String(error)}\n${spec} is approved, but its install fields could not be read from npm, so they are not checked here: release-confirm.yml checks them once npm serves the version. Wait until npm view ${spec} shows it, then run pnpm release:approve again. If that says the next group is not staged yet, re-run the release.yml run of the release commit first.`,
             { cause: error },
           );
         }
-        throw error;
+        if (differing.length > 0) {
+          const mismatch = `npm serves install fields that differ from the local pack. Follow docs/release.md 「公開後の照合に落ちたとき」 now:\n${spec}: ${differing.join(", ")}`;
+          // The train Issue gets the report now, not at the next daily run;
+          // release-confirm.yml tags nothing that differs.
+          step("Starting release-confirm.yml to report on the train Issue");
+          const dispatch = run("gh", ["workflow", "run", "release-confirm.yml"]);
+          throw new Error(
+            dispatch.status === 0
+              ? mismatch
+              : `${mismatch}\nStarting release-confirm.yml failed too, so nothing was reported on the train Issue: ${dispatch.stderr.trim()}. Start it by hand.`,
+          );
+        }
+        console.log(`Install fields of ${spec} on npm match the local pack.`);
       }
       if (plan.length === 1) break;
       await rerunRelease(resolved);

@@ -29,10 +29,10 @@
 | `[device]` | IoT / 専用端末 / KIOSK（client） | `client` ノード用の認識済み form-factor タグ |
 | `[extension]` | ホストアプリのプラグイン — Chrome / VS Code / Figma 等（client） | `client` ノード用の認識済み form-factor タグ |
 | `[embed]` | 第三者サイトに埋め込まれるウィジェット / SDK（client） | `client` ノード用の認識済み form-factor タグ |
-| `[table]` | テーブル系リソース（シェイプ: cylinder） | cylinder シェイプで描画 |
-| `[queue]` | キュー系リソース（シェイプ: queue） | queue シェイプで描画 |
+| `[table]` | テーブル系リソース（シェイプ: cylinder） | 円柱が載ったカード |
+| `[queue]` | キュー系リソース（シェイプ: queue） | 横向き円柱が載ったカード |
 | `[api]` | API系リソース（シェイプ: hexagon） | hexagon シェイプで描画 |
-| `[storage]` | ストレージ系リソース（シェイプ: cloud） | cloud シェイプで描画 |
+| `[storage]` | ストレージ系リソース（シェイプ: cloud） | 雲が載ったカード |
 <!-- /gen:reference:tags -->
 
 > `client` 用の 7 つの form-factor タグは karasu が **認識** している。Icon Mode はそれぞれを kind 固有のアイコンで描画する（#823 Phase 2）。レイアウトヒント（Phase 6）は今後の追加である。ツール語彙の外のタグはパースされるが**効果を持たない**。下記「非 builtin のタグ名は効果を持たない」を参照。
@@ -41,7 +41,7 @@
 >
 > Related TPLs: [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md) — infra sub-kind → shape タグの推論（`INFRA_SUB_KIND_TO_TAG`）と shape タグ表は、同じ語彙の 2 つの表現であり整合し続けなければならない。
 
-> **`database [index]`** は `database` ノードを、正本（system of record）ではなく **派生の検索 / 二次インデックス** — ElasticSearch / OpenSearch クラスタ、あるいは pgvector / Pinecone / Weaviate などの vector store — として印付ける。cylinder はそのままに `index` バッジを付与する。**具体的な技術は物理層**の `store { type "ElasticSearch 8"; realizes SearchIndex }` に置き、エンジンを載せ替えても論理モデルが揺れないようにする。同じストアが正本かつ index を兼ねる場合（例: Postgres + pgvector）は `[index]` タグを付けないだけでよい。**`[index]` は技術ではなく役割を表す**: 正本（system of record）を高速に検索するための index として導出した二次ストアにタグ付けする。Vector DB / ElasticSearch 等を使っている場合でも、それが正本なら `[index]` は付けない。背景: [ADR-316](../adr/316-database-as-first-class-node.md), Issue #1718。
+> **`database [index]`** は `database` ノードを、正本（system of record）ではなく **派生の検索 / 二次インデックス** — ElasticSearch / OpenSearch クラスタ、あるいは pgvector / Pinecone / Weaviate などの vector store — として印付ける。データベースの絵はそのままに `index` バッジを付与する。**具体的な技術は物理層**の `store { type "ElasticSearch 8"; realizes SearchIndex }` に置き、エンジンを載せ替えても論理モデルが揺れないようにする。同じストアが正本かつ index を兼ねる場合（例: Postgres + pgvector）は `[index]` タグを付けないだけでよい。**`[index]` は技術ではなく役割を表す**: 正本（system of record）を高速に検索するための index として導出した二次ストアにタグ付けする。Vector DB / ElasticSearch 等を使っている場合でも、それが正本なら `[index]` は付けない。背景: [ADR-316](../adr/316-database-as-first-class-node.md), Issue #1718。
 >
 > Related TPLs: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md) — `[index]` はラベルだけでなく効果（`index` バッジ）を伴う必要がある、受理されるタグである。
 
@@ -345,7 +345,7 @@ register を分ける理由は、所属のセマンティクスがアーキタ�
 | `[implicit]` | domain エッジから派生した暗黙のサービス間エッジ | アンバー（`#F59E0B`）。線種は元のドメインエッジの `kind` に従う（`[async]` で破線、`[sync]` で実線） |
 | `[async]` | `-->` で宣言されたエッジ | 破線 |
 | `[sync]` | `->` で宣言されたエッジ | 実線 |
-| `[cyclic]` | 循環依存検出時 | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる |
+| `[cyclic]` | `system` の直接の子の間か、どの `system` にも入らないトップレベルの node の間の循環に入る sync エッジのすべて（行の順にも、エッジを起点の中に書いたか外に並べたかにもよらない）。数えるのは、それらの node の間に直接書いたエッジだけである。domain から別の service の domain へのエッジや、node の中を指すエッジが要る循環と、service の中の domain の間など、それより下の循環は [`cyclic-dependency`](diagnostics.ja.md) の警告だけで、タグは付かない | 赤（`#EF4444`）実線。差分のビュー（`karasu diff`、app の差分モード）では付与しない。差分は変わったものを描く面なので、そこでは `edge[cyclic]` のルールはどれにも当たらず、循環は警告でだけ知らせる |
 | `[write]` | usecase→resource の合成エッジで、対象 resource の `operations` に `create` / `update` / `delete` が含まれる場合。`resource <ClientId>.<Id>` で参照した client の storage も対象になる（experimental、#3794） | `stroke-width: 2`、ラベル `"W"` |
 | `[read]` | usecase→resource の合成エッジで read-only と分類される場合（write 動詞なし、または `operations` 省略） | `stroke-width: 1.5`、ラベル `"R"` |
 | `[inferred]` | `translate --from db` が **Soft FK**（`REFERENCES` / `FOREIGN KEY` 宣言の無い `<stem>_id` / `<stem>_code` 列）から導いた entity 関連、または `table` → `table` エッジ（#2722）。明示 FK 由来の関連は無タグ（確認済み） | 暖色寄りのグレー（dark `#A8A29E` / light `#78716C`）。エッジの既定色と同じ明るさで色味だけを変え、無タグ（確認済み）のエッジと見分けられるが、より重要には見えない（#3115）。**色のみ** — 線種は `[sync]` / `[async]` が所有する |

@@ -8,7 +8,7 @@ applicable_to:
   - "「この主体のデータを全部消す」を約束する経路（アンインストール・退会・purge API・GDPR 削除請求）"
   - "外部から来た識別子（webhook payload / route param / header）をそのまま鍵の一部にする箇所"
 known_consumers:
-  - karasu-nest-krs-cache
+  - karasu-nest-gallery
 discovered_from:
   - issue: "#2284"
 related_to:
@@ -47,12 +47,12 @@ prefix / 名前空間で一括削除する store を足す・変えるときに�
 - [ ] prefix に**セパレータを含めた**か。`4` が `42` を巻き込まないこと、`kara` が `karasu` を巻き込まないことを両方向で test したか
 - [ ] 識別子にセパレータ文字が入りうるなら**拒否**しているか（エスケープではなく拒否 — エスケープは往復の対称性を要求し、片側だけ直る事故を生む） [guard: `packages/nest/src/store/gallery-keys.test.ts`]
 - [ ] 削除が**何件消したかを返す**か。呼び出し側がログに残せないと、purge が走ったことすら後から言えない [guard: `packages/nest/src/store/gallery-purge-coverage.test.ts`]
-- [ ] 一覧が eventually consistent な store（Cloudflare KV・S3）では、purge を**冪等かつ再実行可能**として設計したか。1 回の呼び出しで完全性を主張していないか
+- [ ] 一覧が eventually consistent な store（Cloudflare KV・S3）では、purge を**冪等かつ再実行可能**として設計したか。1 回の呼び出しで完全性を主張していないか [guard: `packages/nest/src/store/gallery-purge-coverage.test.ts`]
 - [ ] 鍵の layout に**バージョン成分**があるか。layout を変えるとき、旧 layout を prefix で消せる [guard: `packages/nest/src/store/gallery-key-contract.test.ts`]
 
 ## 既知の対処パターン
 
-- **canonical 化を鍵生成モジュールに閉じ込める** — `cacheKey` / `installationPrefix` / `repoPrefix` が同じ正規化関数を共有していれば、書き込みと削除がずれない。呼び出し側に「小文字で渡してください」と要求する設計は必ず破られる
+- **canonical 化を鍵生成モジュールに閉じ込める** — `packages/nest/src/store/gallery-keys.ts` のように、鍵を作る関数と prefix を作る関数が同じ正規化関数（`normaliseAccountId`）を共有していれば、書き込みと削除がずれない。呼び出し側に「小文字で渡してください」と要求する設計は必ず破られる
 - **綴りの等価性をテストで固定する** — `expect(key({id: "042"})).toBe(key({id: 42}))` の形。実装を読まずに意図が読める
 - **prefix には必ず末尾セパレータ** — 巻き込み事故はこれ 1 つで消える
 - **削除数を返す** — 完全性は証明できなくても、走ったことは記録できる
@@ -75,8 +75,19 @@ prefix / 名前空間で一括削除する store を足す・変えるときに�
   自前で `{ put(key: string, …) }` と型を宣言したストアに binding を渡すと、メソッドの引数が双変に比較されるのでコンパイルが通る。
   その場合に鍵を拒むのはテスト用の `MemoryKV`（実行時）だけで、その経路をテストが通るときに限る
 - `packages/nest/src/store/gallery-purge-coverage.test.ts`: 「can run again on a purged account, and reports nothing the second time」。
-  全空間で 2 回目の purge が例外を出さず 0 を返すこと。eventually consistent な一覧の下で purge が完全性を主張しないことまでは
-  確かめていない（`AccountStore.purgeAccount` は削除後に読み直さない）ので、6 つ目の項目は印なし
+  全空間で 2 回目の purge が例外を出さず 0 を返すこと
+- `packages/nest/src/store/gallery-purge-coverage.test.ts`: `account purge under a listing that lags its deletes`。`SEEDERS` の
+  空間ごとに、削除した鍵を一覧が返し続ける KV（`LaggingListKV`）の上で `GalleryStore.purgeAccount` を通す。一覧が追いつくなら
+  各空間の件数がちょうど 1 で何も残らないこと（再出現した鍵を 2 回数えない）、一覧が追いつかないなら、自分の prefix を一覧した
+  空間の purge が成功を返さずに失敗すること（1 回見ただけで完全性を主張しない）。prefix を一覧しない空間（exact key で消す
+  account の記録）は、成功を返して何も残していないことを確かめる。一覧する空間が 1 つも無ければ、また一覧が追いつく場合に消した鍵を返し直した空間が 1 つも無ければ、テスト自体が落ちる。
+  新しい空間は `SEEDERS` の型でここに入る。届くのは `GalleryStore.purgeAccount` を通る purge だけで、そのファサードを
+  通らずに一覧して消す新しいループ（一括削除・定期の掃除など）は赤くならない（5 つ目の項目のガードと同じ到達範囲）。一覧の遅れは `list` の呼び出し回数で数えていて、本物の KV の時間による遅れとは違う
+- `packages/nest/src/store/gallery-purge-coverage.test.ts`: `account purge run again after a late write shows up`。空間ごとに、
+  書いた鍵を一覧がまだ返さない KV（`LateWritesKV`）の上で同じ `GalleryStore` の `purgeAccount` を 2 回呼び、1 回目の一覧が
+  見られなかった記録を、一覧が追いついたあとの 2 回目が消すこと（1 回目で何も消さなかった空間が 1 つも無ければテスト自体が落ちる。exact key で消す account の記録は 1 回目で消える）、2 回を合わせて各空間の件数がちょうど 1 で何も残らない
+  ことを確かめる（「消し終えたアカウント」を覚えて 2 回目を空にする purge は赤くなる）。これと上のテストで、6 つ目の
+  項目の「再実行できる」と「1 回で完全性を主張しない」の両方を見る
 - `packages/nest/src/store/sweep.test.ts` — `purgeByPrefix`。削除件数を返すこと、eventually consistent な一覧で再出現した鍵を 1 回だけ数えること、
   削除が効かないときに成功を返さず prefix を名指して失敗すること
 

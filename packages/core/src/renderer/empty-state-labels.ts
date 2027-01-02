@@ -55,6 +55,26 @@ export interface EmptyStateLabels {
   controlInfra?: string;
   /** `{name}` of the external band's control. */
   controlExternal?: string;
+  /** Accessible name of a card's ⓘ, with `{name}` substituted by the node (#4495). */
+  controlDetails?: string;
+  /** The same for its `D`, which goes to the node in the Deploy view. */
+  controlDeploy?: string;
+  /** The same for the button of the documents it links to. */
+  controlDocuments?: string;
+  /** The same for the chip that counts its links, with `{count}` as well. */
+  controlLinks?: string;
+  /** Accessible name of the chip of a card's team, with `{team}` substituted. */
+  controlTeam?: string;
+  /**
+   * Accessible name of the label of a line that stands for several edges, with `{from}`,
+   * `{to}` and the drawn `{label}` substituted (#4539).
+   */
+  controlEdgeList?: string;
+  /**
+   * Title of a folded card, with `{count}` substituted by the relations between its
+   * members, which no line shows (#4539).
+   */
+  foldedInside?: string;
 }
 
 export const DEFAULT_EMPTY_STATE_LABELS = {
@@ -73,4 +93,11 @@ export const DEFAULT_EMPTY_STATE_LABELS = {
   controlCollapse: "Collapse {name}",
   controlInfra: "infrastructure",
   controlExternal: "external systems",
+  controlDetails: "Details of {name}",
+  controlDeploy: "Show {name} in the Deploy view",
+  controlDocuments: "Documents of {name}",
+  controlLinks: "Links of {name}: {count}",
+  controlTeam: "Show {team} in the Org view",
+  controlEdgeList: "Relations from {from} to {to}: {label}",
+  foldedInside: "Relations inside: {count}",
 } as const satisfies Required<EmptyStateLabels>;

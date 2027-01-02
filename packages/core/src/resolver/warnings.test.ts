@@ -583,6 +583,57 @@ database OrderDB { table Orders }
     expect(fanIn[0].params.services).toHaveLength(2);
   });
 
+  describe("a store reached through an entity in a top-level domain (#4334)", () => {
+    const entity = "domain Shared { entity Order { table DB.orders } }\n";
+    const store = "database DB { table orders }\n";
+    const shared = entity + store;
+    const service = (id: string) =>
+      `service ${id} { domain ${id}D { usecase ${id}U { resource Order { operations read } } } }\n`;
+    const fanInOf = (krs: string) =>
+      compile(krs).warnings.filter((w) => w.kind === "shared-infra-fan-in");
+
+    it("warns once when two top-level services do", () => {
+      const fanIn = fanInOf(shared + service("A") + service("B"));
+      expect(fanIn).toHaveLength(1);
+      expect(fanIn[0].params).toEqual({
+        infraId: "DB",
+        infraKind: "database",
+        services: ["A", "B"],
+      });
+    });
+
+    it.each([
+      ["a top-level domain", entity],
+      ["another system", `system Other { ${entity}}\n`],
+    ])("warns once when two services of one system do, with the entity in %s", (_, declared) => {
+      const fanIn = fanInOf(`${declared}system S {\n${service("A")}${service("B")}${store}}\n`);
+      expect(fanIn.map((w) => w.params.services)).toEqual([["A", "B"]]);
+    });
+
+    it("does not warn when only one service does", () => {
+      expect(fanInOf(shared + service("A"))).toHaveLength(0);
+      expect(fanInOf(`${entity}system S {\n${service("A")}${store}}\n`)).toHaveLength(0);
+    });
+
+    it("does not warn when the two services are in different systems", () => {
+      const krs = `${entity}system S {\n${service("A")}${store}}\nsystem T {\n${service("B")}${store}}\n`;
+      expect(fanInOf(krs)).toHaveLength(0);
+    });
+
+    it("does not warn when a second entity of the same id makes the reference ambiguous", () => {
+      const krs = `${shared}system Other { ${entity}}\n${service("A")}${service("B")}`;
+      expect(fanInOf(krs)).toHaveLength(0);
+      const kinds = compile(krs).warnings.map((w) => w.kind);
+      expect(kinds).toContain("entity-anchor-collision");
+      expect(kinds).toContain("unassigned-resource");
+    });
+
+    it("does not count a usecase of the top-level domain, which no service holds", () => {
+      const reader = `domain Reports { usecase Build { resource Order { operations read } } }\n`;
+      expect(fanInOf(shared + service("A") + reader)).toHaveLength(0);
+    });
+  });
+
   it("does not warn across system boundaries (cross-system sharing is intentional)", () => {
     const krs = `
 system A {
@@ -2028,10 +2079,39 @@ system S {
   B -> A
 }
     `;
-    // Neither owns X; the cycle guard should prevent infinite recursion and
-    // both A and B should warn.
+    // Neither owns X, and nothing on the cycle reaches an owner, so both warn.
     const w = unresolved(krs);
     expect(w).toHaveLength(2);
+  });
+
+  describe("services that re-export a domain in a cycle (#4335)", () => {
+    const model = (edges: readonly string[], owner = "domain X {}") => `
+system S {
+  service A { handles X }
+  service B { handles X }
+  service C { ${owner} }
+  ${edges.join("\n  ")}
+}
+    `;
+    const permutations = (items: readonly string[]): string[][] =>
+      items.length === 0
+        ? [[]]
+        : items.flatMap((item, i) =>
+            permutations(items.filter((_, j) => j !== i)).map((rest) => [item, ...rest]),
+          );
+    const orders = permutations([`A -> B "x"`, `A -> C "x"`, `B -> A "x"`]);
+
+    it.each(orders)("resolve when the cycle reaches the owner: %s, %s, %s", (...edges) => {
+      expect(unresolved(model(edges))).toEqual([]);
+    });
+
+    it.each(orders)("each warn when it reaches no owner: %s, %s, %s", (...edges) => {
+      const nodes = unresolved(model(edges, "")).map((w) => w.params);
+      expect(nodes).toEqual([
+        { nodeId: "A", nodeKind: "service", domainId: "X" },
+        { nodeId: "B", nodeKind: "service", domainId: "X" },
+      ]);
+    });
   });
 });
 
@@ -2795,8 +2875,8 @@ system T {
     expect(warnings[0].params).toMatchObject({ endpointId: "Orphan", endpointKind: "service" });
   });
 
-  // A top-level *domain* is spliced into the root frame by the drawio exporter
-  // (`extractView(systems, path, krsFile.domains)`), so it does render there.
+  // A top-level *domain* counts as a peer although the system view does not draw
+  // the edge: the exception in docs/spec/syntax.md "Endpoint scope" (#4051).
   it("does not warn when a system-scope edge names a top-level orphan domain", () => {
     expect(
       find(`

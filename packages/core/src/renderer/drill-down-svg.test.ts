@@ -4,8 +4,8 @@ import {
   buildDrillDownSvgOrg,
   buildAllViewsSvg,
   bundleSingleLevelViews,
-  renderEntityView,
 } from "./drill-down-svg.js";
+import { renderEntityView } from "./entity-view-svg.js";
 import { buildAllLayersSvg, buildAllLayersSvgOrg } from "./all-layers-svg.js";
 import { anchorId } from "./svg-renderer.js";
 import { Parser } from "../parser/parser.js";
@@ -44,6 +44,15 @@ system ECommerce {
   }
 }
 `;
+
+/** The rules that hide every level but the one a fragment opens, or the root without one. */
+function expectLevelRules(svg: string): void {
+  expect(svg).toContain(".krs-view:not(.krs-root-level):not(:target) { display: none; }");
+  expect(svg).toContain(".krs-view:has(> .krs-anchor:target) { display: block; }");
+  expect(svg).toContain(
+    "svg:has(.krs-view:target, .krs-anchor:target) .krs-root-level:not(:target):not(:has(> .krs-anchor:target)) { display: none; }",
+  );
+}
 
 describe("buildDrillDownSvg", () => {
   it("returns placeholder for empty source", () => {
@@ -155,9 +164,7 @@ system ECPlatform {
     const krsFile = Parser.parse(TWO_LEVEL).value;
     const { svg } = buildDrillDownSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("each level has its own viewBox nested svg", () => {
@@ -169,6 +176,52 @@ system ECPlatform {
     // At least two viewBox values (root + OrderService level)
     expect(matches.length).toBeGreaterThanOrEqual(2);
   });
+});
+
+// #4354: a bundle asked only the first system whether there was anything to draw.
+describe("system bundles when the first system is empty", () => {
+  const BUILDERS = [
+    ["buildDrillDownSvg", buildDrillDownSvg],
+    ["buildAllLayersSvg", buildAllLayersSvg],
+    ["buildAllViewsSvg", buildAllViewsSvg],
+  ] as const;
+  const LATER = "service Web { domain Orders { usecase Place {} } }";
+  const MODELS = [
+    ["a later system", `system Legacy {}\nsystem Shop { ${LATER} }`],
+    ["a second block of the same id", `system Legacy {}\nsystem Legacy { ${LATER} }`],
+    ["a top-level service", `system Legacy {}\n${LATER}`],
+  ] as const;
+
+  it.each(
+    BUILDERS.flatMap(([name, build]) => MODELS.map(([m, krs]) => [name, m, build, krs] as const)),
+  )("%s draws every level of %s", (_name, _model, build, krs) => {
+    const { svg } = build(Parser.parse(krs).value);
+    expect(svg).not.toContain("No diagram");
+    for (const id of ["Web", "Orders", "Place"]) expect(svg).toContain(`data-node-id="${id}"`);
+  });
+
+  it.each([BUILDERS[0], BUILDERS[2]])("%s links to levels it holds", (_name, build) => {
+    const { svg } = build(Parser.parse(MODELS[0][1]).value);
+    const ids = new Set([...svg.matchAll(/<g id="(krs-[^"]+)"/g)].map((m) => m[1]));
+    const links = [...svg.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+    expect(links).toEqual(expect.arrayContaining(["krs-system-Web", "krs-system-Orders"]));
+    expect(links.filter((link) => !ids.has(link))).toEqual([]);
+  });
+
+  it("buildAllViewsSvg opens on the System tab, ahead of the other views", () => {
+    const krs = `${MODELS[0][1]}\norganization O { team T {} }`;
+    const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
+    expect(opensOn(svg)).toEqual({ panes: ["system"], activeTab: "system" });
+    expect(svg).toMatch(/<a [^>]*href="#krs-system-root"[^>]*><g class="krs-tab krs-tab--system">/);
+  });
+
+  it.each(BUILDERS)(
+    "%s still says there is no diagram when every system is empty",
+    (_name, build) => {
+      const { svg } = build(Parser.parse("system A {}\nsystem B {}").value);
+      expect(svg).toContain("No diagram");
+    },
+  );
 });
 
 describe("buildDrillDownSvg with top-level services", () => {
@@ -340,8 +393,8 @@ describe("buildDrillDownSvgOrg", () => {
 
     expect(svg).toContain('id="krs-org-root"');
     // No child levels — teams have no sub-teams
-    expect(svg).not.toContain('id="krs-org-Frontend"');
-    expect(svg).not.toContain('id="krs-org-Backend"');
+    expect(svg).not.toContain('id="krs-org-Acme.Frontend"');
+    expect(svg).not.toContain('id="krs-org-Acme.Backend"');
     // No back button
     expect(svg).not.toContain('<g class="krs-back-button"');
   });
@@ -351,13 +404,13 @@ describe("buildDrillDownSvgOrg", () => {
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
     expect(svg).toContain('id="krs-org-root"');
-    expect(svg).toContain('id="krs-org-Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
     // Root links to Engineering (has sub-teams)
-    expect(svg).toContain('href="#krs-org-Engineering"');
+    expect(svg).toContain('href="#krs-org-Acme.Engineering"');
     // Design has no sub-teams and no members — no level for it
-    expect(svg).not.toContain('id="krs-org-Design"');
+    expect(svg).not.toContain('id="krs-org-Acme.Design"');
     // Engineering level has back button
-    const engIdx = svg.indexOf('id="krs-org-Engineering"');
+    const engIdx = svg.indexOf('id="krs-org-Acme.Engineering"');
     const backIdx = svg.indexOf('<g class="krs-back-button"', engIdx);
     expect(backIdx).toBeGreaterThan(engIdx);
   });
@@ -367,13 +420,13 @@ describe("buildDrillDownSvgOrg", () => {
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
     expect(svg).toContain('id="krs-org-root"');
-    expect(svg).toContain('id="krs-org-Engineering"');
-    expect(svg).toContain('id="krs-org-Platform"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Platform"');
     // Infra has no sub-teams and no members — no level
-    expect(svg).not.toContain('id="krs-org-Infra"');
+    expect(svg).not.toContain('id="krs-org-Acme.Infra"');
     // Platform level back button links to Engineering
-    const platformIdx = svg.indexOf('id="krs-org-Platform"');
-    const backHref = svg.indexOf('href="#krs-org-Engineering"', platformIdx);
+    const platformIdx = svg.indexOf('id="krs-org-Acme.Platform"');
+    const backHref = svg.indexOf('href="#krs-org-Acme.Engineering"', platformIdx);
     expect(backHref).toBeGreaterThan(platformIdx);
   });
 
@@ -391,12 +444,12 @@ organization Acme {
 
     expect(svg).toContain('id="krs-org-root"');
     // Engineering has a member → drillable
-    expect(svg).toContain('id="krs-org-Engineering"');
-    expect(svg).toContain('href="#krs-org-Engineering"');
+    expect(svg).toContain('id="krs-org-Acme.Engineering"');
+    expect(svg).toContain('href="#krs-org-Acme.Engineering"');
     // Design has no members and no sub-teams → not drillable
-    expect(svg).not.toContain('id="krs-org-Design"');
+    expect(svg).not.toContain('id="krs-org-Acme.Design"');
     // Engineering level has back button
-    const engIdx = svg.indexOf('id="krs-org-Engineering"');
+    const engIdx = svg.indexOf('id="krs-org-Acme.Engineering"');
     const backIdx = svg.indexOf('<g class="krs-back-button"', engIdx);
     expect(backIdx).toBeGreaterThan(engIdx);
   });
@@ -405,9 +458,7 @@ organization Acme {
     const krsFile = Parser.parse(ORG_TWO_LEVEL).value;
     const { svg } = buildDrillDownSvgOrg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 });
 
@@ -808,6 +859,25 @@ system EC {
   });
 });
 
+/**
+ * What a bundle shows without a URL fragment: the drawn panes whose hiding rule
+ * needs a targeted level, and the tab its stylesheet marks.
+ */
+function opensOn(svg: string): { panes: string[]; activeTab: string | undefined } {
+  const noTarget = "svg:not(:has(.krs-view:target, .krs-anchor:target))";
+  const drawn = [...svg.matchAll(/class="krs-pane krs-pane--(\w+)"/g)].map((m) => m[1]);
+  return {
+    panes: drawn.filter((view) => {
+      const rule = svg.split("\n").find((l) => l.includes(`.krs-pane--${view} { display: none; }`));
+      return rule === undefined || rule.trim().startsWith("svg:has(.krs-view:target");
+    }),
+    activeTab: svg
+      .split("\n")
+      .find((l) => l.includes(`${noTarget} .krs-tab--`))
+      ?.match(/krs-tab--(\w+)/)?.[1],
+  };
+}
+
 describe("buildAllViewsSvg", () => {
   it("returns placeholder for empty file", () => {
     const krsFile = Parser.parse("system Empty {}").value;
@@ -915,23 +985,48 @@ system ECommerce {
     expect(svg).toContain('href="#krs-system-OrderService"');
   });
 
-  it("includes pane switching CSS rules", () => {
-    const krsFile = Parser.parse(SYSTEM_ONLY).value;
-    const { svg } = buildAllViewsSvg(krsFile);
+  // #4353: the bundle opened on the System pane whether or not it was drawn.
+  // The browser side is AT-0041's e2e spec.
+  it.each([
+    ["system", ALL_THREE_VIEWS],
+    ["system", "system S { service A {} }\norganization O { team T {} }"],
+    ["deploy", "deploy P { oci api {} }\norganization O { team T {} }"],
+    ["deploy", "deploy P { oci api {} }"],
+    ["org", "organization O { team T {} }"],
+  ])("opens on the first view with content: %s", (view, krs) => {
+    const { svg } = buildAllViewsSvg(Parser.parse(krs).value);
+    expect(opensOn(svg)).toEqual({ panes: [view], activeTab: view });
+  });
 
-    expect(svg).toContain(".krs-pane { display: none; }");
-    expect(svg).toContain(".krs-pane--system { display: block; }");
-    expect(svg).toContain(':has([id^="krs-deploy-"]:target) .krs-pane--deploy { display: block; }');
-    expect(svg).toContain(':has([id^="krs-org-"]:target) .krs-pane--org { display: block; }');
+  it("shows the system pane for an entity level's link", () => {
+    const { svg } = buildAllViewsSvg(Parser.parse(ALL_THREE_VIEWS).value);
+    expect(svg).toContain(
+      ':not(:has([id^="krs-system-"]:target, [id^="krs-entity-"]:target)) .krs-pane--system { display: none; }',
+    );
+  });
+
+  it("is at least as wide as its tab bar (#4353)", () => {
+    const krsFile = Parser.parse("organization O { team T {} }").value;
+    const { svg } = buildAllViewsSvg(krsFile, undefined, "icon");
+    // The level itself is narrower, or this proves nothing.
+    expect(Number(svg.match(/id="krs-org-root".*?viewBox="0 0 (\S+) /)?.[1])).toBeLessThan(300);
+    expect(svg).toMatch(/^<svg[^>]* viewBox="0 0 300 /);
+  });
+
+  it("gives a pane the height below the tab bar, so its bottom is not cut off (#4353)", () => {
+    const { svg } = buildAllViewsSvg(Parser.parse(ALL_THREE_VIEWS).value);
+    const height = Number(svg.match(/^<svg[^>]* height="([^"]+)"/)?.[1]);
+    const panes = [
+      ...svg.matchAll(/class="krs-pane [^"]*" y="([^"]+)" width="[^"]+" height="([^"]+)"/g),
+    ];
+    expect(panes.map(([, y, h]) => Number(y) + Number(h))).toEqual([height, height, height]);
   });
 
   it("includes .krs-view drill-down CSS rules", () => {
     const krsFile = Parser.parse(SYSTEM_ONLY).value;
     const { svg } = buildAllViewsSvg(krsFile);
 
-    expect(svg).toContain(".krs-view { display: none; }");
-    expect(svg).toContain(".krs-view:target { display: block; }");
-    expect(svg).toContain(".krs-root-level { display: block; }");
+    expectLevelRules(svg);
   });
 
   it("outer SVG has numeric width and height attributes", () => {
@@ -1138,6 +1233,16 @@ describe("bundleSingleLevelViews", () => {
     expect(root).toContain(`viewBox="0 0 ${width} ${height}"`);
   });
 
+  // #4353: the comparison's bundle opens by the same rule as buildAllViewsSvg.
+  it.each([
+    ["system", { system: pane("s", 400, 300), org: pane("o", 400, 300) }],
+    ["deploy", { deploy: pane("d", 400, 300), org: pane("o", 400, 300) }],
+    ["org", { org: pane("o", 240, 100) }],
+  ])("opens on the first view given: %s", (view, panes) => {
+    const svg = bundleSingleLevelViews(panes)!;
+    expect(opensOn(svg)).toEqual({ panes: [view], activeTab: view });
+  });
+
   it("returns null when no panes are provided", () => {
     expect(bundleSingleLevelViews({})).toBeNull();
   });
@@ -1204,8 +1309,8 @@ describe("buildDrillDownSvg with groupBy: team (#1879)", () => {
       undefined,
       "team",
     );
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     // Root level: payments + catalog. Billing's drill level: a third frame
     // around the owned BillingDomain (#1983 — grouping resolves per level).
     expect(svg.match(/data-group="true"/g)?.length).toBe(3);
@@ -1247,8 +1352,8 @@ describe("buildAllViewsSvg with groupBy: team (#1879)", () => {
     // System pane levels get grouped — root (payments + catalog) plus
     // Billing's drill level (payments around BillingDomain, #1983). No
     // collapse.
-    expect(svg).toContain('data-container-id="__group_payments__"');
-    expect(svg).toContain('data-container-id="__group_catalog__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;payments&quot;]__"');
+    expect(svg).toContain('data-container-id="__group_[&quot;Org&quot;,&quot;catalog&quot;]__"');
     expect(svg.match(/data-group="true"/g)?.length).toBe(3);
     expect(svg).not.toContain("__group_collapsed_");
   });

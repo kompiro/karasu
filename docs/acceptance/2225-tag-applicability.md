@@ -6,8 +6,8 @@
 - **関連 TPL**: [TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)（受理・無効果の第 4 状態）/ [TPL-2172](../test-perspectives/TPL-2172-builtin-vocabulary-addition-gate.md)（`appliesTo` の部分的な inert）
 - **対象ファイル**:
   - `packages/core/src/types/warnings.ts`（`tag-not-applicable` の kind と params）
-  - `packages/core/src/resolver/warnings.ts`（`detectTagsNotApplicable`）
-  - `packages/i18n/src/{types,en,ja,render-warning}.ts`
+  - `packages/core/src/resolver/vocabulary-warnings.ts`（`detectTagsNotApplicable`）
+  - `packages/i18n/src/diagnostics/vocabulary.ts`
 
 > スコープは **builtin タグの kind 次元の強制**のみ。`appliesTo` の内容そのもの（どの
 > タグがどの kind に適用されるか）は変更しない。builtin 語彙の追加（[#2172](https://github.com/kompiro/karasu/issues/2172)）は別 Issue。
@@ -66,7 +66,7 @@ spec 表にも印字されているが、**どの consumer も検証していな
 
   > ✅ Automated — 同 describe › `covers every builtin tag: each applies cleanly to at least one declared kind (TPL-2172)`
 
-- [ ] AT-L: 🧑 Manual — app のプレビューで `service Api [index]` を書き、警告パネルに `tag-not-applicable` が warning アイコンで出て、メッセージが適用先（`database`）を示すこと
+- [ ] AT-L: 🧑 Manual — app のプレビューで `service Api [index]` を書き、診断パネル（閉じていれば見出しを押して開く）に `tag-not-applicable` が warning アイコンで出て、メッセージが適用先（`database`）を示すこと
 
   > `index.krs` に `system S { service Api [index] {} }` を入力
 

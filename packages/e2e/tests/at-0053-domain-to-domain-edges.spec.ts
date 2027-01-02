@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
+import { expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 import { openViewTab } from "../fixtures/tabs.js";
 
 /**
@@ -232,14 +233,13 @@ test.describe("AT-0053 Domain-to-domain dependency edges", () => {
 
     // ADR-1386: a dispersed domain is a structural fact karasu
     // visualizes, not a defect that blocks rendering. No uniqueness error.
-    await expect(
-      page.locator(".diagnostic-banner__item", { hasText: UNIQUE_ERROR_PATTERN }),
-    ).toHaveCount(0);
+    await expectNoWarningMatching(page, UNIQUE_ERROR_PATTERN);
     // The diagram still renders.
     await expect(page.locator('[data-node-id="OrderService"]')).toBeVisible();
-    // The dispersal is surfaced as an info note in the WarningPanel.
+    // The dispersal is surfaced as an info note in the list.
+    const panel = await openDiagnostics(page);
     await expect(
-      page.locator(".warning-item--info", { hasText: DISPERSAL_INFO_PATTERN }),
+      panel.locator(".diagnostics-panel__item--info", { hasText: DISPERSAL_INFO_PATTERN }),
     ).toHaveCount(1);
   });
 
@@ -249,8 +249,6 @@ test.describe("AT-0053 Domain-to-domain dependency edges", () => {
 
     // Both systems render — at least one of the services must be visible.
     await expect(page.locator('[data-node-id="ServiceA"]')).toBeVisible();
-    await expect(
-      page.locator(".diagnostic-banner__item", { hasText: UNIQUE_ERROR_PATTERN }),
-    ).toHaveCount(0);
+    await expectNoWarningMatching(page, UNIQUE_ERROR_PATTERN);
   });
 });

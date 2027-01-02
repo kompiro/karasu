@@ -23,7 +23,7 @@ assumptions:
   - "symbol: packages/cli/src/report-diagnostics.ts :: diagnosticsJson"
   - "file: scripts/lint/diagnostic-ids-history.ts"
   - "file: scripts/lint/skill-diagnostic-codes.ts"
-  - "grep: docs/spec/diagnostics.md :: ## How the CLI shows a diagnostic"
+  - "grep: docs/spec/diagnostics.md :: ## How a diagnostic is shown"
   - "grep: docs/release.md :: karasu check --format json"
 ---
 

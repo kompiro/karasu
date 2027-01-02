@@ -92,10 +92,20 @@ describe("SnapshotPickerModal", () => {
     expect(onSelect).toHaveBeenCalledWith(records[0]);
   });
 
-  it("renders the empty-state message when there are no snapshots", async () => {
+  it("renders the empty-state message, and no list, when there are no snapshots", async () => {
     renderModal({ snapshots: makeSnapshots([]) });
     expect(await screen.findByText("No snapshots yet for this file.")).toBeDefined();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(document.querySelector("[aria-busy]")).toBeNull();
+  });
+
+  it("marks the list aria-busy only while the snapshots load (TPL-1399)", async () => {
+    renderModal();
+    expect(screen.getByText("Loading…")).toBeDefined();
+    expect(screen.getByRole("list").getAttribute("aria-busy")).toBe("true");
+    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("list").getAttribute("aria-busy")).toBeNull();
   });
 
   it("calls onClose when the footer Close button is clicked", async () => {

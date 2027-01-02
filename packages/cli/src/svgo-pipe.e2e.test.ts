@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { DiagramType } from "@karasu-tools/core";
@@ -117,30 +117,114 @@ describe("karasu render output through the svgo pipeline", () => {
     }
   });
 
-  it("keeps the bundled all-views output navigable (ids and <style> intact)", async () => {
-    // The bundled output is the fragile case: its tab switching is pure CSS
-    // `:target` against element ids, so an id-mangling or style-dropping pass
-    // would leave a file that renders but no longer navigates (AT-0041).
-    const svg = await renderToString(EC_SYSTEM_KRS);
+  it.each([
+    ["system", EC_SYSTEM_KRS],
+    // Its team levels also answer to the anchor written before (#4241).
+    ["org", ORG_KRS],
+  ])(
+    "keeps the bundled all-views output navigable (ids and <style> intact): %s",
+    async (_name, krsPath) => {
+      // The bundled output is the fragile case: its tab switching is pure CSS
+      // `:target` against element ids, so an id-mangling or style-dropping pass
+      // would leave a file that renders but no longer navigates (AT-0041).
+      const svg = await renderToString(krsPath);
+      const optimized = optimize(svg, { multipass: true }).data;
+
+      const ids = (input: string) =>
+        new Set(Array.from(input.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
+      const before = ids(svg);
+      expect(before.size).toBeGreaterThan(0);
+
+      const after = ids(optimized);
+      // Compare as sets so a dropped id shows up in the diff by name.
+      expect(
+        Array.from(after)
+          .filter((id) => before.has(id))
+          .sort(),
+      ).toEqual(Array.from(before).sort());
+
+      // An older anchor opens its level only as a direct child of it. svgo may
+      // move the group's `id` and `class` to the `<svg>` in it, which still is one.
+      const older = (input: string) =>
+        Array.from(
+          input.matchAll(
+            /<g id="([^"]+)" class="krs-view"><(?:g|svg)(?: xmlns="[^"]*")? id="([^"]+)" class="krs-anchor"/g,
+          ),
+          ([, level, anchor]) => `${anchor} in ${level}`,
+        );
+      expect(older(svg).length > 0).toBe(krsPath === ORG_KRS);
+      expect(older(optimized)).toEqual(older(svg));
+
+      // `:target` rules live in an embedded stylesheet — losing it silently
+      // disables tab navigation.
+      expect(svg).toContain("<style");
+      expect(optimized).toContain("<style");
+      expect(optimized).toContain(":target");
+    },
+  );
+
+  // svgo deletes a plain `href` from an `<a>`, which left every link dead (#4286).
+  it("keeps the target of every link in the bundle", async () => {
+    const krsPath = join(tmpDir, "links.krs");
+    writeFileSync(
+      krsPath,
+      `system S { service A { domain D { entity E {} usecase U {} } } }
+       organization O { team T { team Sub {} } }`,
+    );
+    const svg = await renderToString(krsPath);
     const optimized = optimize(svg, { multipass: true }).data;
 
-    const ids = (input: string) =>
-      new Set(Array.from(input.matchAll(/\sid="([^"]+)"/g), (m) => m[1]));
-    const before = ids(svg);
-    expect(before.size).toBeGreaterThan(0);
+    // Where each link goes, in document order, whichever spelling it is left with.
+    const targets = (input: string) =>
+      Array.from(
+        input.matchAll(/<a\b[^>]*>/g),
+        ([tag]) => /\s(?:xlink:)?href="([^"]*)"/.exec(tag)?.[1],
+      );
+    expect(targets(svg)).toContain("#krs-org-root"); // a tab
+    expect(targets(svg)).toContain("#krs-system-A"); // a card, and a Back button
+    expect(targets(svg)).not.toContain(undefined);
+    expect(targets(optimized)).toEqual(targets(svg));
+    // Without the declaration of the prefix the file is not XML.
+    expect(optimized).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+  });
 
-    const after = ids(optimized);
-    // Compare as sets so a dropped id shows up in the diff by name.
-    expect(
-      Array.from(after)
-        .filter((id) => before.has(id))
-        .sort(),
-    ).toEqual(Array.from(before).sort());
+  // svgo turns the boxes of the tabs into paths, which a rule for `rect` lost, and
+  // moves a rule for one tab onto it, where it wins over the one for the open tab.
+  it.each([
+    ["one", "organization O { team T {} }"],
+    ["two", "system S { service A {} }\norganization O { team T {} }"],
+  ])("keeps the colours of the tab bar with %s of its tabs enabled", async (_name, krs) => {
+    const krsPath = join(tmpDir, "tabs.krs");
+    writeFileSync(krsPath, krs);
+    const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;
 
-    // `:target` rules live in an embedded stylesheet — losing it silently
-    // disables tab navigation.
-    expect(svg).toContain("<style");
-    expect(optimized).toContain("<style");
-    expect(optimized).toContain(":target");
+    const boxes = Array.from(
+      optimized.matchAll(/<\w+ [^>]*class="krs-tab-box"[^>]*>/g),
+      (m) => m[0],
+    );
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) {
+      expect(box).toMatch(/ fill="#/);
+      expect(box).not.toContain("style=");
+    }
+    expect(optimized).toMatch(/svg:has\(\[id\^=krs-org-\]:target\) \.krs-tab--org \.krs-tab-box/);
+  });
+
+  // svgo moves a rule that matches one element onto it, then deletes what that
+  // hides: a plain `display: none` for `.krs-pane` or `.krs-view` empties a
+  // bundle of one view or of one level (#4286).
+  it.each([
+    ["system", "system S { service A { domain D { usecase U {} } } }", "A"],
+    ["org", "organization O { team T { team Sub {} } }", "T"],
+    ["system", "system S { service A {} }", "A"],
+    ["org", "organization O { team T {} }", "T"],
+  ])("keeps the only view of a bundle: %s, %s", async (view, krs, node) => {
+    const krsPath = join(tmpDir, "one-view.krs");
+    writeFileSync(krsPath, krs);
+    const optimized = optimize(await renderToString(krsPath), { multipass: true }).data;
+
+    expect(optimized).toContain(`id="krs-${view}-root"`);
+    expect(optimized).toContain(`data-node-id="${node}"`);
+    expect(optimized).not.toMatch(/style="[^"]*display:\s*none/);
   });
 });

@@ -64,21 +64,21 @@ describe("findNodeAtPosition", () => {
     const file = parse(KRS_SOURCE);
     // "  service AuthService {" is line index 1 (0-based)
     const result = findNodeAtPosition(file, { line: 1, character: 10 });
-    expect(result).toBe("AuthService");
+    expect(result?.id).toBe("AuthService");
   });
 
   it("returns outer node when cursor is in outer scope", () => {
     const file = parse(KRS_SOURCE);
     // "system MySystem {" is line index 0 (0-based), char 7 = 'M'
     const result = findNodeAtPosition(file, { line: 0, character: 7 });
-    expect(result).toBe("MySystem");
+    expect(result?.id).toBe("MySystem");
   });
 
   it("returns innermost node for deeply nested usecase", () => {
     const file = parse(KRS_SOURCE);
     // "    domain Auth { usecase Login {} }" is line index 2 (0-based); column 27 is in "Login"
     const result = findNodeAtPosition(file, { line: 2, character: 27 });
-    expect(result).toBe("Login");
+    expect(result?.id).toBe("Login");
   });
 });
 

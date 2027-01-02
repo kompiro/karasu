@@ -102,9 +102,11 @@ const ROWS: Record<keyof ParsedHash, Row> = {
 /**
  * The hook on the real reducer, with a node-path index that stays empty until
  * `fillIndex()` (a model compiled a render after the seed), and the two
- * sub-mode flags as the component state the app hands it.
+ * sub-mode flags as the component state the app hands it. `held` keeps the named
+ * file's compile from settling until `settle()`; with `empty` it yields nothing
+ * to drill into. The index is the seed file's until then (#3285).
  */
-function boot() {
+function boot({ held = false, empty = false } = {}) {
   let generation = 1;
   let dispatches = 0;
   /** Files the hook asked to open, read once the test lets them land. */
@@ -127,14 +129,18 @@ function boot() {
     // The seed file's index is already compiled at mount, so what holds the
     // restoration back is the hook waiting for the named file, not an empty
     // index (that order is the #3284 test).
-    const nodePathIndex = new Map(
-      Array.from({ length: generation }, (_, i) => [i === 0 ? "A" : `N${i}`, ["A"]]),
+    const compiling = held && state.currentFilePath === FILE;
+    const nodePathIndex = new Map<string, string[]>(
+      empty && !compiling
+        ? []
+        : Array.from({ length: generation }, (_, i) => [i === 0 ? "A" : `N${i}`, ["A"]]),
     );
     useHistoryNavigation({
       activeView: state.activeView,
       viewPath: state.viewPath,
       currentFilePath: state.currentFilePath,
       nodePathIndex,
+      pathIndexState: compiling ? "compiling" : "current",
       dispatch,
       isOrgTreeView: orgTree,
       setIsOrgTreeView: setOrgTree,
@@ -155,6 +161,10 @@ function boot() {
       for (const path of requested.splice(0)) {
         hook.result.current.dispatch({ type: "SELECT_FILE", path, content: MODEL });
       }
+    },
+    /** The named file's compile settles. */
+    settle: () => {
+      held = false;
     },
     /** The model's index changes (gains an entry). */
     fillIndex: () => {
@@ -215,3 +225,27 @@ describe.each(Object.keys(ROWS) as (keyof ParsedHash)[])(
     });
   },
 );
+
+// The signal is the compile of the opened file, not what the index holds (#3285).
+describe.each(["activeView", "highlightNodeId"] as const)("restoring %s", (field) => {
+  beforeEach(() => {
+    history.replaceState(null, "", ROWS[field].hash);
+  });
+  afterEach(() => {
+    cleanup();
+    history.replaceState(null, "", "/");
+  });
+
+  it.each([
+    ["fills the index", false],
+    ["leaves the index empty", true],
+  ])("waits for the file's compile, also when it %s", async (_when, empty) => {
+    const h = boot({ held: true, empty });
+    await act(async () => h.landRequestedFiles());
+    // The index still holds the seed file's nodes: its size says nothing.
+    expect(ROWS[field].restored(h.result.current).some(Boolean)).toBe(false);
+    h.settle();
+    await act(async () => h.rerender());
+    expect(ROWS[field].restored(h.result.current).every(Boolean)).toBe(true);
+  });
+});

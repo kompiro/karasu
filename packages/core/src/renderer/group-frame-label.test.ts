@@ -5,7 +5,7 @@ import { Parser } from "../parser/parser.js";
 
 // Group frames are titled with the group's declared `label`, falling back to
 // the group id when none is given (#2133). The container id stays
-// `__group_<id>__` on every axis, so collapse keying and permalinks are
+// `__group_<group id>__` on every axis (a team's is its path, #4237), so collapse keying and permalinks are
 // unaffected. Asserted through the surfaces a user reaches (compile() /
 // buildDrillDownSvg / compileSystemDiff), not the layout unit alone.
 
@@ -86,7 +86,7 @@ organization Org {
 `,
       "team",
     );
-    const frame = frameOf(svg, "payments");
+    const frame = frameOf(svg, '["Org","payments"]');
     expect(frame).toContain(">Payments Team</text>");
     expect(frame).not.toContain(">payments</text>");
   });
@@ -112,7 +112,7 @@ organization Org {
 `,
       "team",
     );
-    expect(frameOf(svg, "payments")).toContain(">Payments Team</text>");
+    expect(frameOf(svg, '["Org","platform","payments"]')).toContain(">Payments Team</text>");
   });
 
   it("titles per-system frames of the multi-system root with the label", () => {
@@ -135,7 +135,10 @@ organization Org {
       "team",
     );
     // One frame per system, both titled with the declared label (#1884 keying).
-    const frames = svg.match(/<g data-container-id="__group_ops__"[^]*?<\/g>/g) ?? [];
+    const frames =
+      svg.match(
+        /<g data-container-id="__group_\[&quot;Org&quot;,&quot;ops&quot;\]__"[^]*?<\/g>/g,
+      ) ?? [];
     expect(frames).toHaveLength(2);
     for (const frame of frames) expect(frame).toContain(">Operations</text>");
   });

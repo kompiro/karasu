@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
 import type {
   Diagnostic,
   CategoryId,
@@ -10,9 +11,11 @@ import type {
   SystemNode,
   PhysicalTargetIndex,
   FacetOverviewEntry,
+  EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "./app-reducer.js";
 import type { SharePayload } from "../utils/inline-share.js";
+import type { Folds } from "../hooks/useFolds.js";
 
 /**
  * System-view grouping axis. `"team"` groups by owning team (#1858, P2a);
@@ -24,7 +27,7 @@ export type GroupByMode = "none" | "team" | "boundary";
  * The core grouping axis for a Group-by view-state value: `"none"` means no
  * axis, any other mode passes through unchanged. The single conversion point
  * for every surface that forwards the selector's value into core (`compile`
- * options, the export builders and entity view via `useViewSvg`), so a new
+ * options, the export builders via `useViewSvg`), so a new
  * axis added to {@link GroupByMode} flows through without editing call sites —
  * a per-site hardcode (`=== "team" ? "team" : undefined`) silently dropped the
  * boundary axis from the export surfaces (#2033, TPL-219).
@@ -35,19 +38,27 @@ export function groupByAxis(groupBy: GroupByMode): Exclude<GroupByMode, "none"> 
 
 interface SystemViewData {
   svg: string;
+  /** The level `svg` draws; see `SystemViewBundle` (#3083). */
+  svgViewPath?: readonly string[] | null;
   diagnostics: Diagnostic[];
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   onBreadcrumbNavigate: (path: string[]) => void;
   /** Called when user clicks the deploy button on a service node */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a service/domain node */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366) */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** Called when the user clicks a group ⊖/⊕ control to collapse/expand a team (#1858). */
   onGroupToggle?: (groupId: string) => void;
+  /** The folds of the system view, which a document can ask to open (#4479). */
+  folds?: Folds;
   /** Called when the user clicks a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** Current system-view grouping axis (#1858). */
@@ -79,6 +90,8 @@ interface SystemViewData {
   onCollapseAllToggle?: () => void;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
+  /** The model path of the highlighted node; tells two cards of one id apart (#2935). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /**
    * Per-node diff metadata when diff mode is active. Undefined outside
@@ -98,11 +111,13 @@ interface DeployViewData {
   svg: string;
   diagnostics: Diagnostic[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
   onClearHighlight?: () => void;
-  /** The realized node's id from `data-realized-node-id`, or null when the container has none (#2818). */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  /** The realized node's id and path, each null when the container names none (#2818, #2935). */
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
 }
 
 interface OrgViewData {
@@ -111,9 +126,13 @@ interface OrgViewData {
   viewPath: string[];
   breadcrumbItems: { id: string; label: string }[];
   warnings: Warning[];
+  /** The entry these findings were compiled from; `null` before the first compile (#3179). */
+  settledEntryPath: string | null;
   onBreadcrumbNavigate: (path: string[]) => void;
   highlightedNodeId?: string | null;
   highlightAttribute?: HighlightAttribute;
+  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /** Called when user clicks an owned service link on a team node to cross-navigate to system view */
   onOwnedServiceClick?: (serviceId: string) => void;
@@ -131,6 +150,8 @@ export interface PreviewContextValue {
   nodeMetadata: Map<string, NodeMetadata>;
   /** Metadata keyed by a card's `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
 
   deployBlocks?: DeployBlockInfo[];
   selectedDeployBlockId?: string | null;
@@ -176,7 +197,7 @@ export interface PreviewContextValue {
   previewFocused: boolean;
   onPreviewFocusToggle: () => void;
   /** "Jump to editor" in the detail panel and Cmd/Ctrl+click on a node (ADR-177). */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
 
   isOrgTreeViewOpen: boolean;
   onOrgTreeViewToggle: () => void;
@@ -198,14 +219,13 @@ export interface PreviewContextValue {
   /** Entity sub-mode: show the drilled domain's entity view (mirrors Org Tree View). */
   isEntityViewOpen: boolean;
   onEntityViewToggle: () => void;
-  /** Rendered entity view SVG for the currently drilled domain. */
-  entityViewSvg?: string;
   /**
-   * Diagnostics from rendering that entity view — the entity pane shows its
-   * own banner now that it goes through `PreviewPane` (#2800).
+   * The entity view that goes with the system view's drawing, so of the level
+   * before while the next one compiles. The list under the diagram shows its
+   * diagnostics in place of the system view's (#2800).
    */
-  entityViewDiagnostics: Diagnostic[];
-  /** Whether the drilled domain has an entity view (gates the toggle). */
+  entityView?: EntityViewCompileResult;
+  /** Whether the level on the view path has an entity view (gates the toggle and the link). */
   hasEntityView: boolean;
 
   /**
@@ -228,9 +248,9 @@ export interface PreviewContextValue {
   /**
    * The document open in the editor, and the directory other files are shown
    * relative to (the project root, or the entry's directory without a
-   * project). The diagnostic banner and the warning panel compare a finding's
+   * project). The diagnostics panel compares a finding's
    * `loc.file` against the first to tell the open document's positions from an
-   * imported file's, and shorten the latter against the second (#2715). Required
+   * imported file's, and shortens the latter against the second (#2715). Required
    * so a provider that stops passing them fails to compile instead of silently
    * showing every position as a full path. `null` when there is none.
    */
@@ -252,6 +272,11 @@ export function PreviewProvider({
   children: ReactNode;
 }) {
   return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
+}
+
+/** The directory that files are shown relative to; `null` shows full paths. */
+export function useDisplayRoot(): string | null {
+  return useContext(PreviewContext)?.displayRoot ?? null;
 }
 
 export function usePreview(): PreviewContextValue {

@@ -21,9 +21,12 @@ const ciWorkers = (() => {
 const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 5173);
 const BASE_URL = `http://localhost:${PORT}`;
 
+// The MCP server's diagram is a build of its own, which `fixtures/mcp-host.ts`
+// reads from disk (#4331).
+const buildMcpView = "pnpm --filter @karasu-tools/app run build:mcp-view";
 const webServerCommand = process.env.CI
-  ? `pnpm --filter @karasu-tools/app exec vite build && pnpm --filter @karasu-tools/app exec vite preview --port ${PORT} --strictPort`
-  : `pnpm --filter @karasu-tools/app exec vite --port ${PORT} --strictPort`;
+  ? `${buildMcpView} && pnpm --filter @karasu-tools/app exec vite build && pnpm --filter @karasu-tools/app exec vite preview --port ${PORT} --strictPort`
+  : `${buildMcpView} && pnpm --filter @karasu-tools/app exec vite --port ${PORT} --strictPort`;
 
 type WebServer = Extract<NonNullable<PlaywrightTestConfig["webServer"]>, unknown[]>[number];
 
@@ -43,7 +46,7 @@ const appServer: WebServer = {
 // CLI nor fails when it cannot start.
 // `start-serve.ts` builds and stages the serve build the npm package ships
 // (#3303), so this project does not depend on the first entry's app build.
-const SERVE_SPECS = /at-(0032|3258)-/;
+const SERVE_SPECS = /at-(0032|3258|4480|4532-serve|4533-serve)-/;
 const serveEnabled = process.env.E2E_SERVE === "1";
 const SERVE_URL = `http://localhost:${SERVE_PORT}`;
 

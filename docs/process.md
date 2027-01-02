@@ -144,14 +144,14 @@ ready → implementing → in-review → (close)
 5. 実装する
 6. /hane:commit でコミットする（Conventional Commits 形式）
 7. PR 前に main を取り込む — git fetch origin main && git merge --no-edit origin/main（rebase は使わない。「ブランチ戦略」参照）。コンフリクトを解消し、lint / test を再確認する
-8. 手順 8〜11 に入る前に docs/process/review.md を読む。base ブランチとの差分（git diff origin/main...HEAD）に、実装の文脈を持たない新しい subagent で /engineering:code-review を当てる。指摘は review.md「指摘の重大度と対応」に従って扱い、直したら修正で触れたファイル全体にもう一度当てる（3 回まで）。lint / test を再確認する。PR はまだ作らない
+8. 手順 8〜11 に入る前に docs/process/review.md を読む。base ブランチとの差分（git diff origin/main...HEAD）に、実装の文脈を持たない新しい subagent で /engineering:code-review を当てる。同じ HEAD に /branch-review も 1 回、High で packages/ を変えるなら /code-review high も当てる。指摘は review.md に従って扱い、直したら修正で触れたファイル全体に /engineering:code-review をもう一度当てる（3 回まで）。lint / test を再確認する。PR はまだ作らない
 9. 同じ差分に CodeRabbit CLI を 1 回だけ当てる（coderabbit review --agent --deep --base origin/main --committed）。指摘は手順 8 と同じ基準で扱い、lint / test を再確認する。修正後に CLI を回し直さない
-10. 段階を判定し（node scripts/review/tier.ts classify。`securityReview` が true なら /security-review も当てる）、手順 8・9 の指摘・見つけた問題と対応をローカルレビューの記録として本文に書いて、PR を draft で作成する（gh pr create --draft --label "risk: <段階>"。Low の ADR の PR は draft を経ずに作り、手順 11 を飛ばす。`.claude/rules/adr.md`。Closes / Refs は上の注記。ADR-3271）。draft には CodeRabbit も分単位の CI も走らない。描画や UI が変わる PR は、本文の `## Before / after` 節に before/after の画像を添付する（Claude が gh pr create を実行すると、フックが促す。仕組みは ADR-3359）。`pnpm tpl:changed` の一覧のうち当てた TPL を `## TPL impact` で引用する（フックが一覧を出す。仕組みは ADR-3486）
+10. 段階を判定し（node scripts/review/tier.ts classify。`securityReview` が true なら /security-review も当てる）、手順 8・9 の指摘・見つけた問題と対応をローカルレビューの記録として本文に書いて、PR を draft で作成する（gh pr create --draft --label "risk: <段階>"。Low の ADR の PR は draft を経ずに作り、手順 11 を飛ばす。`.claude/rules/adr.md`。Closes / Refs は上の注記。ADR-3271）。draft には CodeRabbit も分単位の CI も走らない。描画や UI が変わる PR は、本文の `## Before / after` 節に before/after の画像を添付する（フックが促す。ADR-3359）。`pnpm tpl:changed` の一覧のうち当てた TPL を `## TPL impact` で引用する（フックが一覧を出す。ADR-3486）
 11. gh pr ready <PR番号> で draft を外す。CI はここで走り、`risk: high` と `risk: design` の PR では CodeRabbit の初回レビューもここで走る（`.coderabbit.yaml` で除外した bot の PR と、base が `main` でない PR を除く）。Claude のセッションでは、手順 9 の CLI のレビューがこのブランチで済んでいないと gh pr ready は拒否され、--draft の無い gh pr create は `risk: low` で、かつこのブランチを覆う完了済みの CLI のレビューがあるときだけ通る（仕組みと、拒否しない場合は ADR-3342、#3504）
 12. CI（test / lint / format / typecheck / knip / check:cycles / build、それに段階と記録を検査する Review tier）が通過することを確認する
 13. Issue ラベルを status: in-review に更新する
 14. 手動検証チェックリストを実施する
-15. 段階に従って進める（review.md「リスク段階」）。High は CodeRabbit のラウンドを収束させる（ラウンドを始める前に docs/process/coderabbit-rounds.md を読む。`/coderabbit-converge` で Critical / Major の未対応が無くなるまで回す。decisions.md が聞くと決めた指摘だけ人間に確認する。Claude が `gh pr ready` で draft を外すと、Claude Code のフックがこの手順を始めるよう促す。仕組みは ADR-3333）。Low は gh pr merge を打たず Low PR merger を待つ（`.claude/rules/adr.md`）
+15. 段階に従って進める（review.md「リスク段階」）。High は CodeRabbit のラウンドを収束させる（ラウンドを始める前に docs/process/coderabbit-rounds.md を読む。`/coderabbit-converge` で Critical / Major の未対応が無くなるまで回す。decisions.md が聞くと決めた指摘だけ人間に確認する。Claude が `gh pr ready` で draft を外すと、フックがこの手順を始めるよう促す。ADR-3333）。Low は gh pr merge を打たず Low PR merger を待つ（`.claude/rules/adr.md`）
 16. 人間のレビュー → マージ（Low は merger）→ git worktree remove .claude/worktrees/<branch> でクリーンアップ
 ```
 
@@ -177,7 +177,7 @@ ready → implementing → in-review → (close)
 | 複数スライスに分けた仕事の追跡 | `.claude/rules/program-slices.md` | Design Doc に `### スライス` を書いたとき |
 | changeset の要否と名指し | `.claude/rules/changesets.md` | 公開対象パッケージの編集 |
 | workflow の draft 判定（skip する job と `ready_for_review` の対） | `.claude/rules/stacked-pr.md` | workflow の編集 |
-| ソースの行数予算（pin を上げる・下げる） | `.claude/rules/line-budget.md` | `.oxlintrc.json` の編集 |
+| ソースと関数の行数予算 | `.claude/rules/line-budget.md` | `.oxlintrc.json` か pin の表の編集 |
 | docs サイトの preview（レンダリング結果を PR 上で読む） | `.claude/rules/docs-site-preview.md` | サイトが公開する doc か `packages/docs-site/**` の編集 |
 | リリース・依存更新の手順 | `docs/release.md` | リリース時・Dependabot PR 処理時 |
 

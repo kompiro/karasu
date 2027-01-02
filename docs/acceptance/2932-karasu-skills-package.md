@@ -12,7 +12,7 @@ type: product
   - `packages/skills/package.json` / `packages/skills/.claude-plugin/plugin.json` / `packages/skills/scripts/stamp-version.mjs` / `packages/skills/skills/reverse-architecture/`
   - `.claude-plugin/marketplace.json`
   - `.claude/skills/reverse-architecture`（`packages/skills/skills/reverse-architecture` への symlink）
-  - `scripts/lint/skill-cli-refs.ts` / `scripts/lint/skill-reference-bundle-sync.ts` / `scripts/lint/krs-fences.ts`
+  - `scripts/lint/skill-cli-refs.ts` / `scripts/lint/krs-fences.ts`
 
 > reverse-architecture を新しいパッケージ `karasu-skills` に移し、Claude Code の plugin として npm から入れられるようにする。pack 時に CLI の版を各 SKILL.md に刻み、skill は最初の手順（Step 0）で利用者の CLI がその版以上かを確かめる。karasu repo では元の場所に symlink を残し、食い違いのチェックは実体を見る。
 
@@ -20,7 +20,7 @@ type: product
 
 ### AC-1: 公開 tarball が plugin の形をしている
 
-- [x] AT-A: `pnpm pack` した tarball に `.claude-plugin/plugin.json` と、`skills/` の全ファイル（SKILL.md と reference）が入り、stamp スクリプトとその退避先は入らない
+- [x] AT-A: `pnpm pack` した tarball に `.claude-plugin/plugin.json` と、`skills/` の全ファイル（SKILL.md）が入り、stamp スクリプトとその退避先は入らない
 
   > ✅ Automated — `scripts/skills/karasu-skills-package.test.ts` › karasu-skills packed tarball › ships the plugin manifest and every source file of every skill / does not ship the stamping script or its backup
 
@@ -50,9 +50,9 @@ type: product
 
   > ✅ Automated — `scripts/lint/skill-cli-refs.test.ts` › check (packaged skills and the dev symlink)
 
-- [x] AT-F: `skill-reference-bundle-sync`・`reverse-skill-adr-sync`・`krs-fences` が `packages/skills/skills` の実体を読む
+- [x] AT-F: `reverse-skill-adr-sync`・`krs-fences` が `packages/skills/skills` の実体を読む
 
-  > ✅ Automated — `scripts/lint/skill-reference-bundle-sync.test.ts` / `scripts/lint/reverse-skill-adr-sync.test.ts` / `scripts/lint/krs-fences.test.ts` › covers the spec, guide, acceptance and concepts docs, and the published skills
+  > ✅ Automated — `scripts/lint/reverse-skill-adr-sync.test.ts` / `scripts/lint/krs-fences.test.ts` › covers the spec, guide, acceptance and concepts docs, and the published skills
 
 ### AC-5: karasu repo 内では今までどおり使える
 

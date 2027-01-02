@@ -28,13 +28,20 @@ Write "N/A" for a PR that touches neither rendering code nor examples.
 
 <!--
 The review tier from `node scripts/review/tier.ts classify`, matching the PR's
-`risk: *` label (docs/process/review.md "リスク段階"), and what made it that tier.
+`risk: *` label (docs/process/review.md "リスク段階"), and what made it that tier:
+copy each line of the classifier's `tierReasons` as it is, one bullet a line,
+without rewording it (docs/process/review.md "段階の理由"). Your own words go
+after the list. Low has no such line: say what the PR changes. When a Design Doc
+backs the PR, classify with `--closes <n>` (`--refs <n>=<path>` for a `Refs #<n>`
+line that names the Design Doc). When only the label raised the tier,
+start with one line that says why you raised it, above the list.
 CodeRabbit reviews only `risk: high` and `risk: design` PRs; a PR without a
 tier label is High.
 Add "+ security review" when the classifier asks for one (`securityReview`:
 a security boundary or .github/workflows), with what /security-review found.
-e.g. "Medium: packages/core/src/renderer/layout.ts" / "High: packages/core/src/parser/parser.ts" /
-"High: packages/cli/src/serve.ts + security review (no findings)"
+e.g.
+  High + security review (no findings)
+  - `packages/cli/src/serve.ts: high`
 
 The Review tier check also asks, whatever the tier (docs/process/review.md):
 - a PR titled `fix` or closing a `bug` Issue adds a test case, or says why not
@@ -48,14 +55,14 @@ The Review tier check also asks, whatever the tier (docs/process/review.md):
 
 <!--
 Below High, the check "Review tier" reads the local review record
-from this body (docs/process/review.md "ローカルレビューの記録"): what
-/engineering:code-review and the CodeRabbit CLI found on the branch diff, what
+from this body (docs/process/review.md "ローカルレビューの記録"): what the
+step 8 reviewers and the CodeRabbit CLI found on the branch diff, what
 Claude found by itself while working and did not fix here (reviewer `impl`), and
 the disposition of each finding (fixed in <sha> / declined: <reason> (P1f) /
 → #<issue>: <reason> (P1a), with the principle of docs/process/decisions.md). A problem
 this PR did not bring in gets an Issue only when that page's table says so;
 otherwise it stays here as declined: <reason> (P1a). Write it with
-  node scripts/review/local-review-record.ts render --findings <file.json> --into <body file>
+  node scripts/review/local-review-record.ts render --findings <file.json> --reviewers "<who ran>" --into <body file>
 which replaces this section's record or appends one, folded into <details>
 under the heading. On High it is optional, but Claude's PRs keep it. The same
 command writes `## Decided by Claude` right before it, from the rows that name a
@@ -133,6 +140,7 @@ NOTICE item below is a manual check CI cannot do. Mark "N/A" otherwise.
 <!-- List items that cannot be verified by CI -->
 <!-- Copy here the manual items of the acceptance records (docs/acceptance/) this PR adds or whose area it changes, and check them on this PR's preview or a local checkout before merge (ADR-3169) -->
 <!-- If none, write "N/A — all covered by automated tests" -->
+<!-- An error state a user can see that you decided not to check: a plain line "- Not checked: <error state> on <screen>: <reason>" (#4003) -->
 
 - [ ]
 

@@ -84,13 +84,14 @@ TPL-219 は「並列に存在する関数ファミリの parameter parity」を�
 
 - **上流に「1 フレーム分の集合」を作る関数を 1 つ置き、下流はそれを引くだけにする。** #2756 では
   `deriveCanvasEdges()` を 1 本にして全 system に対して呼び、`ViewSlice.systemEdges` として
-  フレームごとに載せ、レイアウトは `systemEdges.get(sys.id)` を読むだけにした
+  フレームごとに載せ、レイアウトはそれを引くだけにした（引くキーは `systemFrameKey`。同じ id の system が
+  2 つあってもフレームが分かれる。#4067）
 - **付随情報は集合と同じ器に入れる。** キーで後から引き当てる形にすると、キーが一意でない面
   （root view の bare id）で混線する。#2756 は詳細マップと diff state をフレームのエントリに同居させ、
   diff state はさらに `LayoutEdge` 自身に刻んだ
-- **fallback を残して既存の呼び出しを壊さない。** `viewSlice.systemEdges?.get(sys.id)?.edges ?? withChildAnchoredEdges(sys)`
-  の形なら、slice を手組みする直接呼び出しは無変更で動く
-- 作り直しを**意図的に**残す場合（#2756 の `crossSystemSource` は宣言済み集合から取る）、
+- **fallback を残して既存の呼び出しを壊さない。** `systemFrame?.edges ?? withChildAnchoredEdges(sys)`
+  の形（`systemFrame` は上のキーで引いた 1 フレーム分）なら、slice を手組みする直接呼び出しは無変更で動く
+- 作り直しを**意図的に**残す場合（system をまたぐエッジの元の system は宣言済み集合から取る。今の `CrossSystemRemap` の `source`）、
   上の 2 番目のチェック項目どおり理由をコメントに書く
 
 ## 関連テスト

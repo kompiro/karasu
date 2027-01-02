@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import type { Diagnostic, Warning } from "@karasu-tools/core";
+import { compile, type Diagnostic, type Warning } from "@karasu-tools/core";
 import { PreviewColumn, GROUP_BY_AXES } from "./PreviewColumn.js";
 import { PreviewProvider, type PreviewContextValue } from "../state/preview-context.js";
 import { LocaleProvider } from "../i18n/index.js";
@@ -65,12 +65,20 @@ const orgWarning: Warning = {
   params: { domainId: "org-domain", services: ["org-a", "org-b"] },
 };
 
+function entityViewOf(
+  svg: string,
+  diagnostics: Diagnostic[] = [],
+): NonNullable<PreviewContextValue["entityView"]> {
+  return { svg, diagnostics, nodeMetadata: new Map(), nodeMetadataByPath: new Map() };
+}
+
 function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContextValue {
   return {
     activeView: "system" as const,
     hasDeployDiagram: true,
     onActiveViewChange: vi.fn<() => void>(),
     systemView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       viewPath: [],
@@ -84,6 +92,7 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
       hasBoundaryAxis: false,
     },
     deployView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       warnings: emptyWarnings,
@@ -92,6 +101,7 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
       onContainerClick: vi.fn<() => void>(),
     },
     orgView: {
+      settledEntryPath: "/index.krs",
       svg: emptySvg,
       diagnostics: emptyDiagnostics,
       viewPath: [] as string[],
@@ -122,7 +132,6 @@ function makeProps(overrides: Partial<PreviewContextValue> = {}): PreviewContext
     isEntityViewOpen: false,
     onEntityViewToggle: vi.fn<() => void>(),
     hasEntityView: false,
-    entityViewDiagnostics: emptyDiagnostics,
     orgTreeSvg: undefined,
     onTeamToggle: vi.fn<() => void>(),
     orgTreeExportSvg: undefined,
@@ -170,7 +179,7 @@ describe("PreviewColumn", () => {
       expect(getByText("Root")).toBeTruthy();
     });
 
-    it("shows system warnings in WarningPanel", () => {
+    it("shows system warnings", async () => {
       const props = makeProps({
         activeView: "system",
         systemView: {
@@ -183,6 +192,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // sysWarning is a domain-dispersal warning with domainId "sys-domain";
       // formatWarning renders that id into the message.
       expect(container.textContent).toContain("sys-domain");
@@ -198,7 +208,7 @@ describe("PreviewColumn", () => {
       expect(queryByText("Root")).toBeNull();
     });
 
-    it("shows deploy warnings in WarningPanel when deploy is active", () => {
+    it("shows deploy warnings when deploy is active", async () => {
       const depWarning: Warning = { kind: "missing-runtime", params: { nodeId: "dep-node" } };
       const props = makeProps({
         activeView: "deploy",
@@ -212,6 +222,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // depWarning is a missing-runtime warning with nodeId "dep-node".
       expect(container.textContent).toContain("dep-node");
       expect(container.textContent).not.toContain("sys-domain");
@@ -232,7 +243,7 @@ describe("PreviewColumn", () => {
       expect(getByText("OrgRoot")).toBeTruthy();
     });
 
-    it("shows org warnings in WarningPanel when activeView=org", () => {
+    it("shows org warnings when activeView=org", async () => {
       const props = makeProps({
         activeView: "org",
         systemView: {
@@ -245,6 +256,7 @@ describe("PreviewColumn", () => {
         },
       });
       const { container } = renderPreview(props);
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
       // orgWarning is a domain-dispersal warning with domainId "org-domain".
       expect(container.textContent).toContain("org-domain");
       expect(container.textContent).not.toContain("sys-domain");
@@ -340,7 +352,11 @@ describe("PreviewColumn", () => {
 
     it("shows the Entities toggle when the drilled domain has an entity view", () => {
       const { getByRole } = renderPreview(
-        makeProps({ activeView: "system", hasEntityView: true, entityViewSvg: entitySvg }),
+        makeProps({
+          activeView: "system",
+          hasEntityView: true,
+          entityView: entityViewOf(entitySvg),
+        }),
       );
       const btn = getByRole("button", { name: /toggle entity view/i });
       expect(btn.getAttribute("aria-pressed")).toBe("false");
@@ -348,7 +364,7 @@ describe("PreviewColumn", () => {
 
     it("does not show the Entities toggle outside the system view", () => {
       const { queryByRole } = renderPreview(
-        makeProps({ activeView: "org", hasEntityView: true, entityViewSvg: entitySvg }),
+        makeProps({ activeView: "org", hasEntityView: true, entityView: entityViewOf(entitySvg) }),
       );
       expect(queryByRole("button", { name: /toggle entity view/i })).toBeNull();
     });
@@ -360,7 +376,7 @@ describe("PreviewColumn", () => {
         makeProps({
           activeView: "system",
           hasEntityView: true,
-          entityViewSvg: entitySvg,
+          entityView: entityViewOf(entitySvg),
           onEntityViewToggle,
         }),
       );
@@ -374,7 +390,7 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
         systemView: { ...makeProps().systemView, svg: sysSvg },
       });
       const { container } = renderPreview(props);
@@ -388,12 +404,80 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: false,
-        entityViewSvg: undefined,
+        entityView: undefined,
         systemView: { ...makeProps().systemView, svg: sysSvg },
       });
       const { container } = renderPreview(props);
       expect(container.querySelector('[data-testid="sys"]')).toBeTruthy();
       expect(container.querySelector('[data-testid="entity"]')).toBeNull();
+    });
+
+    // #4533: the flag of the toggle is about the level on the view path, and the
+    // drawing may still be the level before it.
+    it("keeps the entity view on screen while the next level compiles, whatever that has", () => {
+      const sysSvg = '<svg xmlns="http://www.w3.org/2000/svg" data-testid="sys"></svg>';
+      const waiting = (hasEntityView: boolean, entityView?: PreviewContextValue["entityView"]) => {
+        cleanup();
+        const { container } = renderPreview(
+          makeProps({
+            activeView: "system",
+            isEntityViewOpen: true,
+            hasEntityView,
+            entityView,
+            systemView: { ...makeProps().systemView, svg: sysSvg },
+          }),
+        );
+        return [...container.querySelectorAll("[data-testid=entity], [data-testid=sys]")].map((e) =>
+          e.getAttribute("data-testid"),
+        );
+      };
+      // From a domain up to its service, and from a service down to a domain.
+      expect(waiting(false, entityViewOf(entitySvg))).toEqual(["entity"]);
+      expect(waiting(true, undefined)).toEqual(["sys"]);
+    });
+
+    // #3083: only the entity view of the level on the view path covers the cards asked for.
+    it.each([
+      { to: "a level without one", isOpen: true, has: false, ended: 0 },
+      { to: "the usecase view of a level with one", isOpen: false, has: true, ended: 0 },
+      { to: "another entity view", isOpen: true, has: true, ended: 1 },
+    ])("on the way to $to, ends a details request $ended times", ({ isOpen, has, ended }) => {
+      const done = vi.fn<() => void>();
+      const openLevel = vi.fn<() => void>();
+      const request = { nodeId: "A", nodePath: "S.A", level: ["S"], returnTo: null };
+      const pane = (overrides: Partial<PreviewContextValue>, viewPath: string[]) => (
+        <LocaleProvider initialLocale="en">
+          <PreviewProvider
+            value={makeProps({
+              activeView: "system",
+              entityView: entityViewOf(entitySvg),
+              systemView: { ...makeProps().systemView, viewPath, svgViewPath: ["S", "D"] },
+              ...overrides,
+            })}
+          >
+            <PreviewColumn />
+          </PreviewProvider>
+        </LocaleProvider>
+      );
+      const on = { isEntityViewOpen: true, hasEntityView: true };
+      const { container, rerender } = rtlRender(pane(on, ["S", "D"]));
+      rerender(pane({ isEntityViewOpen: isOpen, hasEntityView: has }, ["S", "E"]));
+      const detailsRequest = { ...request, openLevel, done };
+      rerender(pane({ isEntityViewOpen: isOpen, hasEntityView: has, detailsRequest }, ["S", "E"]));
+      expect(container.querySelector('[data-testid="entity"]')).toBeTruthy();
+      expect(done).toHaveBeenCalledTimes(ended);
+    });
+
+    it("has nothing to export from an entity view that an error left empty", () => {
+      const { getByRole } = renderPreview(
+        makeProps({
+          activeView: "system",
+          isEntityViewOpen: true,
+          hasEntityView: true,
+          entityView: entityViewOf(""),
+        }),
+      );
+      expect(getByRole("button", { name: "Export SVG" }).hasAttribute("disabled")).toBe(true);
     });
 
     // #2800: the entity pane used to inject its SVG into a bare
@@ -406,7 +490,7 @@ describe("PreviewColumn", () => {
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
       });
       const { container } = renderPreview(props);
       const pane = container.querySelector(".preview-pane--entity");
@@ -424,7 +508,7 @@ describe("PreviewColumn", () => {
       const base = {
         activeView: "system" as const,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
+        entityView: entityViewOf(entitySvg),
         systemView: { ...makeProps().systemView, svg: sysSvg },
       };
       const tree = (isEntityViewOpen: boolean) => (
@@ -451,26 +535,65 @@ describe("PreviewColumn", () => {
       expect(zoomLayer(container)?.style.transform).toContain("scale(1)");
     });
 
-    it("shows the entity view's own diagnostics in the pane's banner", () => {
+    it("lists the entity view's own diagnostics under the diagram", async () => {
       const props = makeProps({
         activeView: "system",
         isEntityViewOpen: true,
         hasEntityView: true,
-        entityViewSvg: entitySvg,
-        // The real #2179 report `renderEntityView` feeds its diagnostic sink.
-        entityViewDiagnostics: [
+        // The real #2179 report the entity view feeds its diagnostic sink.
+        entityView: entityViewOf(entitySvg, [
           {
             severity: "info",
             code: "boundary-membership-not-drawn",
             params: { nodeId: "Order", boundaryId: "core_data" },
           },
-        ],
+        ]),
       });
       const { container } = renderPreview(props);
-      const banner = container.querySelector(".preview-pane--entity .diagnostic-banner");
-      expect(banner?.textContent).toContain("core_data");
-      expect(banner?.textContent).toContain("Order");
+      await userEvent.setup().click(container.querySelector(".diagnostics-panel__header")!);
+      const list = container.querySelector(".diagnostics-panel__list");
+      expect(list?.textContent).toContain("core_data");
+      expect(list?.textContent).toContain("Order");
     });
+  });
+
+  // #3179: the matrix view draws no list, so its open state must not live there.
+  it("keeps the diagnostics list as the reader left it across the matrix view", async () => {
+    const error: Diagnostic = {
+      severity: "error",
+      code: "file-not-found",
+      params: { filePath: "./missing.krs" },
+    };
+    const base = makeProps();
+    const tree = (
+      activeView: PreviewContextValue["activeView"],
+      settledEntryPath: string | null = "/index.krs",
+    ) => (
+      <LocaleProvider initialLocale="en">
+        <PreviewProvider
+          value={makeProps({
+            activeView,
+            systemView: { ...base.systemView, diagnostics: [error], settledEntryPath },
+          })}
+        >
+          <PreviewColumn />
+        </PreviewProvider>
+      </LocaleProvider>
+    );
+    const { container, rerender } = rtlRender(tree("system"));
+    const header = () => container.querySelector(".diagnostics-panel__header");
+    expect(header()?.getAttribute("aria-expanded")).toBe("true");
+
+    // A pending compile keeps the very list, and with it its height and scroll.
+    const list = container.querySelector(".diagnostics-panel__list");
+    rerender(tree("system", null));
+    expect(container.querySelector(".diagnostics-panel__list")).toBe(list);
+    await userEvent.setup().click(header()!);
+
+    rerender(tree("matrix"));
+    expect(header()).toBeNull();
+    rerender(tree("system"));
+    expect(header()?.getAttribute("aria-expanded")).toBe("false");
   });
 
   describe("Docs dropdown", () => {
@@ -747,7 +870,7 @@ describe("PreviewColumn", () => {
     const SUB_MODES: [string, Partial<PreviewContextValue>][] = [
       [
         "the entity view",
-        { isEntityViewOpen: true, hasEntityView: true, entityViewSvg: "<svg></svg>" },
+        { isEntityViewOpen: true, hasEntityView: true, entityView: entityViewOf("<svg></svg>") },
       ],
       ["the org tree", { activeView: "org", isOrgTreeViewOpen: true, orgTreeSvg: "<svg></svg>" }],
       [
@@ -1607,7 +1730,7 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
     expect(zoomLayer(container)?.style.transform).toContain("scale(1)");
   });
 
-  it("shows the org view's diagnostics in each sub-mode's banner", () => {
+  it("lists the org view's diagnostics under each sub-mode", () => {
     const withOrgDiagnostics = (overrides: Partial<PreviewContextValue>) =>
       orgProps({
         orgView: { ...makeProps().orgView, diagnostics: ORG_DIAGNOSTICS },
@@ -1615,22 +1738,16 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
       });
 
     const tree = renderPreview(withOrgDiagnostics({ isOrgTreeViewOpen: true }));
-    expect(
-      tree.container.querySelector(".preview-pane--org-tree .diagnostic-banner")?.textContent,
-    ).toBeTruthy();
+    expect(tree.container.querySelector(".diagnostics-panel__item")?.textContent).toBeTruthy();
     cleanup();
 
     const deps = renderPreview(withOrgDiagnostics({ isTeamDependenciesOpen: true }));
-    expect(
-      deps.container.querySelector(".preview-pane--team-dependencies .diagnostic-banner")
-        ?.textContent,
-    ).toBeTruthy();
+    expect(deps.container.querySelector(".diagnostics-panel__item")?.textContent).toBeTruthy();
   });
 
-  // #2715: a pane that gets diagnostics but not the document context reads
-  // every position as a line of the open document. The props are required for
-  // that reason, so each sub-mode is pinned to naming the other file.
-  it("names the file on a sub-mode banner position from an imported document", () => {
+  // #2715: a list that gets diagnostics but not the document context reads
+  // every position as a line of the open document.
+  it("names the file on a sub-mode's position from an imported document", () => {
     const located: Diagnostic[] = [
       {
         severity: "error",
@@ -1652,19 +1769,18 @@ describe("PreviewColumn — org tab panes go through the shared preview pane (#2
       });
 
     // The path is the project-relative one, which is also what tells the
-    // context apart from a pane handed nulls: that one would print the full
+    // context apart from a list handed nulls: that one would print the full
     // `/projects/shop/...` path instead.
     const tree = renderPreview(withLocated({ isOrgTreeViewOpen: true }));
-    expect(
-      tree.container.querySelector(".preview-pane--org-tree .diagnostic-banner__item")?.textContent,
-    ).toMatch(/^org\/teams\.krs:12: /);
+    expect(tree.container.querySelector(".diagnostics-panel__item")?.textContent).toMatch(
+      /^\u2715KRS113 org\/teams\.krs:12: /,
+    );
     cleanup();
 
     const deps = renderPreview(withLocated({ isTeamDependenciesOpen: true }));
-    expect(
-      deps.container.querySelector(".preview-pane--team-dependencies .diagnostic-banner__item")
-        ?.textContent,
-    ).toMatch(/^org\/teams\.krs:12: /);
+    expect(deps.container.querySelector(".diagnostics-panel__item")?.textContent).toMatch(
+      /^\u2715KRS113 org\/teams\.krs:12: /,
+    );
   });
 });
 
@@ -1852,5 +1968,30 @@ describe("app signals", () => {
     );
     expect(getAppSignals().showing.has("team-dependencies")).toBe(false);
     unmount();
+  });
+
+  it("keeps the details of a node open when its system is renamed (#4383)", () => {
+    const valueOf = (id: string) => {
+      const result = compile(`system ${id} { service Api { description "Answers" } }`);
+      if (result.diagramType !== "system") throw new Error("expected the system view");
+      const { svg, systems, nodeMetadata, nodeMetadataByPath } = result;
+      const base = makeProps({ nodeMetadata, nodeMetadataByPath });
+      return { ...base, systemView: { ...base.systemView, svg, systems } };
+    };
+    const { container, rerender } = renderPreview(valueOf("Shop"));
+    const pane = container.querySelector(".preview-container")!;
+    fireEvent.mouseDown(pane, { button: 0, clientX: 10, clientY: 10 });
+    const at = { button: 0, clientX: 10, clientY: 10 };
+    fireEvent.mouseUp(container.querySelector('[data-node-path="Shop.Api"] rect')!, at);
+    expect(container.querySelector(".node-detail-panel")?.textContent).toContain("Answers");
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <PreviewProvider value={valueOf("Store")}>
+          <PreviewColumn />
+        </PreviewProvider>
+      </LocaleProvider>,
+    );
+    expect(container.querySelector('[data-node-path="Store.Api"]')).not.toBeNull();
+    expect(container.querySelector(".node-detail-panel")?.textContent).toContain("Answers");
   });
 });

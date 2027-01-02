@@ -2,13 +2,14 @@
 import { program } from "commander";
 import { configureServeCommand } from "./serve-command.js";
 import { render } from "./render.js";
+import { configureApplyCommand } from "./apply-command.js";
 import { configureCheckCommand } from "./check-command.js";
+import { translateWarningLine } from "./i18n.js";
 import { translate } from "./translate/index.js";
 import {
   resolveTranslateCliOptions,
   type RawTranslateCliOptions,
 } from "./translate/cli-options.js";
-import { apply } from "./apply.js";
 import { append } from "./append.js";
 import { remove } from "./remove.js";
 import { insert } from "./insert.js";
@@ -20,9 +21,10 @@ import { matrix } from "./matrix.js";
 import { coverage } from "./coverage.js";
 import { teamDependencies } from "./team-dependencies.js";
 import { subtree } from "./subtree.js";
-import { cliPackageVersion, versionText } from "./version.js";
-import { buildCapabilities, capabilitiesText } from "./capabilities.js";
+import { versionText } from "./version.js";
+import { configureCapabilitiesCommand } from "./capabilities-command.js";
 import { applyDeprecations, DEPRECATIONS } from "./deprecations.js";
+import { configureReferenceCommand } from "./reference-command.js";
 import { DEFAULT_SKILL_DIR, skillInstall, skillPath } from "./skill.js";
 
 program.name("karasu").description("karasu — architecture diagram tool").version(versionText());
@@ -181,9 +183,7 @@ Examples:
   )
   .action((file: string, options: RawTranslateCliOptions) => {
     const resolved = resolveTranslateCliOptions(options);
-    for (const warning of resolved.warnings) {
-      process.stderr.write(warning);
-    }
+    for (const w of resolved.warnings) process.stderr.write(translateWarningLine(w));
     if (!resolved.ok) {
       process.stderr.write(resolved.message);
       process.exit(1);
@@ -225,28 +225,7 @@ Examples:
     append(file);
   });
 
-program
-  .command("apply <file>")
-  .description(
-    "Apply piped .krs content from stdin to an existing .krs file. " +
-      "Replaces a node if its ID already exists in the file, otherwise appends it.",
-  )
-  .addHelpText(
-    "after",
-    `
-Examples:
-  # Translate and apply to an existing file (replace if node exists, append otherwise)
-  $ karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
-
-  # Apply a hand-written snippet
-  $ echo 'service NewService { label "New" }' | karasu apply arch.krs
-
-  # Create a new file from translate output
-  $ karasu translate --from k8s manifests/deployment.yaml | karasu apply deploy.krs`,
-  )
-  .action((file: string) => {
-    apply(file);
-  });
+configureApplyCommand(program.command("apply <file>"));
 
 program
   .command("remove <node-id> <file>")
@@ -578,27 +557,9 @@ program
     });
   });
 
-program
-  .command("capabilities")
-  .description("List this CLI's commands, flags and deprecated names (for skills and scripts)")
-  .option("--json", "Print machine-readable JSON")
-  .addHelpText(
-    "after",
-    `
-Deprecated names still work and print one stderr line:
-  karasu: deprecated: 'old' -> 'new' (since X, removal Y)
-Removed names exit 1 with the same line, starting \`karasu: removed:\`.
+configureCapabilitiesCommand(program.command("capabilities"), program);
 
-Examples:
-  # Check what the installed CLI accepts before calling it
-  $ karasu capabilities --json`,
-  )
-  .action((options: { json?: boolean }) => {
-    const caps = buildCapabilities(program, cliPackageVersion(), DEPRECATIONS);
-    process.stdout.write(
-      options.json ? JSON.stringify(caps, null, 2) + "\n" : capabilitiesText(caps),
-    );
-  });
+configureReferenceCommand(program.command("reference [topic]"));
 
 const skillCommand = program
   .command("skill")

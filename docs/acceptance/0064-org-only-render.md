@@ -79,6 +79,19 @@ organization Acme {
   - Deploy タブが自動で選択される（org ではなく deploy が優先）。
   - Org タブをクリックすれば組織図が描画される。
 
+### 7. 空にしたエディタに貼り付けても自動で選ばれる（[#4314](https://github.com/kompiro/karasu/issues/4314)）
+
+- **操作**: `system` のあるファイルを開いてエディタの内容をすべて消し、`"No nodes to render"` が出てから次のモデルを貼り付ける。
+
+  ```krs
+  organization A { team Platform { member x {} } }
+  ```
+
+- **期待**:
+  - Org タブが自動で選択され、`Platform` が描画される。
+
+  > ✅ Automated — `packages/e2e/tests/at-4314-switch-after-clearing.spec.ts` › `a model with only the ${view} view opens on it after the editor was cleared`
+
 ## 自動化範囲
 
 - `packages/app/src/hooks/useAutoSwitchView.test.ts` が Hook の分岐

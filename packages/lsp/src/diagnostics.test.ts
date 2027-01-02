@@ -99,7 +99,9 @@ describe("computeDiagnostics — resolver warnings (.krs)", () => {
 }`;
     const diagnostics = computeDiagnostics(src, false);
 
-    const scoped = diagnostics.filter((d) => messageOf(d).includes("renders on no view"));
+    const scoped = diagnostics.filter((d) =>
+      messageOf(d).includes("no logical view draws the edge"),
+    );
     expect(scoped).toHaveLength(2);
     expect(scoped[0].severity).toBe(DiagnosticSeverity.Warning);
   });
@@ -222,6 +224,40 @@ boundary cluster {
     expect(contains[0].severity).toBe(DiagnosticSeverity.Warning);
   });
 
+  // #3726: a reference whose target is declared in an imported file. The
+  // document references a delivered client and a realized service it does not
+  // declare; the imported file may declare them, so the editor stays silent.
+  // Each kind's own fixture is in `single-document-context.test.ts`.
+  const crossFileRefs = `system S {
+  service Bff {
+    delivers App
+  }
+}
+deploy P {
+  oci app {
+    runtime "k8s"
+    realizes Billing
+  }
+}`;
+
+  it("stays silent on references an imported file may declare (#3726)", () => {
+    expect(computeDiagnostics(`import "./model.krs"\n${crossFileRefs}`, false)).toHaveLength(0);
+  });
+
+  it("still reports the same references in a document with no imports (#3726)", () => {
+    const messages = computeDiagnostics(crossFileRefs, false).map(messageOf);
+    expect(messages).toHaveLength(2);
+    expect(messages.find((m) => m.includes('"App"'))).toBeDefined();
+    expect(messages.find((m) => m.includes("Billing"))).toBeDefined();
+  });
+
+  it("keeps a facets typo squiggle even when the document has imports (ADR-2173, #3726)", () => {
+    const src = `import "./model.krs"\nsystem S {\n  service A {\n    facets pcl\n  }\n}`;
+    const messages = computeDiagnostics(src, false).map(messageOf);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("pcl");
+  });
+
   it("tags every karasu diagnostic with source 'karasu'", () => {
     const src = `system EC {
   service A { domain Dup {} }
@@ -297,5 +333,35 @@ describe("computeDiagnostics — url() icon names (.krs.style)", () => {
 
   it("is silent for a built-in icon name without any host registration", () => {
     expect(computeDiagnostics(`service { shape: url("database"); }`, true)).toEqual([]);
+  });
+});
+
+// #3712: the Problems panel shows `karasu(KRS012)`, linking to the catalog.
+describe("computeDiagnostics — diagnostic IDs", () => {
+  const CATALOG = "https://kompiro.github.io/karasu/spec/diagnostics/";
+  const CATALOG_JA = "https://kompiro.github.io/karasu/ja/spec/diagnostics/";
+  // One parser diagnostic (a top-level user, KRS012) and one resolver warning
+  // (a domain under two services, KRS064): the IDs the CLI prints for them.
+  const src =
+    "system A {\n  service S { domain D {} }\n  service T { domain D {} }\n}\nuser U {}\n";
+
+  it("gives parser diagnostics and resolver warnings the ID the CLI prints", () => {
+    const codes = computeDiagnostics(src, false).map((d) => d.code);
+    expect(codes).toEqual(expect.arrayContaining(["KRS012", "KRS064"]));
+  });
+
+  it("gives a style document's diagnostics their ID and link", () => {
+    const [diagnostic] = computeDiagnostics(`service {\n  background-color: "#12";\n}`, true);
+    expect(diagnostic.code).toBe("KRS086");
+    expect(diagnostic.codeDescription).toEqual({ href: CATALOG });
+  });
+
+  it("keeps the IDs under the ja locale and moves only the link to the ja catalog", () => {
+    const en = computeDiagnostics(src, false, "en");
+    const ja = computeDiagnostics(src, false, "ja");
+
+    expect(ja.map((d) => d.code)).toEqual(en.map((d) => d.code));
+    expect(new Set(en.map((d) => d.codeDescription?.href))).toEqual(new Set([CATALOG]));
+    expect(new Set(ja.map((d) => d.codeDescription?.href))).toEqual(new Set([CATALOG_JA]));
   });
 });

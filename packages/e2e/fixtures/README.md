@@ -163,9 +163,9 @@ granted suite-wide in `playwright.config.ts`.
 `expectNoWarningMatching(page, pattern?)` asserts the "no warning appears"
 negative idiom used by specs that prove a source does _not_ trigger a
 diagnostic: it settles for `WARNING_SETTLE_MS` (500ms, defined next to
-`COMPILE_SETTLE_MS`) then checks the `.warning-panel`, if present, either
-has zero `.warning-item--warning`s (`pattern` omitted) or does not contain text
-matching `pattern`. There is no positive signal to wait on for a negative
+`COMPILE_SETTLE_MS`) then opens the diagnostics list and
+checks that it has no error and no warning-severity row (`pattern` omitted) or
+no text matching `pattern`. There is no positive signal to wait on for a negative
 assertion, so the settle sleep stays — tightening it is a separate,
 riskier follow-up.
 
@@ -426,3 +426,12 @@ nothing from Playwright so `scripts/start-serve.ts` can share it.
   the test. Give a test that rewrites a file a file of its own
   (`live.krs` for TC-04): the other specs run in parallel and read theirs.
 - `serveProject.dir` — the served directory, for anything else on disk.
+
+## `mcp-host.ts` — a chat host around the MCP server's diagram
+
+`mcpHost.show({ krs, parts })` opens a page that shows `packages/app/dist-mcp/view.html`
+in a sandboxed `srcdoc` frame, as an MCP host does, and returns the frame.
+`mcpHost.press("back")` presses the mouse's Back button over it (#4331).
+Playwright's `webServer` builds the view before the app starts; with a server
+that is already running, build it first:
+`pnpm --filter @karasu-tools/app run build:mcp-view`.

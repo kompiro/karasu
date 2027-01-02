@@ -4,9 +4,9 @@
 - **関連 Issue**: [#1570](https://github.com/kompiro/karasu/issues/1570)
 - **関連 ADR**: [ADR-1386](../adr/1386-style-prescription-stance.md)（流派が smell と呼ぶ構造は info 通知）
 - **関連 TPL**: [TPL-1386](../test-perspectives/TPL-1386-diagnostic-register-fact-vs-style.md), [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md)
-- **対象ファイル**: `packages/core/src/resolver/warnings.ts`,
+- **対象ファイル**: `packages/core/src/resolver/sharing-warnings.ts`,
   `packages/core/src/types/warnings.ts`,
-  `packages/i18n/src/{en,ja,types,render-warning}.ts`,
+  `packages/i18n/src/diagnostics/sharing.ts`,
   `packages/lsp/src/diagnostics.ts`,
   `docs/concepts.md` / `.ja.md`, `docs/guide/02-onboarding.md` / `.ja.md`
 
@@ -42,6 +42,10 @@
 
   > ✅ Automated — `warnings.test.ts` › `detects fan-in for a top-level (system-less) store shared by top-level services`
 
+- [x] 2 つの service が、トップレベル domain の `entity` を通して同じ store を参照する場合も 1 件検出する。service がトップレベルにあっても 1 つの system の中にあっても同じで、service が 1 つか、別々の system にあるときは検出しない（#4334）
+
+  > ✅ Automated — `warnings.test.ts` › `a store reached through an entity in a top-level domain (#4334)`
+
 - [x] severity register は `info`（`Record<WarningKind, WarningSeverity>` のフェンスで kind 追加時に明示を強制）
 
   > ✅ Automated — `warnings.test.ts` › `EXPECTED_SEVERITY`
@@ -60,5 +64,5 @@
 
 ## 受け入れ条件（手動）
 
-- [ ] app のプレビューで、1 つの `database` を 2 つの service が参照する `index.krs` を開くと、WarningPanel に ℹ（info）アイコンで `database "..." is shared by 2 services`（ja locale では `database "..." は 2 個の service から参照されています`）が表示され、details に参照元 service 名が並ぶ
+- [ ] app のプレビューで、1 つの `database` を 2 つの service が参照する `index.krs` を開き、診断パネルの見出しを押すと、一覧に ℹ（info）アイコンで `database "..." is shared by 2 services`（ja locale では `database "..." は 2 個の service から参照されています`）が表示され、details に参照元 service 名が並ぶ
 - [ ] 同じ内容で VS Code 拡張（LSP）の Problems パネルに Information 重要度の診断が出て、ジャンプ先が `database` 宣言行になる

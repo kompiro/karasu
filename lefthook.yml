@@ -161,9 +161,10 @@ pre-push:
       # when that surface changes, i.e. on exactly the PR that can make a skill's
       # CLI claims stale (#2084 lint-style, #2090 wrangler). It also fails a
       # skill that uses a name listed in the CLI's deprecation table (#2961), so
-      # deprecations.ts is in the glob. The vitest mirror in scripts/lint runs
+      # deprecations.ts is in the glob, and one that names a missing `karasu
+      # reference` topic, so reference-topics.ts is too (#3015). The vitest mirror in scripts/lint runs
       # it in CI.
-      glob: "{.claude/skills/**,packages/skills/skills/**,packages/cli/src/index.ts,packages/cli/src/deprecations.ts,packages/core/src/translate/**,scripts/lint/skill-cli-refs.ts}"
+      glob: "{.claude/skills/**,packages/skills/skills/**,packages/cli/src/index.ts,packages/cli/src/deprecations.ts,packages/cli/src/reference-topics.ts,packages/core/src/translate/**,scripts/lint/skill-cli-refs.ts}"
       run: pnpm run lint:skill-cli-refs
     skill-diagnostic-codes:
       # A published skill judges by `karasu check --format json` codes, written
@@ -180,16 +181,14 @@ pre-push:
       # code. ci.yml's Check runs it too.
       glob: "{packages/core/src/types/diagnostic-ids.ts,scripts/lint/diagnostic-ids-history.ts}"
       run: pnpm run lint:diagnostic-ids-history
-    skill-reference-bundle-sync:
-      # Each bundling skill ships copies of the specs it teaches (Issue #2574),
-      # identical except for links rewritten to resolve outside this repo
-      # (#3103), because it runs against repositories where docs/ does not
-      # exist. Globbed on BOTH sides: editing a source under
-      # docs/ is what puts the copy out of date, and editing the copy directly
-      # is the mistake the notice in the bundle's README warns against.
-      # Fix with `pnpm run lint:skill-reference-bundle-sync --write`.
-      glob: "{docs/spec/**,docs/guide/notation-cookbook.md,packages/skills/skills/**,scripts/lint/skill-reference-bundle-sync.ts}"
-      run: pnpm run lint:skill-reference-bundle-sync
+    cli-reference-links:
+      # `karasu reference` prints docs the CLI build writes from docs/ with the
+      # links rewritten (#3015, #3103). Fails when a source is renamed or a
+      # rewritten link leads nowhere. Globbed on the docs it prints and the
+      # directories they link to, which a rename breaks, and on the topic
+      # table and the rewrite.
+      glob: "{docs/spec/**,docs/guide/**,docs/adr/**,docs/test-perspectives/**,docs/acceptance/**,docs/concepts*.md,packages/cli/src/reference-topics.ts,packages/cli/scripts/stage-reference.ts,scripts/lint/cli-reference-links.ts}"
+      run: pnpm run lint:cli-reference-links
     builtin-icons-check:
       # packages/core/src/shapes/builtin-icons.generated.ts is generated from
       # packages/core/icons/ (Issue #2802) so core registers its own icon set
@@ -207,10 +206,12 @@ pre-push:
       run: pnpm gen:examples --check
     reference-docs-check:
       # The machine-derived tables in docs/spec/*.md (and the .ja.md
-      # counterparts) are generated from reference-data.ts — fail if a hand
+      # counterparts) are generated from reference-data.ts and the other modules
+      # gen-docs.ts reads; the glob covers each of them — fail if a hand
       # edit landed inside a `<!-- gen:reference:* -->` region, or the data
-      # changed without regenerating. Mirrors the CI step in ci.yml.
-      glob: "{docs/spec/**,packages/core/src/builtins/reference-data.ts,scripts/reference/**}"
+      # changed without regenerating. Mirrors the CI step in
+      # reference-docs-check.yml.
+      glob: "{docs/spec/**,packages/core/src/builtins/reference-data.ts,packages/core/src/builtins/reference.ts,packages/core/src/shapes/builtin-icons.generated.ts,packages/core/src/types/ast.ts,scripts/reference/**}"
       run: pnpm exec tsx scripts/reference/gen-docs.ts --check
     spec-structure-sync:
       # Each en/ja pair of a published page (plus docs/spec/permalink) must
@@ -304,12 +305,13 @@ pre-push:
       glob: "packages/**/*.{ts,tsx}"
       run: pnpm run lint:locale-normalization
     reference-docs-links:
-      # The Reference signpost's outbound links (Issue #2350) are hardcoded
-      # absolute URLs into the docs site, which docs-site's own `check-links`
-      # does not reach — it stops at the site boundary on purpose (TPL-1621).
-      # Fail when a signpost route stops being a published page, or when a
+      # The product's outbound links (the Reference signpost, Issue #2350, and
+      # the diagnostic IDs' catalog link, #3712) are hardcoded absolute URLs
+      # into the docs site, which docs-site's own `check-links` does not
+      # reach — it stops at the site boundary on purpose (TPL-1621).
+      # Fail when a linked route stops being a published page, or when a
       # `#fragment` is added (a heading slug differs per locale, so the anchor
       # rots silently). The vitest test
       # (scripts/lint/reference-docs-links.test.ts) mirrors this guard in CI.
-      glob: "{packages/app/src/**,packages/docs-site/scripts/**,docs/guide/**,scripts/lint/reference-docs-links.ts}"
+      glob: "{packages/*/src/**,packages/docs-site/scripts/**,docs/guide/**,docs/spec/**,scripts/lint/reference-docs-links.ts}"
       run: pnpm run lint:reference-docs-links

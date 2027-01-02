@@ -181,6 +181,42 @@ describe("renderDeploy", () => {
       expect(renderDeploy(slice, iconStyles, "icon")).toMatch(ICON_GLYPH);
       expect(renderDeploy(slice, shapeStyles, "shape")).not.toMatch(ICON_GLYPH);
     });
+
+    /** Width and height of every unit's card: the first rect of its node group. */
+    function cardSizes(svg: string): Array<{ width: number; height: number }> {
+      return svg
+        .split("data-node-id=")
+        .slice(1)
+        .map((group) => {
+          const tag = /<rect\s[^>]*>/.exec(group)?.[0] ?? "";
+          return {
+            width: Number(/\bwidth="([^"]*)"/.exec(tag)?.[1]),
+            height: Number(/\bheight="([^"]*)"/.exec(tag)?.[1]),
+          };
+        });
+    }
+
+    // A deploy card is measured from its text in icon mode too, so it can
+    // be wider than the icon's 160 and shorter or taller than its 100.
+    it("draws every unit's icon at native size, whatever its card measures (#4358)", () => {
+      const slice = makeSlice();
+      const units = [...slice.containers.flatMap((c) => c.units), ...slice.unclassifiedUnits];
+      units[0].label = "Order API with a label wider than the icon card";
+      const iconStyles = resolveStyles(
+        [],
+        [getBuiltinStyleSheet(), getIconThemeStyleSheet()],
+        units,
+      );
+      const svg = renderDeploy(slice, iconStyles, "icon");
+      const scales = [...svg.matchAll(/ scale\(([^)]*)\)/g)].map((m) => m[1]);
+
+      expect(scales).toEqual(units.map(() => "1, 1"));
+
+      const shapeCards = cardSizes(renderDeploy(slice, iconStyles, "shape"));
+      expect(shapeCards).toHaveLength(units.length);
+      expect(Math.max(...shapeCards.map((c) => c.width))).toBeGreaterThan(160);
+      expect(cardSizes(svg)).toEqual(shapeCards);
+    });
   });
 
   describe("light theme", () => {
@@ -349,6 +385,29 @@ deploy prod {
 `);
     expect(narrowed).toContain('data-container-id="Api"');
     expect(narrowed).not.toContain("data-realized-node-id");
+  });
+
+  // #2935: the one node a container realizes, however the reference is written.
+  it.each([
+    [
+      "qualified",
+      "oci a { realizes Shop.Api } oci b { realizes Admin.Api }",
+      ["Shop.Api", "Admin.Api"],
+    ],
+    ["narrowed", "oci b { realizes Admin.Api }", ["Admin.Api"]],
+    ["top-level", "oci p { realizes Parked }", ["Parked"]],
+    ["quoted", 'oci q { realizes "a.b" }', ["Shop.&quot;a.b&quot;"]],
+    ["broadcast", "oci a { realizes Api }", []],
+    // Containers of a nested domain are shared by every domain of the id.
+    ["nested", "oci o { realizes Shop.Api.Ord }", []],
+  ])("names the node of a %s reference by its path", (_name, units, paths) => {
+    const svg = renderSource(`
+system Shop { service Api { domain Ord {} } service "a.b" {} }
+system Admin { service Api { domain Ord {} } }
+service Parked {}
+deploy prod { ${units} }
+`);
+    expect([...svg.matchAll(/data-realized-node-path="([^"]*)"/g)].map((m) => m[1])).toEqual(paths);
   });
 
   it("never marks the synthetic containers", () => {

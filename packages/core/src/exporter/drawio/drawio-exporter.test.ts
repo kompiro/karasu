@@ -285,6 +285,27 @@ describe("exportDrawio", () => {
     expect(xml).toContain(`data-karasu-annotations="deprecated"`);
   });
 
+  it("reads the entry of a container's path before that of its id", () => {
+    const layout = makeLayout({
+      containers: [
+        {
+          id: "svc",
+          path: ["Shop", "svc"],
+          label: "Service",
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 200,
+          ghost: false,
+        },
+      ],
+    });
+    const metadata = new Map([["svc", { tags: ["by-id"] }]]);
+    const metadataByPath = new Map([["Shop.svc", { tags: ["by-path"] }]]);
+    const xml = exportDrawio({ pages: [{ id: "p", name: "P", layout, metadata, metadataByPath }] });
+    expect(xml).toContain('data-karasu-tags="by-path"');
+  });
+
   it("surfaces container tags/annotations supplied via metadata", () => {
     const layout = makeLayout({
       containers: [

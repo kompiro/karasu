@@ -11,6 +11,7 @@ type: product
   - `packages/core/src/parser/reference-validation.ts` (`buildTeamOwnership`)
   - `packages/core/src/view/team-dependency-extract.ts`
   - `packages/core/src/view/team-dependency-extract.test.ts`
+  - `packages/core/src/view/team-dependency-endpoints.ts`
   - `packages/core/src/view/team-dependency-format.ts`
   - `packages/core/src/view/team-dependency-format.test.ts`
   - `packages/core/src/view/derivation-contracts.test.ts`
@@ -79,6 +80,26 @@ type: product
 
 - [x] AT-S: モデルに error 診断があるとき、導出前に停止して stderr に報告する
   > ✅ Automated — `packages/cli/src/team-dependencies.test.ts` › `prints the model's errors and exits 1 without deriving anything`
+
+- [x] AT-T: `system Web` と、`system` の外の `service Web` が 1 つのモデルにあっても、一方の子がもう一方の担当を受け継がない（[#4441](https://github.com/kompiro/karasu/issues/4441)）。どちらの側のノードも、未所有なら未所有として出る
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `does not give a child of the system the team of the service` / `keeps the team of the service for its own children` / `lists %s as unowned beside a system of its id`
+
+- [x] AT-U: id が重なるモデルの依存・未所有・囲みを跨ぐ所有が、エッジの端を id だけで書いたとき、`system` に別の id を付けた同じモデルのものと一致する
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reads %s as it does for a system of another id`
+
+- [x] AT-V: `Web.D` と書いたエッジは、どこに書いても `system Web` の `D` だけを指す
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `reads a path written in %s as the child of the system it names`
+
+- [x] AT-W: `owns __unassigned__.Web` は、見つからないと警告され、担当にもならない
+  > ✅ Automated — `packages/core/src/view/team-dependency-same-id.test.ts` › `gives no team to a node that an owns names through the pseudo-system`
+
+  ```krs
+  organization O {
+    team T { owns __unassigned__.Web }
+  }
+  system Web { service A {} }
+  service Web {}
+  ```
 
 ## 手動確認
 

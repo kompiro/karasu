@@ -78,7 +78,8 @@ describe("resolveEffectiveTheme", () => {
   });
 
   it("defaults 'system' to dark when matchMedia is unavailable", () => {
-    // jsdom has no matchMedia unless stubbed.
+    // jsdom implements matchMedia since 31.1, so remove it here.
+    vi.stubGlobal("matchMedia", undefined);
     expect(resolveEffectiveTheme("system")).toBe("dark");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolve } from "node:path";
-import { DOCS_SITE_ROUTES } from "../../packages/app/src/utils/docs-site-links.ts";
+import { DOCS_SITE_ROUTES } from "../../packages/i18n/src/docs-site-links.ts";
 import { check, publishedRoutes, unownedUrlLiterals, URL_OWNER } from "./reference-docs-links.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -28,8 +28,17 @@ describe("publishedRoutes", () => {
 });
 
 describe("check", () => {
-  it("passes for the signpost routes the app ships", () => {
+  it("passes for the routes the app and the language server ship", () => {
     expect(check(REPO_ROOT)).toEqual([]);
+  });
+
+  it("covers the diagnostics catalog the IDs link to", () => {
+    const published = publishedRoutes();
+    published.delete("ja/spec/diagnostics/");
+    const problems = check(REPO_ROOT, DOCS_SITE_ROUTES, published);
+    expect(problems.map((p) => p.where)).toEqual([
+      'DOCS_SITE_ROUTES.diagnostics ("spec/diagnostics/")',
+    ]);
   });
 
   it("rejects a route that is not a published page", () => {
@@ -72,14 +81,16 @@ describe("check", () => {
 });
 
 describe("unownedUrlLiterals", () => {
-  it("finds no app module spelling the docs-site URL besides its owner", () => {
+  it("finds no module spelling the docs-site URL besides its owner", () => {
     expect(unownedUrlLiterals(REPO_ROOT)).toEqual([]);
   });
 
   it("would report a module that pasted the URL in (negative control)", () => {
     // Withdraw the owner's exemption: the one file that legitimately spells the
-    // host must then be reported, proving the scan reads app sources at all.
-    expect(unownedUrlLiterals(REPO_ROOT, "packages/app/src/not-the-owner.ts")).toEqual([URL_OWNER]);
+    // host must then be reported, proving the scan reads sources at all.
+    expect(unownedUrlLiterals(REPO_ROOT, "packages/i18n/src/not-the-owner.ts")).toEqual([
+      URL_OWNER,
+    ]);
   });
 });
 

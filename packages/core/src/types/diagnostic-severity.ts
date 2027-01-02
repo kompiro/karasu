@@ -4,7 +4,7 @@
  * databases across services (`infra-redeclared-across-files`). The wording
  * is fact-first; any "this is a smell" framing belongs in linked
  * documentation, not in the message itself. `info` SHOULD render less
- * prominently than `warning` in downstream surfaces (App diagnostic banner,
+ * prominently than `warning` in downstream surfaces (App diagnostics panel,
  * LSP, CLI). See design doc `karasu-position-on-style-prescriptions.md`.
  */
 export type DiagnosticSeverity = "error" | "warning" | "info";
@@ -79,6 +79,7 @@ export const DIAGNOSTIC_SEVERITY = {
   "duplicate-edge-id": "error",
   "duplicate-edge-label": "error",
   "two-way-edge": "error",
+  "label-on-later-line": "error",
   "ambiguous-edge-base": "warning",
   "style-token-type-mismatch": "error",
   "expected-style-property-name": "error",
@@ -106,7 +107,9 @@ export const DIAGNOSTIC_SEVERITY = {
   "import-target-not-placed": "warning",
   "import-target-ambiguous": "warning",
   "style-file-not-found": "warning",
+  "link-file-not-found": "warning",
   "boundary-membership-not-drawn": "info",
+  "drill-anchor-shared": "warning",
   "app-project-compile-error": "error",
   "app-org-parse-error": "error",
   // Tests build this one with whatever severity they need. No production code

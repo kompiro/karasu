@@ -6,7 +6,7 @@ name: Reference docs check
 # diagram drift guard (`gen-guide-diagrams.ts --check`, Issue #1574) plus the
 # roadmap ledger guard (`roadmap-issue-state.ts`, Issue #2245) plus the
 # embedded-snippet parse guard (`krs-fences.ts`, Issue #2415) plus the skill
-# guards (`skill-reference-bundle-sync.ts`, `skill-cli-refs.ts`,
+# guards (`skill-cli-refs.ts`,
 # `skill-diagnostic-codes.ts`) plus the
 # docs/process.md index guard (`process-index.ts`, Issue #3337) plus the review
 # principles guard (`scripts/review/principles.test.ts`, Issue #3896) and the ADR
@@ -47,7 +47,10 @@ on:
       - "docs/concepts.ja.md"
       - "docs/guide/**"
       - "packages/core/src/builtins/reference-data.ts"
+      - "packages/core/src/builtins/reference.ts"
+      - "packages/core/src/types/ast.ts"
       - "packages/core/src/builtins/default-style.ts"
+      - "packages/core/src/shapes/builtin-icons.generated.ts"
       - "scripts/reference/**"
       - "scripts/guide/**"
       - "scripts/lint/spec-structure-sync.ts"
@@ -59,7 +62,7 @@ on:
       - "packages/docs-site/**"
       - "scripts/lint/docs-site-ci-paths-sync.ts"
       - "packages/skills/**"
-      - "scripts/lint/skill-reference-bundle-sync.ts"
+      - "scripts/lint/cli-reference-links.ts"
       - "docs/process.md"
       - "docs/process/**"
       - "scripts/lint/process-index.ts"
@@ -80,7 +83,10 @@ on:
       - "docs/concepts.ja.md"
       - "docs/guide/**"
       - "packages/core/src/builtins/reference-data.ts"
+      - "packages/core/src/builtins/reference.ts"
+      - "packages/core/src/types/ast.ts"
       - "packages/core/src/builtins/default-style.ts"
+      - "packages/core/src/shapes/builtin-icons.generated.ts"
       - "scripts/reference/**"
       - "scripts/guide/**"
       - "scripts/lint/spec-structure-sync.ts"
@@ -92,7 +98,7 @@ on:
       - "packages/docs-site/**"
       - "scripts/lint/docs-site-ci-paths-sync.ts"
       - "packages/skills/**"
-      - "scripts/lint/skill-reference-bundle-sync.ts"
+      - "scripts/lint/cli-reference-links.ts"
       - "docs/process.md"
       - "docs/process/**"
       - "scripts/lint/process-index.ts"
@@ -146,12 +152,11 @@ jobs:
       - name: Embedded krs snippets parse
         run: pnpm run lint:krs-fences
 
-      # The reverse-architecture skill bundles byte-identical copies of the
-      # specs it teaches (Issue #2574). This workflow is the one that still
-      # runs on a docs-only PR — ci.yml's `paths-ignore: docs/**` skips exactly
-      # the PR that edits a source and leaves its copy behind.
-      - name: Skill reference bundle in sync
-        run: pnpm run lint:skill-reference-bundle-sync
+      # `karasu reference` prints copies of the specs with their links rewritten
+      # (Issue #3015). A docs-only PR can rename a source or a linked file, and
+      # ci.yml's `paths-ignore: docs/**` skips exactly that PR.
+      - name: CLI reference docs build with links that resolve
+        run: pnpm run lint:cli-reference-links
 
       # Every `karasu <cmd>` a skill prescribes must be a registered command
       # (Issue #2093). `ci.yml` runs the vitest mirror, but its `paths-ignore:
@@ -184,19 +189,18 @@ jobs:
       - name: docs-site CI path filters cover the published set
         run: pnpm run lint:docs-site-ci-paths-sync
 
-      # The Reference signpost links into this site by absolute URL (Issue
-      # #2350), and `check-links` below stops at the site boundary by design.
+      # The Reference signpost (Issue #2350) and the diagnostic IDs in the app
+      # and the editor (#3712) link into this site by absolute URL, and
+      # `check-links` below stops at the site boundary by design.
       # The vitest mirror runs under `ci.yml`, whose `paths-ignore: docs/**`
       # skips exactly the docs-only PR that can delete a linked page — so the
-      # guard runs here, where `docs/guide/**` is already a trigger.
-      - name: Reference signpost links resolve
+      # guard runs here, where `docs/guide/**` and `docs/spec/**` are triggers.
+      - name: Product links into the docs site resolve
         run: pnpm run lint:reference-docs-links
 
       # docs/process.md stays a core with an index of docs/process/<topic>.md
       # (Issue #3337). The index also names .claude/rules/** and docs/release.md,
-      # so deleting one of those triggers this job too. ADR assumptions grep headings in those topic files, and
-      # the only other CI home of `adr check-assumptions` is `ci.yml`, which
-      # `paths-ignore: docs/**` skips for exactly the PR that renames one.
+      # so deleting one of those triggers this job too.
       - name: docs/process.md index, links, and size budget
         run: pnpm run lint:process-index
 
@@ -207,6 +211,10 @@ jobs:
       - name: Review decision principles match the checker's table
         run: pnpm exec vitest run --config scripts/vitest.config.ts principles.test.ts
 
+      # ADR assumptions grep headings in the process topic files, and `ci.yml`'s
+      # `paths-ignore: docs/**` skips the PR that renames one. The step in
+      # `at-check-coverage.yml` covers the docs-only paths this job does not
+      # start on (Issue #3724).
       - name: ADR assumptions hold
         run: pnpm run adr:check-assumptions
 

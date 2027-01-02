@@ -15,6 +15,7 @@ related_to:
   - ADR-766
   - ADR-2442
   - ADR-2075
+  - ADR-4237
 scope:
   packages: [core, cli, app]
 assumptions:

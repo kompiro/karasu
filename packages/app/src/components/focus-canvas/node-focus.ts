@@ -16,11 +16,12 @@
  * their own, outside the edge groups, so a rule on `.krs-edge` leaves them
  * bright. Each mark names its edges in `data-edges` and those edges carry the
  * index in `data-edge-index`, so the rule dims the marks of the dimmed edges
- * too (#3090). The same goes for edge hover (#1186): `preview.css` dims the
+ * too (#3090). The same goes for edge hover (#1186): `edge-hover.css` dims the
  * peer edges with `:hover`, which cannot reach the marks, so this module dims
  * theirs.
  */
 
+import { CARD_EDGE, cardKeyOf, edgeEndOf, edgesAtCard } from "./edge-selectors.js";
 import { movedPastClick, type Point } from "../../utils/pane-transform.js";
 
 export interface NodeFocusOptions {
@@ -48,16 +49,17 @@ const quote = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
 /**
  * The edges whose hover dims their peers (#1186): every drawn edge, with or
- * without a canonical id (#2632). `preview.css` dims the peer edges on the
+ * without a canonical id (#2632). `edge-hover.css` dims the peer edges on the
  * same selector and this module dims their marks, so changing it means
- * changing both.
+ * changing both (`edge-hover-trigger.test.ts` reads the stylesheets to hold
+ * them together).
  */
-const EDGE_HOVER_TRIGGER = ".krs-edge";
+export const EDGE_HOVER_TRIGGER = ".krs-edge";
 
 /** What node focus dims the other edges to. */
 const NODE_FOCUS_DIM = 0.12;
-/** What edge hover dims the other edges to; `preview.css` uses the same value. */
-const EDGE_HOVER_DIM = 0.25;
+/** What edge hover dims the other edges to; `edge-hover.css` uses the same value. */
+export const EDGE_HOVER_DIM = 0.25;
 
 /**
  * A rule dimming, inside `scope`, every crossing mark that belongs to none of
@@ -69,6 +71,36 @@ function marksDimRule(scope: string, keep: readonly string[], opacity: number): 
   const kept =
     keep.length > 0 ? `:not(:is(${keep.map((i) => `[data-edges~="${quote(i)}"]`).join(",")}))` : "";
   return `${scope} [data-edges]${kept}{opacity:${opacity} !important}`;
+}
+
+/**
+ * Edge hover's half of the crossing marks for the all-layers diagram `svg`, as
+ * CSS: its iframe runs no script, and Safari does not run a listener put there
+ * from outside either (WebKit bug 218086), so nothing can write the rule for
+ * the hovered edge on the spot (#3253).
+ *
+ * Every mark dims, and one rule per edge index lifts that edge's own marks. The
+ * diagram stacks one `<svg>` per layer in an outer one and an index is unique
+ * within a layer only, so a lift stays in the layer of the hovered edge. The
+ * layers share the rules: there are never more than the largest layer has
+ * edges, however many layers there are.
+ */
+export function edgeMarkHoverCss(svg: string): string {
+  const indexes = new Set([...svg.matchAll(/ data-edge-index="(\d+)"/g)].map((m) => m[1]));
+  if (indexes.size === 0) return "";
+  const scope = ".preview-container svg";
+  const lift = (i: string) =>
+    `${scope} > svg:has(${EDGE_HOVER_TRIGGER}[data-edge-index="${i}"]:hover) [data-edges~="${i}"]{opacity:1 !important}`;
+  return (
+    marksDimRule(`${scope}:has(${EDGE_HOVER_TRIGGER}:hover)`, [], EDGE_HOVER_DIM) +
+    [...indexes].map(lift).join("")
+  );
+}
+
+/** Where the card's own buttons start: the pill stays left of them (#4479). */
+function buttonLefts(card: Element): number[] {
+  const buttons = [...card.querySelectorAll(".krs-node-controls")];
+  return buttons.map((button) => button.getBoundingClientRect().left);
 }
 
 /**
@@ -126,16 +158,12 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
    */
   const countEdges = (id: string): number => {
     const cards = new Set(
-      [...container.querySelectorAll(`${scope} [data-node-id]`)].map((c) =>
-        c.getAttribute("data-node-id"),
-      ),
+      [...container.querySelectorAll(`${scope} [data-node-id]`)].map(cardKeyOf),
     );
     let n = 0;
-    for (const g of container.querySelectorAll(
-      `${scope} .krs-edge[data-edge-from][data-edge-to]`,
-    )) {
-      const from = g.getAttribute("data-edge-from");
-      const to = g.getAttribute("data-edge-to");
+    for (const g of container.querySelectorAll(`${scope} ${CARD_EDGE}`)) {
+      const from = edgeEndOf(g, "from");
+      const to = edgeEndOf(g, "to");
       if (from === to || !cards.has(from) || !cards.has(to)) continue;
       if (from === id || to === id) n++;
     }
@@ -157,13 +185,13 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
   };
 
   const focusAt = (target: Element) => {
-    const edge = target.closest(".krs-edge");
+    const edge = target.closest(EDGE_HOVER_TRIGGER);
     if (edge) {
       focusEdge(edge);
       return;
     }
     const card = target.closest(`${scope} [data-node-id]`);
-    const id = card?.getAttribute("data-node-id") ?? null;
+    const id = card && cardKeyOf(card);
     if (!card || !id) {
       clear();
       return;
@@ -181,7 +209,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
       return;
     }
     focused = `node:${id}`;
-    const mine = `:is([data-edge-from="${quote(id)}"],[data-edge-to="${quote(id)}"])`;
+    const mine = edgesAtCard(quote(id));
     const keep = [...container.querySelectorAll(`${scope} .krs-edge${mine}[data-edge-index]`)].map(
       (g) => g.getAttribute("data-edge-index")!,
     );
@@ -210,7 +238,7 @@ export function attachNodeFocus(container: HTMLElement, options: NodeFocusOption
     // crossing anything else, and clear of the card's own text. On a card that
     // runs past the pane, the same corner of the part on screen.
     const host = container.getBoundingClientRect();
-    const right = Math.min(box.right, host.right) - host.left;
+    const right = Math.min(box.right, host.right, ...buttonLefts(card)) - host.left;
     pill.style.left = `${Math.max(0, right - size.width - 8)}px`;
     const top = Math.min(box.top - host.top, host.height - size.height / 2);
     pill.style.top = `${Math.max(0, top - size.height / 2)}px`;

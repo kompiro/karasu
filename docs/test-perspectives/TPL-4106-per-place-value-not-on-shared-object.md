@@ -53,7 +53,7 @@ import は 1 つの定義を複数の system に置くことがある。その�
 ## 既知の対処パターン
 
 - 端を決める前に、2 か所目以降に現れたエッジと、そこへ至るブロックだけをコピーする（`packages/core/src/fs/edge-places.ts` の `giveEachPlaceItsEdges`）。最初の場所は元の実体を持ち、エッジを持たないブロックは共有のままにするので、定義全体を system の数だけ複製しない
-- コピーはブロックをオブジェクトで引く処理（`NodeArrival.declarationKey`、`gatherFacets`）のあとに行い、resolver がノードごとに記録したもの（宣言したファイル、system の property の衝突）はコピーに引き継ぐ
+- コピーはブロックをオブジェクトで引く処理（`NodeArrival.declarationKey`、`gatherLists`）のあとに行い、resolver がノードごとに記録したもの（宣言したファイル、system の property の衝突）はコピーに引き継ぐ
 
 ## 関連テスト
 

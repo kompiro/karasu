@@ -98,10 +98,10 @@ describe("formatTeamDependenciesAsCsv", () => {
 
   it("is tidy data: one row per fact, discriminated by `relation`", () => {
     expect(rows[0]).toBe(
-      "relation,from_team,to_team,edge_kind,node,node_kind,inside_kind,edges,via",
+      "relation,from_team,to_team,edge_kind,node,node_kind,inside_kind,edges,via,from_team_path,to_team_path",
     );
     expect(rows).toContain(
-      `cross-team,checkout,payments,sync,,,,1,"Shop.Checkout.Cart~ -> Shop.Payments.Authorization~ ""Authorize card"""`,
+      `cross-team,checkout,payments,sync,,,,1,"Shop.Checkout.Cart~ -> Shop.Payments.Authorization~ ""Authorize card""",Shop.checkout,Shop.payments`,
     );
   });
 

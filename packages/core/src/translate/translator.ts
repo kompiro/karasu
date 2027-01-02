@@ -1,3 +1,5 @@
+import type { OnTranslateWarning } from "./warnings.js";
+
 /**
  * Common interface for all translate format implementations.
  *
@@ -24,9 +26,9 @@ export interface TranslatorContext {
   service?: string;
   /**
    * System wrapper name for formats that emit their own `system { ... }` block
-   * (wrangler). Overrides the name derived from the input. Formats that rely on
-   * {@link TranslateInfraOptions.system} + `wrapInSystem` (openapi / db) ignore
-   * this field.
+   * (wrangler). Overrides the name derived from the input. openapi and db are
+   * wrapped by `wrapInSystem` after they ran; db reads this field only to pick
+   * ids that differ among the children of one system (#4432).
    */
   system?: string;
   /** Database name for db format. Falls back to inputName when omitted. */
@@ -49,11 +51,10 @@ export interface TranslatorContext {
    */
   emitCrudDecoration?: boolean;
   /**
-   * Sink for non-fatal warnings (e.g. an unresolved `realizes`). The CLI wires
-   * this to `process.stderr`; the App collects them for the UI. When omitted,
-   * warnings are dropped.
+   * Sink for non-fatal warnings (e.g. an unresolved `realizes`), reported as a
+   * code and params. When omitted, warnings are dropped.
    */
-  onWarning?: (message: string) => void;
+  onWarning?: OnTranslateWarning;
 }
 
 export interface Translator {

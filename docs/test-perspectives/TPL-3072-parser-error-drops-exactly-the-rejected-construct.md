@@ -119,3 +119,5 @@ scope:
   sub-resource の本体 / entity 以外の `table` / `delivers` の点付きパスの各 describe。#3499 の分は
   「an edge in a block that takes no edges」（10 種の block と、プロパティブロック付きの edge）と
   「an <Infra>.<Leaf> path read past its leaf」（entity の `table`、`resource`）
+- `packages/core/src/parser/label-on-later-line.test.ts` — 名前の無い `capability` をブロックごと読み切り、
+  モデルに残さないこと（#3766）

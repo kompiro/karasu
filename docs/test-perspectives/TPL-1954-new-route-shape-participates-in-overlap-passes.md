@@ -12,7 +12,8 @@ known_consumers:
   - expand-in-place
   - renderer
 discovered_from:
-  - root_cause_file: "packages/core/src/renderer/edge-routing-groups.ts"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-gutter-lanes.ts:distributeGutterLanes"
+  - root_cause_file: "packages/core/src/renderer/edge-routing-gutter-ports.ts:fanOutGutterPorts"
   - issue: "#1954"
   - issue: "#2362"
   - issue: "#2477"
@@ -22,6 +23,8 @@ topic: renderer
 scope:
   packages:
     - core
+  paths:
+    - "packages/core/src/renderer/edge-routing-*.ts"
 ---
 
 # TPL-1954: 新しいエッジ route 形を足したら、既存の overlap 回避パスがその形を素通りしていないか確認する
@@ -60,7 +63,7 @@ scope:
 ## 既知の対処パターン
 
 - **形不変な抽出ヘルパー**: 「route のガター回廊（極値 x の縦セグメント）」を waypoint 数に依らず取り出すヘルパー（`gutterCorridor`）を 1 つ用意し、レーン分離・fan-out・overlap 計測が全員それを使う。gate は「回廊があるか（= null でないか）」に一本化する。
-- **アンカー辺の一般化**: port fan-out を「左右辺（高さ方向に分散）」だけでなく「上下辺（幅方向に分散）」も扱えるよう、辺の判定（`attachSide`）と分散軸を一般化する。side stub / channel stub の両方が同じ fan-out に載る。
+- **アンカー辺の一般化**: port fan-out を「左右辺（高さ方向に分散）」だけでなく「上下辺（幅方向に分散）」も扱えるよう、辺の判定（`edge-routing-gutter-ports.ts` の `sideOf`）と分散軸を一般化する。side stub / channel stub の両方が同じ fan-out に載る。
 - **既存 fixture を回帰柵に**: 新形を足す前の 2-waypoint route の結果・不変条件 assert を触らず green に保ち、一般化が旧形を変えないことを担保する。
 - **カテゴリ列挙 → 事実の直接判定**: 「重なっているか」「回廊を持つか」のように、パスが解消したい状態そのものを述語にする。#2477 は `ghost || cyclic` を「束の中で polyline が一致しているか」に置き換え、旧カテゴリは互換のため disjunct として残した（既存の描画を byte-stable に保つ）。
 
@@ -71,6 +74,8 @@ scope:
 - `packages/core/src/renderer/edge-routing-lanes.test.ts`（`distributeChannelLanes` › `enrols a mixed route's channel run alongside the interior L (TPL-1954)` / `enrols a route shape the chain does not produce today (TPL-1954)`: レーン分離の gate が waypoint 数ではなく帯間チャネルを走るかで判定し、新しい route 形も参加させる）
 - `packages/e2e/tests/at-0006-builtin-style.spec.ts` / `at-0058-diff-colors.spec.ts`（#2362 — エッジを引くセレクタが `line, polyline, path` を揃える）
 - `packages/core/src/renderer/layout.expand.test.ts` / `edge-routing-bundles.test.ts`（#2477 — frame アンカーの並列エッジが分離すること、および分散済みエッジが動かないこと）
+- `packages/core/src/renderer/self-loop.test.ts`（#4098 — 自分自身への輪が、ラベル配置・ほかの線・ゴースト帯の線と重ならないこと）
+- `packages/core/src/renderer/cyclic-routing.test.ts`（#4385 — `cyclic` をまとめて配線から外していた gate を無くし、循環する線がカードを突き抜けず、ほかの線と重ならないこと）
 
 ## 派生元 spec / 設計
 

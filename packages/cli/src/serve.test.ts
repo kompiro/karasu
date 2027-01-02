@@ -1,6 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mkdtemp, writeFile, mkdir, open, readdir, realpath, rm, symlink } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  chmod,
+  mkdtemp,
+  writeFile,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+} from "node:fs/promises";
+import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { connect, createServer as createNetServer, type AddressInfo } from "node:net";
 import type { ServerResponse, Server } from "node:http";
@@ -168,6 +178,120 @@ describe("collectProjectFiles", () => {
     await writeFile(join(tmpDir, "notes.md"), "");
     await writeFile(join(tmpDir, "theme.style"), "");
     await writeFile(join(tmpDir, "old.krs.bak"), "");
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs"]);
+  });
+
+  // #4480: a document reaches the preview only because a model links to it.
+  it("returns the .md files that a model links to, and no other", async () => {
+    await mkdir(join(tmpDir, "parts"));
+    await mkdir(join(tmpDir, "notes"));
+    await writeFile(
+      join(tmpDir, "index.krs"),
+      `system A {
+  link "./notes/A.md"
+  link "./notes/gone.md"
+  link "https://example.com/web.md"
+  link "../${relative(join(tmpDir, ".."), outside)}/secret.md"
+}`,
+    );
+    await writeFile(
+      join(tmpDir, "parts", "b.krs"),
+      'system A { service B { link "../notes/B.md" } }',
+    );
+    await writeFile(join(outside, "secret.md"), "secret");
+    for (const name of ["A", "B", "C"]) await writeFile(join(tmpDir, "notes", `${name}.md`), name);
+    await writeFile(join(tmpDir, "web.md"), "not this one");
+
+    const documents = (await collectProjectFiles(tmpDir)).filter((f) => f.path.endsWith(".md"));
+    expect(documents).toEqual([
+      { path: "notes/A.md", content: "A" },
+      { path: "notes/B.md", content: "B" },
+    ]);
+  });
+
+  // #4501: the same for a picture, which a sheet names.
+  it("returns the .svg files that a sheet names as a shape, and no other", async () => {
+    await mkdir(join(tmpDir, "styles"));
+    await mkdir(join(tmpDir, "icons"));
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./icons/linked.svg" }');
+    await writeFile(
+      join(tmpDir, "styles", "theme.krs.style"),
+      `#A { shape: url("../icons/a.svg"); }
+#B { shape: url("../icons/gone.svg"); }
+#C { shape: url("../../${relative(join(tmpDir, ".."), outside)}/secret.svg"); }
+#D { shape: url("database"); }`,
+    );
+    await writeFile(join(tmpDir, "theme.krs.style"), '#A { shape: url("icons/B.SVG"); }');
+    await writeFile(join(outside, "secret.svg"), "secret");
+    for (const name of ["a.svg", "B.SVG", "linked.svg", "database.svg"]) {
+      await writeFile(join(tmpDir, "icons", name), name);
+    }
+    const pictures = (await collectProjectFiles(tmpDir)).filter((f) => /\.svg$/i.test(f.path));
+    expect(pictures).toEqual([
+      { path: "icons/B.SVG", content: "B.SVG" },
+      { path: "icons/a.svg", content: "a.svg" },
+    ]);
+  });
+
+  // TPL-168
+  it("does not read a named .svg that is a symlink", async () => {
+    await writeFile(join(outside, "secret.svg"), "secret");
+    await writeFile(join(tmpDir, ".env"), "secret");
+    await symlink(join(outside, "secret.svg"), join(tmpDir, "a.svg"));
+    await symlink(outside, join(tmpDir, "dir"));
+    await symlink(".env", join(tmpDir, "b.svg"));
+    await writeFile(
+      join(tmpDir, "theme.krs.style"),
+      ["a.svg", "dir/secret.svg", "b.svg"].map((f) => `#A { shape: url("${f}"); }`).join("\n"),
+    );
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["theme.krs.style"]);
+  });
+
+  it("still serves the directory when the parser gives up on one model", async () => {
+    await writeFile(join(tmpDir, "deep.krs"), "domain A { ".repeat(20_000));
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" }');
+    await writeFile(join(tmpDir, "a.md"), "a");
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual([
+      "deep.krs",
+      "index.krs",
+      "a.md",
+    ]);
+  });
+
+  it("does not take a link that leaves the directory for one inside it", async () => {
+    // `serve` is the name of the app's mirror, not of this directory.
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "../serve/a.md" }');
+    await writeFile(join(tmpDir, "a.md"), "a");
+    expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs"]);
+  });
+
+  it("finds a document whose name is composed otherwise on disk (macOS)", async () => {
+    const link = "./\u30ac.md";
+    await writeFile(join(tmpDir, "index.krs"), `system A { link "${link}" }`);
+    await writeFile(join(tmpDir, "\u30ab\u3099.md"), "guide");
+    expect((await collectProjectFiles(tmpDir)).filter((f) => f.path.endsWith(".md"))).toEqual([
+      { path: "\u30ac.md", content: "guide" },
+    ]);
+  });
+
+  // Root reads everything.
+  it.skipIf(process.getuid?.() === 0)(
+    "still serves the models with a document it may not read",
+    async () => {
+      await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" link "./b.md" }');
+      await writeFile(join(tmpDir, "a.md"), "a");
+      await writeFile(join(tmpDir, "b.md"), "b");
+      await chmod(join(tmpDir, "a.md"), 0o000);
+      expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs", "b.md"]);
+    },
+  );
+
+  // TPL-168
+  it("does not read a linked .md that is a symlink out of the served directory", async () => {
+    await writeFile(join(outside, "secret.md"), "secret");
+    await symlink(join(outside, "secret.md"), join(tmpDir, "a.md"));
+    await symlink(outside, join(tmpDir, "dir"));
+    await writeFile(join(tmpDir, "index.krs"), 'system A { link "./a.md" link "./dir/secret.md" }');
     expect((await collectProjectFiles(tmpDir)).map((f) => f.path)).toEqual(["index.krs"]);
   });
 
@@ -808,6 +932,10 @@ describe("serve listen address and banner (#3418)", () => {
     expect(stdout.join("")).toContain(`Preview   : http://localhost:${port}\n`);
     expect(stdout.join("")).toContain(`Listening : 0.0.0.0:${port}\n`);
     expect(stderr.join("")).toContain("not loopback");
+    // It names every kind of file that can be read (#4480).
+    expect(stderr.join("")).toMatch(
+      /\.krs and \.krs\.style files .*\.md and \.svg files there that they name/,
+    );
     expect(stderr.join("")).toContain(tmpDir);
   });
 

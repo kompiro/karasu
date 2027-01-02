@@ -1,44 +1,49 @@
-import {
-  useRef,
-  useState,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  type MouseEvent,
-} from "react";
+import { useRef, useState, useCallback, type MouseEvent } from "react";
 import type {
   Diagnostic,
   EdgeDirection,
   NodeMetadata,
-  DomainEdgeDetail,
   NodeDiffMeta,
   CategoryId,
 } from "@karasu-tools/core";
-import { parseNodePathRefId } from "@karasu-tools/core";
-import { NodeDetailPanel } from "./NodeDetailPanel.js";
+import { parseNodePathRefId, teamKey } from "@karasu-tools/core";
+import { lineAt, listedLabelAt, readEdgeDetail } from "../utils/edge-detail.js";
+import { pressCanvasToggle } from "../utils/canvas-toggle.js";
+import { jumpTargetOf, levelInsideCard } from "../utils/node-card.js";
+import { useNodeHighlight } from "../hooks/useNodeHighlight.js";
+import { hasControls } from "../keyboard/control-rows.js";
+import { readerFocus } from "../keyboard/palette-origin.js";
+import { useNodeFocus } from "../hooks/useNodeFocus.js";
+import { useDetailPanel } from "../hooks/useDetailPanel.js";
+import type { NodeDetailsRequest } from "../hooks/useNodeDetailsRequest.js";
+import { useControlKeys } from "../hooks/useControlKeys.js";
+import { usePaneEscape } from "../hooks/usePaneEscape.js";
+import { DetailPanel } from "./DetailPanel.js";
 import { InjectedHtml } from "./InjectedHtml.js";
-import { EdgeDetailPanel, type SingleEdgeDetail } from "./EdgeDetailPanel.js";
 import { EdgeContextMenu } from "./EdgeContextMenu.js";
+import { CARD_EDGE, cardKeyOf, edgeEndOf } from "./focus-canvas/edge-selectors.js";
 import { FocusCanvas } from "./focus-canvas/FocusCanvas.js";
-import { canFocus, readFocusSource, relationsCount, type Focus } from "./focus-canvas/build.js";
+import type { Focus } from "./focus-canvas/focus-types.js";
+import { useFocusTrail } from "./focus-canvas/use-focus-trail.js";
 import { useCommand } from "../keyboard/use-command.js";
-import {
-  attachNodeFocus,
-  type NodeFocus,
-  type NodeFocusOptions,
-} from "./focus-canvas/node-focus.js";
-import { useFormattedDiagnostic } from "../i18n/format-diagnostic.js";
 import { useTranslation } from "../i18n/index.js";
-import { diagnosticLocationLabel, findingKeys } from "../utils/diagnostic-location.js";
 import type { HighlightAttribute } from "../state/app-reducer.js";
 import { useShowingSignal } from "../state/app-signals.js";
 import { usePaneTransform } from "../hooks/usePaneTransform.js";
+import { useUnfoldForReveal } from "../hooks/useUnfoldForReveal.js";
+import type { Folds } from "../hooks/useFolds.js";
 
 interface PreviewPaneProps {
   svg: string;
   diagnostics: Diagnostic[];
   viewPath?: string[];
+  /** A node whose detail panel the keyboard asked for (#3083). */
+  detailsRequest?: NodeDetailsRequest | null;
+  /**
+   * The level `svg` draws. Behind `viewPath` while the next one compiles, `null`
+   * while `svg` is still another file's.
+   */
+  svgViewPath?: readonly string[] | null;
   nodeMetadata: Map<string, NodeMetadata>;
   /**
    * Metadata keyed by a card's `data-node-path` (#2917). A click reads the
@@ -48,22 +53,28 @@ interface PreviewPaneProps {
    * cards that carry no path.
    */
   nodeMetadataByPath?: Map<string, NodeMetadata>;
+  /** The ids of the model's systems: a renamed one keeps its nodes open (#4383). */
+  systemIds?: ReadonlySet<string>;
   onDrillDown?: (newPath: string[]) => void;
   /**
    * Called when user clicks a deploy container to cross-navigate to system
    * view. Hands over the node the container realizes (`data-realized-node-id`,
    * a bare node id the system view can match), or `null` when the container
    * carries none — a qualified or narrowed container (#2818, ADR-2714) still
-   * switches views, but nothing there answers to it, so nothing is highlighted.
+   * switches views. `data-realized-node-path` names its one node (#2935).
    */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** Called when user clicks the deploy button on a system node to cross-navigate to deploy view */
   onDeployButtonClick?: (serviceId: string) => void;
   /** Called when user clicks the team label on a system node to cross-navigate to org view */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** Called when user clicks a ghost card, with its `data-source-node-path` (#4366). */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** Called when user clicks a category ⊖/⊕ control to collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   onGroupToggle?: (groupId: string) => void;
+  /** The folds of the system view, which a document can ask to open (#4479). */
+  folds?: Folds;
   /** Called when the user clicks a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** Called when user clicks an owned service link on an org team node to cross-navigate to system view */
@@ -85,13 +96,15 @@ interface PreviewPaneProps {
    * highlight meant for the container (TPL-2818).
    */
   highlightAttribute?: HighlightAttribute;
+  /** The node's path; tells two cards of one id apart (#4237, #2935). */
+  highlightedNodePath?: string | null;
   /** Called when a node interaction or a click on the diagram background clears the cross-navigation highlight */
   onClearHighlight?: () => void;
   /**
    * Jumps to the node's definition: the detail panel's "Jump to editor", and a
    * Cmd/Ctrl+click on the node (ADR-177, #3311). Unset, neither is offered.
    */
-  onJumpToEditor?: (nodeId: string) => void;
+  onJumpToEditor?: (nodeId: string, nodePath?: string | null) => void;
   /**
    * Per-node diff metadata from `compileSystemDiff`. When provided, the
    * detail panel surfaces the before/after annotation list as +/- lines
@@ -122,14 +135,6 @@ interface PreviewPaneProps {
    * edge context menu, whose every item is a write, does not open at all.
    */
   readOnly?: boolean;
-  /**
-   * The open document and the directory other files are shown relative to, so
-   * the diagnostic banner can tell a position in the open document from one in
-   * an imported file (#2715). Required: a second pane added without them (the
-   * entity view's, #2800) would otherwise compile and quietly show full paths.
-   */
-  currentFilePath: string | null;
-  displayRoot: string | null;
   /**
    * Called when the user clicks a team card in the org Tree View, to expand or
    * collapse its members (#2799). Its own prop rather than a reuse of
@@ -166,15 +171,11 @@ interface EdgeContextMenuState {
   edgeLabel?: string;
 }
 
-type DetailPanelState =
-  | { kind: "node"; nodeId: string; nodePath: string | null; anchorX: number; anchorY: number }
-  | { kind: "edge"; domainEdges: DomainEdgeDetail[]; anchorX: number; anchorY: number }
-  | { kind: "single-edge"; edge: SingleEdgeDetail; anchorX: number; anchorY: number };
-
 // Stable identity for the default: an inline `[]` is a fresh array on every
 // render, which breaks referential equality for memoized consumers.
 const EMPTY_VIEW_PATH: string[] = [];
 const EMPTY_METADATA_BY_PATH: Map<string, NodeMetadata> = new Map();
+const NO_SYSTEMS: ReadonlySet<string> = new Set();
 
 export function PreviewPane({
   svg,
@@ -182,16 +183,22 @@ export function PreviewPane({
   viewPath = EMPTY_VIEW_PATH,
   nodeMetadata,
   nodeMetadataByPath = EMPTY_METADATA_BY_PATH,
+  systemIds = NO_SYSTEMS,
+  detailsRequest,
+  svgViewPath,
   onDrillDown,
   onContainerClick,
   onDeployButtonClick,
   onTeamButtonClick,
+  onGhostClick,
   onCategoryToggle,
   onGroupToggle,
+  folds,
   onExpandToggle,
   onOwnedServiceClick,
   highlightedNodeId,
   highlightAttribute = "data-node-id",
+  highlightedNodePath = null,
   onClearHighlight,
   onJumpToEditor,
   nodeDiff,
@@ -199,52 +206,77 @@ export function PreviewPane({
   styleTargetPath,
   onPickEdgeDirection,
   readOnly,
-  currentFilePath,
-  displayRoot,
   onTeamToggle,
   className,
   diagramKey,
   fitRequest,
 }: PreviewPaneProps) {
-  const formatDiagnostic = useFormattedDiagnostic();
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
-  const { transform, isDragging, startDrag, drag, endDrag, cancelDrag } = usePaneTransform({
-    containerRef,
-    clipRef,
-    layerRef: svgRef,
-    svg,
-    diagramKey,
-    fitRequest,
-  });
-  const [detailPanel, setDetailPanel] = useState<DetailPanelState | null>(null);
+  const { transform, isDragging, startDrag, drag, endDrag, cancelDrag, ...pane } = usePaneTransform(
+    {
+      containerRef,
+      clipRef,
+      layerRef: svgRef,
+      svg,
+      diagramKey,
+      fitRequest,
+    },
+  );
+  const drawnLevel = svgViewPath === undefined ? viewPath : svgViewPath;
+  useUnfoldForReveal({ svgRef, svg, svgViewPath: drawnLevel, folds });
   const [edgeMenu, setEdgeMenu] = useState<EdgeContextMenuState | null>(null);
-  // The focus canvas (#3031): what it has shown, oldest first. Empty when closed.
-  const [focusTrail, setFocusTrail] = useState<Focus[]>([]);
-  // Closing a canvas the command opened returns focus to the Outline entry
-  // the reader selected: the palette input that had focus at open is gone.
-  const [returnToOutline, setReturnToOutline] = useState(false);
-  const focusOpen = focusTrail.length > 0;
+  // The focus canvas (#3031) over the diagram.
+  const focusTrail = useFocusTrail(svg, systemIds);
+  const { isOpen: focusOpen, shown: focusShown, open: openTrail, close: closeFocus } = focusTrail;
+  /** Where the reader was when the palette's command opened it; `null` for the pointer. */
+  const [focusFrom, setFocusFrom] = useState<Element | null>(null);
+  const details = useDetailPanel({
+    containerRef,
+    svgRef,
+    svg,
+    svgViewPath: drawnLevel,
+    viewPath,
+    nodeMetadata,
+    nodeMetadataByPath,
+    systems: systemIds,
+    request: detailsRequest,
+    highlightedNodeId,
+    highlightedNodePath,
+    canvas: focusOpen ? focusTrail.step : null,
+    uncover: closeFocus,
+  });
+  const { setDetailPanel, openDetailPanel, openCardButton, openEdgePanel, openEdgeList } = details;
+  const closeDetails = details.isShown ? details.closeDetailPanel : null;
+  usePaneEscape(closeDetails ?? (focusOpen ? closeFocus : null));
   // The canvas covers the diagram, so "fit to screen" waits until it closes (#3883).
   useShowingSignal("focus-canvas", focusOpen);
-  // Parsed only while the focus canvas is open, and again for each new diagram
-  // so the canvas follows an edit.
-  const focusSource = useMemo(() => (focusOpen ? readFocusSource(svg) : null), [focusOpen, svg]);
-  const focusTop = focusTrail[focusTrail.length - 1];
-  const focusShown =
-    focusSource !== null && focusTop !== undefined && canFocus(focusSource, focusTop);
 
   /** Opens the focus canvas on `focus` when the diagram on screen can draw it. */
   const openFocus = useCallback(
-    (focus: Focus): boolean => {
-      if (!canFocus(readFocusSource(svg), focus)) return false;
+    (focus: Focus, from: Element | null = null): boolean => {
+      if (!openTrail(focus)) return false;
       setDetailPanel(null);
-      setFocusTrail([focus]);
+      setFocusFrom(from);
       return true;
     },
-    [svg],
+    [openTrail, setDetailPanel],
+  );
+  /** From a detail panel: over the canvas it is a move of that canvas, which Back undoes. */
+  const showRelations = (focus: Focus, from: Element | null) => {
+    if (focusOpen) focusTrail.move(focus);
+    else openFocus(focus, from);
+  };
+  /** Opens the level at `path`, from a card of the diagram or of the focus canvas. */
+  const drillTo = useCallback(
+    (path: string[]) => {
+      setDetailPanel(null);
+      onClearHighlight?.();
+      onDrillDown?.(path);
+    },
+    [setDetailPanel, onClearHighlight, onDrillDown],
   );
 
   const handleContextMenu = useCallback(
@@ -283,9 +315,16 @@ export function PreviewPane({
   // leaving it on a node or edge the diagram no longer has (and reopening it
   // should a later edit bring that back). Reset during render, from the value
   // that changed, rather than in an effect a render later.
-  if (focusOpen && !focusShown) {
-    setFocusTrail([]);
-    setReturnToOutline(false);
+  // Moving to another diagram closes it and the panel: a card there is another node,
+  // even one of the same id.
+  const [paneDiagram, setPaneDiagram] = useState(diagramKey);
+  const moved = paneDiagram !== diagramKey;
+  if (moved) {
+    setPaneDiagram(diagramKey);
+    setDetailPanel(null);
+  }
+  if (focusOpen && (moved || !focusShown)) {
+    closeFocus();
   }
 
   // The keyboard route to a node's focus canvas (#3057): the node highlighted
@@ -298,113 +337,34 @@ export function PreviewPane({
     title: "Show Relations of Highlighted Node",
     run: () => {
       if (highlightedNodeId && highlightAttribute === "data-node-id") {
-        if (openFocus({ kind: "node", id: highlightedNodeId })) setReturnToOutline(true);
+        const card = svgRef.current?.querySelector(".karasu-highlighted");
+        const id = card && cardKeyOf(card);
+        if (id) openFocus({ kind: "node", id }, readerFocus());
       }
     },
   });
 
-  // Node focus and the Relations pill (#3031). Attached once; the options
-  // read the latest callbacks through a ref so a re-render never re-attaches.
-  const nodeFocusRef = useRef<NodeFocusOptions | null>(null);
-  useEffect(() => {
-    nodeFocusRef.current = {
-      relationsLabel: (count) => t("focusCanvas.relations", { count }),
-      onRelations: (id) => {
-        openFocus({ kind: "node", id });
-      },
-      isSuspended: () => focusOpen,
-    };
+  // Node focus and the Relations pill (#3031).
+  useNodeFocus({
+    clipRef,
+    transform,
+    onRelations: (id) => openFocus({ kind: "node", id }),
+    isSuspended: focusOpen,
   });
-  const nodeFocus = useRef<NodeFocus | null>(null);
-  useEffect(() => {
-    const el = clipRef.current;
-    if (!el) return;
-    const attached = attachNodeFocus(el, {
-      relationsLabel: (count) => nodeFocusRef.current!.relationsLabel(count),
-      onRelations: (id) => nodeFocusRef.current!.onRelations(id),
-      isSuspended: () => nodeFocusRef.current!.isSuspended(),
-    });
-    nodeFocus.current = attached;
-    return attached.detach;
-  }, []);
-  // A zoom or a pan moves the cards under a still pointer, and the browser
-  // sends no `mouseover` for that (#3883).
-  useLayoutEffect(() => {
-    nodeFocus.current?.refresh();
-    // `transform` is the trigger: `refresh` reads where the cards are drawn.
-    // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [transform]);
 
   // Radix Popover handles outside-click + Escape dismissal internally via
   // its DismissableLayer (see EdgeContextMenu — Popover migration, #1368).
   // The bespoke document listeners are no longer needed.
 
-  const visibleDiagnostics = diagnostics.filter(
-    (d) => d.severity === "error" || d.severity === "warning" || d.severity === "info",
-  );
   const hasErrors = diagnostics.some((d) => d.severity === "error");
-  const diagnosticMessages = visibleDiagnostics.map((d) => formatDiagnostic(d));
-  const diagnosticKeys = findingKeys(visibleDiagnostics, diagnosticMessages);
-  const diagnosticBannerItems = visibleDiagnostics.map((d, i) => ({
-    d,
-    message: diagnosticMessages[i],
-    location: diagnosticLocationLabel(d.loc, { currentFilePath, displayRoot }, (line) =>
-      t("preview.location.line", { line }),
-    ),
-    key: diagnosticKeys[i],
-  }));
 
-  const calcAnchor = useCallback((target: Element) => {
-    const rect = target.getBoundingClientRect();
-    const containerRect = containerRef.current?.getBoundingClientRect();
-    if (!containerRect) return null;
-
-    // Position panel to the right of the target
-    let anchorX = rect.right - containerRect.left + 8;
-    const anchorY = rect.top - containerRect.top;
-
-    // If near right edge, position to the left
-    if (anchorX + 360 > containerRect.width) {
-      anchorX = rect.left - containerRect.left - 368;
-      if (anchorX < 0) anchorX = 8;
-    }
-
-    return { anchorX, anchorY };
-  }, []);
-
-  const openDetailPanel = useCallback(
-    (nodeId: string, target: Element) => {
-      const anchor = calcAnchor(target);
-      if (!anchor) return;
-      // The card's own path, when the canvas emits one (#2917).
-      const nodePath = target.getAttribute("data-node-path");
-      setDetailPanel({ kind: "node", nodeId, nodePath, ...anchor });
-    },
-    [calcAnchor],
-  );
-
-  const handleMouseUp = useCallback(
-    (e: MouseEvent) => {
-      // Only a click acts on what is under it; the end of a pan does not.
-      if (!endDrag(e)) return;
-
-      const target = e.target as Element;
-
-      // Check for domain-edge detail click (implicit aggregated edges)
-      const edgeGroup = target.closest("[data-domain-edges]");
+  /** A click on `target`, with Cmd/Ctrl held when `jumps`; `byKey` when it is a control pressed from the keyboard. */
+  const press = useCallback(
+    (target: Element, jumps: boolean, byKey: boolean) => {
+      // A line that stands for several edges (aggregated, or ending on a folded card)
+      const edgeGroup = listedLabelAt(target);
       if (edgeGroup) {
-        const raw = edgeGroup.getAttribute("data-domain-edges");
-        if (raw) {
-          try {
-            const domainEdges = JSON.parse(raw) as DomainEdgeDetail[];
-            const anchor = calcAnchor(edgeGroup);
-            if (anchor) {
-              setDetailPanel({ kind: "edge", domainEdges, ...anchor });
-            }
-          } catch {
-            // malformed JSON — ignore
-          }
-        }
+        openEdgeList(edgeGroup, byKey);
         return;
       }
 
@@ -416,68 +376,24 @@ export function PreviewPane({
       // Right-click still opens EdgeContextMenu (see handleContextMenu).
       const detailEdge = target.closest("[data-edge-description], [data-edge-links]");
       if (detailEdge) {
-        const anchor = calcAnchor(detailEdge);
-        if (anchor) {
-          const rawLinks = detailEdge.getAttribute("data-edge-links");
-          let links: SingleEdgeDetail["links"] = [];
-          if (rawLinks) {
-            try {
-              links = JSON.parse(rawLinks) as SingleEdgeDetail["links"];
-            } catch {
-              // malformed JSON: show the rest of the edge rather than nothing
-            }
-          }
-          setDetailPanel({
-            kind: "single-edge",
-            edge: {
-              from: detailEdge.getAttribute("data-edge-from") ?? "",
-              to: detailEdge.getAttribute("data-edge-to") ?? "",
-              kind: detailEdge.getAttribute("data-edge-kind") === "async" ? "async" : "sync",
-              label: detailEdge.getAttribute("data-edge-label") ?? undefined,
-              description: detailEdge.getAttribute("data-edge-description") ?? undefined,
-              links,
-            },
-            ...anchor,
-          });
-        }
+        openEdgePanel({ edge: readEdgeDetail(detailEdge) }, lineAt(detailEdge), detailEdge);
         return;
       }
 
       // Any other edge opens the focus canvas on it (#3031): its two cards and
-      // every edge between them, labels in full. An aggregated edge whose
-      // label is the panel's click target keeps the panel, wherever on the
-      // edge the click lands.
-      const focusEdge = target.closest(".krs-edge[data-edge-from][data-edge-to]");
+      // every edge between them, labels in full. An aggregated edge whose label
+      // is the panel's click target keeps the panel, wherever the click lands.
+      const focusEdge = target.closest(CARD_EDGE);
       if (focusEdge && !focusEdge.querySelector("[data-domain-edges]")) {
         const opened = openFocus({
           kind: "edge",
-          from: focusEdge.getAttribute("data-edge-from") ?? "",
-          to: focusEdge.getAttribute("data-edge-to") ?? "",
+          from: edgeEndOf(focusEdge, "from") ?? "",
+          to: edgeEndOf(focusEdge, "to") ?? "",
         });
         if (opened) return;
       }
 
-      // Check for info button click
-      const infoButton = target.closest("[data-info-button]");
-      if (infoButton) {
-        const nodeId = infoButton.getAttribute("data-info-button");
-        if (nodeId) {
-          const nodeGroup = infoButton.closest("[data-node-id]") ?? infoButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
-
-      // Check for link button click
-      const linkButton = target.closest("[data-link-button]");
-      if (linkButton) {
-        const nodeId = linkButton.getAttribute("data-link-button");
-        if (nodeId) {
-          const nodeGroup = linkButton.closest("[data-node-id]") ?? linkButton;
-          openDetailPanel(nodeId, nodeGroup);
-        }
-        return;
-      }
+      if (openCardButton(target, byKey)) return;
 
       // Check for deploy button click (system → deploy cross-navigation)
       const deployButton = target.closest("[data-deploy-button]");
@@ -494,44 +410,13 @@ export function PreviewPane({
       if (teamButton && onTeamButtonClick) {
         const teamId = teamButton.getAttribute("data-team-button");
         if (teamId) {
-          onTeamButtonClick(teamId);
+          const teamPath = teamButton.getAttribute("data-team-path");
+          onTeamButtonClick(teamId, teamPath ? parseNodePathRefId(teamPath) : undefined);
           return;
         }
       }
 
-      // Category collapse/expand control (Issue #1821): ⊖ on an open group or
-      // ⊕ on a collapsed stub. The attribute carries the category to toggle.
-      const categoryControl = target.closest("[data-collapse-category]");
-      if (categoryControl && onCategoryToggle) {
-        const category = categoryControl.getAttribute("data-collapse-category");
-        if (category === "external" || category === "infra") {
-          onCategoryToggle(category);
-          return;
-        }
-      }
-
-      // Group collapse/expand control (Issue #1858): ⊖/⊕ on a team boundary
-      // frame. The attribute carries the team id to toggle.
-      const groupControl = target.closest("[data-collapse-group]");
-      if (groupControl && onGroupToggle) {
-        const groupId = groupControl.getAttribute("data-collapse-group");
-        if (groupId) {
-          onGroupToggle(groupId);
-          return;
-        }
-      }
-
-      // In-place expansion control (Issue #1921): ⊕ on a collapsed service box
-      // or ⊖ on an expanded container frame. The attribute carries the service
-      // id to expand/collapse.
-      const expandControl = target.closest("[data-expand-node]");
-      if (expandControl && onExpandToggle) {
-        const serviceId = expandControl.getAttribute("data-expand-node");
-        if (serviceId) {
-          onExpandToggle(serviceId);
-          return;
-        }
-      }
+      if (pressCanvasToggle(target, { onCategoryToggle, onGroupToggle, onExpandToggle })) return;
 
       // Org Tree View team card (#2799): clicking it expands or collapses the
       // team's member grid. Deliberately ahead of the `[data-node-id]`
@@ -541,7 +426,8 @@ export function PreviewPane({
       if (teamCard && onTeamToggle) {
         const teamId = teamCard.getAttribute("data-team-id");
         if (teamId) {
-          onTeamToggle(teamId);
+          const teamPath = teamCard.getAttribute("data-node-path");
+          onTeamToggle(teamPath ? teamKey(parseNodePathRefId(teamPath)) : teamId);
           return;
         }
       }
@@ -562,19 +448,9 @@ export function PreviewPane({
       // Cmd/Ctrl+click jumps to the node's definition (ADR-177), drillable or
       // not, so it is checked before the click's other meanings. Every control
       // above is a button on the card, and keeps its own meaning.
-      if ((e.metaKey || e.ctrlKey) && onJumpToEditor) {
-        // A deploy card's `data-node-id` is its `<container>::<unit>` key, not
-        // a node id; the container names the node it realizes (#2818). A
-        // composite key with no realized node has nothing to jump to.
-        const realizedId = target
-          .closest("[data-realized-node-id]")
-          ?.getAttribute("data-realized-node-id");
-        const cardId = target.closest("[data-node-id]")?.getAttribute("data-node-id");
-        const jumpNodeId = realizedId || (cardId && !cardId.includes("::") ? cardId : null);
-        if (jumpNodeId) {
-          onJumpToEditor(jumpNodeId);
-          return;
-        }
+      if (jumps && onJumpToEditor) {
+        const jump = jumpTargetOf(target);
+        if (jump) return onJumpToEditor(jump.nodeId, jump.nodePath);
       }
 
       // Check for container click (deploy diagram cross-navigation)
@@ -588,7 +464,10 @@ export function PreviewPane({
           // Hand over the realized node's id, not the container's: the
           // container id is its identity and may be qualified or quoted
           // (#2818), which the system view's `data-node-id` never is.
-          onContainerClick(containerGroup.getAttribute("data-realized-node-id"));
+          onContainerClick(
+            containerGroup.getAttribute("data-realized-node-id"),
+            containerGroup.getAttribute("data-realized-node-path"),
+          );
           return;
         }
       }
@@ -604,21 +483,20 @@ export function PreviewPane({
         return;
       }
 
-      const hasChildren = nodeGroup.getAttribute("data-has-children") === "true";
-      const nodeId = nodeGroup.getAttribute("data-node-id");
-      const nodePath = nodeGroup.getAttribute("data-node-path");
-
-      if (hasChildren && nodeId && onDrillDown) {
-        // Drill down into child level. The card's `data-node-path` names the
-        // one node it stands for (#2917); without it, use the viewPath the
-        // bare-id index resolved, and last append the id to the current path.
-        const drillPath =
-          nodePath !== null
-            ? parseNodePathRefId(nodePath)
-            : (nodeMetadata.get(nodeId)?.viewPath ?? [...viewPath, nodeId]);
+      // A ghost's node is on another level, so a click goes there, whether the
+      // node has children or not (#4366). Cmd/Ctrl+click means the jump above only.
+      const ghostPath = nodeGroup.getAttribute("data-source-node-path");
+      if (ghostPath !== null && onGhostClick) {
+        if (jumps) return;
         setDetailPanel(null);
-        onClearHighlight?.();
-        onDrillDown(drillPath);
+        onGhostClick(ghostPath);
+        return;
+      }
+
+      const nodeId = nodeGroup.getAttribute("data-node-id");
+
+      if (nodeId && onDrillDown && nodeGroup.getAttribute("data-has-children") === "true") {
+        drillTo(levelInsideCard(nodeGroup, nodeId, nodeMetadata, viewPath));
       } else if (nodeId) {
         // Open detail panel for leaf nodes
         onClearHighlight?.();
@@ -626,16 +504,20 @@ export function PreviewPane({
       }
     },
     [
-      endDrag,
       nodeMetadata,
       viewPath,
       onDrillDown,
-      calcAnchor,
+      drillTo,
+      openEdgePanel,
+      openEdgeList,
       openDetailPanel,
+      openCardButton,
+      setDetailPanel,
       openFocus,
       onContainerClick,
       onDeployButtonClick,
       onTeamButtonClick,
+      onGhostClick,
       onCategoryToggle,
       onGroupToggle,
       onExpandToggle,
@@ -645,60 +527,22 @@ export function PreviewPane({
       onJumpToEditor,
     ],
   );
+  const handleMouseUp = (e: MouseEvent) => {
+    // Only a click acts on what is under it; the end of a pan does not.
+    if (endDrag(e)) press(e.target as Element, e.metaKey || e.ctrlKey, false);
+  };
+  const controlKeys = useControlKeys({
+    svgRef,
+    svg,
+    press: (c) => press(c, false, true),
+    ...pane,
+  });
 
   // `InjectedHtml` keeps one `{ __html }` object per distinct `svg`, so the
   // diagram is re-injected exactly when `svg` changes (#2789). The highlight
-  // effect below lists `svg` for the same reason, so the two move together.
+  // hook below lists `svg` for the same reason, so the two move together.
 
-  // Apply highlight to the element that stands for the node after SVG injection
-  useEffect(() => {
-    if (!svgRef.current) return;
-
-    // Clear previous highlights
-    const prev = svgRef.current.querySelectorAll(".karasu-highlighted");
-    prev.forEach((el) => el.classList.remove("karasu-highlighted"));
-
-    if (!highlightedNodeId) return;
-
-    // One attribute, chosen by the pane's view (#2818). No fallback to another
-    // attribute: the id spaces differ, and a miss must stay a miss.
-    const target = svgRef.current.querySelector(
-      `[${highlightAttribute}="${CSS.escape(highlightedNodeId)}"]`,
-    );
-    if (target) target.classList.add("karasu-highlighted");
-    // `svg` is a trigger, not a value this body reads: re-rendering the
-    // diagram replaces the DOM nodes, so the highlight has to be re-applied
-    // to the new ones. Dropping it would leave the class on a detached node.
-    // eslint-disable-next-line react/exhaustive-effect-dependencies
-  }, [highlightedNodeId, highlightAttribute, svg]);
-
-  const closeFocus = useCallback(() => {
-    setFocusTrail([]);
-    setReturnToOutline(false);
-  }, []);
-
-  // The node panel's Relations button (#3057): the touch route to the focus
-  // canvas. Counted the way the pill counts, so the number equals the lanes.
-  const panelNodeId = detailPanel?.kind === "node" ? detailPanel.nodeId : null;
-  const panelRelations = useMemo(
-    () =>
-      panelNodeId === null
-        ? undefined
-        : {
-            count: relationsCount(readFocusSource(svg), panelNodeId),
-            onOpen: () => {
-              openFocus({ kind: "node", id: panelNodeId });
-            },
-          },
-    [panelNodeId, svg, openFocus],
-  );
-
-  const nodePanelMetadata =
-    detailPanel?.kind === "node"
-      ? ((detailPanel.nodePath !== null
-          ? nodeMetadataByPath.get(detailPanel.nodePath)
-          : undefined) ?? nodeMetadata.get(detailPanel.nodeId))
-      : undefined;
+  useNodeHighlight(svgRef, svg, highlightedNodeId, highlightAttribute, highlightedNodePath);
 
   return (
     <div
@@ -713,16 +557,19 @@ export function PreviewPane({
         onMouseMove={drag}
         onMouseUp={handleMouseUp}
         onMouseLeave={cancelDrag}
+        {...controlKeys}
         onContextMenu={handleContextMenu}
         style={{ cursor: isDragging ? "grabbing" : "grab", position: "relative" }}
       >
         {/* A zoomed or panned layer is cut off here. Let it overflow the
             container instead, and the scrollbars narrow the pane, which moves
             the fitted diagram. The panels stay outside, so one that runs past
-            the pane still scrolls into view. */}
-        <div ref={clipRef} className="preview-zoom-clip">
+            the pane still scrolls into view. Tab passes the controls that the
+            focus canvas covers. */}
+        <div ref={clipRef} className="preview-zoom-clip" inert={focusOpen}>
           <InjectedHtml
             className="preview-zoom-layer"
+            {...(hasControls(svg) && { role: "group", "aria-label": t("preview.controls") })}
             style={{
               transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
               transformOrigin: "center center",
@@ -743,72 +590,39 @@ export function PreviewPane({
             onClose={() => setEdgeMenu(null)}
           />
         )}
-        {detailPanel?.kind === "node" && nodePanelMetadata && (
-          <NodeDetailPanel
-            nodeId={detailPanel.nodeId}
-            metadata={nodePanelMetadata}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-            onNavigateToDeploy={onDeployButtonClick}
-            onNavigateToOrg={onTeamButtonClick}
-            onJumpToEditor={onJumpToEditor ? () => onJumpToEditor(detailPanel.nodeId) : undefined}
-            annotationDiff={
-              (
-                (detailPanel.nodePath !== null
-                  ? nodeDiffByPath?.get(detailPanel.nodePath)
-                  : undefined) ?? nodeDiff?.get(detailPanel.nodeId)
-              )?.changes?.annotations
-            }
-            relations={panelRelations}
-          />
-        )}
-        {detailPanel?.kind === "edge" && (
-          <EdgeDetailPanel
-            domainEdges={detailPanel.domainEdges}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-          />
-        )}
         {focusShown && (
           <FocusCanvas
-            source={focusSource}
-            trail={focusTrail}
-            onNavigate={(focus) => setFocusTrail((trail) => [...trail, focus])}
-            onBack={() => setFocusTrail((trail) => trail.slice(0, -1))}
+            source={focusShown.source}
+            focus={focusShown.focus}
+            step={focusTrail.step}
+            canGoBack={focusTrail.canGoBack}
+            onNavigate={focusTrail.move}
+            onBack={focusTrail.back}
             onClose={closeFocus}
-            returnFocus={
-              returnToOutline
-                ? () => document.querySelector<HTMLElement>('.outline-item[aria-current="true"]')
-                : undefined
-            }
+            onDrillDown={onDrillDown && drillTo}
+            details={{
+              has: details.hasDetails,
+              open: details.openOverCanvas,
+              openEdge: details.openEdgeOverCanvas,
+              close: closeDetails,
+            }}
+            from={focusFrom}
           />
         )}
-        {detailPanel?.kind === "single-edge" && (
-          <EdgeDetailPanel
-            edge={detailPanel.edge}
-            anchorX={detailPanel.anchorX}
-            anchorY={detailPanel.anchorY}
-            onClose={() => setDetailPanel(null)}
-          />
-        )}
+        <DetailPanel
+          details={details}
+          canvasFocus={focusShown?.focus ?? null}
+          onShowRelations={showRelations}
+          onDeployButtonClick={onDeployButtonClick}
+          onTeamButtonClick={onTeamButtonClick}
+          onJumpToEditor={onJumpToEditor}
+          nodeDiff={nodeDiff}
+          nodeDiffByPath={nodeDiffByPath}
+        />
       </div>
       {hasErrors && svg && (
         <div className="error-state-overlay" aria-hidden="true">
           <span className="error-state-badge">⚠ Diagram is outdated — fix errors to update</span>
-        </div>
-      )}
-      {visibleDiagnostics.length > 0 && (
-        <div className="diagnostic-banner">
-          {diagnosticBannerItems.map(({ d, message, location, key }) => (
-            <div
-              key={key}
-              className={`diagnostic-banner__item diagnostic-banner__item--${d.severity}`}
-            >
-              {location ? `${location}: ${message}` : message}
-            </div>
-          ))}
         </div>
       )}
     </div>

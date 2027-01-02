@@ -9,6 +9,7 @@ supersedes:
 related_to:
   - ADR-3286
   - ADR-3342
+  - ADR-3923
 scope:
   concerns: [ci]
 assumptions:

@@ -47,7 +47,7 @@ karasu には「同じ仕様を 2 箇所で手書きしている」構造があ�
 - spec doc に `label-position` / `label-offset` / `column` のような新 style プロパティを足したが `reference.ts` に追記し忘れ、Reference パネルの Styles タブが古いプロパティ一覧のまま（#1296 で実際に発生）。
 - 新しいノード種別 / タグ / アノテーションが spec に landed したのに Syntax / Tags タブに出てこない。
 - 逆向き: parser / `reference.ts` 側に先にキーワードが landed したのに `docs/spec/*.md` に節がなく、`getReference()` / `ReferencePanel` 経由でしか辿れない状態が続く（infra-layer ノード種別 `database` / `queue` / `storage` / `table` / `queue-item` / `bucket` が ADR-316 以降ずっと spec doc 未記載だった #1327 で実際に発生）。`scripts/lint/krs-fences.ts` の `krs` fence チェックは構文の *使用例* は縛れても *節の存在* は縛れない点に注意。
-- 逆に reference 側を直しても i18n 文字列（`STRINGS_EN` / `STRINGS_JA`）の片方を足し忘れ、片言語だけ `undefined` が表示される。
+- 逆に reference 側を直しても英日どちらかの説明文を足し忘れ、片言語だけ `undefined` が表示される（#1336 までの `STRINGS_EN` / `STRINGS_JA` の形。いまは `reference-data.ts` の型が両方を要求する）。
 - 「reference にあるが doc にない」を厳密に双方向チェックしてしまい、doc が追いついていない過渡期に無関係な test 失敗が出続けて test がミュートされる。
 
 ## チェックリスト
@@ -56,7 +56,7 @@ karasu には「同じ仕様を 2 箇所で手書きしている」構造があ�
 
 - [ ] spec doc に keyword（style プロパティ / shape / タグ / アノテーション / ノード種別）を足したら、同じ PR で `reference.ts` の対応する配列にエントリを足したか。 [guard: `packages/core/src/builtins/reference-spec-sync.test.ts`]
 - [ ] 逆向きも忘れない: parser / 文法（`LOGICAL_KEYWORDS`、infra ブロック、トークン種別等）や `reference.ts` 側にキーワード（ノード種別含む）を先に足したら、同じ PR で `docs/spec/syntax.md`（必要なら `style.md` / `tags-annotations.md`）にその layer・用途・制約を記述する節を足したか。`scripts/lint/krs-fences.ts` の `krs` fence は使用例しか縛れないので、節の追加は人手で確認する。
-- [ ] 新エントリの description を `STRINGS_EN` と `STRINGS_JA` の **両方** に足したか（型 union も更新したか）。
+- [ ] 新エントリの description を `en` と `ja` の **両方** で書いたか。`REFERENCE_DATA` は `satisfies ReferenceData` で、description の型 `LocalizedString` が両方の key を要求するので、片方が無ければ `pnpm run typecheck` が落ちる。 [guard: `.github/workflows/ci.yml`]
 - [ ] `packages/core/src/builtins/reference-spec-sync.test.ts` が通るか（= spec doc が記述する keyword をすべて reference が含むか）。新カテゴリの doc テーブルを足したなら、その抽出も smoke test に加えたか。 [guard: `packages/core/src/builtins/reference-spec-sync.test.ts`]
 - [ ] 双方向ではなく「spec → reference」の片方向 subset チェックに留めているか（reference に余分があってもよい）。 [judgment]
 - [ ] `PROPERTY_SCHEMAS` にエントリを足したら、同じ PR で `docs/spec/style.md` / `style.ja.md` に記載し、resolver で実際に消費したか（受理するだけのゴーストプロパティを作らない — #1492）。 [guard: `packages/core/src/builtins/reference-spec-sync.test.ts`, `packages/core/src/style/property-schema-consumed.test.ts`]

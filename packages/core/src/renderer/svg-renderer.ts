@@ -3,11 +3,12 @@ import type { ViewSlice } from "../view/view-slice.js";
 import { layout } from "./layout.js";
 import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
-import { renderArrowMarker } from "./edge-routing.js";
-import { edgeLineKeyOf } from "./edge-line-key.js";
+import { renderArrowMarkers } from "./arrow-markers.js";
+import { edgeLineKeyOf, lineStylesOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
-import { buildLegendFooter, el, escapeXml } from "./svg-builder.js";
+import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
+import { cardControlNames } from "./card-control.js";
 import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
 import type { LegendViewScope } from "../types/ast.js";
 import { resolvePalette } from "./palette.js";
@@ -15,20 +16,23 @@ import { nodePathRefId } from "../parser/node-path.js";
 import type { RenderOptions } from "./render-options.js";
 import { drawnLabelBoxesOf, renderEdgeLayer, withheldLabelsOf } from "./edge-layer.js";
 import { assignChipZones, chipZoneOf, renderNode } from "./node-card.js";
-import { resolveNodeStyle, shapeNameOf } from "./node-style.js";
+import { cardNodeId, resolveNodeStyle, shapeNameOf } from "./node-style.js";
 import {
   renderCategoryControls,
   renderCategoryStub,
   renderExpandControls,
+  renderFoldedCard,
   renderGroupControls,
 } from "./canvas-controls.js";
 
 /**
- * Sanitizes a node ID for use in a CSS fragment identifier (e.g. href="#krs-view-X").
- * Replaces characters that are not alphanumeric, hyphen, or underscore with underscores.
+ * Sanitizes a node ID for use in a URL fragment (e.g. href="#krs-view-X").
+ * Letters, combining marks and digits of every script stay, as do `-` and `_`;
+ * every other character becomes `_`. So two Japanese ids of one length keep
+ * different anchors (#4138). Nothing changes for an ASCII id.
  */
 export function sanitizeId(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+  return id.replace(/[^\p{L}\p{M}\p{N}_-]/gu, "_");
 }
 
 /**
@@ -52,6 +56,25 @@ export function sanitizeId(id: string): string {
  */
 export function anchorId(viewPrefix: string, nodeId: string): string {
   return `krs-${viewPrefix}-${sanitizeId(nodeId)}`;
+}
+
+/** The `<id>` of a team's anchor: `<organization>.<team>`, each id sanitized. */
+export function orgAnchorSegment(organizationId: string, teamId: string): string {
+  return `${sanitizeId(organizationId)}.${sanitizeId(teamId)}`;
+}
+
+/**
+ * The anchor of a team: `krs-org-<organization>.<team>` (#4241). A team id is
+ * unique within one organization only, so the anchor names both. The `.` is
+ * never part of a sanitized id, so it separates the two whatever they hold, and
+ * no `anchorId("org", …)` equals an anchor of this form.
+ *
+ * `krs-org-<team>` (`anchorId("org", teamId)`) is still read on both surfaces,
+ * for links made before. The app writes a team's own link that way only when
+ * this anchor is shared and opens the top level.
+ */
+export function orgAnchorId(organizationId: string, teamId: string): string {
+  return `krs-org-${orgAnchorSegment(organizationId, teamId)}`;
 }
 
 /**
@@ -86,8 +109,10 @@ export function render(
   options?: RenderOptions,
 ): string {
   const edgeDirections = new Map<string, EdgeDirection>();
-  for (const [key, edgeStyle] of styles.edges) {
-    if (edgeStyle.direction !== "auto") edgeDirections.set(key, edgeStyle.direction);
+  // Empty without a hint. With one, an `auto` is in it too: it answers for its own edge
+  // before the entry of the pair does.
+  if ([...styles.edges.values()].some((edgeStyle) => edgeStyle.direction !== "auto")) {
+    for (const [key, edgeStyle] of styles.edges) edgeDirections.set(key, edgeStyle.direction);
   }
   // Resolved-shape lookup for measureNode's inset-aware sizing (#2366 F) —
   // the same resolveNodeStyle chain renderFromLayout draws with.
@@ -104,11 +129,20 @@ export function render(
   const chipZoneFor = (node: LayoutNode): Rect | undefined =>
     // The layout is about to apply the shape insets it was given the hook for,
     // so the lane is measured the way `renderNode` will draw it.
-    chipZoneOf(node, node.id, styles, palette, displayMode !== "icon", serviceIdsWithDeploy);
+    chipZoneOf(
+      node,
+      cardNodeId(node),
+      styles,
+      palette,
+      displayMode !== "icon",
+      serviceIdsWithDeploy,
+    );
   const edgeLineKey = edgeLineKeyOf(styles, options?.edgeDiffState);
   const layoutResult = layout(viewSlice, {
     ownerIndex,
     shapeForNode,
+    borderWidthFor: (id, annotations, path) =>
+      resolveNodeStyle(styles, id, annotations, undefined, path).borderWidth,
     chipZoneFor,
     edgeLineKey,
     withheldLabels: (result) => withheldLabelsOf(result, styles, palette),
@@ -168,10 +202,10 @@ export function render(
     serviceIdsWithDeploy,
     displayMode,
     childLevelLinks,
-    // Expansion controls only make sense on the single-system root, where view
-    // extraction actually derives expansion (#1921). Drill-down levels have an
-    // empty `systems` list and no service nodes, so they never draw one either.
-    { ...options, expandable: viewSlice.systems.length <= 1 },
+    // Expansion controls only make sense on the root, where view extraction actually
+    // derives expansion (#1921), in every system frame (#4096). Drill-down levels have
+    // an empty `systems` list.
+    { ...options, expandable: viewSlice.systems.length > 0 },
   );
 }
 
@@ -217,9 +251,7 @@ export function renderFromLayout(
   const parts: string[] = [];
 
   // Defs: arrow markers
-  const arrowMarkers = new Set(
-    [styles.defaultEdgeStyle, ...styles.edges.values()].map(renderArrowMarker),
-  );
+  const arrowMarkers = renderArrowMarkers(lineStylesOf(styles, layoutResult.edges));
   parts.push(el("defs", {}, ...arrowMarkers));
 
   // Background
@@ -277,33 +309,25 @@ export function renderFromLayout(
     }
   }
 
-  // Same shape as the edge diff-state merge in `renderEdgeLayer`: a collapse
-  // stub is keyed by the stub id, which the pre-collapse membership cannot
-  // match, so the folded map overlays it (#2174 / TPL-1886).
   const overlay = options?.facetOverlay;
-  const facetMembership: ReadonlyMap<string, readonly string[]> | undefined = overlay
-    ? layoutResult.foldedFacetMembership
-      ? new Map<string, readonly string[]>([
-          ...overlay.membership,
-          ...layoutResult.foldedFacetMembership,
-        ])
-      : overlay.membership
-    : undefined;
-  // A card that knows its path is ringed by what that node declared (#2934); the
-  // bare union would ring every node sharing its id. Stubs, other ghosts and edge
-  // endpoints carry no path and read the bare map (with the folded stubs).
+  // A collapse stub is asked for first, by its id: it has a path like any card on
+  // the canvas, but no node declared anything there, so only the folded map knows
+  // its facets (#4356, TPL-1886). A card that knows its path is ringed by what that
+  // node declared (#2934), and so is the end of an edge on the frame of the page's
+  // service (#4345); the bare union would ring every node sharing the id. What has
+  // no path reads the bare map.
   const facetsFor = (
     nodeId: string,
     layoutId: string,
     path?: readonly string[],
   ): readonly string[] =>
-    (overlay !== undefined && path !== undefined
-      ? overlay.membershipByPath.get(nodePathRefId(path))
-      : (facetMembership?.get(nodeId) ?? facetMembership?.get(layoutId))) ?? [];
+    layoutResult.foldedFacetMembership?.get(nodeId) ??
+    (path !== undefined
+      ? overlay?.membershipByPath.get(nodePathRefId(path))
+      : (overlay?.membership.get(nodeId) ?? overlay?.membership.get(layoutId))) ??
+    [];
 
-  parts.push(
-    ...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options?.edgeDiffState),
-  );
+  parts.push(...renderEdgeLayer(layoutResult, styles, palette, facetsFor, overlay, options));
 
   // Nodes (ghost users first, then normal children). As with edges, a ghost
   // node that is diff-tagged (added / removed / changed) gets promoted to the
@@ -311,12 +335,15 @@ export function renderFromLayout(
   const ghostNodeParts: string[] = [];
   const normalNodeParts: string[] = [];
   // The deploy layout encodes per-container instances as `containerId::unitId`
-  // (the map `nodeId`), but both resolved styles and diff metadata are keyed by
-  // the bare unit id — `layoutNode.id`, the original AST id (Issue #735 / #1666).
+  // (the map `nodeId`), but resolved styles are keyed by the bare unit id —
+  // `layoutNode.id`, the original AST id (Issue #735 / #1666).
   // So the lookups below fall back to `layoutNode.id`, which lets deploy units
   // pick up their resolved style — notably the Icon Mode `shape: url(...)`,
   // without which they hit `defaultNodeStyle` and never render an icon. For
-  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op.
+  // system-view nodes `layoutNode.id === nodeId`, so the fallback is a no-op, except
+  // for a domain card with a key (#4383), which is looked up by its path.
+  // Diff state is per card, so it is looked up by `nodeId` first: the bare id
+  // may be another card's key, that of the same unit drawn unclassified (#4355).
   // The element id — `data-node-id` and every per-node lookup keyed by it — is
   // the Map key only where the layout says the key is the identity (deploy,
   // `nodeIdentity: "key"`). Otherwise it is the node's own bare id: the
@@ -324,7 +351,7 @@ export function renderFromLayout(
   // survive the merge, while the id space the app, the outline and the
   // permalinks read stays the bare id (#2917).
   const elementIdOf = (mapKey: string, layoutNode: LayoutNode): string =>
-    layoutResult.nodeIdentity === "key" ? mapKey : layoutNode.id;
+    layoutResult.nodeIdentity === "key" ? mapKey : cardNodeId(layoutNode);
   for (const [mapKey, layoutNode] of layoutResult.nodes) {
     const nodeId = elementIdOf(mapKey, layoutNode);
     const paintPath = layoutNode.path ?? layoutNode.sourcePath;
@@ -341,12 +368,12 @@ export function renderFromLayout(
         : undefined;
     const diffMeta = byPath
       ? byPath.get(nodePathRefId(layoutNode.path!))
-      : (options?.nodeDiffMeta?.get(layoutNode.id) ?? options?.nodeDiffMeta?.get(nodeId));
+      : (options?.nodeDiffMeta?.get(nodeId) ?? options?.nodeDiffMeta?.get(layoutNode.id));
     const diffState = byPath
       ? diffMeta?.state
       : (diffMeta?.state ??
-        options?.nodeDiffState?.get(layoutNode.id) ??
-        options?.nodeDiffState?.get(nodeId));
+        options?.nodeDiffState?.get(nodeId) ??
+        options?.nodeDiffState?.get(layoutNode.id));
     const rendered = layoutNode.tags?.includes(CATEGORY_STUB_TAG)
       ? renderCategoryStub(
           layoutNode,
@@ -370,14 +397,14 @@ export function renderFromLayout(
           overlay?.colorOf,
           styles.boundaryFrames,
           layoutResult.shapeInsetsApplied ?? false,
-          options?.nodeControls ?? false,
+          cardControlNames(options?.nodeControls, options?.emptyLabels),
         );
     const isDimmedGhost =
       layoutNode.ghost && (diffState === undefined || diffState === "unchanged");
     if (isDimmedGhost) {
       ghostNodeParts.push(rendered);
     } else {
-      normalNodeParts.push(rendered);
+      normalNodeParts.push(renderFoldedCard(layoutNode, rendered, palette, options));
     }
   }
   if (ghostNodeParts.length > 0) {
@@ -398,11 +425,9 @@ export function renderFromLayout(
       options.emptyLabels,
     );
     if (groupControls) parts.push(groupControls);
-    // In-place expansion is orthogonal to Group by: team and Phase 1 targets the
-    // ungrouped, single-system view (view extraction only derives expansion for
-    // the single-system root — #1921), so the ⊕/⊖ controls only appear there.
-    // `render()` sets `expandable` from the slice's system count; a multi-system
-    // root gets no expand affordance (the ⊕ would be a no-op there).
+    // In-place expansion is orthogonal to Group by and targets the ungrouped root
+    // (view extraction only derives expansion there, #1921), so the ⊕/⊖ controls
+    // only appear there. `render()` sets `expandable` from the slice.
     if (!options?.groupBy && options?.expandable) {
       const expandControls = renderExpandControls(layoutResult, palette, options.emptyLabels);
       if (expandControls) parts.push(expandControls);
@@ -443,14 +468,5 @@ export function renderFromLayout(
     }
   }
 
-  return el(
-    "svg",
-    {
-      xmlns: "http://www.w3.org/2000/svg",
-      viewBox: `0 0 ${width} ${totalHeight}`,
-      width,
-      height: totalHeight,
-    },
-    ...parts,
-  );
+  return svgRoot(width, totalHeight, ...parts);
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
-import { expectNoWarningMatching } from "../fixtures/editor.js";
+import { expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 
 /**
  * AT-0040: Top-level domain declarations.
@@ -43,8 +43,7 @@ test.describe("AT-0040 Top-level domain declarations", () => {
     await expect(preview).toContainText("決済");
     await expect(preview).toContainText("在庫");
 
-    const warningPanel = page.locator(".warning-panel");
-    await expect(warningPanel).toBeVisible();
+    const warningPanel = await openDiagnostics(page);
     await expect(warningPanel).toContainText(/決済.*not assigned|not assigned.*決済/);
     await expect(warningPanel).toContainText(/在庫.*not assigned|not assigned.*在庫/);
   });

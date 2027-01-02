@@ -7,15 +7,16 @@ import { describe, expect, it } from "vitest";
 // stable channel so CI never runs below the floor we advertise.
 //
 // The invariant is not "we are on 1.125" but "every declaration agrees". Two of
-// the three sites are `devDependencies` entries, which Dependabot rewrites on
-// its own; `engines.vscode` it cannot touch. So the natural failure mode is a
-// half-move, and that half-move is not silent in the usual way: `vsce` refuses
+// the three sites are `devDependencies` entries, which a dependency bump
+// rewrites; `engines.vscode` no bump touches. Dependabot is told to leave
+// `@types/vscode` alone (ADR-3070), but the natural failure mode of a move by
+// hand is still a half-move, and that half-move is not silent in the usual way: `vsce` refuses
 // to package with `@types/vscode ... greater than engines.vscode ...`, which
 // surfaces as a red E2E job whose message points at packaging rather than at
 // the manifest that drifted. This guard fails first, in the unit run, naming
 // the file.
 //
-// Because the floor moves with every `@types/vscode` release, no version
+// Because the floor moves with `vscode-extension-tester` bumps, no version
 // constant lives here. Pinning one would add a fourth site to sweep and would
 // make the guard drift on exactly the bumps it exists to police.
 //
@@ -32,6 +33,11 @@ import { describe, expect, it } from "vitest";
 // with "not compatible with VS Code '<max>'", which reads as an extension bug
 // rather than as a manifest that outran the test harness. The ceiling is read
 // from the installed package for the same reason no floor constant lives here.
+//
+// The check is "at most vscode-max", not "equal to it" (ADR-3070).
+// `@types/vscode` skips VS Code releases (there is no 1.147, 1.148 or 1.149),
+// so for some ExTester versions no floor would satisfy equality. A lower bound
+// at `vscode-min` fails the same way: ExTester 8.31.0 supports 1.147 to 1.149.
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 

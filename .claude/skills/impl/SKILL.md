@@ -17,7 +17,7 @@ kompiro が新しいセッションで `/impl <N>` を打つと始まる。`N` �
 
 - このセッションの名前が `impl-<N>` で、`N` が Issue なら Issue N の作業を `/hane:start-dev` の流れで、`N` が PR なら
   PR N の head ブランチの worktree で、作業を進めている
-- `review-<N>` がいれば、`docs/process.md` 手順 8・9 のレビューをそこに頼み、返ってきた指摘を自分で扱っている
+- `review-<N>` がいれば、`docs/process.md` 手順 8 の `/engineering:code-review` と手順 9 の CLI をそこに頼み、返ってきた指摘を自分で扱っている
 - PR を kompiro に渡す時点で、`verify-<N>` に `ready-for-verify` を送っているか、`verify-<N>` がいなければ、それを開く
   ボタンを出している
 - 送るたびに、何をどこへ送ったかを kompiro に 1 行で知らせている
@@ -108,10 +108,14 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
 ## 3. ローカルレビューを `review-<N>` に頼む（手順 8・9）
 
 `docs/process.md` 手順 7 を終えたら、`ListAgents` で `review-<N>` の行がちょうど 1 つあるかを確かめる。無ければ
-今までどおり自分の subagent と CLI で手順 8・9 を行う。
+今までどおり自分の subagent と CLI で手順 8・9 を行う。1 回目に足す `/branch-review` などは、どちらの場合も自分で当てる
+（`review.md`「手順 8 の 1 回目に足すレビュアー」）。
 
-- 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD を書く。
+- 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD（base が `main` でなければ base も。CLI の依頼も同じ）を書く。
   2 回目と 3 回目は、修正で触れたファイルを添える
+- 最初の依頼（`k=1`。差し戻しで数え直した `k=1` は除く）を送るのと同じ応答の中で、同じ HEAD に
+  `/branch-review <ブランチ名>` を自分で 1 回当てる。High で `packages/` を変える PR では `/code-review high origin/main...HEAD` も当てる（どちらも `review-<N>` には
+  頼まない。`review.md`「手順 8 の 1 回目に足すレビュアー」）。全員の指摘が揃ってから直す
 - 手順 8 を終えたと決めたら（指摘が無くなった、残りを却下した、3 回目の指摘を直した）、CLI を
   `review-request cli head=<sha>` で 1 回だけ頼む
 - 送ったら kompiro に 1 行で知らせてターンを終える。返事を待つあいだは、このブランチにコミットしない

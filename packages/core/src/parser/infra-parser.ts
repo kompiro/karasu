@@ -109,7 +109,7 @@ function parseInfraBlockContents(
     }
 
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents: true });
       if (link) properties.links.push(link);
       continue;
     }
@@ -193,7 +193,7 @@ function parseLeafNodeContents(
     }
 
     if (token.type === TokenType.Link) {
-      const link = parseLink(ctx, ctx.advance());
+      const link = parseLink(ctx, ctx.advance(), { documents: true });
       if (link) properties.links.push(link);
       continue;
     }

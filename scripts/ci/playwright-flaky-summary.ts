@@ -1,21 +1,23 @@
 // Surface Playwright retry-pass (flaky) tests in CI.
 //
-// Closes the TPL-976 / GT13-2 gap (#1271): Playwright is configured
-// with `retries: 1` in CI, so a test that fails on attempt 0 and passes on
-// attempt 1 is reported as `flaky` in Playwright's run summary but does not
-// fail the job. That is the exact failure mode #976 described — retry-pass
-// hides flakes — and there is no per-PR signal today.
+// Closes the TPL-976 / GT13-2 gap (#1271). When this was written, Playwright
+// ran with `retries: 1` in CI, so a test that failed on attempt 0 and passed on
+// attempt 1 was reported as `flaky` but did not fail the job: retry-pass hid
+// flakes (#976). Retries are 0 everywhere since #1008, and
+// `e2e-retries-policy.test.ts` keeps them there by reading the settings; this
+// script checks what the run really did.
 //
 // This script reads the Playwright JSON report, walks its suite tree, and
 // emits two surfaces:
-//   - `::warning::` annotation per flaky test (visible inline on the Actions
+//   - `::error::` annotation per flaky test (visible inline on the Actions
 //     run and in the PR checks UI)
 //   - A markdown table appended to `$GITHUB_STEP_SUMMARY` so the count is
 //     prominent on the workflow run page
 //
-// Informative-only by design — exits 0 regardless of flaky count. A future
-// follow-up (per #1271 acceptance "optional threshold") can flip this to a
-// non-zero exit once the baseline is established.
+// It exits 1 when the run retried a test, when a project was set up to retry, or
+// when the report cannot be read (#4014): a retry-pass must not stay green, however
+// the runner was told to retry. A second run overwrites the report, so
+// `e2e-commands-policy.test.ts` keeps CI to one run per job.
 //
 // The same report also carries per-test durations, so the step summary gets a
 // second table: run wall time, p95 per test, the slowest spec files, and any
@@ -69,7 +71,7 @@ interface PlaywrightSuite {
 }
 
 interface PlaywrightReport {
-  config?: { workers?: number };
+  config?: { workers?: number; projects?: { name?: string; retries?: number }[] };
   stats?: { startTime?: string; duration?: number };
   suites?: PlaywrightSuite[];
 }
@@ -92,6 +94,26 @@ function isFlaky(test: PlaywrightTest): boolean {
   const last = test.results[test.results.length - 1];
   if (last.status !== "passed") return false;
   return test.results.slice(0, -1).some((r) => r.status === "failed" || r.status === "timedOut");
+}
+
+/**
+ * What the run did or could have done with a retry: a project set up for one, and
+ * every attempt past the first, whether or not the test passed in the end.
+ */
+export function retryProblems(report: PlaywrightReport): string[] {
+  const projects = report.config?.projects ?? [];
+  const problems = projects
+    // A report with no number says nothing about retries, which is not 0.
+    .filter((project) => project.retries !== 0)
+    .map((project) => `project "${project.name ?? ""}" runs with retries: ${project.retries}`);
+  if (projects.length === 0)
+    problems.push("the report names no project, so its retries are unknown");
+  let retried = 0;
+  walkSpecs(report, (spec) => {
+    retried += spec.tests[0].results.filter((result) => result.retry > 0).length;
+  });
+  if (retried > 0) problems.push(`${retried} attempt(s) were retries`);
+  return problems;
 }
 
 type Visit = (spec: PlaywrightSpec, file: string, fullTitle: string) => void;
@@ -150,7 +172,7 @@ export function renderAnnotations(flakies: FlakyTest[]): string[] {
   return flakies.map((f) => {
     const fileFlag = f.line !== undefined ? `file=${f.file},line=${f.line}` : `file=${f.file}`;
     const msg = `Flaky (passed on retry, ${f.attempts} attempts): ${f.title}`;
-    return `::warning ${fileFlag}::${msg}`;
+    return `::error ${fileFlag}::${msg}`;
   });
 }
 
@@ -336,15 +358,19 @@ interface MainArgs {
 
 export function runMain(args: MainArgs): number {
   if (!existsSync(args.reportPath)) {
-    args.stdout(`playwright-flaky-summary: report not found at ${args.reportPath}; skipping`);
-    return 0;
+    args.stdout(
+      `::error::playwright-flaky-summary: no report at ${args.reportPath}; the suite probably did not finish`,
+    );
+    return 1;
   }
   let report: PlaywrightReport;
   try {
     report = JSON.parse(readFileSync(args.reportPath, "utf8")) as PlaywrightReport;
   } catch (err) {
-    args.stdout(`playwright-flaky-summary: failed to parse ${args.reportPath}: ${String(err)}`);
-    return 0;
+    args.stdout(
+      `::error::playwright-flaky-summary: failed to parse ${args.reportPath}: ${String(err)}`,
+    );
+    return 1;
   }
   const flakies = collectFlakies(report);
   const summary = renderSummary(flakies) + "\n" + renderTimingSummary(summarizeTimings(report));
@@ -353,7 +379,11 @@ export function runMain(args: MainArgs): number {
   if (args.summaryPath) {
     appendFileSync(args.summaryPath, summary);
   }
-  return 0;
+  const problems = retryProblems(report);
+  for (const problem of problems) {
+    args.stdout(`::error::E2E must run with no retries (TPL-1171, TPL-976): ${problem}`);
+  }
+  return problems.length > 0 ? 1 : 0;
 }
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;

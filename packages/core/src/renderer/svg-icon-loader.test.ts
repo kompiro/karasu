@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { parseSvgIcon, loadAndRegisterIcon, loadAndRegisterIcons } from "./svg-icon-loader.js";
-import { getShape, getIconDef, renderPictogram } from "../shapes/shape-registry.js";
+import { getShape, getIconDef, pictogramGroup, renderPictogram } from "../shapes/shape-registry.js";
 import { resetRegistryToBuiltins } from "./shapes.js";
+import { BUILTIN_ICON_SOURCES } from "../shapes/builtin-icons.generated.js";
 
 const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" width="160" height="80">
   <ellipse cx="80" cy="20" rx="60" ry="12" fill="#1E3A5F" stroke="#60A5FA" stroke-width="1.5"/>
@@ -211,10 +212,29 @@ describe("renderPictogram", () => {
     expect(result).not.toContain("{{color}}");
   });
 
+  it("leaves no placeholder of any built-in icon, inline or on a card (#4278)", () => {
+    const left = BUILTIN_ICON_SOURCES.flatMap(({ name }) => [
+      { name, svg: renderPictogram(name, "#FF0000") },
+      { name, svg: pictogramGroup(getIconDef(name)!, "#FF0000", 6, 4) },
+    ]).filter(({ svg }) => svg === undefined || svg.includes("{{"));
+    expect(left).toEqual([]);
+  });
+
+  it("cuts the usecase icon's U out of its disc instead of painting it (#4278)", () => {
+    // Nothing is stroked in a surface color, which a fill-less card does not have.
+    const svg = renderPictogram("usecase", "#FF0000")!;
+    expect(svg).not.toContain("stroke");
+    expect(svg.match(/fill="[^"]*"/g)).toEqual(['fill="#FF0000"', 'fill="#FF0000"']);
+  });
+
   it("does not replace {{color}} for non-builtIn icons", () => {
     loadAndRegisterIcon("myicon", PICTOGRAM_SVG, false);
     const result = renderPictogram("myicon", "#FF0000");
     expect(result).toContain("{{color}}");
+  });
+
+  it("lets a built-in drawing reach past the 20x20 box, so the client frame keeps its bottom edge (#2858)", () => {
+    expect(renderPictogram("client", "#FF0000")).toMatch(/^<svg [^>]*overflow="visible"/);
   });
 
   it("returns undefined for unknown icon name", () => {

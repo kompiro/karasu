@@ -7,6 +7,7 @@ import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
 import { useFileSelection, type FileSelectionStatus } from "./useFileSelection.js";
+import { closeDocument, closeDocumentFor, useDocumentTrail } from "../state/open-document.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { registerDeepLinkRestore } from "../state/deep-link-restore.js";
 
@@ -25,6 +26,84 @@ function makeFs(overrides: Partial<FileSystemProvider> = {}): FileSystemProvider
 }
 
 describe("useFileSelection", () => {
+  it("drops a file still being read when a document is clicked after it (#4479)", async () => {
+    let finishRead = (_content: string): void => {};
+    const read = new Promise<string>((resolve) => {
+      finishRead = resolve;
+    });
+    const dispatch = vi.fn<() => void>();
+    const fs = makeFs({ readFile: () => read });
+    const { result } = renderHook(() => useFileSelection(fs, dispatch));
+    act(() => result.current.clickFile("/projects/p/b.krs", "/projects/p/a.krs"));
+    act(() => result.current.clickFile("/projects/p/notes/A.md", "/projects/p/a.krs"));
+    await act(async () => finishRead("system B {}"));
+    expect(dispatch).not.toHaveBeenCalled();
+    act(closeDocument);
+  });
+
+  describe("a document clicked while the first file is still being read (#4479)", () => {
+    const INDEX = "/projects/p/index.krs";
+    const NOTE = "/projects/p/notes/A.md";
+
+    /** Runs `act` during the read, and tells whether the document is open after it. */
+    async function staysOpen(
+      during: (files: ReturnType<typeof useFileSelection>) => void,
+      readFile?: FileSystemProvider["readFile"],
+    ) {
+      const opened: string[] = [];
+      const dispatch = (action: { path: string }) => {
+        opened.push(action.path);
+        closeDocumentFor(action.path);
+      };
+      const fs = makeFs(readFile && { readFile });
+      const { result } = renderHook(() => ({
+        files: useFileSelection(fs, dispatch as never),
+        trail: useDocumentTrail(),
+      }));
+      await act(async () => during(result.current.files));
+      const isOpen = result.current.trail.length > 0;
+      act(closeDocument);
+      return { isOpen, opened };
+    }
+
+    it("stays when the file lands, and closes for one asked for after it", async () => {
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+        }),
+      ).toEqual({ isOpen: true, opened: [INDEX] });
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+          files.clickFile(INDEX, null);
+        }),
+      ).toEqual({ isOpen: false, opened: [INDEX] });
+    });
+
+    it("stays when the file is renamed meanwhile, or another one opens instead", async () => {
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile(INDEX);
+          files.clickFile(NOTE, null);
+          files.followFileChange(INDEX, "/projects/p/main.krs");
+        }),
+      ).toEqual({ isOpen: true, opened: ["/projects/p/main.krs"] });
+      vi.spyOn(console, "error").mockImplementationOnce(() => {});
+      const readFile = async (path: string) => {
+        if (path === INDEX) return "";
+        throw new Error("cannot be read");
+      };
+      expect(
+        await staysOpen((files) => {
+          void files.selectFile("/projects/p/linked.krs", INDEX);
+          files.clickFile(NOTE, null);
+        }, readFile),
+      ).toEqual({ isOpen: true, opened: [INDEX] });
+    });
+  });
+
   describe("keepOpenFile (TPL-1535)", () => {
     it("resets the view without reading the file", () => {
       const fs = makeFs();

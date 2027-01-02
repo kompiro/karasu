@@ -82,7 +82,8 @@ adr-tools 採用 repo ではこの推奨が自動で促される（下記 L2 参
 [deep permalink](../spec/permalink.ja.md)（1 要素にドリルした状態で開くリンク）は、
 対象要素を author-given な `id` で指す。例: `source` に
 `system.krs#krs-system-payment-api`。identity は常に `id` であり、`label` では
-ない。
+ない。ASCII 以外の id はそのまま書く（`#krs-system-編集`）。アドレスバーからコピーすると
+パーセントエンコードされた形になることがあるが、検証は文字列として比べるので通らない。
 
 ## worked example
 

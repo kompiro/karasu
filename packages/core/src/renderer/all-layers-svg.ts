@@ -122,7 +122,8 @@ export interface DrillChild {
   path: string[];
   /**
    * Label of the scope the child sits in when that is not the drawn level: the
-   * owning system of a child on the multi-system root (#2933).
+   * owning system of a child on the multi-system root (#2933), or the owning
+   * organization of a top-level team (#4149).
    */
   scopeLabel?: string;
 }
@@ -132,12 +133,6 @@ export interface DrillDownCallbacks<S> {
   hasContent(slice: S): boolean;
   getChildren(slice: S, path: string[]): DrillChild[];
   render(slice: S, childLevelLinks?: Map<string, string>): string;
-  /**
-   * Whether the node at `path` is the one its bare-id anchor names. Two nodes
-   * can share an id, and `#krs-<view>-<id>` has room for one level (#2933).
-   * Absent: every node owns its anchor (ids are unique in that view).
-   */
-  ownsAnchor?(path: string[]): boolean;
   /** Key of `childLevelLinks` for a child's card. Absent: the bare id. */
   linkKey?(child: DrillChild): string;
 }
@@ -160,13 +155,26 @@ export function systemDrillChildren(slice: ViewSlice, path: string[]): DrillChil
   return slice.childNodes.map((c) => ({ node: c, path: [...path, c.id] }));
 }
 
-/** Child teams of an org-view level. Team ids are unique within an organization. */
+/**
+ * Whether the system view has a node to draw, asked of its root slice. The
+ * slice's `childNodes` are the first system's alone, so a model whose first
+ * system is empty is asked through every system (#4354).
+ */
+export function systemViewHasNodes(root: ViewSlice): boolean {
+  return root.childNodes.length > 0 || root.systems.some((s) => s.children.length > 0);
+}
+
+/**
+ * Child teams of an org-view level, each with the full path that reaches it,
+ * organization first: two organizations can each have a team of one id, and a
+ * bare `["Web"]` would extract the second one as the first (#4149).
+ */
 export function orgDrillChildren(slice: OrgViewSlice, path: string[]): DrillChild[] {
   const teams =
     slice.focusedTeam !== null
       ? slice.focusedTeam.children.filter((c): c is TeamNode => c.kind === "team")
       : slice.teams;
-  return teams.map((t) => ({ node: t, path: [...path, t.id] }));
+  return teams.map((t) => ({ node: t, path: slice.teamPaths?.get(t) ?? [...path, t.id] }));
 }
 
 /** Legend plumbing shared by every multi-level render path (Issue #1513). */
@@ -290,7 +298,7 @@ export function buildAllLayersSvg(
   // One extractor per build: the model is fixed for the whole walk (#2759).
   const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
   const rootSlice = extract([]);
-  if (rootSlice.childNodes.length === 0) {
+  if (!systemViewHasNodes(rootSlice)) {
     return {
       svg: buildNoDiagramSvg(emptyStateLabels, false, theme),
       diagnostics: [],
@@ -301,7 +309,7 @@ export function buildAllLayersSvg(
   const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const rootNode = effectiveSystems[0];
   const rootLabel = rootNode.label ?? rootNode.id;
-  const ownerIndex = krsFile.ownerIndex ?? new Map();
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
   const groupLabels = buildGroupLabelIndex(krsFile, groupBy);
   const facetOverlay = resolveFacetOverlay(krsFile, selectedFacets);
@@ -372,6 +380,9 @@ export function buildAllLayersSvgOrg(
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
   const styles = resolveStyles(krsFile.systems, sheets, [], organizations);
   const rootLabel = organizations[0].label ?? organizations[0].id;
+  // Names the organization in a top-level team's band, where two can share an id (#4149).
+  const labelOf = (orgId: string): string =>
+    organizations.find((o) => o.id === orgId)?.label ?? orgId;
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
   const levels: AllLayersLevel[] = [];
@@ -379,7 +390,10 @@ export function buildAllLayersSvgOrg(
     {
       getSlice: (path) => extractOrgView(organizations, path),
       hasContent: (slice) => slice.focusedTeam !== null || slice.teams.length > 0,
-      getChildren: orgDrillChildren,
+      getChildren: (slice, path) =>
+        orgDrillChildren(slice, path).map((child) =>
+          path.length === 0 ? { ...child, scopeLabel: labelOf(child.path[0]) } : child,
+        ),
       render: (slice, links) =>
         renderOrgView(slice, styles, displayMode, links, { theme, ...legendOptions }),
     },

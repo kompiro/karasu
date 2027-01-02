@@ -106,8 +106,15 @@ let fetchFake: FetchFake;
 let fetched: number;
 let cached: Response[];
 let cacheReads: number;
-/** The zone cache's contents, keyed by request URL as the Cache API keys them. */
+/** The zone cache's contents, by {@link cacheUrl}. */
 let store: Map<string, Response>;
+
+/** What the Cache API tells requests apart by: the URL without its fragment. */
+function cacheUrl(request: Request): string {
+  const url = new URL(request.url);
+  url.hash = "";
+  return url.href;
+}
 
 beforeEach(() => {
   fetched = 0;
@@ -123,11 +130,11 @@ beforeEach(() => {
     default: {
       match: async (request: Request) => {
         cacheReads++;
-        return store.get(request.url)?.clone();
+        return store.get(cacheUrl(request))?.clone();
       },
       put: async (request: Request, response: Response) => {
         cached.push(response);
-        store.set(request.url, response);
+        store.set(cacheUrl(request), response);
       },
     },
   });
@@ -148,7 +155,10 @@ function cacheControlOf(response: Response | "next"): string | null {
 }
 
 async function summary(response: Response | "next") {
-  return response === "next" ? "next" : { status: response.status, body: await response.text() };
+  if (response === "next") return "next";
+  // A redirect's body is empty, so its target is what tells two answers apart.
+  const location = response.headers.get("Location");
+  return { status: response.status, location, body: await response.text() };
 }
 
 /** The Function declined the request: gave it back to the SPA, or answered with the signpost page. */
@@ -262,6 +272,21 @@ describe("a model too large to link", () => {
   });
 });
 
+describe("a resolved permalink", () => {
+  it("redirects to the share page of the same origin, with the model as its payload", async () => {
+    fetchFake = SCENARIOS[200].github;
+    const { encodedPayload } = await resolveRepoPermalink("o/r@main", async (input) =>
+      fetchFake(String(input)),
+    );
+    expect(encodedPayload).toBeTruthy();
+    expect(await summary((await run("/o/r@main")).response)).toEqual({
+      status: 302,
+      location: `${ORIGIN}/s?s=${encodedPayload}`,
+      body: "",
+    });
+  });
+});
+
 describe("another spelling of a permalink", () => {
   // The guard and the resolver see the normalised path, so a spelling the
   // browser or a link shortener produces is answered like the plain one
@@ -273,9 +298,127 @@ describe("another spelling of a permalink", () => {
     ["/o/%72", "/o/r"],
   ])("answers %s like %s", async (spelling, plain) => {
     fetchFake = notFound;
-    expect(await summary((await run(spelling)).response)).toEqual(
-      await summary((await run(plain)).response),
-    );
+    const respelled = await summary((await run(spelling)).response);
+    // The two share a cache entry; without this the second would only read the first.
+    store.clear();
+    expect(respelled).toEqual(await summary((await run(plain)).response));
+  });
+});
+
+describe("the cache key", () => {
+  // Keyed by the raw URL, a crawler could skip the cache by varying the query
+  // string or the spelling (#3830, TPL-1961).
+  describe.each([200, 404, 413] as const)("for a permalink answered %i", (status) => {
+    it.each([
+      [
+        "/o/r",
+        ["/o/r?n=1", "/o/r?n=2", "/o/r?", "/o/r/", "/o/%72", "/%6F/r", "/o%2Fr", "/o/%72/?n=3"],
+      ],
+      [
+        "/o/r@0123456789abcdef0123456789abcdef01234567",
+        ["/o/r@0123456789ABCDEF0123456789ABCDEF01234567"],
+      ],
+      ["/o/r@main", ["/o/r%40main", "/o/r@main/", "/o/r@m%61in?n=1"]],
+      [
+        "/o/r/index.krs@main",
+        ["/o/r/.%2F%2Findex.krs@main", "/o/r/.%2Findex.krs@main", "/O/R/index.krs@main"],
+      ],
+    ])("asks GitHub once for every spelling of %s", async (plain, spellings) => {
+      fetchFake = SCENARIOS[status].github;
+      const first = await run(plain);
+      expect(first.fetched).toBeGreaterThan(0);
+      const expected = await summary(first.response);
+      for (const spelling of spellings) {
+        const again = await run(spelling);
+        // The spelling is part of the comparison so a failure names it.
+        expect([spelling, again.fetched, await summary(again.response)]).toEqual([
+          spelling,
+          first.fetched,
+          expected,
+        ]);
+      }
+    });
+  });
+
+  it.each([
+    // Decoded, the first four hold a `..`, `?` or `#` that a URL parser would act on.
+    ["/o/r/a%2F..%2Fx.krs@main", "/o/r/x.krs@main"],
+    ["/o/other%2F..%2Fr@main", "/o/r@main"],
+    ["/o/r/x.krs%3Fy.krs@main", "/o/r/x.krs"],
+    ["/o/r/x.krs%23y.krs@main", "/o/r/x.krs"],
+    ["/o/r/a%252Fx.krs@main", "/o/r/a/x.krs@main"],
+    ["/o/r@main", "/o/r"],
+    ["/o/r@main", "/o/r@dev"],
+  ])("does not answer for another permalink: %s, then %s", async (other, link) => {
+    fetchFake = async (url) =>
+      new Response(`system Shop { service Web { label "${encodeURIComponent(url)}" } }`);
+    const alone = await run(link);
+    const expected = await summary(alone.response);
+    store.clear();
+
+    const before = await run(other);
+    expect(before.cached.length).toBeGreaterThan(1);
+    const after = await run(link);
+    expect(after.fetched).toBeGreaterThan(before.fetched);
+    expect(await summary(after.response)).toEqual(expected);
+  });
+
+  it("gives a respelled file path the plain link's own answer, not one it shares by accident", async () => {
+    // `x.krs` imports back to itself, and the import resolver tells files apart
+    // by the spelling of their path: resolved as `a//x.krs`, it is merged twice.
+    fetchFake = async (url) =>
+      new Response(
+        url.endsWith("/x.krs")
+          ? 'import "./y.krs"\nfacet pii { label "PII" }\nsystem S { service W { } }'
+          : 'import "./x.krs"\nsystem T { service V { } }',
+      );
+    const plain = await summary((await run("/o/r/a/x.krs@main")).response);
+    store.clear();
+    expect(await summary((await run("/o/r/a//x.krs@main")).response)).toEqual(plain);
+  });
+});
+
+describe("a dot segment where a name belongs", () => {
+  // Percent-encoded slashes reach the Function with their `..` intact.
+  it.each([
+    ["/o%2F..%2Fr%2Fmain%2Fx.krs@main", "next"],
+    ["/o%2F.%2Fr%2Fmain%2Fx.krs@main", "next"],
+    ["/o/r/x.krs@..", 400],
+    ["/o/r/x.krs@.", 400],
+  ])("answers %s with %s and never asks GitHub", async (path, status) => {
+    const answer = await run(path);
+    expect(statusOf(answer.response)).toBe(status);
+    expect(answer.fetched).toBe(0);
+  });
+});
+
+describe("a model whose import GitHub fails to serve", () => {
+  // The import resolver turns a failed read into a diagnostic and carries on, so
+  // a passing outage must not become a redirect to half a model, which a pinned
+  // SHA would keep for a year (TPL-1961).
+  const SHA = "0123456789abcdef0123456789abcdef01234567";
+  const model =
+    (part: FetchFake): FetchFake =>
+    async (url) =>
+      url.endsWith("/index.krs") ? new Response(`import "./part.krs"\n${SMALL_KRS}`) : part(url);
+
+  it.each([
+    ["an upstream 503", 502, async () => new Response("unavailable", { status: 503 })],
+    ["a network failure", 500, async () => Promise.reject(new TypeError("network down"))],
+  ] as [string, number, FetchFake][])(
+    "answers %s with %i and does not cache it",
+    async (_label, status, part) => {
+      fetchFake = model(part);
+      const failed = await run(`/o/r@${SHA}`);
+      expect(statusOf(failed.response)).toBe(status);
+      expect(cacheControlOf(failed.response)).toBe("no-store");
+      expect(failed.cached).toEqual([]);
+    },
+  );
+
+  it("still opens a model whose import does not exist, as before", async () => {
+    fetchFake = model(notFound);
+    expect(statusOf((await run(`/o/r@${SHA}`)).response)).toBe(302);
   });
 });
 

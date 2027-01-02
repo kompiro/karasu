@@ -5,7 +5,14 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { PreviewPane } from "./PreviewPane.js";
 import { LocaleProvider } from "../i18n/index.js";
-import { compile, type NodeDiffMeta, type NodeMetadata } from "@karasu-tools/core";
+import {
+  compile,
+  compileProject,
+  compileSystemDiff,
+  InMemoryFileSystemProvider,
+  type NodeDiffMeta,
+  type NodeMetadata,
+} from "@karasu-tools/core";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 
 afterEach(cleanup);
@@ -28,8 +35,6 @@ function baseProps() {
     svg: "",
     diagnostics: [],
     nodeMetadata: new Map(),
-    currentFilePath: null,
-    displayRoot: null,
   };
 }
 
@@ -114,7 +119,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='zone-a']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("zone-a");
+      expect(onContainerClick).toHaveBeenCalledWith("zone-a", null);
       expect(onClearHighlight).not.toHaveBeenCalled();
     });
 
@@ -133,7 +138,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-realized-node-id='www.example.com']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith("www.example.com");
+      expect(onContainerClick).toHaveBeenCalledWith("www.example.com", null);
     });
 
     it("hands over null when the container realizes no single node (#2818)", () => {
@@ -151,7 +156,7 @@ describe("PreviewPane", () => {
         container.querySelector("[data-container-id='Shop.Api']")!,
       );
 
-      expect(onContainerClick).toHaveBeenCalledWith(null);
+      expect(onContainerClick).toHaveBeenCalledWith(null, null);
     });
 
     it.each(["__unclassified__", "__job_band__"])(
@@ -225,6 +230,27 @@ describe("PreviewPane", () => {
 
       const node = container.querySelector("[data-node-id='svc']");
       expect(node?.classList.contains("karasu-highlighted")).toBe(true);
+    });
+
+    it("lights the card at the highlighted path among cards of one id (#4237)", () => {
+      const svg = `<div data-node-id="T" data-node-path="A.T"></div><div data-node-id="T" data-node-path="B.T"></div>`;
+      const lit = (path: string | null) => {
+        const { container } = render(
+          <PreviewPane
+            {...baseProps()}
+            svg={svg}
+            highlightedNodeId="T"
+            highlightedNodePath={path}
+          />,
+        );
+        return [...container.querySelectorAll(".karasu-highlighted")].map((el) =>
+          el.getAttribute("data-node-path"),
+        );
+      };
+      expect(lit("B.T")).toEqual(["B.T"]);
+      expect(lit("C.T")).toEqual([]);
+      // A shared anchor carries the id alone: the first card.
+      expect(lit(null)).toEqual(["A.T"]);
     });
 
     it("keeps .karasu-highlighted across a re-render that leaves the diagram unchanged (#2789)", () => {
@@ -333,7 +359,7 @@ describe("PreviewPane", () => {
       // Click "Jump to editor" in the detail panel
       fireEvent.click(getByText(/Jump to editor/));
 
-      expect(onJumpToEditor).toHaveBeenCalledWith("leaf-svc");
+      expect(onJumpToEditor).toHaveBeenCalledWith("leaf-svc", null);
     });
 
     // ADR-177 / #3311: Cmd/Ctrl+click is the jump, on any node. A drillable
@@ -367,10 +393,58 @@ describe("PreviewPane", () => {
           () => container.querySelector("[data-node-id='parent-svc']")!,
           modifier,
         );
-        expect(onJumpToEditor).toHaveBeenCalledWith("parent-svc");
+        expect(onJumpToEditor).toHaveBeenCalledWith("parent-svc", null);
         expect(onDrillDown).not.toHaveBeenCalled();
       },
     );
+
+    it.each([
+      ["jumps to", "metaKey", "onJumpToEditor", ["T", "B.T"]],
+      ["expands", undefined, "onTeamToggle", ['["B","T"]']],
+    ] as const)("%s the clicked team among teams of one id (#4237)", (_, modifier, prop, args) => {
+      const handler = vi.fn<(...a: unknown[]) => void>();
+      const svg = `<div data-node-id="T" data-team-id="T" data-node-path="A.T"></div><div data-node-id="T" data-team-id="T" data-node-path="B.T"></div>`;
+      const { container } = render(
+        <PreviewPane {...baseProps()} svg={svg} {...{ [prop]: handler }} />,
+      );
+      const card = () => container.querySelector("[data-node-path='B.T']")!;
+      const pane = container.querySelector(".preview-container") as HTMLElement;
+      if (modifier) modifierClick(pane, card, modifier);
+      else click(pane, card);
+      expect(handler).toHaveBeenCalledWith(...args);
+    });
+
+    it("hands over the path of the team chip that was clicked (#4237)", () => {
+      const onTeamButtonClick = vi.fn<(id: string, path?: readonly string[]) => void>();
+      const svg = `<div data-team-button="T" data-team-path="B.T"></div>`;
+      const { container } = render(
+        <PreviewPane {...baseProps()} svg={svg} onTeamButtonClick={onTeamButtonClick} />,
+      );
+      click(container.querySelector(".preview-container") as HTMLElement, () =>
+        container.querySelector("[data-team-button]")!,
+      );
+      expect(onTeamButtonClick).toHaveBeenCalledWith("T", ["B", "T"]);
+    });
+
+    it("hands over the one node a qualified container realizes (#2935)", () => {
+      const onContainerClick = vi.fn<() => void>();
+      const onJumpToEditor = vi.fn<() => void>();
+      const svg = `<div data-container-id="Admin.Api" data-realized-node-path="Admin.Api"><div data-node-id="Admin.Api::pod"></div></div>`;
+      const { container } = render(
+        <PreviewPane
+          {...baseProps()}
+          svg={svg}
+          onContainerClick={onContainerClick}
+          onJumpToEditor={onJumpToEditor}
+        />,
+      );
+      const pane = container.querySelector(".preview-container") as HTMLElement;
+      const card = () => container.querySelector("[data-node-id='Admin.Api::pod']")!;
+      click(pane, card);
+      expect(onContainerClick).toHaveBeenCalledWith(null, "Admin.Api");
+      modifierClick(pane, card, "metaKey");
+      expect(onJumpToEditor).toHaveBeenCalledWith("Api", "Admin.Api");
+    });
 
     it("jumps to the node a deploy card realizes, not its composite key", () => {
       const onJumpToEditor = vi.fn<(id: string) => void>();
@@ -384,7 +458,7 @@ describe("PreviewPane", () => {
         () => container.querySelector("[data-node-id='Api::api-pod']")!,
         "metaKey",
       );
-      expect(onJumpToEditor).toHaveBeenCalledWith("Api");
+      expect(onJumpToEditor).toHaveBeenCalledWith("Api", null);
 
       modifierClick(
         previewContainer,
@@ -613,132 +687,6 @@ describe("PreviewPane", () => {
 
       expect(container.querySelector(".preview-pane--has-errors")).toBeNull();
       expect(container.querySelector(".error-state-overlay")).toBeNull();
-    });
-  });
-
-  describe("diagnostic banner localization (Phase D.2)", () => {
-    it("renders file-not-found in English when locale is 'en'", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[
-            {
-              severity: "error",
-              code: "file-not-found",
-              params: { filePath: "./missing.krs" },
-            },
-          ]}
-        />,
-        "en",
-      );
-      const banner = container.querySelector(".diagnostic-banner");
-      expect(banner?.textContent).toContain("File not found: ./missing.krs");
-    });
-
-    it("renders file-not-found in Japanese when locale is 'ja'", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[
-            {
-              severity: "error",
-              code: "file-not-found",
-              params: { filePath: "./missing.krs" },
-            },
-          ]}
-        />,
-        "ja",
-      );
-      const banner = container.querySelector(".diagnostic-banner");
-      expect(banner?.textContent).toContain("ファイルが見つかりません: ./missing.krs");
-    });
-
-    it("renders generic-text verbatim regardless of locale", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[{ severity: "error", code: "generic-text", params: { text: "boom" } }]}
-        />,
-        "ja",
-      );
-      const banner = container.querySelector(".diagnostic-banner");
-      expect(banner?.textContent).toContain("boom");
-    });
-  });
-
-  // #2715: a project compile's diagnostics carry the file their position is
-  // in, and it is not always the open document.
-  describe("diagnostic banner location", () => {
-    const located = (line: number, file?: string) => ({
-      severity: "error" as const,
-      code: "top-level-declaration" as const,
-      params: { construct: "user" as const },
-      loc: {
-        start: { line, column: 1, offset: 0 },
-        end: { line, column: 1, offset: 0 },
-        ...(file !== undefined ? { file } : {}),
-      },
-    });
-
-    it("shows the open document's positions as a line of it", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[located(4, "/projects/shop/index.krs")]}
-          currentFilePath="/projects/shop/index.krs"
-          displayRoot="/projects/shop"
-        />,
-      );
-
-      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(/^Line 4: /);
-    });
-
-    it("spells the line label in the UI locale", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[located(4, "/projects/shop/index.krs")]}
-          currentFilePath="/projects/shop/index.krs"
-          displayRoot="/projects/shop"
-        />,
-        "ja",
-      );
-
-      expect(container.querySelector(".diagnostic-banner__item")?.textContent).toMatch(/^4 行目: /);
-    });
-
-    it("names the file when the position is in another one", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[located(12, "/projects/shop/slices/legacy.krs")]}
-          currentFilePath="/projects/shop/index.krs"
-          displayRoot="/projects/shop"
-        />,
-      );
-
-      const text = container.querySelector(".diagnostic-banner__item")?.textContent ?? "";
-      expect(text).toMatch(/^slices\/legacy\.krs:12: /);
-      expect(text).not.toContain("Line 12");
-    });
-
-    // Two files with a problem on the same line and the same message read the
-    // same under `Line N`; naming the file is what tells them apart (and keeps
-    // their React keys distinct).
-    it("keeps same-line diagnostics from different files apart", () => {
-      const { container } = render(
-        <PreviewPane
-          {...baseProps()}
-          diagnostics={[located(3, "/projects/shop/a.krs"), located(3, "/projects/shop/b.krs")]}
-          currentFilePath="/projects/shop/index.krs"
-          displayRoot="/projects/shop"
-        />,
-      );
-
-      const items = [...container.querySelectorAll(".diagnostic-banner__item")].map(
-        (el) => el.textContent?.split(": ")[0],
-      );
-      expect(items).toEqual(["a.krs:3", "b.krs:3"]);
     });
   });
 
@@ -1166,6 +1114,21 @@ describe("data-node-path resolves the clicked card (#2917)", () => {
     expect(queryByText("Leaf in Admin (index winner)")).toBeNull();
   });
 
+  it("opens no panel on a ghost without details, whose bare id is another node's (#2935)", () => {
+    const { container } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div data-node-id="Leaf" data-source-node-path="Shop.Billing.Leaf"></div><div data-node-id="Leaf"></div>`}
+        nodeMetadata={new Map([["Leaf", metadata("The user Leaf", ["Shop", "Leaf"])]])}
+      />,
+    );
+    const cards = () => container.querySelectorAll("[data-node-id='Leaf']");
+    click(previewOf(container), () => cards()[1]);
+    expect(container.querySelector(".node-detail-panel")).not.toBeNull();
+    click(previewOf(container), () => cards()[0]);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+
   it("shows the clicked card's own annotation diff, not the bare-id winner's (#3126)", () => {
     const nodeMetadataByPath = new Map([
       ["Admin.Leaf", metadata("Leaf in Admin", ["Admin", "Leaf"])],
@@ -1257,4 +1220,165 @@ organization Org { team Core { label "Core team" owns Web } }`;
     expect(team([])).toEqual(expect.arrayContaining([...groupOpen]));
     expect(team(["Core"])).toEqual(expect.arrayContaining([...groupClosed]));
   });
+});
+
+describe("a user beside the frame of a service (#4345)", () => {
+  // The user shares its id with a domain of the service, so its card goes by a key.
+  const USER = `user Order { label "Order desk" description "Takes the orders" } Order -> Sales`;
+  const model = (user: string, domain: string) =>
+    `system Shop { ${user} service Sales { domain Bill {} ${domain} } }`;
+  const WITH_DOMAIN = model(USER, `domain Order { label "Order domain" }`);
+
+  /**
+   * Clicks a card in the view of `Sales`, or in its compare with `before`: the ⓘ of
+   * a ghost, as the card itself opens another level (#4366).
+   */
+  async function clickCard(source: string, before?: string, attribute = 'data-node-kind="user"') {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile("/p/index.krs", source);
+    const viewPath = ["Shop", "Sales"];
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    let { svg } = result;
+    if (before !== undefined) {
+      await fs.writeFile("/p/before.krs", before);
+      const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
+      ({ svg } = await compileSystemDiff({ ...entries, fs, viewPath }));
+    }
+    const card = [...svg.matchAll(/<g( data-node-id="([^"]*)"[^>]*)>/g)].find((g) =>
+      g[1].includes(attribute),
+    )!;
+    const onJumpToEditor = vi.fn<(nodeId: string, nodePath?: string | null) => void>();
+    const { container, queryByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div${card[1]}><i data-info-button="${card[2]}"></i></div>`}
+        viewPath={viewPath}
+        nodeMetadata={result.nodeMetadata}
+        nodeMetadataByPath={result.nodeMetadataByPath}
+        onJumpToEditor={onJumpToEditor}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    const target = "[data-source-node-path] [data-info-button], [data-node-path]";
+    click(preview, () => container.querySelector(target)!);
+    return { id: card[2], container, queryByText, onJumpToEditor };
+  }
+
+  it("opens the user's own details, and jumps to the user", async () => {
+    const { id, queryByText, onJumpToEditor } = await clickCard(WITH_DOMAIN);
+    expect(id).toBe("Shop.Order");
+    expect(queryByText("Takes the orders")).toBeTruthy();
+    await userEvent.setup().click(queryByText(/Jump to editor/)!);
+    expect(onJumpToEditor).toHaveBeenLastCalledWith("Shop.Order", "Shop.Order");
+  });
+
+  it("opens them in a compare where the domain of its id was removed (#4346)", async () => {
+    const { id, queryByText } = await clickCard(model(USER, ""), WITH_DOMAIN);
+    expect(id).toBe("Shop.Order");
+    expect(queryByText("Takes the orders")).toBeTruthy();
+  });
+
+  it("opens none for a removed user, not even those of the domain of its id", async () => {
+    const domain = `domain Order { label "Order domain" }`;
+    const { container } = await clickCard(model("", domain), WITH_DOMAIN);
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+
+  it("opens none for a removed domain, not even those of the user of its id (#4346)", async () => {
+    const path = 'data-node-path="Shop.Sales.Order"';
+    const { container } = await clickCard(model(USER, ""), WITH_DOMAIN, path);
+    expect(container.querySelector("[data-node-path]")).not.toBeNull();
+    expect(container.querySelector(".node-detail-panel")).toBeNull();
+  });
+});
+
+describe("a ghost card without children (#2935)", () => {
+  it.each([
+    ["a domain of another service", "Shop.Billing.Invoice", "Billing's text"],
+    ["a service of another system", "Mail.Post", "Mail's text"],
+  ])("opens the details of the node it shows from its ⓘ: %s", async (_name, path, text) => {
+    const fs = new InMemoryFileSystemProvider();
+    // `Invoice` and `Post` are the ids of other nodes of the model too.
+    await fs.writeFile(
+      "/p/index.krs",
+      `system Shop {
+  service Post { description "Shop's text" }
+  service Web { domain Invoice { description "Web's text" } }
+  service Billing { domain Invoice { description "Billing's text" } }
+  service Api { domain Order { Order -> Shop.Billing.Invoice } }
+  Api -> Mail.Post
+}
+system Mail { service Post { description "Mail's text" } }`,
+    );
+    const viewPath = ["Shop", "Api"];
+    const result = await compileProject("/p/index.krs", fs, { diagramType: "system", viewPath });
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const cards = [...result.svg.matchAll(/<g( data-node-id="[^>]*)>/g)].map(([, tag]) => tag);
+    const card = cards.find((tag) => tag.includes(`data-source-node-path="${path}"`))!;
+    const id = /data-node-id="([^"]*)"/.exec(card)![1];
+    const onGhostClick = vi.fn<(path: string) => void>();
+    const { container, queryByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div${card}><i data-info-button="${id}"></i></div>`}
+        onGhostClick={onGhostClick}
+        viewPath={viewPath}
+        nodeMetadata={result.nodeMetadata}
+        nodeMetadataByPath={result.nodeMetadataByPath}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    click(preview, () => container.querySelector("[data-info-button]")!);
+    expect(queryByText(text)).toBeTruthy();
+    expect(onGhostClick).not.toHaveBeenCalled();
+    // A click beside the button leaves the level, so the panel closes (#4366).
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    expect(onGhostClick).toHaveBeenCalledExactlyOnceWith(path);
+    expect(queryByText(text)).toBeNull();
+  });
+
+  it("goes to the deploy view by the id of the node, not by the card's key", async () => {
+    const onDeployButtonClick = vi.fn<(id: string) => void>();
+    const result = compile("service Post {} deploy p { oci b { realizes Post } }");
+    if (result.diagramType !== "system") throw new Error("expected the system view");
+    const meta = result.nodeMetadata.get("Post")!;
+    expect(meta.hasDeployContainer).toBe(true);
+    const { container, getByText } = render(
+      <PreviewPane
+        {...baseProps()}
+        svg={`<div data-node-id="Mail.Post" data-source-node-path="Mail.Post"></div>`}
+        nodeMetadataByPath={new Map([["Mail.Post", meta]])}
+        onDeployButtonClick={onDeployButtonClick}
+      />,
+    );
+    const preview = container.querySelector(".preview-container") as HTMLElement;
+    click(preview, () => container.querySelector("[data-node-id]")!);
+    await userEvent.setup().click(getByText(/deploy/i));
+    expect(onDeployButtonClick).toHaveBeenCalledExactlyOnceWith("Post");
+  });
+});
+
+it("opens no details for a removed card whose place another node took (#4346)", async () => {
+  const fs = new InMemoryFileSystemProvider();
+  const model = (c: string) => `system S { ${c} service D {} C -> D }`;
+  await fs.writeFile("/p/before.krs", model(`user C { label "Old user" }`));
+  await fs.writeFile("/p/index.krs", model(`service C { label "New service" domain X {} }`));
+  const options = { viewPath: [], expandedContainers: new Set(["C"]) };
+  const after = await compileProject("/p/index.krs", fs, { diagramType: "system", ...options });
+  if (after.diagramType !== "system") throw new Error("expected the system view");
+  const entries = { beforeEntryPath: "/p/before.krs", afterEntryPath: "/p/index.krs" };
+  const { svg } = await compileSystemDiff({ ...entries, fs, ...options });
+  const card = /<g( data-node-id="C" [^>]*data-diff-state="removed"[^>]*)>/.exec(svg)![1];
+  expect(after.nodeMetadataByPath.get("S.C")?.label).toBe("New service");
+  const { container } = render(
+    <PreviewPane
+      {...baseProps()}
+      svg={`<div${card}></div>`}
+      nodeMetadataByPath={after.nodeMetadataByPath}
+    />,
+  );
+  const preview = container.querySelector(".preview-container") as HTMLElement;
+  click(preview, () => container.querySelector("[data-node-id]")!);
+  expect(container.querySelector(".node-detail-panel")).toBeNull();
 });

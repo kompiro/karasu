@@ -83,7 +83,7 @@ function straightCentrePenetrations(res: LayoutResult): number {
   const centre = (n: LayoutNode): Point => ({ x: n.x + n.width / 2, y: n.y + n.height / 2 });
   let total = 0;
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const [from, to] = endpointsOf(res, e);
     if (!from || !to) continue;
     const obstacles = obstaclesForEdge(
@@ -111,7 +111,7 @@ function straightCentrePenetrations(res: LayoutResult): number {
 function collinearOverlaps(res: LayoutResult, axis: "v" | "h"): number {
   const segs: { edge: number; fixed: number; a0: number; a1: number }[] = [];
   res.edges.forEach((e, idx) => {
-    if (e.ghost || e.cyclic) return;
+    if (e.ghost) return;
     const pts = pointsOf(e);
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -451,7 +451,7 @@ describe("multi-system root view routes its edges (#2363)", () => {
       let min = c.x;
       let max = c.x + c.width;
       for (const e of res.edges) {
-        if (e.ghost || e.cyclic || !inside(e.from)) continue;
+        if (e.ghost || !inside(e.from)) continue;
         for (const p of pointsOf(e)) {
           min = Math.min(min, p.x);
           max = Math.max(max, p.x);
@@ -914,8 +914,11 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
   // targets, whose eleven gutter edges fanned out of one side 7px apart. Lane
   // bundles (#2958) put those edges on one spine, and none of the twelve
   // synthetic inputs tried in #2958 to split the bundles came back under 8px:
-  // a fan that wide no longer forms from edges of one kind. The tightest corridor left is a real one, in hato's
-  // grouped view (6.7px), which the bundles do not touch.
+  // a fan that wide no longer forms from edges of one kind. The tightest corridor
+  // was then a real one, in hato's grouped view (6.7px), until its stores became
+  // medallion cards (#4376) and it opened to 12.6px. No grouped example comes
+  // under 10px since, so a wider hub holds the limit: at 46 targets the ports of
+  // PARTNERED's kind close to 7px.
   //
   // PARTNERED supplies the arc count. It is that hub with a caller V_i of its
   // own for every target, in the hub's band: a V_i -> T_i entering T_i the way
@@ -928,6 +931,7 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
   // clearance there would assert something the project decided against.
   const N = 12;
   const PARTNERED = partneredHub(N);
+  const WIDEST = partneredHub(46);
 
   it("the crown direction matches the drawn arc", () => {
     // `crownClearances` measures along `crownNormal`, so if that points the wrong
@@ -963,6 +967,7 @@ describe("hop arc radius — corridor fence (#2884, TPL-2598)", () => {
     const clearances = [
       ...crownClearances(layoutOf("en/hato/index.krs", "team")),
       ...crownClearances(layoutOfSource(PARTNERED, "team")),
+      ...crownClearances(layoutOfSource(WIDEST, "team")),
     ];
     expect(clearances.length).toBeGreaterThan(20);
     const tightest = Math.min(...clearances);
@@ -1299,8 +1304,8 @@ describe("crowded inter-row channel — capacity fence (#2608, TPL-2598)", () =>
   // an input that saturates it).
   //
   // The targets are plain services rather than `database` nodes so that the
-  // channel is the only finite resource in play: a cylinder's inset outline
-  // clamps fanned-out ports onto one point, which is the port-sharing class
+  // channel is the only finite resource in play: a store's medallion
+  // narrows where its top takes ports, which is the port-sharing class
   // #2631 owns, not the channel-capacity one this fence is for.
   const services = Array.from(
     { length: 10 },
@@ -1492,7 +1497,7 @@ describe("drill-down channels end at the frame (#3132, TPL-3132 / TPL-2598)", ()
     return frame;
   }
   function runsOf(res: LayoutResult) {
-    return res.edges.filter((e) => !e.ghost && !e.cyclic).flatMap(channelRunsOf);
+    return res.edges.filter((e) => !e.ghost).flatMap(channelRunsOf);
   }
   function runsOutsideFrame(res: LayoutResult): number[] {
     const frame = focusFrame(res);
@@ -1669,7 +1674,7 @@ describe("drill-down gutters stay inside the frame (#3154, TPL-3132 / TPL-2598)"
   }
   function verticalXs(res: LayoutResult): number[] {
     return res.edges
-      .filter((e) => !e.ghost && !e.cyclic)
+      .filter((e) => !e.ghost)
       .flatMap((e) => {
         const pts = pointsOf(e);
         return pts.slice(1).flatMap((p, i) => (Math.abs(p.x - pts[i].x) < 1e-6 ? [p.x] : []));
@@ -1937,7 +1942,7 @@ describe("the obstacle index measures what the fences measure (#2790, TPL-1927)"
     let checked = 0;
     let blocked = 0;
     for (const e of res.edges) {
-      if (e.ghost || e.cyclic) continue;
+      if (e.ghost) continue;
       const [from, to] = endpointsOf(res, e);
       if (!from || !to) continue;
       const obstacles = obstaclesForEdge(

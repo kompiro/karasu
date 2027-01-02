@@ -32,6 +32,13 @@ export interface ShareTarget {
   view: ShareTargetView;
   /** Leaf element id to drill to; absent = root level. */
   node?: string;
+  /**
+   * Id of the organization `node` is a team of (only meaningful when
+   * `view === "org"`): two organizations can each have a team of one id
+   * (#4241). Absent in a share made before; `node` alone then opens the team
+   * it always has.
+   */
+  organization?: string;
   /** Element id to focus-highlight on arrival. */
   highlight?: string;
   /** Org Tree View mode (only meaningful when `view === "org"`). */

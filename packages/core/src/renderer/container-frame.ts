@@ -1,3 +1,4 @@
+import { displayGroupId } from "../types/group-key.js";
 import type {
   ResolvedBoundaryFrames,
   ResolvedTeamFrames,
@@ -10,7 +11,6 @@ import { frameBorder, type FrameBorder } from "./label-placement.js";
 import { layoutDegradedTabs } from "./degraded-tabs.js";
 import { DY_CENTER, el, escapeXml } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
-import { displayGroupId } from "../types/ast.js";
 import type { DiagramPalette } from "./palette.js";
 import { nodePathRefId } from "../parser/node-path.js";
 
@@ -168,7 +168,8 @@ function resolveTeamFramePaint(
   style: ResolvedNodeStyle,
   frames: ResolvedTeamFrames | undefined,
 ): FramePaint | undefined {
-  const named = teamId !== undefined ? frames?.byId.get(teamId) : undefined;
+  // A sheet writes the bare team id, as it does a boundary's: see resolveBoundaryPaint.
+  const named = teamId !== undefined ? frames?.byId.get(displayGroupId(teamId)) : undefined;
   const sheet = named ?? frames?.base;
   if (sheet === undefined || Object.keys(sheet).length === 0) return undefined;
   return {
@@ -251,14 +252,21 @@ export function containerStyleOf(
 ): ResolvedNodeStyle {
   // By the frame's own path first (#2934), so a system that shares its id with
   // a service elsewhere is not drawn from that service's resolved style. The
-  // painted record is read from the same place the style came from.
-  const pathKey = container.path !== undefined ? nodePathRefId(container.path) : undefined;
+  // painted record is read from the same place the style came from. A deploy frame
+  // is styled by the node its label is from, and by none where it has no such node:
+  // its id can be the bare id of another one (#4505).
+  const path = container.path ?? container.describedBy ?? undefined;
+  const pathKey = path !== undefined ? nodePathRefId(path) : undefined;
+  const id = container.describedBy === undefined ? container.id : undefined;
   const ownStyle = pathKey !== undefined ? styles.nodesByPath.get(pathKey) : undefined;
-  const style = ownStyle ?? styles.nodes.get(container.id) ?? styles.defaultNodeStyle;
+  const style =
+    ownStyle ?? (id !== undefined ? styles.nodes.get(id) : undefined) ?? styles.defaultNodeStyle;
   const painted =
     ownStyle !== undefined
       ? styles.paintedColorsByPath.get(pathKey!)
-      : styles.paintedColors.get(container.id);
+      : id !== undefined
+        ? styles.paintedColors.get(id)
+        : undefined;
   return {
     ...style,
     color: painted?.color ? style.color : palette.textPrimary,
@@ -391,6 +399,11 @@ export function renderContainer(
       // against `data-container-id`, whose spelling is the container's
       // identity (ADR-2714). Absent when no single node answers to the bare id.
       "data-realized-node-id": container.realizedNodeId,
+      // That node's full path, where the ref names exactly one: it tells two
+      // nodes of one id apart, where the id above is absent (#2935).
+      "data-realized-node-path": container.realizedNodePath
+        ? nodePathRefId(container.realizedNodePath)
+        : undefined,
       "data-kind-band": container.kindBand,
       "data-group": container.group ? "true" : undefined,
       "data-expanded": expanded ? "true" : undefined,

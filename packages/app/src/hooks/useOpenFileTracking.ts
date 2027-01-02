@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, type Dispatch } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { AppAction } from "../state/app-reducer.js";
 import { isAtOrBelow } from "../utils/path-scope.js";
+import type { EditorSaves } from "./useEditorSaves.js";
 import type { FileRenamedHandler } from "./useFileTreeOps.js";
 import { useLatestRef } from "./useLatestRef.js";
 
@@ -11,13 +12,12 @@ interface UseOpenFileTrackingArgs {
   dispatch: Dispatch<AppAction>;
   followFileChange: (from: string, to: string | null) => void;
   readAfterCopy: (to: string, copied: Promise<void>) => void;
-  /** Saves the buffer to the open file's path, after every save asked for before. */
-  saveBuffer: () => Promise<void>;
+  editorSavesRef: RefObject<EditorSaves | null>;
 }
 
 interface OpenFileTracking {
   handleFileRenameStart: (newPath: string, copied: Promise<void>) => void;
-  /** Resolves to the open file's new path when its buffer was saved there. */
+  /** Resolves to the open file at its new path when its buffer was saved there. */
   handleFileRenamed: FileRenamedHandler;
   handleFileDeleted: (path: string) => void;
 }
@@ -38,7 +38,7 @@ export function useOpenFileTracking({
   dispatch,
   followFileChange,
   readAfterCopy,
-  saveBuffer,
+  editorSavesRef,
 }: UseOpenFileTrackingArgs): OpenFileTracking {
   const openRef = useLatestRef({ path: currentFilePath, content: fileContent });
   /**
@@ -63,28 +63,34 @@ export function useOpenFileTracking({
   );
 
   const handleFileRenamed = useCallback(
-    async (oldPath: string, newPath: string) => {
+    async (oldPath: string, newPath: string, copied?: ReadonlyMap<string, string>) => {
+      await editorSavesRef.current?.settleBeforeMove(oldPath);
       // A key pressed just before may not be committed yet.
       flushSync(() => {});
       const { touched } = sinceStartRef.current;
+      const oldOpenPath = openRef.current.path ?? "";
+      const inStep = editorSavesRef.current?.contentInStep(oldOpenPath);
       // Committed at once: a key pressed from here on saves to the new path.
       flushSync(() => dispatch({ type: "FILE_OR_FOLDER_MOVED", from: oldPath, to: newPath }));
+      editorSavesRef.current?.moved(oldPath, newPath);
       followFileChange(oldPath, newPath);
       const { path } = openRef.current;
       if (!touched || !path || !isAtOrBelow(path, newPath)) return null;
-      await saveBuffer();
-      return path;
+      await editorSavesRef.current?.saveBuffer(copied?.get(path));
+      // A save that was still on its way to the old path has moved it on.
+      return { path, inStep: editorSavesRef.current?.contentInStep(oldOpenPath) ?? inStep };
     },
-    [openRef, dispatch, followFileChange, saveBuffer],
+    [openRef, dispatch, followFileChange, editorSavesRef],
   );
 
   const handleFileDeleted = useCallback(
     (path: string) => {
+      editorSavesRef.current?.drop(path);
       // Committed at once: no key pressed from here on saves below `path`.
       flushSync(() => dispatch({ type: "FILE_OR_FOLDER_DELETED", path }));
       followFileChange(path, null);
     },
-    [dispatch, followFileChange],
+    [dispatch, followFileChange, editorSavesRef],
   );
 
   return { handleFileRenameStart, handleFileRenamed, handleFileDeleted };

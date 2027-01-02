@@ -1,4 +1,6 @@
 import {
+  barePermalinkCacheKey,
+  canonicalPermalink,
   classifyResolveOutcome,
   errorCacheControl,
   guardBarePath,
@@ -31,8 +33,9 @@ import { resolveRepoPermalink } from "../packages/app/src/render/repo-permalink.
  * deterministic error (a pinned ref with no `.krs`, a model too large to link)
  * are cached briefly too, so a crawler walking unknown paths cannot amplify into
  * repeated GitHub raw fetches; a 5xx is never cached. This is an ephemeral CDN cache, not a new
- * store — the Pages surface stays stateless (ADR-2249). The cache key excludes
- * the URL fragment, so one cached 302 serves every `#krs-…` anchor variant.
+ * store — the Pages surface stays stateless (ADR-2249). The cache key is
+ * the normalised permalink (`barePermalinkCacheKey`), so one cached answer serves
+ * every query string and spelling of it, and every `#krs-…` anchor.
  */
 export async function onRequest(context: {
   request: Request;
@@ -51,9 +54,11 @@ export async function onRequest(context: {
   }
 
   const { decoded, match } = hit;
+  const permalink = canonicalPermalink(decoded);
 
   const cache = caches.default;
-  const cached = await cache.match(request);
+  const cacheKey = new Request(barePermalinkCacheKey(url.origin, permalink));
+  const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
   // Bind `fetch` to the global scope before handing it off: the Workers runtime
@@ -62,10 +67,9 @@ export async function onRequest(context: {
   // does (`this.fetchImpl(url)`). Node's fetch tolerates this, so the unit tests
   // don't catch it — the wrapper is the boundary guard.
   const boundFetch: typeof fetch = (input, init) => fetch(input, init);
-  const permalink = decoded.replace(/^\/+/, "");
   const result = await resolveRepoPermalink(permalink, boundFetch);
 
-  const outcome = classifyResolveOutcome(result, hasExplicitRef(decoded));
+  const outcome = classifyResolveOutcome(result, hasExplicitRef(permalink));
   // The path parsed as `<owner>/<repo>` but was never a permalink (a path not
   // ending in `.krs`, say) — give it back to the SPA, which is where it went
   // before this route existed.
@@ -75,7 +79,7 @@ export async function onRequest(context: {
   // Populate the cache off the response path; a put failure must not break the
   // response (e.g. an environment where the Cache API is a no-op).
   if (response.headers.get("Cache-Control")?.startsWith("public")) {
-    context.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+    context.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
   }
   return response;
 }

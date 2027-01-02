@@ -13,6 +13,7 @@ import {
   type OrganizationBlock,
   type ResolvedStyles,
   type TeamDependencyReport,
+  type ModelAnchorIds,
 } from "@karasu-tools/core";
 import { useMemo } from "react";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
@@ -30,14 +31,21 @@ interface OrgViewState {
   orgDiagnostics: Diagnostic[];
   orgWarnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /** `OrgCompileResult.systemAnchorPaths`: where a usecase-level hash restores to (#4189). */
+  systemAnchorPaths: Map<string, string[]>;
+  /** Every id of the model an anchor can name, from the same compile (#4138). */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
+  /** The file of each team and member, by path: where a jump to its definition goes (#4237). */
+  orgFileIndexByPath: Map<string, string>;
   styles: ResolvedStyles | undefined;
   /**
    * Team dependencies derived from `owns` × the logical edges (#2636). Comes
    * off the same org compile as `organizations`, so the graph cannot show a
-   * different model than the tree beside it.
+   * different model than the tree beside it. A function, so reading the state
+   * does not run the join: copying `orgBase.teamDependencies` would.
    */
-  teamDependencies: TeamDependencyReport;
+  teamDependencies: () => TeamDependencyReport;
   /** The entry `nodePathIndex` and `organizations` were compiled from (#3598). */
   compiledEntryPath: string | null;
   /**
@@ -71,7 +79,8 @@ export function useOrgView(
 ): OrgViewState & {
   recompile: () => void;
   expandedTeamIds: ReadonlySet<string>;
-  toggleTeamExpand: (teamId: string) => void;
+  /** Takes a team's `teamKey`, so one of two same-id teams expands alone (#4237). */
+  toggleTeamExpand: (teamKey: string) => void;
   orgTreeSvg: string;
   orgTreeExportSvg: string;
   teamDependencySvg: string;
@@ -97,6 +106,9 @@ export function useOrgView(
       emptyStateLabels,
       annotationBadgeLabels,
       theme,
+      comparedWith: compareEntryPath
+        ? { entryPath: compareEntryPath, fs: compareFs ?? fs }
+        : undefined,
     });
 
     // Diff-mode replaces only the SVG and diagnostics; the org metadata
@@ -119,19 +131,42 @@ export function useOrgView(
     if (base.diagramType !== "org") return null;
     const orgBase = base;
 
+    // One list for the state and its fingerprint, as in `useSystemView`. An
+    // edit can leave the org diagram as it was and still change these: a nested
+    // team's label or color, which the tree and the outline show (#4322), or a
+    // new domain, service or usecase, which the history hook must drill to
+    // (#4138, #4189).
+    const model = {
+      nodePathIndex: orgBase.nodePathIndex,
+      systemAnchorPaths: orgBase.systemAnchorPaths,
+      anchorIds: orgBase.anchorIds,
+      organizations: orgBase.organizations,
+      orgFileIndexByPath: orgBase.orgFileIndexByPath,
+      styles: orgBase.styles,
+    };
+
     return {
       // Org's fingerprint intentionally omits nodeMetadata (it carries none).
       // The entry is part of it: two files can draw the same org view, and the
       // path index of the one now open must still replace the other's (#3598).
-      fingerprint: `${entryPath}\n${computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics })}`,
+      fingerprint: [
+        entryPath,
+        computeViewResultFingerprint({ svg, warnings: orgBase.warnings, diagnostics, model }),
+        // The dependency graph reads edges the org view does not draw. Only
+        // while it is drawn: reading the report runs the join.
+        teamDependenciesOpen ? JSON.stringify(orgBase.teamDependencies) : "",
+      ].join("\n"),
       // On error keep the prior org metadata (only swap in the stale SVG +
-      // fresh diagnostics), matching the prior per-hook behavior.
+      // this entry's findings), matching the prior per-hook behavior.
       errorState: (svgToShow, prev) => ({
         orgSvg: svgToShow,
         orgDiagnostics: diagnostics,
-        orgWarnings: prev.orgWarnings,
+        orgWarnings: orgBase.warnings,
         nodePathIndex: prev.nodePathIndex,
+        systemAnchorPaths: prev.systemAnchorPaths,
+        anchorIds: prev.anchorIds,
         organizations: prev.organizations,
+        orgFileIndexByPath: prev.orgFileIndexByPath,
         styles: prev.styles,
         teamDependencies: prev.teamDependencies,
         compiledEntryPath: prev.compiledEntryPath,
@@ -141,10 +176,8 @@ export function useOrgView(
         orgSvg: svg,
         orgDiagnostics: diagnostics,
         orgWarnings: orgBase.warnings,
-        nodePathIndex: orgBase.nodePathIndex,
-        organizations: orgBase.organizations,
-        styles: orgBase.styles,
-        teamDependencies: orgBase.teamDependencies,
+        ...model,
+        teamDependencies: () => orgBase.teamDependencies,
         compiledEntryPath: entryPath,
         settledEntryPath: entryPath,
       }),
@@ -163,9 +196,12 @@ export function useOrgView(
       orgDiagnostics: [],
       orgWarnings: [],
       nodePathIndex: new Map(),
+      systemAnchorPaths: new Map(),
+      anchorIds: { system: [], org: [] },
       organizations: [],
+      orgFileIndexByPath: new Map(),
       styles: undefined,
-      teamDependencies: EMPTY_TEAM_DEPENDENCIES,
+      teamDependencies: () => EMPTY_TEAM_DEPENDENCIES,
       compiledEntryPath: null,
       settledEntryPath: null,
     },
@@ -185,6 +221,9 @@ export function useOrgView(
       compareFs,
       emptyStateLabels,
       annotationBadgeLabels,
+      // Opening the graph recompiles: edits made while it was closed did not
+      // publish, as the report was not in the fingerprint then.
+      teamDependenciesOpen,
     ],
   });
   const { recompile } = state;
@@ -218,12 +257,13 @@ export function useOrgView(
   // empty state. Two callers each deciding what "no teams" looks like is how
   // they end up disagreeing (the toggle's own gate is a different question —
   // whether to offer the mode at all — and stays in `PreviewViewControls`).
+  const { teamDependencies } = state;
   const teamDependencySvg = useMemo(
     () =>
       teamDependenciesOpen
-        ? renderTeamDependencyGraph(state.teamDependencies, { theme, emptyStateLabels })
+        ? renderTeamDependencyGraph(teamDependencies(), { theme, emptyStateLabels })
         : "",
-    [teamDependenciesOpen, state.teamDependencies, theme, emptyStateLabels],
+    [teamDependenciesOpen, teamDependencies, theme, emptyStateLabels],
   );
 
   return {

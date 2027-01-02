@@ -11,6 +11,7 @@ related_to:
   - ADR-2922
   - ADR-1758
   - ADR-2939
+  - ADR-3797
   - ADR-2901
   - ADR-2397
   - ADR-3271

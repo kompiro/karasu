@@ -14,7 +14,7 @@ known_consumers:
   - app
 discovered_from:
   - issue: "#2184"
-  - root_cause_file: "packages/core/src/resolver/warnings.ts"
+  - root_cause_file: "packages/core/src/resolver/placement-warnings.ts"
   - root_cause_adr: "ADR-2165"
 related_to:
   - TPL-2165
@@ -102,6 +102,8 @@ pnpm --filter @karasu-tools/core test -- warnings
 
 ## 関連テスト
 
+- `packages/core/src/parser/cyclic-dependencies.test.ts` — 「a cycle is found wherever its edges are written」。エッジを外に並べる・
+  起点の node の中に書く・混ぜるのどれでも、同じ循環が見つかること（#4404）
 - `packages/core/src/resolver/warnings.test.ts` — `unassigned-domain warning`。ファイル直下と `system` 直下の
   両方の綴りで警告が出ること、「covers every parent canContain lets hold a domain」（`canContain` 上の全親の走査）、
   2 つの綴りが混在したときの順序、`canContain` 外の入れ子は `node-not-in-context` に任せて二重報告しないこと

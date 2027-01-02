@@ -1,3 +1,4 @@
+import type { FoldedGroup, FrameEnd, MergedLine } from "./card-edge.js";
 import type {
   LogicalNodeKind,
   DeployNodeKind,
@@ -10,19 +11,21 @@ import type { DomainEdgeDetail } from "../view/view-slice.js";
 import type { EdgeDirection, ResolvedLayoutHints } from "../types/style.js";
 import type { CategoryId } from "./category-collapse.js";
 import type { GroupLabelIndex } from "./group-labels.js";
-import type { Point } from "./edge-geometry.js";
 import type { CrossingMarks } from "./crossing-mark-types.js";
 
 export type { HopMark, JunctionMark, TrunkBand, CrossingMarks } from "./crossing-mark-types.js";
+import type { RealizedNode } from "./realized-node.js";
+import type { WithheldLabel } from "./withheld-label.js";
+export type { WithheldLabel } from "./withheld-label.js";
 
 export type LayoutNodeProperties = CommonProperties & {
   role?: string;
-  /** Owning team **id** — the identity the `data-team-button` navigates by. */
+  /** Owning team id (the `data-team-button`) and its full path, organization first (#4237). */
   team?: string;
+  teamPath?: readonly string[];
   /**
-   * Owning team's declared `label`, when it has one. The chip renders this and
-   * falls back to {@link team}, so a card and a `Group by: team` frame title
-   * name the same team the same way (Issue #2157).
+   * Owning team's declared `label`; the chip falls back to {@link team}, so a card
+   * and a `Group by: team` frame title name a team the same way (Issue #2157).
    */
   teamLabel?: string;
   /** Client-only: operation-tied storage resources rendered inline on the card. */
@@ -45,15 +48,17 @@ export interface LayoutNode {
   id: string;
   /**
    * Full path of the node this card stands for (canvas scope plus the node's
-   * own id), set by the layout for the real nodes of a logical-view canvas.
-   * Ghosts and synthetic stubs (collapse / category) carry none. The renderer
+   * own id), set by the layout for the cards of a logical-view canvas. Ghosts
+   * carry none; a collapse stub's names no declared node (#4356). The renderer
    * emits it as `data-node-path` in the `nodePathRefId` text form so a click
    * can name exactly one node where `data-node-id` names a set (#2917): two
    * systems may both declare `Api`, and the multi-system root draws both.
    */
   path?: readonly string[];
-  /** Path of the node a ghost card shows, for style and facets only: its id may be a key (#4038). */
+  /** Path of the node a ghost card shows, as its id may be a key (#4038): `data-source-node-path`. */
   sourcePath?: readonly string[];
+  /** What its edges call the card, where one of another system has its id (#4411): `data-node-key`. */
+  key?: string;
   label: string;
   /** Source-node tags (e.g. `external`, the collapse-stub marker). Used by the
    * renderer to detect collapsible categories and stubs (Issue #1821). */
@@ -62,6 +67,8 @@ export interface LayoutNode {
   properties: LayoutNodeProperties;
   descriptionSummary?: string;
   linkCount: number;
+  /** What the table of an entity links to (#4532). Its documents share the card's 📖. */
+  tableLinks?: readonly LinkEntry[];
   hasChildren: boolean;
   hasDescription: boolean;
   x: number;
@@ -69,6 +76,7 @@ export interface LayoutNode {
   width: number;
   height: number;
   ghost?: boolean;
+  folded?: FoldedGroup;
   /**
    * Set on a ghost card placed in the ghost band (#2823), with the side of the
    * focus frame it sits on. Such a card counts as a card of a row for routing
@@ -100,16 +108,23 @@ export interface LayoutNode {
   chipZone?: Rect;
 }
 
-export interface LayoutEdge {
+export interface LayoutEdge extends MergedLine {
   from: string;
   to: string;
   label?: string;
   /** `KrsEdge.to`, when it is a path into the card at `to`; what style and diff state key on. */
   writtenTo?: string;
+  /** `edgeOwnStyleKey` of the edge. A collapse stub finds no entry under it. */
+  styleKey?: string;
   fromPoint: { x: number; y: number };
   toPoint: { x: number; y: number };
   /** "sync" (`->`) or "async" (`-->`); needed to disambiguate canonicalId in the SVG output. */
   kind?: "sync" | "async";
+  /**
+   * Derived between two services from their domain edges (`tags: ["implicit"]`):
+   * its label is one domain edge's or `N domain edges`, so `edgeDiffKey` leaves it out (#4102).
+   */
+  implicit?: boolean;
   /**
    * The resolver-derived canonical id for `edge#<id>` style selectors. Mirrors
    * `KrsEdge.canonicalId`; left undefined for edges that lost their id to a
@@ -118,6 +133,10 @@ export interface LayoutEdge {
    */
   canonicalId?: string;
   ghost?: boolean;
+  /** A routed loop of the deploy view, whose edges are all `ghost` (`routeDeployLoops`). */
+  loop?: boolean;
+  /** Set where one end is the service this page is of: its frame, not a card. */
+  frameEnd?: FrameEnd;
   /**
    * A ghost band edge (#2823): a ghost entity or ghost domain relation. It is
    * still drawn muted (`ghost`), but the routing chain routes it like any other
@@ -130,13 +149,11 @@ export interface LayoutEdge {
   /**
    * This edge's compare-mode state, resolved while the edge was laid out rather
    * than looked up later by `edgeKey` (#2756).
-   *
    * Only the multi-system root sets it, and it exists because that key is not
    * unique there: two system frames may each draw an `Api->Store`, so one shared
    * keyed map has to answer for both and the last writer decides. A removal in
    * one system then reads back as `unchanged` and disappears from the diff.
-   * Carrying the state on the edge is the same move `domainEdges` makes for the
-   * same reason. Unset elsewhere, where the keyed lookup stays the answer.
+   * Unset elsewhere, where the keyed lookup stays the answer.
    */
   diffState?: string;
   /**
@@ -144,8 +161,7 @@ export interface LayoutEdge {
    * of the multi-system root (#2934, #4139). There the map is keyed by (system,
    * id), so the bare `from` / `to` cannot name the card when two systems both
    * hold an `Api`; the draw.io exporter and the mutual-pair search resolve the
-   * endpoints through these. Unset elsewhere, where `from` / `to` are the map
-   * keys.
+   * endpoints through these. Elsewhere `from` / `to` are the map keys.
    */
   fromKey?: string;
   toKey?: string;
@@ -194,7 +210,7 @@ export interface LayoutEdge {
   groupBackward?: boolean;
   /**
    * Set by the aggregation-trunk pass (`aggregateGroupTrunks`, #1859 P2c-B) to
-   * the shared target's id when this edge is merged onto a target's trunk spine
+   * the shared target's id (`bundleEnd`) when this edge is merged onto a target's trunk spine
    * with ≥ 1 other edge. Edges sharing a `trunkId` run down one vertical lane
    * and enter the target once; the elbow (`waypoints[0]`) where each stub meets
    * the spine is the merge point P2c-C marks with a junction dot. Edge identity
@@ -203,7 +219,7 @@ export interface LayoutEdge {
   trunkId?: string;
   /**
    * The mirror of `trunkId` (#2885): set by `aggregateGroupSourceTrunks` to the
-   * shared source's id when this edge leaves that source on one spine with ≥ 1
+   * shared source's id (`bundleEnd`) when this edge leaves that source on one spine with ≥ 1
    * other edge and branches off at its own target's row. Siblings share the
    * source exit and the spine down to where each leaves; the branch
    * (`waypoints[last]` onward) is the edge's own. Never set together with
@@ -234,7 +250,7 @@ export interface Rect {
   height: number;
 }
 
-export interface ContainerRect {
+export interface ContainerRect extends RealizedNode {
   id: string;
   label: string;
   x: number;
@@ -309,23 +325,12 @@ export interface ContainerRect {
    * the ⊖ collapse control's `data-expand-node` so the app can un-expand it.
    */
   expanded?: boolean;
-  /**
-   * The expanded container's own node id (#1921). Set together with `expanded`;
-   * the value the `data-expand-node` control carries.
-   */
+  /** The expanded container's own node id (#1921), carried by `data-expand-node`. */
   nodeId?: string;
-  /**
-   * The bare id of the node a deploy container realizes (#2818), carried from
-   * `DeployContainer.nodeId` and so set only when that id names this
-   * container's nodes and nothing else. The renderer emits it as
-   * `data-realized-node-id`, which is what a viewer matches a node id against:
-   * the container's own `id` is its identity and can be spelled in a way the
-   * node id space has no word for (a qualified path, a quoted segment), so a
-   * consumer must not decode it back into a node id. Deploy-only — the system
-   * view's expanded frame keeps its own node in `nodeId` above, and the two
-   * never share a field because the container renderer is shared.
-   */
-  realizedNodeId?: string;
+  /** Full path of `nodeId`: a card on the canvas may share its id (#4383). */
+  nodePath?: readonly string[];
+  /** On the root of several systems, the key `nodeId`'s card would have (`LayoutEdge.fromKey`). */
+  nodeKey?: string;
   /**
    * Full path of the logical node this frame stands for: a root-view system
    * frame, a drilled view's focused container, or one of its ancestors. The
@@ -441,12 +446,11 @@ export type DisplayMode = "shape" | "icon";
 
 /**
  * Optional render toggles for the `layout()` entry point (layout.ts). Every field is optional; a bare
- * `layout(viewSlice)` lays out with defaults. Grouped as an object (rather than
- * trailing positionals) so new toggles append a named field instead of another
- * comma-counted slot — and so the two adjacent `ReadonlySet` params
- * (`collapsedCategories` / `collapsedGroups`) can't be slot-swapped. See #1875.
+ * `layout(viewSlice)` lays out with defaults. An object rather than positionals,
+ * so that no two alike params can be slot-swapped (#1875).
  */
 export interface LayoutOptions {
+  /** `KrsFile.ownerTeamKeys`; a bare team id as the value is read too. */
   ownerIndex?: Map<string, string>;
   /**
    * Resolved shape name for a node (from the style cascade). measureNode
@@ -462,6 +466,8 @@ export interface LayoutOptions {
     /** The card's full path, when it has one, so a shared id measures its own shape (#2934). */
     path?: readonly string[],
   ) => string | undefined;
+  /** A node's border width, looked up like {@link shapeForNode}: a medallion is stroked with it. */
+  borderWidthFor?: (id: string, annotations: readonly string[], path?: readonly string[]) => number;
   /**
    * The corner lane a node's chrome occupies (#2420), so ports can keep out of
    * it (#2422). Injected rather than computed here because the lane's width
@@ -484,16 +490,16 @@ export interface LayoutOptions {
   withheldLabels?: (result: LayoutResult) => readonly WithheldLabel[];
   /**
    * The renderer's label pass, run on the canvas's own edges: the boxes of the
-   * labels it draws, at the places it seats them (#3889). The ghost band's lines
-   * are routed after the canvas's and keep off these boxes. A band line is no
-   * obstacle to a canvas label (#2360), so the boxes are the drawn ones except
-   * where a band line moves a mutual pair's split or a band label an author
-   * positioned is in the way (`canvasLabelsOf`).
-   * Omitted (draw.io, bare layout), the band's lines do not look at labels.
+   * labels it draws, at the places it seats them (#3889). A canvas with a loop is
+   * sized by them (#4098), and the ghost band's lines, routed after the canvas's,
+   * keep off them. A band line is no obstacle to a canvas label (#2360), so the
+   * boxes are the drawn ones except where a band line moves a mutual pair's split or
+   * a loop, or a band label an author positioned is in the way (`canvasLabelsOf`).
+   * Omitted (draw.io, bare layout), nothing looks at labels.
    */
   canvasLabelBoxes?: (result: LayoutResult) => readonly Rect[];
   /**
-   * Team id → declared `label`, from `buildTeamLabelIndex`. Supplies the chip's
+   * `teamKey` → declared `label`, from `buildTeamLabelIndex`. Supplies the chip's
    * display string on every axis (the group-frame titles get theirs from
    * `groupLabels`, which only exists when grouping by team). Omitted → the chip
    * falls back to the team id (Issue #2157).
@@ -590,11 +596,4 @@ export interface LayoutOptions {
    * keep their diff decoration, re-keyed onto the stub id (#1886).
    */
   edgeDiffState?: ReadonlyMap<string, string>;
-}
-
-/** A label the renderer's pass could not seat, at its default anchor, with its box size (#3036). */
-export interface WithheldLabel {
-  anchor: Point;
-  width: number;
-  height: number;
 }

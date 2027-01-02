@@ -14,6 +14,7 @@ import type { KrsFile } from "../../types/ast.js";
 import type { StyleSheet } from "../../types/style.js";
 import type { LayoutOptions } from "../layout-types.js";
 import { buildAllViewsSvg } from "../drill-down-svg.js";
+import { compileSystemDiff } from "../../compile/compile-diff.js";
 
 const EXAMPLES = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../examples");
 
@@ -43,12 +44,18 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
-/** Resolve every `.krs` file under `examples/` as an entry point, in path order. */
-export async function loadExampleCorpus(): Promise<ExampleEntry[]> {
+/** Every file under `examples/` in a file system of its own, and the files, in path order. */
+async function exampleFiles(): Promise<{ fs: InMemoryFileSystemProvider; files: string[] }> {
   const files = walk(EXAMPLES, []).sort();
   const fs = new InMemoryFileSystemProvider();
   for (const file of files)
     await fs.writeFile(`/${relative(EXAMPLES, file)}`, readFileSync(file, "utf8"));
+  return { fs, files };
+}
+
+/** Resolve every `.krs` file under `examples/` as an entry point, in path order. */
+export async function loadExampleCorpus(): Promise<ExampleEntry[]> {
+  const { fs, files } = await exampleFiles();
   const entries: ExampleEntry[] = [];
   for (const file of files.filter((f) => f.endsWith(".krs"))) {
     const name = relative(EXAMPLES, file);
@@ -66,12 +73,17 @@ export async function loadExampleCorpus(): Promise<ExampleEntry[]> {
 
 /**
  * Render every view of an entry the way the all-views bundle does: the system
- * view and each drill-down level under `mode`, plus the deploy and org views.
+ * view and each drill-down level under `mode`, plus the deploy and org views,
+ * with the facet overlay showing `selectedFacets` when given.
  * Returns the bundle's SVG. A test that wraps `layout` sees every logical
  * canvas laid out on the way, and one that wraps `layoutDeploy` every deploy
  * canvas; the org view has its own tree renderer and goes through neither.
  */
-export function renderEveryView(entry: ExampleEntry, mode: GroupByMode): string {
+export function renderEveryView(
+  entry: ExampleEntry,
+  mode: GroupByMode,
+  selectedFacets?: readonly string[],
+): string {
   return buildAllViewsSvg(
     entry.krsFile,
     undefined,
@@ -80,7 +92,33 @@ export function renderEveryView(entry: ExampleEntry, mode: GroupByMode): string 
     undefined,
     undefined,
     mode === "none" ? undefined : mode,
-    undefined,
+    selectedFacets,
     entry.styleSheets,
   ).svg;
+}
+
+/**
+ * Compare mode over the corpus: each `.krs` file against the one before it in
+ * the same directory (`ec-platform`'s steps, `payroll-split`'s planned and
+ * migrating, and unrelated neighbours that differ in everything), in the system
+ * view under `mode`, the way `compileSystemDiff` draws it. Returns each SVG.
+ */
+export async function renderEveryComparison(
+  mode: GroupByMode,
+): Promise<{ name: string; svg: string }[]> {
+  const { fs, files } = await exampleFiles();
+  const krs = files.filter((f) => f.endsWith(".krs")).map((f) => `/${relative(EXAMPLES, f)}`);
+  const out: { name: string; svg: string }[] = [];
+  for (let i = 1; i < krs.length; i++) {
+    if (dirname(krs[i]) !== dirname(krs[i - 1])) continue;
+    const { svg } = await compileSystemDiff({
+      beforeEntryPath: krs[i - 1],
+      afterEntryPath: krs[i],
+      fs,
+      viewPath: [],
+      groupBy: mode === "none" ? undefined : mode,
+    });
+    out.push({ name: `${krs[i - 1].slice(1)} -> ${krs[i].slice(1)}`, svg });
+  }
+  return out;
 }

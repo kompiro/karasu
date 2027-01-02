@@ -4,8 +4,10 @@
  * nesting, and the empty-canvas container fallback.
  */
 import type { ViewSlice } from "../view/view-slice.js";
-import type { LayoutNode, LayoutEdge, ContainerRect, DisplayMode } from "./layout-types.js";
+import { canvasScopeOf, chainPathOf } from "../view/unassigned-system.js";
+import type { LayoutNode, LayoutEdge, ContainerRect, DisplayMode, Rect } from "./layout-types.js";
 import {
+  CANVAS_LABEL_MARGIN,
   CONTAINER_PADDING,
   CONTAINER_LABEL_HEIGHT,
   GHOST_MARGIN,
@@ -35,10 +37,12 @@ export function translateEdgePoints(edges: readonly LayoutEdge[], dx: number, dy
   }
 }
 
+/** `labels` are the boxes the canvas has to hold besides (`drawLoops`); they are shifted too. */
 export function normalizeCoordinates(
   containers: ContainerRect[],
   layoutNodes: Map<string, LayoutNode>,
   layoutEdges: LayoutEdge[],
+  labels: readonly Rect[] = [],
 ): void {
   let minX = Infinity;
   let minY = Infinity;
@@ -60,6 +64,11 @@ export function normalizeCoordinates(
       minX = Math.min(minX, p.x);
       minY = Math.min(minY, p.y);
     }
+  }
+
+  for (const label of labels) {
+    minX = Math.min(minX, label.x - CANVAS_LABEL_MARGIN + CONTAINER_PADDING);
+    minY = Math.min(minY, label.y - CANVAS_LABEL_MARGIN + CONTAINER_PADDING);
   }
 
   const shiftX = minX < CONTAINER_PADDING ? CONTAINER_PADDING - minX : 0;
@@ -86,6 +95,10 @@ export function normalizeCoordinates(
       node.y += shiftY;
     }
     translateEdgePoints(layoutEdges, shiftX, shiftY);
+    for (const label of labels) {
+      label.x += shiftX;
+      label.y += shiftY;
+    }
   }
 
   // Assert non-negative coordinates after normalization (dev/test only).
@@ -159,6 +172,7 @@ export function computeTotalDimensions(
   layoutNodes: Map<string, LayoutNode>,
   layoutEdges: LayoutEdge[],
   displayMode?: DisplayMode,
+  labels: readonly Rect[] = [],
 ): { width: number; height: number } {
   const { NODE_GAP } = getLayoutConstants(displayMode);
   let totalWidth = 0;
@@ -181,6 +195,10 @@ export function computeTotalDimensions(
       totalHeight = Math.max(totalHeight, p.y + NODE_GAP);
     }
   }
+  for (const label of labels) {
+    totalWidth = Math.max(totalWidth, label.x + label.width + CANVAS_LABEL_MARGIN);
+    totalHeight = Math.max(totalHeight, label.y + label.height + CANVAS_LABEL_MARGIN);
+  }
   return { width: totalWidth, height: totalHeight };
 }
 
@@ -198,7 +216,7 @@ export function buildContainersForEmpty(viewSlice: ViewSlice): ContainerRect[] {
       width: minW,
       height: minH,
       ghost: false,
-      path: [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id],
+      path: canvasScopeOf(viewSlice),
     });
   }
 
@@ -213,7 +231,7 @@ export function buildContainersForEmpty(viewSlice: ViewSlice): ContainerRect[] {
       width: inner ? inner.width + GHOST_MARGIN * 2 : minW + GHOST_MARGIN * 2,
       height: inner ? inner.height + GHOST_MARGIN * 2 : minH + GHOST_MARGIN * 2,
       ghost: true,
-      path: viewSlice.ancestorChain.slice(0, i + 1).map((n) => n.id),
+      path: chainPathOf(viewSlice.ancestorChain.slice(0, i + 1)),
     });
   }
 
@@ -313,7 +331,7 @@ export function nestContainers(
       width: gw,
       height: gh,
       ghost: true,
-      path: viewSlice.ancestorChain.slice(0, i + 1).map((n) => n.id),
+      path: chainPathOf(viewSlice.ancestorChain.slice(0, i + 1)),
     });
   }
 

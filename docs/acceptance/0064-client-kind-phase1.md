@@ -26,7 +26,7 @@ Phase 1 のスコープは「最小実装」: kind の追加・サブタイプ�
 3. system 図に `モバイルアプリ` のノードが描画されている
 4. 同ノードは `service` の青色とは異なる色（紫系）でレンダリングされている
 5. `Customer → MobileApp → ECommerce` の経路がエッジとして表示されている
-6. 警告パネルにエラーは出ていない
+6. 診断パネルにエラーは出ていない
 
 ### 2. 認識される 7 種の form-factor タグがすべて受理される
 
@@ -62,7 +62,7 @@ system T {
 
 ### 3. system 外の `client` で警告
 
-以下の `.krs` を開くと WarningPanel に「Client "..." is not assigned to any system」が表示される。
+以下の `.krs` を開くと診断パネル（閉じていれば見出しを押して開く）に「Client "..." is not assigned to any system」が表示される。
 
 ```krs
 client OrphanApp [web] { label "Orphan" }

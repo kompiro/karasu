@@ -91,7 +91,8 @@ have this recommendation surfaced automatically (see L2 below).
 For a [deep permalink](../spec/permalink.md) — a link that lands the reader drilled
 into one element — name the element by its author-given `id`, e.g.
 `system.krs#krs-system-payment-api` in the `source`. Identity is always the `id`,
-never a `label`.
+never a `label`. Write a non-ASCII id as it is (`#krs-system-編集`), not in the
+percent-encoded form an address bar may copy: the check compares it as text.
 
 ## Worked example
 

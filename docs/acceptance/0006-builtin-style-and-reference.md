@@ -34,7 +34,7 @@ npm run format:check  # フォーマット OK
 > `async edges are dashed and sync edges are solid`。
 >
 > 判定の作り: シェイプは `shapes.ts` が出す**ジオメトリの分類**で見る（cylinder と
-> queue はどちらも `path` + `ellipse` で cap を伸ばす軸だけが違うため、「ellipse が
+> queue はどちらも カードに載る絵が `path` + `ellipse` で、cap を伸ばす軸だけが違うため、「ellipse が
 > ある」では queue が cylinder で描かれても通ってしまう）。色は hex 固定ではなく
 > **関係と色相クラス**で見る（service は青優勢、`[external]` は service より彩度が
 > 低く別色、かつ破線）。`default-style.ts` の色調整では落ちず、external が service
@@ -129,12 +129,12 @@ system Demo {
 ### AC-1.4: 存在しないスタイルファイルのインポート
 
 - [ ] `.krs` ファイルに `@import "nonexistent.krs.style"` を記述
-- [x] 警告パネルに warning（error ではない）が表示される
+- [x] 診断パネルに warning（error ではない）が表示される
 > ✅ Automated — `packages/core/src/fs/import-resolver.test.ts` › `returns warning diagnostic for missing style file`（severity `warning` / code `style-file-not-found` の診断発行を検証）
 
 - [ ] 描画はビルトインスタイルで正常に行われる
 
-> manual / visual review — 警告パネルへの表示と描画継続の同時確認はライブセッションで行う。
+> manual / visual review — 診断パネル（閉じていれば見出しを押して開く）への表示と描画継続の同時確認はライブセッションで行う。
 
 ## AC-2: 冗長なデフォルトの削除（Phase 2）
 

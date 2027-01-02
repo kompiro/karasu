@@ -76,9 +76,31 @@ type: product
 
   > ✅ Automated — `packages/cli/src/render.e2e.test.ts` › karasu render: diagnostic locations name their file (#2715) › built-in icons resolve in karasu render (#2802) › warns when a url() names no icon, and still renders the node as a box
 
-- [x] TC-13: `compile()` の warning が値の位置（`loc`）を保ち、app の警告パネルが行を示せる
+- [x] TC-13: `compile()` の warning が値の位置（`loc`）を保ち、app の診断パネルが行を示せる
 
   > ✅ Automated — `packages/core/src/compile/all-views-project-styles.test.ts` › validates the imported sheet, placing each finding in the style file
+
+### AC-5: 組み込みアイコンの名前が、ソースを開かずに分かる（#2858）
+
+- [x] TC-14: `docs/spec/style.md` と `style.ja.md` の「組み込みアイコン」節の表が、生成モジュールの全アイコン名と書き方を載せ、`pnpm gen:reference --check` を通る
+
+  > ✅ Automated — `scripts/reference/gen-docs.test.ts` › reference docs codegen › the committed spec docs are up to date (run `pnpm gen:reference` if this fails)
+
+- [x] TC-15: `getReference().builtinIcons` が、core が登録するアイコンとちょうど同じ名前を持つ
+
+  > ✅ Automated — `packages/core/src/builtins/reference.test.ts` › getReference › lists exactly the icons core registers, each with the declaration that draws it
+
+- [x] TC-16: アプリの reference の Styles タブが、同じ一覧を en / ja の両方で表示する
+
+  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab lists every built-in icon name (en, #2858) ／ Styles tab lists every built-in icon name (ja, #2858)
+
+- [x] TC-17: 一覧の各行が、名前の横にそのアイコンの絵を出す。絵にプレースホルダー（`{{…}}`）が残らない
+
+  > ✅ Automated — `packages/app/src/components/ReferenceContent.test.tsx` › ReferenceContent › Styles tab draws each built-in icon beside its name, with every placeholder filled ／ `packages/core/src/renderer/svg-icon-loader.test.ts` › leaves no placeholder of any built-in icon, inline or on a card (#4278)
+
+- [x] TC-18: dark / light のどちらでも全アイコンが背景から見分けられる色で描かれ、アプリが開く幅 560px の reference ウィンドウに Styles タブが横スクロールなしで収まる
+
+  > ✅ Automated — `packages/e2e/tests/at-2858-builtin-icon-reference.spec.ts` › every icon is painted, readable on the window, and fits its width（dark / light）
 
 ### 手動確認
 

@@ -13,6 +13,7 @@ known_consumers:
 discovered_from:
   - issue: "#3385"
   - issue: "#3657"
+  - issue: "#3730"
   - root_cause_file: "scripts/coderabbit/review-state.ts"
 related_to:
   - TPL-2909
@@ -51,6 +52,9 @@ scope:
 - `auto_incremental_review: false` により、main を取り込むだけの push にはレビューが来ない。判定が HEAD ちょうどへの
   答えだけを読むと、前のコミットへのレビューが済んでいても来ない答えを待つ。人が見ても「Review skipped」と
   check の `skipped` だけが目に入り、未レビューと誤読する（#3657）
+- CodeRabbit が一部のファイルの変更を読めなかった回は、指摘が無くても「No actionable comments were generated」を
+  書かず、`operational_warnings` 欄に「Review coverage is incomplete」を書くだけになる。判定は文だけを答えとして
+  読んでいたので、指摘ゼロの回を `waiting` のまま 30 分待って `timeout` にした（#3730。#3729 で観測）
 
 ## チェックリスト
 
@@ -70,7 +74,11 @@ scope:
   `since` より前の書き換えは数えない。欄で限定するのは、コメントの残りが PR の要約で、同じ文を引用しうるため
 - 同じく `commitsWithSameChange` は、main の取り込みだけが後に続き PR の変更が変わっていないコミットを HEAD と同じに
   扱う。判定は本文の表現ではなく git で行う（ローカルレビューの記録と同じ問い。TPL-3286）
+- 同じく `cleanSummaryOfHead` は、HEAD を挙げた要約に文が無くても、`operational_warnings` 欄に「Review coverage is
+  incomplete」があれば HEAD への答えとして読む（`recent_review` / `recent_review_status` 欄に「Actionable comments
+  posted」と書いた古い形を除く）。この要約はレビューが終わったことしか言わず、指摘の有無は HEAD への
+  review と thread が決める。読めなかったファイルは `unreviewedFiles` で出力に出し、答えとして読んだことで隠さない（#3730）
 
 ## 関連テスト
 
-- `scripts/coderabbit/review-state.test.ts`：指摘ゼロの要約を新旧両方の形で読むこと、walkthrough に引用された文を答えと読まないこと、古いコミットを挙げた要約を数えないこと、main の取り込みだけが後に続くコミットへの答えを HEAD への答えとして読むこと（`classify` / `commitsWithSameChange`）
+- `scripts/coderabbit/review-state.test.ts`：指摘ゼロの要約を新旧両方の形で読むこと、walkthrough に引用された文を答えと読まないこと、読めないファイルがあった回の要約を HEAD への答えとして読み（指摘の有無は thread で決まる）、そのファイルを並べること（`unreviewedFiles`）、古いコミットを挙げた要約を数えないこと、main の取り込みだけが後に続くコミットへの答えを HEAD への答えとして読むこと（`classify` / `commitsWithSameChange`）

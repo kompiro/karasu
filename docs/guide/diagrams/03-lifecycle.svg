@@ -17,7 +17,7 @@
 <g data-node-id="LegacyPayment" data-node-path="ECPlatform.LegacyPayment" data-node-kind="service" data-has-children="false" data-has-description="true" opacity="0.6"><rect x="60" y="246" width="340" height="102" rx="8" ry="8" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="2"/>
 <text x="230" y="280" text-anchor="middle" dy="0.35em" fill="#0C4A6E" font-size="13px" font-weight="bold" font-family="sans-serif">Payment (old)</text>
 <text x="230" y="297" text-anchor="middle" dy="0.35em" fill="#0C4A6E" font-size="11px" font-family="sans-serif" opacity="0.9">Old payment. Migrating to NewPayment.</text>
-<text x="230" y="314" text-anchor="middle" dy="0.35em" fill="#0C4A6E" font-size="11px" font-family="sans-serif" opacity="0.9">Decommission…</text>
+<text x="230" y="314" text-anchor="middle" dy="0.35em" fill="#0C4A6E" font-size="11px" font-family="sans-serif" opacity="0.9">Decommission in 2026 Q3</text>
 <g data-node-badge="LegacyPayment"><rect x="315" y="254" width="77" height="16" rx="8" fill="#DC2626"/>
 <text x="325.5" y="262" text-anchor="middle" dy="0.35em" fill="#FFFFFF" font-size="9px">⚠</text>
 <text x="333" y="262" dy="0.35em" fill="#FFFFFF" font-size="9px" font-weight="bold" font-family="sans-serif">Deprecated</text></g></g>

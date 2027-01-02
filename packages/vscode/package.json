@@ -1,7 +1,7 @@
 {
   "name": "karasu-vscode",
   "displayName": "karasu",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Syntax highlighting and tooling for .krs architecture files",
   "categories": [
@@ -33,12 +33,13 @@
   "scripts": {
     "prebuild": "tsx ../../scripts/ci/generate-third-party-notices.ts .",
     "build": "pnpm --filter @karasu-tools/lsp run build && pnpm --filter @karasu-tools/app run build:vscode-webview && esbuild src/extension.ts --bundle --platform=node --format=cjs --outfile=out/extension.js --external:vscode && node -e \"require('node:fs').cpSync('../lsp/out/server.js', 'out/server.js')\" && tsx scripts/stage-webview.ts",
-    "postbuild": "node scripts/assert-server-bundled.mjs && node scripts/assert-webview-staged.mjs",
+    "postbuild": "node scripts/assert-server-bundled.mjs && node scripts/assert-webview-staged.mjs && tsx scripts/assert-packaged-assets.ts",
     "package": "pnpm run build && vsce package --no-dependencies",
     "publish": "pnpm run build && vsce publish --no-dependencies",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts"
+    "test:pack": "vitest run --config vitest.pack.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts && tsc --noEmit -p pack"
   },
   "dependencies": {
     "@karasu-tools/core": "workspace:*",
@@ -48,12 +49,12 @@
   },
   "devDependencies": {
     "@karasu-tools/app": "workspace:*",
-    "@types/node": "^26.6.11",
-    "@types/vscode": "^1.140.0",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "contributes": {
@@ -127,6 +128,6 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.140.0"
+    "vscode": "^1.150.0"
   }
 }

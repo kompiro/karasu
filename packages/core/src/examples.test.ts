@@ -318,9 +318,8 @@ describe("feature-samples: boundary-multi-membership.krs demonstrates 1:N member
 describe("getting-started: column hint affects rendered x positions (#969)", () => {
   function extractRectX(svg: string, nodeId: string): number {
     // Find the node's opening `<g>` and read the `x` attribute on the first
-    // following `<rect ... x="..."`. Path-based shapes (cylinder, queue,
-    // storage) anchor differently; this helper is used only on rect-shaped
-    // services where x reflects the layer ordering.
+    // following `<rect ... x="..."`. Used only on services,
+    // whose first rect is the card, so x reflects the layer ordering.
     const tagIdx = svg.indexOf(`data-node-id="${nodeId}"`);
     if (tagIdx === -1) throw new Error(`No node tag for ${nodeId}`);
     const after = svg.slice(tagIdx);

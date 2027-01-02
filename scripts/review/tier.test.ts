@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readAdrPaths, rootGlobs } from "../adr/generated.ts";
-import { checkImports, listFiles } from "./function-imports.ts";
+import { checkImports, checkReach, listFiles, type Stop } from "./function-imports.ts";
 import { type GitFacts, parseRecord } from "./local-review-record.ts";
 import { isTestFile } from "./test-changes.ts";
 import {
@@ -26,12 +26,14 @@ import {
   lineInDiff,
   matchesAgreedText,
   outsideLinks,
+  functionBudgetTier,
   packageJsonTier,
   parseDiff,
   pathTier,
   readFailure,
   regenerationWaivesRecord,
   specBlocks,
+  tierNotice,
   tierSummary,
   triggerIssues,
   UNREADABLE_PATH,
@@ -86,6 +88,7 @@ describe("pathTier", () => {
     ["packages/app/src/render/share-page.ts", "high"],
     ["packages/app/src/render/repo-permalink.ts", "high"],
     ["packages/core/src/renderer/ogp-frame.ts", "high"],
+    ["packages/core/src/share/synthesize.ts", "high"],
     // Language behavior (#3505).
     ["packages/core/src/lexer/lexer.ts", "high"],
     ["packages/core/src/parser/parser.ts", "high"],
@@ -217,6 +220,79 @@ const readable = (f: ChangedFile): ChangedFile => ({
 });
 const TPL_DOC = "docs/test-perspectives/TPL-1-x.md";
 const tierOf = (...files: ChangedFile[]) => classifyChange({ files, author: "kompiro" }).tier;
+
+describe("functionBudgetTier (#4474)", () => {
+  const budget = (pins: Record<string, unknown>, max: unknown = 150) =>
+    JSON.stringify({ max, pins });
+  const BASE = { "a.ts::f": 300, "a.ts::g": 200 };
+
+  it.each([
+    ["a pin is lowered", { "a.ts::f": 290, "a.ts::g": 200 }],
+    ["a pin is removed", { "a.ts::f": 300 }],
+    ["one is lowered and another removed", { "a.ts::g": 160 }],
+    ["every pin is removed", {}],
+  ])("is Medium when %s", (_, pins) => {
+    expect(functionBudgetTier(budget(BASE), budget(pins))).toBe("medium");
+  });
+
+  it.each([
+    ["a pin is raised", { ...BASE, "a.ts::f": 301 }],
+    ["one is raised while another is lowered", { "a.ts::f": 301, "a.ts::g": 160 }],
+    ["a pin is added", { ...BASE, "a.ts::h": 160 }],
+    ["a key is rewritten for a rename", { "a.ts::f2": 300, "a.ts::g": 200 }],
+    ["a key names an Object.prototype member", { ...BASE, toString: 160 }],
+    ["a pin is not a line count", { ...BASE, "a.ts::f": "290" }],
+    ["a pin is negative", { ...BASE, "a.ts::f": -1 }],
+  ])("is High when %s", (_, pins) => {
+    expect(functionBudgetTier(budget(BASE), budget(pins))).toBe("high");
+  });
+
+  it.each([
+    ["the cap is raised", budget(BASE, 160)],
+    ["the cap is lowered", budget(BASE, 140)],
+    ["the cap is missing", JSON.stringify({ pins: BASE })],
+    ["another field appears", JSON.stringify({ max: 150, pins: BASE, skip: [] })],
+    ["the pins are a list", JSON.stringify({ max: 150, pins: [] })],
+    ["the JSON is broken", budget(BASE).slice(0, -1)],
+    ["it is not an object", "null"],
+  ])("is High when %s, on either side", (_, other) => {
+    expect(functionBudgetTier(budget(BASE), other)).toBe("high");
+    expect(functionBudgetTier(other, budget(BASE))).toBe("high");
+  });
+
+  it("is High when the file is added or deleted", () => {
+    expect(functionBudgetTier(null, budget(BASE))).toBe("high");
+    expect(functionBudgetTier(budget(BASE), null)).toBe("high");
+  });
+});
+
+describe("a change to the function budget in a PR (#4474)", () => {
+  const FILE = "scripts/lint/function-budget.json";
+  const text = (pin: number) => JSON.stringify({ max: 150, pins: { "a.ts::f": pin } });
+  const change = (from: number, to: number): ChangedFile => ({
+    path: FILE,
+    status: "modified",
+    hunks: [{ oldStart: 1, removed: [text(from)], newStart: 1, added: [text(to)] }],
+    before: text(from),
+    after: text(to),
+  });
+
+  it("leaves the tier to the PR's other changes when a pin only goes down", () => {
+    const shrunk = modified("packages/app/src/x.ts");
+    expect(tierOf(change(300, 290), shrunk)).toBe("medium");
+    expect(tierOf(change(300, 290), shrunk, modified("scripts/lint/x.ts"))).toBe("high");
+    expect(tierOf(change(300, 310), shrunk)).toBe("high");
+  });
+
+  it("does not let a PR of pins alone merge as Low", () => {
+    expect(tierOf(change(300, 290))).toBe("medium");
+  });
+
+  it("is High when the sides were not read, or only the mode changed", () => {
+    expect(tierOf({ ...change(300, 290), before: undefined })).toBe("high");
+    expect(tierOf({ ...change(300, 300), hunks: [] })).toBe("high");
+  });
+});
 
 /** An AT record as the tests below change it. */
 const AT_DOC = [
@@ -373,23 +449,23 @@ describe("classifyChange", () => {
   // Every Pages Function answers a public request, so the modules it hands that
   // request to are a security boundary too (#3799). Derived from the import
   // graph, one level deep: a new function, or a function importing a module
-  // off the boundary, fails here. What those modules import in turn is not
-  // checked (`bare-route.ts` reads the `routes.ts` constant table).
+  // off the boundary, fails here. The next test follows what they import in turn.
   //
   // esbuild, with wrangler's options, resolves what each function imports
   // (`function-imports.ts`), so the guard checks the file the bundle loads;
   // the syntax tree adds a specifier computed at run time. Both, and a Node
   // built-in, fail unless allowed below.
-  it("keeps every module a Pages Function imports directly on the security boundary", async () => {
-    const sec = (path: string) =>
-      classifyChange({ files: [modified(path)], author: "kompiro" }).securityReview;
-    const files = listFiles(REPO_ROOT, "functions").filter(
+  const functionFiles = () =>
+    listFiles(REPO_ROOT, "functions").filter(
       (path) => /\.[cm]?[jt]sx?$/.test(path) && !/\.d\.[cm]?ts$/.test(path) && !isTestFile(path),
     );
+  const sec = (path: string) =>
+    classifyChange({ files: [modified(path)], author: "kompiro" }).securityReview;
 
+  it("keeps every module a Pages Function imports directly on the security boundary", async () => {
     const { problems, imported } = await checkImports({
       root: REPO_ROOT,
-      files,
+      files: functionFiles(),
       policy: {
         // Any other package, a workspace package included (its modules are
         // not checked here), fails until it is added.
@@ -409,6 +485,97 @@ describe("classifyChange", () => {
     );
     expect(problems).toEqual([]);
   });
+
+  // What the request reaches further down (#3827): most of core's compile and
+  // render pipeline. Each module is on the boundary or accepted here with a
+  // reason. The walk goes on past an accepted module, so a new directory, or a
+  // package or built-in a module imports, fails until someone decides about it. A
+  // new module in an accepted directory passes: if it takes the request itself, as
+  // `ogp-frame.ts` does, put it on the boundary.
+  const under = (reason: string, ...dirs: string[]): Stop[] =>
+    dirs.map((dir) => ({ glob: `${dir}/**`, reason }));
+  const STOPS: readonly Stop[] = [
+    {
+      glob: "packages/app/src/routes.ts",
+      reason:
+        "A constant table of the path segments that are karasu's own. A segment it misses is looked up as a GitHub owner, and `bare-route.test.ts` holds it to the routes.",
+    },
+    ...under(
+      "Reads only the text or tree it is given. High already, as language behavior.",
+      "packages/core/src/lexer",
+      "packages/core/src/parser",
+      "packages/core/src/resolver",
+      "packages/core/src/spec",
+      "packages/core/src/style",
+      "packages/core/src/formatter",
+      "packages/core/src/annotations",
+    ),
+    ...under(
+      "Works on the compiled model in memory: no request, URL, disk or network.",
+      "packages/core/src/view",
+      "packages/core/src/diff",
+      "packages/core/src/legend",
+      "packages/core/src/types",
+    ),
+    ...under(
+      "Passes the shared `.krs` text to the parser and the model to the renderer. A project's files come through `fs/`, on the boundary.",
+      "packages/core/src/compile",
+    ),
+    ...under("karasu's own style sheets and tables.", "packages/core/src/builtins"),
+    ...under(
+      "karasu's own icons. Their colors come from the shared style and go into the SVG as they are: `style/` has dropped the invalid ones.",
+      "packages/core/src/shapes",
+    ),
+    ...under(
+      "Draws the compiled model. Text is escaped in `svg-builder.ts`, on the boundary; ids by `sanitizeId` in `svg-renderer.ts`, which keeps only letters, combining marks, digits, `_` and `-`.",
+      "packages/core/src/renderer",
+    ),
+    ...under(
+      "The importers of the CLI and the app's dialog. In the bundle for the packages they import and for top-level constants; no function calls them.",
+      "packages/core/src/translate",
+    ),
+    ...under(
+      "Edits `.krs` text for the CLI. In the bundle for its top-level constants; no function calls it.",
+      "packages/core/src/patch",
+    ),
+    ...under("Message catalogs and their lookup.", "packages/i18n/src"),
+  ];
+
+  it("accounts for every module a Pages Function reaches", async () => {
+    const { problems, reached } = await checkReach({
+      root: REPO_ROOT,
+      files: functionFiles(),
+      policy: {
+        packages: new Set([
+          "@resvg/resvg-wasm",
+          // Inflates a shared URL's payload, for `inline-share.ts`.
+          "fflate",
+          // Kept by core's `translate/`, which no function calls.
+          "smol-toml",
+          "yaml",
+        ]),
+        builtins: new Set(),
+      },
+      workspace: {
+        "@karasu-tools/core": "packages/core/src/index.ts",
+        "@karasu-tools/i18n": "packages/i18n/src/index.ts",
+      },
+      onBoundary: sec,
+      stops: STOPS,
+    });
+    expect(problems).toEqual([]);
+    // Deep enough to hold the two modules this exists for, and the import resolver.
+    expect(reached).toEqual(
+      expect.arrayContaining([
+        "packages/app/src/routes.ts",
+        "packages/core/src/share/synthesize.ts",
+        "packages/core/src/fs/import-resolver.ts",
+      ]),
+    );
+    // The barrel stands for what the functions use, not for all it exports.
+    expect(reached.filter((path) => path.startsWith("packages/core/src/exporter/"))).toEqual([]);
+    // It bundles and parses all the functions reach: about a second on an idle machine.
+  }, 30_000);
 
   // esbuild tells the guard which specifiers it bundled, not which call sites:
   // `require?.(x)` beside a bundled `require(x)` would pass. Banning every
@@ -1950,6 +2117,56 @@ describe("backingDesignDoc (#3542)", () => {
     expect(b.state === "none" && b.reason).toContain(reason);
   });
 
+  describe("a PR that says Refs (#3819)", () => {
+    const refs = (issue: number, ...docs: string[]) => [{ issue, docs }];
+
+    it("backs a PR whose Refs line names the Design Doc that links the Issue", () => {
+      const backed = { state: "backed", path: DOC, blob: BLOB };
+      expect(back({ closes: [], refs: refs(3542, DOC) })).toEqual(backed);
+      // A slice closes its own Issue, which no Design Doc links.
+      expect(back({ closes: [7], refs: refs(3542, DOC) })).toEqual(backed);
+    });
+
+    it("reads Closes first: a Refs line neither replaces nor doubles its Design Doc", () => {
+      expect(back({ refs: refs(1, "docs/design/other.md") })).toMatchObject({ path: DOC });
+    });
+
+    it.each([
+      ["the line names no Design Doc, and says what to add", refs(3542), `${DOC} links #3542, but`],
+      [
+        "it names a doc that links another Issue",
+        refs(3542, "docs/design/other.md"),
+        "names that path",
+      ],
+      ["no Design Doc links the Issue", refs(7, DOC), "Issue of a Refs line"],
+      ["it names the template", refs(3542, "docs/design/TEMPLATE.md"), "names that path"],
+      [
+        "two lines name two Design Docs",
+        [...refs(3542, DOC), ...refs(1, "docs/design/other.md")],
+        "more than one",
+      ],
+    ])("gives no backing when %s", (_, lines, reason) => {
+      const b = back({ closes: [], refs: lines });
+      expect(b.state === "none" && b.reason).toContain(reason);
+    });
+
+    it("gives no backing when a second Design Doc links the Issue, though one is named", () => {
+      const two = docFacts({
+        docsAtMergeBase: () => [
+          { path: DOC, text: designDoc(issueLink(3542)) },
+          { path: "docs/design/second.md", text: designDoc(issueLink(3542)) },
+        ],
+      });
+      const b = back({ closes: [], refs: refs(3542, DOC), facts: two });
+      expect(b.state === "none" && b.reason).toContain("more than one");
+    });
+
+    it("keeps the other conditions: a PR that changes the Design Doc has no backing", () => {
+      const b = back({ closes: [], refs: refs(3542, DOC), changed: [DOC] });
+      expect(b.state === "none" && b.reason).toContain("the PR changes");
+    });
+  });
+
   it("never uses the template, even when it links the Issue", () => {
     const onlyTemplate = docFacts({
       docsAtMergeBase: () => [
@@ -2943,5 +3160,80 @@ describe("outsideLinks: links outside karasu's domains (#3786)", () => {
       );
       expect(out).toContain("a&#124;b&#93;&#40;x&#41;");
     });
+  });
+});
+
+describe("the reasons that decided the tier (#3984)", () => {
+  const reasonsFor = (files: ChangedFile[], author = "kompiro") =>
+    classifyChange({ files, author }).tierReasons;
+
+  it("are the reasons at the PR's tier, word for word, and none on a Low change", () => {
+    const r = classifyChange({
+      files: [modified("packages/app/src/x.ts"), modified("docs/spec/style.md")],
+      author: "kompiro",
+    });
+    expect(r.tierReasons).toEqual(["docs/spec/style.md: high"]);
+    expect(r.reasons).toEqual(expect.arrayContaining(r.tierReasons));
+    expect(reasonsFor([added("packages/core/src/x.test.ts")])).toEqual([]);
+  });
+
+  it("name the host of an outside link, and an empty change", () => {
+    const doc = "docs/adr/12-x.md";
+    const text = "`https://tailwindcss.com`";
+    const adr: ChangedFile = {
+      path: doc,
+      status: "added",
+      hunks: [{ oldStart: 0, removed: [], newStart: 1, added: [text] }],
+      before: null,
+      after: `${text}\n`,
+    };
+    expect(reasonsFor([adr])).toEqual([
+      `${doc}: medium (adds a link outside karasu's domains: tailwindcss.com)`,
+    ]);
+    expect(reasonsFor([])).toEqual(["no changed files"]);
+  });
+
+  it("count the files past ten, and keep an author off the list first", () => {
+    const files = (n: number) =>
+      Array.from({ length: n }, (_, i) => modified(`docs/spec/s${i}.md`));
+    expect(reasonsFor(files(10))).toHaveLength(10);
+    expect(reasonsFor(files(11)).at(-1)).toBe("1 more file is high");
+    const outside = reasonsFor(files(12), "someone");
+    expect(outside[0]).toBe("author someone is not on the trusted list");
+    expect(outside).toHaveLength(12);
+    expect(outside.at(-1)).toBe("2 more files are high");
+  });
+});
+
+describe("tierNotice (#3984)", () => {
+  const reasons = ["docs/spec/style.md: high", "docs/process.md: high"];
+
+  it("is one annotation that holds every reason, and nothing on a Low PR", () => {
+    expect(
+      tierNotice({ label: "high", effective: "high", tier: "high", tierReasons: reasons }),
+    ).toBe(`::notice title=Review tier is high::${reasons.join("%0A")}`);
+    expect(tierNotice({ label: "low", effective: "low", tier: "low", tierReasons: [] })).toBeNull();
+  });
+
+  it("says when the label, or a missing one, raised the PR", () => {
+    expect(
+      tierNotice({ label: "medium", effective: "medium", tier: "low", tierReasons: [] }),
+    ).toContain('::The label "risk: medium" raises the PR. Its change is low.');
+    expect(
+      tierNotice({ label: null, effective: "high", tier: "medium", tierReasons: ["a.ts: medium"] }),
+    ).toContain(
+      "::The PR has no tier label, which counts as high. Its change is medium.%0Aa.ts: medium",
+    );
+  });
+
+  it("does not let a file name end the annotation or start another command", () => {
+    const out = tierNotice({
+      label: "medium",
+      effective: "medium",
+      tier: "medium",
+      tierReasons: ["a\r\n::error::x%0A.md: medium"],
+    });
+    expect(out).not.toMatch(/[\r\n]/);
+    expect(out).toContain("a%0D%0A::error::x%250A.md: medium");
   });
 });

@@ -10,7 +10,8 @@ import type { LogicalNodeKind } from "../types/ast.js";
 import { extractView } from "../view/view-extract.js";
 import { layout } from "./layout.js";
 import { buildAllLayersSvg } from "./all-layers-svg.js";
-import { buildDrillDownSvg, buildAllViewsSvg, renderEntityView } from "./drill-down-svg.js";
+import { buildDrillDownSvg, buildAllViewsSvg } from "./drill-down-svg.js";
+import { renderEntityView } from "./entity-view-svg.js";
 import { countPolylinePenetrations, type Rect, type Point } from "./edge-geometry.js";
 import type { LayoutNode, LayoutResult } from "./layout-types.js";
 
@@ -533,7 +534,7 @@ boundary g2 {
     let crossings = 0;
     const segments: [Point, Point][] = [];
     for (const e of res.edges) {
-      if (e.ghost || e.cyclic) continue;
+      if (e.ghost) continue;
       const from = res.nodes.get(e.from)!;
       const to = res.nodes.get(e.to)!;
       const obstacles = obstaclesFor(res, frames, from, to);

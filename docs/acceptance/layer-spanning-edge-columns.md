@@ -9,7 +9,10 @@ type: product
 - **設計**: [ADR-2611](../adr/2611-layer-spanning-edge-columns.md)
 - **Related TPLs**: [TPL-2611](../test-perspectives/TPL-2611-feedback-key-survives-the-next-pass.md)（フィードバックの鍵は次のパスで動かない構造キーで持つ）, [TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)（新しい経路形が重なり回避に参加する）, [TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)（交差と貫通を両方測る）, [TPL-2598](../test-perspectives/TPL-2598-fence-corpus-must-reach-the-limit.md)（柵の corpus は限界に達していること）, [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（同じ規則を 2 箇所に書き分けない）
 - **対象ファイル**:
-  - `packages/core/src/renderer/edge-routing-groups.ts`（回廊への進入 / staircase / 資源キーの claim / fan-out の裁定）
+  - `packages/core/src/renderer/edge-routing-corridors.ts`（回廊への進入 / staircase）
+  - `packages/core/src/renderer/edge-routing-gutter-ports.ts`（fan-out の裁定）
+  - `packages/core/src/renderer/edge-routing-claims.ts`（資源キーの claim）
+  - `packages/core/src/renderer/edge-routing-segment-index.ts`（fan-out が見る、使用中の線分の索引）
   - `packages/core/src/renderer/layout-reservations.ts`（`columnReservations`）
   - `packages/core/src/renderer/layer-layout-logics.ts`（`extraGapBeforeCard` / `ROW_END_COLUMN`）
   - `packages/core/src/renderer/layout-geometry.ts`（予約した gap を保つ中央寄せ）
@@ -81,6 +84,64 @@ type: product
 
 ### AC-5: 目視（実機確認）
 
-- [ ] TC-E1: dify の `Knowledge` / `Workflow` view を app で開き、右端に寄っていた帯が薄くなり、エッジが列の間を通っていること（測定値: 幅 85% より右の waypoint は Knowledge 58 → 54、Workflow 42 → 34、キャンバス幅は 4995 → 4573 / 3653 → 3080）
+- [ ] TC-E1: 次のモデルを `index.krs` として開くと、最初に出る system ビュー（ルート）で、Service から Target へのエッジの多くがカードの間の列を通って下り、残りが左右のガターに分かれる（ガターで束ねた線は太線になり、本数の印が付く）。全部が右端の帯に寄ることはなく、カードを貫通するエッジも無い。束ねていない 2 本が近くを並んで下りるところはあるが、拡大すると別々の線に見える
+
+  ```krs
+  system Crowded {
+    service S0 { label "Service 0" }
+    service S1 { label "Service 1" }
+    service S2 { label "Service 2" }
+    service S3 { label "Service 3" }
+    service S4 { label "Service 4" }
+    service S5 { label "Service 5" }
+    service S6 { label "Service 6" }
+    service S7 { label "Service 7" }
+    service M0 { label "Mid 0" }
+    service M1 { label "Mid 1" }
+    service M2 { label "Mid 2" }
+    service M3 { label "Mid 3" }
+    service M4 { label "Mid 4" }
+    service T0 { label "Target 0" }
+    service T1 { label "Target 1" }
+    service T2 { label "Target 2" }
+    S0 -> T0
+    S0 -> T1
+    S0 -> T2
+    S1 -> T0
+    S1 -> T1
+    S1 -> T2
+    S2 -> T0
+    S2 -> T1
+    S2 -> T2
+    S3 -> T0
+    S3 -> T1
+    S3 -> T2
+    S4 -> T0
+    S4 -> T1
+    S4 -> T2
+    S5 -> T0
+    S5 -> T1
+    S5 -> T2
+    S6 -> T0
+    S6 -> T1
+    S6 -> T2
+    S7 -> T0
+    S7 -> T1
+    S7 -> T2
+    S0 -> M0
+    S1 -> M1
+    S2 -> M2
+    S3 -> M3
+    S4 -> M4
+    M0 -> T0
+    M1 -> T1
+    M2 -> T2
+    M3 -> T0
+    M4 -> T1
+  }
+  ```
+
+  TC-B2 の柵と同じ、列を使い切るモデルである。当初は reverse した dify のモデルの `Knowledge` / `Workflow` view を開く手順だった。#2611 での測定値は、幅 85% より右の waypoint が Knowledge 58 → 54、Workflow 42 → 34、キャンバス幅が 4995 → 4573 / 3653 → 3080。そのモデルは repo に無いので、#3717 で置き換えた
+
 - [ ] TC-E2: [#2490](https://github.com/kompiro/karasu/issues/2490) の再現手順（`S1`/`S2`/`S3` を app で in-place 展開）で、2 本の `S1 -> S3` が回廊もアンカーも共有しないこと
 - [ ] TC-E3: `examples/` のサンプルをいくつか app で開き、経路が読みづらくなっていないこと（スナップショットは通るが、見た目の劣化は自動では測れない）

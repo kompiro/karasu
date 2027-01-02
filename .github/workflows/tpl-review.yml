@@ -4,11 +4,13 @@ name: TPL deprecation review
 # at 09:00 UTC.
 #
 # Cadence was weekly during rollout to catch obsolescence in the freshly
-# backfilled batch. It stabilized exactly as hoped — no TPL has ever been
+# backfilled batch. It stabilized exactly as hoped — by then no TPL had been
 # deprecated and the 2026-W30 / W31 reviews came back all `keep` — so the
 # weekly Issue was pure queue noise and the cadence stretched to monthly
 # (#2094 / #2136). Stretch further to semi-annual if monthly reviews stay
 # all-`keep` too; tighten back if a review ever deprecates several at once.
+# The 2026-11 review deprecated two and stayed monthly, because both came from
+# one cause; see "定期 deprecation レビュー" in docs/test-perspectives/README.md.
 #
 # `workflow_dispatch` is the manual escape hatch — used for the bootstrap
 # review and for ad-hoc runs (e.g. right after a major architectural change).

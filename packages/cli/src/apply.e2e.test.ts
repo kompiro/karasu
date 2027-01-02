@@ -3,7 +3,8 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EventEmitter } from "node:events";
-import { apply, applyIncoming } from "./apply.js";
+import { applyKrs } from "@karasu-tools/core";
+import { apply } from "./apply.js";
 import { translate } from "./translate/index.js";
 
 // ── Capture helpers (mirrors translate.e2e.test.ts) ───────────────────────────
@@ -39,6 +40,8 @@ function mockStdin(content: string): () => void {
     Object.defineProperty(process, "stdin", { value: original, writable: true });
   };
 }
+
+const applyIncoming = (existing: string, incoming: string) => applyKrs(existing, incoming).source;
 
 // ── applyIncoming unit tests ───────────────────────────────────────────────────
 
@@ -128,14 +131,38 @@ describe("applyIncoming", () => {
     expect(content).toContain("system Payments {}");
   });
 
+  it.each([
+    [
+      "in the file",
+      "system Shop {\n  service Orders [external] // main\n  service Billing\n}\n",
+      'service Orders { label "Orders" }',
+      'system Shop {\n  service Orders [external] {\n    label "Orders"\n  } // main\n  service Billing\n}\n',
+    ],
+    [
+      "in the incoming content",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "service Orders [external] @draft\n",
+      "system Shop {\n  service Orders [external] @draft {}\n  service Billing\n}\n",
+    ],
+    [
+      "as a child of an incoming system",
+      "system Shop {\n  service Orders {}\n  service Billing\n}\n",
+      "system Shop {\n  service Orders [external]\n}\n",
+      "system Shop {\n  service Orders [external] {}\n  service Billing\n}\n",
+    ],
+    [
+      "appended",
+      "system Shop {}",
+      "service Orders @draft\n",
+      "system Shop {}\nservice Orders @draft",
+    ],
+  ])("takes a node without a block whole, %s (#4371)", (_, existing, incoming, expected) => {
+    expect(applyIncoming(existing, incoming)).toBe(expected);
+  });
+
   // AT-0060-08
-  it("handles incoming content with no recognizable top-level nodes by appending as-is", () => {
-    const existing = "system Foo {}";
-    // Plain text that doesn't parse as any known node
-    const incoming = "// just a comment";
-    const result = applyIncoming(existing, incoming);
-    expect(result).toContain("system Foo {}");
-    expect(result).toContain("// just a comment");
+  it("leaves the file as it is when the incoming content is only a comment", () => {
+    expect(applyIncoming("system Foo {}", "// just a comment")).toBe("system Foo {}");
   });
 
   // AT-0060-19
@@ -191,6 +218,196 @@ describe("apply (stdin integration)", () => {
     exitSpy.mockRestore();
     stderrSpy.mockRestore();
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["the file", "service A {\n  domain D {}\n", "service Z {}", 'arch.krs: "{" at line 1'],
+    ["stdin", "service A {}\nservice B {}\n", "service A [x\nservice B {}", 'stdin: "[" at line 1'],
+    [
+      "the file (a comment)",
+      "service A {}\n/* x\n",
+      "service Z {}",
+      "arch.krs: the comment or string at line 2",
+    ],
+    [
+      "stdin (a comment)",
+      "service A {}\n",
+      "service A {} /* x",
+      "stdin: the comment or string at line 1",
+    ],
+  ])(
+    "exits with 1 and writes nothing when %s leaves something open (#4371, #4406)",
+    async (_, source, incoming, error) => {
+      const targetPath = join(tmpDir, "arch.krs");
+      writeFileSync(targetPath, source, "utf-8");
+      restoreStdin = mockStdin(incoming);
+      await apply(targetPath);
+
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining(error));
+      expect(readFileSync(targetPath, "utf-8")).toBe(source);
+    },
+  );
+
+  it("exits with 1 when a node cannot be replaced, and applies the others (#4371)", async () => {
+    const targetPath = join(tmpDir, "arch.krs");
+    const source = "deploy P {\n  oci A\n  oci B {}\n}\nservice C\n";
+    writeFileSync(targetPath, source, "utf-8");
+    restoreStdin = mockStdin("deploy P { oci A {} }\nservice C [x]");
+    await apply(targetPath);
+
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(stderrSpy).toHaveBeenCalledWith(
+      expect.stringContaining('deploy "P": the one in the file is missing a "{"'),
+    );
+    expect(readFileSync(targetPath, "utf-8")).toBe(source.replace("service C", "service C [x]"));
+  });
+
+  describe("says what it could not apply (#4406)", () => {
+    const run = async (existing: string, incoming: string) => {
+      const targetPath = join(tmpDir, "arch.krs");
+      writeFileSync(targetPath, existing, "utf-8");
+      restoreStdin = mockStdin(incoming);
+      await apply(targetPath);
+      return {
+        content: readFileSync(targetPath, "utf-8"),
+        stderr: stderrSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(""),
+      };
+    };
+    const EDGES = "system S {\n  service A {}\n  service B {}\n  A -> B #x\n}\n";
+
+    it("writes nothing when stdin has an error, and says where", async () => {
+      const { content, stderr } = await run("service X {}\n", 'service A {}\nA -> X "calls"\n');
+      expect(content).toBe("service X {}\n");
+      expect(stderr).toMatch(/Error\[KRS\d+\]: stdin:2:1: /);
+      expect(stderr).toContain("Nothing was applied");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it("applies stdin with a warning, such as a reference to a node it does not hold", async () => {
+      const { content } = await run("system S {}\n", "system S { service A { A -> Gone } }");
+      expect(content).toContain("A -> Gone");
+      expect(exitSpy).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when the two are right alone and wrong together", async () => {
+      const { content, stderr } = await run(EDGES, "service A { A -> B #x }");
+      expect(content).toBe(EDGES);
+      expect(stderr).toMatch(/Error\[KRS\d+\]: .*arch\.krs/);
+      expect(stderr).toContain("Nothing was applied");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it("does not mind an error the file already had, wherever its line goes", async () => {
+      const broken = EDGES.replace("service A {}", "service A { A -> B #x }");
+      const { content } = await run(broken, 'import "./lib.krs"\nsystem S { label "New" }');
+      expect(content).toBe(broken);
+      expect(exitSpy).toHaveBeenCalledWith(1); // lib.krs is not there
+
+      exitSpy.mockClear();
+      const { content: labelled } = await run(broken, 'system S {\n  label "New"\n}');
+      expect(labelled).toBe(broken.replace("{\n", '{\n  label "New"\n'));
+      expect(exitSpy).not.toHaveBeenCalled();
+    });
+
+    it("minds an error of the same kind that comes on top of the file's own", async () => {
+      const broken = EDGES.replace("service A {}", "service A { A -> B #x }");
+      const { content, stderr } = await run(broken, "service B { B -> A #x }");
+      expect(content).toBe(broken);
+      expect(stderr).toContain("Nothing was applied");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it("applies the rest when a block has no one place, and exits with 1", async () => {
+      const { content, stderr } = await run(
+        "service A {}\nsystem S { service A {} }\n",
+        "queue Q {}\nservice A { domain D {} }\n",
+      );
+      expect(content).toBe("service A {}\nsystem S { service A {} }\n\nqueue Q {}\n");
+      expect(stderr).toBe(
+        'Warning: stdin:2: did not apply service "A": the file has it 2 times, at lines 1, 2\n',
+      );
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+  });
+
+  it.each<[string, string, Parameters<typeof translate>[1]]>([
+    [
+      "docker-compose.yml",
+      "services:\n  api:\n    image: api:1\n  db:\n    image: postgres\n",
+      { from: "compose" },
+    ],
+    [
+      "k8s.yaml",
+      ["a", "b"]
+        .flatMap((ns) => ["Deployment", "CronJob"].map((kind) => [kind, ns]))
+        .map(([kind, ns]) => `kind: ${kind}\nmetadata:\n  name: api\n  namespace: ${ns}\n`)
+        .join("---\n"),
+      { from: "k8s" },
+    ],
+    [
+      "api.yaml",
+      'openapi: "3.0.0"\ninfo:\n  title: Order API\npaths:\n  /orders:\n    post:\n      operationId: placeOrder\n',
+      { from: "openapi", system: "Shop", emitBindings: true },
+    ],
+    [
+      "schema.sql",
+      "CREATE TABLE orders (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL);\nCREATE TABLE users (id BIGINT PRIMARY KEY);\n",
+      { from: "db", database: "OrderDB" },
+    ],
+    [
+      "schema.sql",
+      "CREATE TABLE orders (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL);\nCREATE TABLE users (id BIGINT PRIMARY KEY);\n",
+      { from: "db", database: "OrderDB", system: "Shop" },
+    ],
+    [
+      "wrangler.toml",
+      'name = "shop-api"\n[[d1_databases]]\nbinding = "DB"\n[[kv_namespaces]]\nbinding = "CACHE"\n[[queues.producers]]\nbinding = "JOBS"\nqueue = "jobs"\n',
+      { from: "wrangler" },
+    ],
+  ])("applying the translation of %s again changes nothing (%#)", async (name, text, options) => {
+    const inputPath = join(tmpDir, name);
+    writeFileSync(inputPath, text);
+    const capture = captureOutput();
+    await translate(inputPath, options);
+    capture.restore();
+    const translated = capture.stdout();
+
+    // Beside hand-written blocks, so that the first time is not a plain copy.
+    const targetPath = join(tmpDir, "arch.krs");
+    writeFileSync(targetPath, "// mine\nservice Mine {}\n");
+    const contents: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      restoreStdin = mockStdin(translated);
+      await apply(targetPath);
+      restoreStdin();
+      contents.push(readFileSync(targetPath, "utf-8"));
+    }
+    expect(contents[0]).toMatch(/^\/\/ mine\nservice Mine \{\}\n\n\S/);
+    expect(contents[1]).toBe(contents[0]);
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was added by hand to the output of wrangler", async () => {
+    const inputPath = join(tmpDir, "wrangler.toml");
+    writeFileSync(inputPath, 'name = "shop"\n[[kv_namespaces]]\nbinding = "CACHE"\n');
+    const capture = captureOutput();
+    await translate(inputPath, { from: "wrangler" });
+    capture.restore();
+    const translated = capture.stdout();
+    const byHand = translated
+      .replace(/(service \w+[^{\n]*\{\n)/, "$1    domain Orders { usecase PlaceOrder {} }\n")
+      .replace(/(database CACHE[^{\n]*\{)(\s*\})/, "$1\n    table Sessions {}\n  }")
+      .replace(/(\w+ --> CACHE)/, '$1 "sessions" #cache');
+    for (const text of ["domain Orders", "table Sessions", "#cache"]) {
+      expect(byHand).toContain(text);
+    }
+    const targetPath = join(tmpDir, "arch.krs");
+    writeFileSync(targetPath, byHand);
+    restoreStdin = mockStdin(translated);
+    await apply(targetPath);
+    expect(readFileSync(targetPath, "utf-8")).toBe(byHand);
+    expect(exitSpy).not.toHaveBeenCalled();
   });
 
   // AT-0060-09
@@ -417,8 +634,8 @@ CREATE TABLE order_items (id BIGINT PRIMARY KEY, order_id BIGINT NOT NULL);
   });
 
   // AT-0060-19: the entity scaffold (a top-level `domain` sharing the database id)
-  // must survive apply alongside the physical `database` block. Because the output
-  // mixes top-level infra, apply keeps the whole content together (whole-append).
+  // must survive apply alongside the physical `database` block: apply tells the
+  // two apart by their kind.
   it("preserves the entity-scaffold domain alongside the database block on apply", async () => {
     const inputPath = join(tmpDir, "schema.sql");
     writeFileSync(
@@ -443,11 +660,7 @@ CREATE TABLE orders (id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENC
   });
 
   // AT-0060-17
-  // NOTE: `database` blocks are not valid top-level KRS nodes (only system/service/domain/deploy
-  // are). The parser does not recognise them, so applyIncoming cannot auto-detect the ID and
-  // always falls back to append. Applying the same translation twice results in two blocks.
-  // This is expected behaviour for the current implementation.
-  it("appends a second database block when the same translate output is applied again", async () => {
+  it("keeps one database block when the same translate output is applied again", async () => {
     const inputPath = join(tmpDir, "schema.sql");
     writeFileSync(inputPath, `CREATE TABLE orders (id BIGINT PRIMARY KEY);`);
 
@@ -457,7 +670,7 @@ CREATE TABLE orders (id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENC
     const targetPath = join(tmpDir, "arch.krs");
     writeFileSync(targetPath, applyIncoming("", capture1.stdout()), "utf-8");
 
-    // Apply the same output again — expected to append, not replace
+    // Apply the same output again
     const capture2 = captureOutput();
     await translate(inputPath, { from: "db", database: "OrderDB" });
     capture2.restore();
@@ -465,8 +678,7 @@ CREATE TABLE orders (id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENC
     writeFileSync(targetPath, result, "utf-8");
 
     const content = readFileSync(targetPath, "utf-8");
-    // Two database blocks present (append, not replace)
-    expect(content.match(/database OrderDB \{/g)?.length).toBe(2);
+    expect(content).toBe(capture1.stdout());
   });
 
   // AT-0060-18

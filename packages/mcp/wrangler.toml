@@ -1,0 +1,24 @@
+# The karasu MCP server (#4331): a Worker of its own, so it is rolled back
+# without the Pages app and cannot stop the app's deploy.
+#
+# Deployed by `.github/workflows/mcp-deploy.yml`, which runs wrangler from this
+# directory. `pnpm run build:view` writes `view/`, which the entry imports.
+
+name = "karasu-mcp"
+main = "src/worker.ts"
+compatibility_date = "2025-01-01"
+
+# One address that does not name the account. Each deploy sets up its DNS record
+# and certificate, so the token needs Workers Routes: Edit on `kompiro.dev`.
+workers_dev = false
+routes = [{ pattern = "karasu-mcp.kompiro.dev", custom_domain = true }]
+
+# `check` and `show` took 1 to 2 seconds of CPU on a model of 100,000
+# characters. The free plan's 10ms is not enough: this needs the paid one.
+[limits]
+cpu_ms = 10_000
+
+# What is logged is one line per tool that threw, without what it was given
+# (`src/server.ts`).
+[observability]
+enabled = true

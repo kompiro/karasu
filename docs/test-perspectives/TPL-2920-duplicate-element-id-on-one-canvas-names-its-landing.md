@@ -17,6 +17,10 @@ discovered_from:
   - root_cause_file: "docs/spec/permalink.md"
   - issue: "#2917"
   - issue: "#2933"
+  - issue: "#4149"
+  - issue: "#4241"
+  - issue: "#2935"
+  - issue: "#4383"
 related_to:
   - TPL-1352
   - TPL-1583
@@ -50,7 +54,10 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
   `nodePathIndex` の**勝者**（#2933）。勝者でない同名のカードはリンクを持たない。#2933 までは
   同名のカードがすべて同じ anchor にリンクし、同じ id のレベルが複数出て、CSS `:target` が
   DOM 順で最初のもの（中身は最初の所有 system）を表示していた。後の system が
-  `@migration_target` を持つと SPA とは別のノードに着いた
+  `@migration_target` を持つと SPA とは別のノードに着いた。org ビューだけは、アンカーが
+  organization を名乗るので（#4241）、同じ id の team がそれぞれ自分のレベルを持つ
+  （organization の id が記号だけ違ってアンカーを共有するときは、最初の team だけ）。以前の形の
+  `#krs-org-<team>` は、中身のある最初の team に着く
 - **path を持つ消費側**（`data-node-path` を読む click delegation。#2917 の設計）: 曖昧さなく
   自分のノードに着く
 
@@ -78,8 +85,9 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 
 - [ ] その面で **id が一意でなくなる条件**（どの診断が出るモデルか）を 1 文で言えるか。
       言えないなら、まず一意であるべきかを決める（TPL-1352） [judgment]
-- [ ] 「最初の要素を返す」消費側（ハイライト・アウトライン・locator）と「1:1 index を
-      引く」消費側（ドリル・permalink・静的リンク）を**列挙**し、それぞれの着地点を
+- [ ] 「最初の要素を返す」消費側（URL からの復元など path の無いハイライト・locator）、「1:1 index を引く」
+      消費側（permalink・静的リンク）、「path で 1 つのノードを引く」消費側（app のドリル・詳細パネル・
+      アウトライン・エディタとの行き来）を**列挙**し、それぞれの着地点を
       設計と AT に書いたか。揃えないなら、揃えない理由を書く [judgment]
 - [ ] 描画側の Map の key は、重複を許す次元（system）を含んでいるか。要素 id は key と
       別に、消費側が読む id 空間のまま出しているか（TPL-2818）
@@ -96,10 +104,11 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - **1 ノードを指したい消費側には id ではなく path を手渡す**（`data-node-path`、
   `nodePathRefId` 形。#2917 の設計はドリルと詳細パネルをこれで引く）。bare id は集合を指す
   （ADR-2088）と読めば、同一 canvas の `data-node-id` の重複は矛盾ではなく、1 ノードを指す
-  属性が別に要るという意味になる。残りの hand-over（ハイライト・アウトライン・エディタへ
-  ジャンプ・ADR-2818 A-2）は #2935
+  属性が別に要るという意味になる。アウトライン、エディタへのジャンプ、エディタのカーソル、1 つのノードを
+  realize する deploy コンテナのクリックも path で引く（#2935）。カードの path がモデルの path とずれる場合（`resource`、top-level のノードの子）と、
+  別の属性にある場合（ゴーストと外側の `user` の `data-source-node-path`）があるので、文字列の一致で書かず `packages/app/src/utils/node-card.ts` を通す
 - **path を持てない消費側の着地点は仕様として AT に書く**: SPA の permalink と hash は
-  `nodePathIndex` の勝者、ハイライトとアウトラインは DOM 順で最初。`node-id-multiple-locations`
+  `nodePathIndex` の勝者、hash から復元したハイライトは DOM 順で最初。`node-id-multiple-locations`
   が作者にその状態を伝える
 - **1 つの id に 1 要素しか置けない面（静的バンドルのレベル）は、SPA と同じ index で 1 つを
   選び、別のノードに着くリンクは張らない**（#2933）。勝者でないノードもその下を
@@ -127,10 +136,14 @@ bare id の key で片方が上書きされ、1 つしか描かれない）、�
 - `packages/e2e/tests/at-2917-multi-system-root-same-id.spec.ts`（ルートに同じ `data-node-id` が
   2 つ描かれ、2 枚目のクリックが自分の system に潜る。strict locator は `data-node-path` で着地点を
   明示する）
+- `packages/core/src/renderer/org-same-id-teams.test.ts` › links each card to its own level only ／
+  buildOrgAnchorIndex › names the level the static bundle opens, by either form（org view の同じ
+  id の team。organization を含む path でカードを分ける、#4149。アンカーも分け、以前の形の着地点は
+  変えない、#4241）
+- `packages/e2e/tests/at-4241-org-anchor.spec.ts`（app の再読み込み・共有と静的 SVG で、同じ id の
+  2 つの team が別々に開く）
 
 - `packages/core/src/parser/node-path-index.test.ts`: `node-id-multiple-locations` と
   `nodePathIndex` の勝者規則（TPL-1583）
 - `packages/app/src/components/PreviewPane.test.tsx` › `highlightedNodeId`: 1 属性で引く
-  ハイライト（ADR-2818）。同名 id が 2 要素あるときの着地点の fence は #2917 の実装 PR で
-  隣に置く
-- #2917 の実装 PR で足す core の fence（両方描かれる / 枠の中 / edge の始点 / 束ねと側面配置）
+  ハイライト（ADR-2818）。path の無いハイライトは DOM 順で最初の要素に着く

@@ -83,7 +83,7 @@ export interface RenderOptions {
   interactive?: boolean;
   /**
    * When true, draw the per-node info / deploy buttons in the card's corner
-   * lane (Issue #2420). Defaults to false, so static outputs carry no button
+   * lane (Issue #2420), and make them and the card's chips named buttons (#4495). Defaults to false, so static outputs carry no button
    * for a viewer that cannot click it.
    *
    * Deliberately not folded into `interactive`: the two name different viewer
@@ -123,7 +123,7 @@ export interface RenderOptions {
    */
   groupLabels?: GroupLabelIndex;
   /**
-   * Team id → declared `label`, from `buildTeamLabelIndex(krsFile)`. Supplies
+   * `teamKey` → declared `label`, from `buildTeamLabelIndex(krsFile)`. Supplies
    * the owner chip's display string on every axis; omitted → the chip falls
    * back to the team id (Issue #2157).
    */
@@ -131,8 +131,8 @@ export interface RenderOptions {
   collapsedGroups?: ReadonlySet<string>;
   /**
    * Whether the in-place expansion ⊕/⊖ controls may be drawn (Issue #1921).
-   * `render()` sets it from the slice's system count so the affordance only
-   * appears on the single-system root, where expansion is actually derived.
+   * `render()` sets it from the slice so the affordance only appears on the root,
+   * where expansion is actually derived.
    * Internal — set by `render()`, not a public compile option.
    */
   expandable?: boolean;

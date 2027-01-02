@@ -131,7 +131,7 @@ Common scripts (run from the repository root):
 pnpm run dev          # Run the preview app (Vite)
 pnpm run build        # Build core, lsp, app, and the cli bundle
 pnpm run test         # Vitest across all packages
-pnpm run lint         # oxlint
+pnpm run lint         # oxlint + function length budget
 pnpm run format       # oxfmt --write
 pnpm run typecheck    # tsc --noEmit per package
 pnpm run knip         # unused dependency / export check

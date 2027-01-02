@@ -99,10 +99,11 @@ jobs:
           E2E_SERVE: "1"
         run: pnpm --filter @karasu-tools/e2e test
 
-      # Informative-only — surfaces tests that failed once then passed on
-      # retry so the flake count is visible per PR (TPL-976 / #1271).
+      # Fails when the run retried a test or could have, and shows the count per
+      # PR (TPL-976 / #1271, #4014): a retry-pass must not stay green.
       - name: Surface flaky retry-passes
-        if: always()
+        # Not on a cancelled run, which leaves no report to read.
+        if: ${{ !cancelled() }}
         run: pnpm exec tsx scripts/ci/playwright-flaky-summary.ts
 
       - name: Upload Playwright report

@@ -84,7 +84,7 @@ export function layoutView(
 ): LayoutResult {
   const parsed = Parser.parse(src).value;
   return layout(extractView(parsed.systems, path), {
-    ownerIndex: parsed.ownerIndex,
+    ownerIndex: parsed.ownerTeamKeys,
     boundaryMembership: parsed.boundaryMembership,
     ...options,
   });

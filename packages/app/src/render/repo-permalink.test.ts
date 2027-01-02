@@ -112,8 +112,35 @@ describe("parseRepoPermalink", () => {
       "invalid repo charset",
       translate("en", "permalink.parse.invalidRepo", { repo: "bad repo" }),
     ],
+    [
+      "kompiro/./x.krs@main",
+      "dot segment as repo",
+      translate("en", "permalink.parse.invalidRepo", { repo: "." }),
+    ],
+    [
+      "kompiro/../x.krs@main",
+      "dot segment as repo",
+      translate("en", "permalink.parse.invalidRepo", { repo: ".." }),
+    ],
+    [
+      "kompiro/karasu@.",
+      "dot segment as ref",
+      translate("en", "permalink.parse.invalidRef", { ref: "." }),
+    ],
+    [
+      "kompiro/karasu@..",
+      "dot segment as ref",
+      translate("en", "permalink.parse.invalidRef", { ref: ".." }),
+    ],
   ])("rejects %j (%s) with the catalog message", (input, _case, message) => {
     expect(parseRepoPermalink(input)).toEqual({ ok: false, message });
+  });
+
+  it.each([".github", "a..b", "...", "v1."])("accepts %s, a name with dots in it", (name) => {
+    expect(parseRepoPermalink(`kompiro/${name}@${name}`)).toMatchObject({
+      ok: true,
+      value: { repo: name, ref: name },
+    });
   });
 
   it("keeps the English wording the route has always sent", () => {

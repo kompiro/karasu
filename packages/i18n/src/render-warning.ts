@@ -5,364 +5,41 @@
  * produces the user-facing `message` / `details`. The app binds `t` to its
  * React `useTranslation()` hook; the lsp / cli bind it to `translate()`
  * with an environment-resolved locale.
+ *
+ * What each kind says is in its family's file under `diagnostics/`; this file
+ * only joins the families.
  */
 
-import type { Warning, FormattedWarning, WarningParamsByKind } from "@karasu-tools/core";
+import type { FormattedWarning, Warning, WarningKind } from "@karasu-tools/core";
+import { vocabularyWarnings } from "./diagnostics/vocabulary.js";
+import { edgesWarnings } from "./diagnostics/edges.js";
+import { identityWarnings } from "./diagnostics/identity.js";
+import { placementWarnings } from "./diagnostics/placement.js";
+import { sharingWarnings } from "./diagnostics/sharing.js";
+import { clientsWarnings } from "./diagnostics/clients.js";
+import { realizesOwnsWarnings } from "./diagnostics/realizes-owns.js";
+import { styleWarnings } from "./diagnostics/style.js";
 import type { TranslateFn } from "./translate.js";
 
-/**
- * Render a `Warning` to a `FormattedWarning` using the supplied translator.
- * The `Record<WarningKind, ...>` exhaustiveness of the switch is enforced
- * by the `never` check at the end.
- */
-export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
-  switch (w.kind) {
-    case "domain-dispersal":
-      return {
-        message: t("warning.domainDispersal.message", { domainId: w.params.domainId }),
-        details: [...w.params.services, t("warning.domainDispersal.checkCohesion")],
-      };
-    case "shared-infra-fan-in":
-      return {
-        message: t("warning.sharedInfraFanIn.message", {
-          infraKind: w.params.infraKind,
-          infraId: w.params.infraId,
-          count: w.params.services.length,
-        }),
-        details: [...w.params.services, t("warning.sharedInfraFanIn.checkDatabasePerService")],
-      };
-    case "cross-domain-store-access":
-      return {
-        message: t("warning.crossDomainStoreAccess.message", {
-          accessingDomain: w.params.accessingDomain,
-          infraKind: w.params.infraKind,
-          infraId: w.params.infraId,
-          tableId: w.params.tableId,
-          mode: w.params.mode,
-          ownerCount: w.params.owningDomains.length,
-        }),
-        details: [...w.params.owningDomains, t("warning.crossDomainStoreAccess.checkBoundary")],
-      };
-    case "unassigned-domain": {
-      const display = w.params.label ?? w.params.domainId;
-      return {
-        message: t("warning.unassignedDomain.message", { display }),
-        details: [],
-      };
-    }
-    case "unassigned-resource":
-      return {
-        message: t("warning.unassignedResource.message", { resourceId: w.params.resourceId }),
-        details: [],
-      };
-    case "entity-anchor-collision":
-      return {
-        message: t("warning.entityAnchorCollision.message", { id: w.params.id }),
-        details: [],
-      };
-    case "unassigned-service": {
-      const display = w.params.label ?? w.params.serviceId;
-      return {
-        message: t("warning.unassignedService.message", { display }),
-        details: [],
-      };
-    }
-    case "unassigned-client": {
-      const display = w.params.label ?? w.params.clientId;
-      return {
-        message: t("warning.unassignedClient.message", { display }),
-        details: [],
-      };
-    }
-    case "unresolved-handles": {
-      return {
-        message: t("warning.unresolvedHandles.message", {
-          nodeKind: w.params.nodeKind,
-          nodeId: w.params.nodeId,
-          domainId: w.params.domainId,
-        }),
-        details: [],
-      };
-    }
-    case "unassigned-database": {
-      const display = w.params.label ?? w.params.databaseId;
-      return {
-        message: t("warning.unassignedDatabase.message", { display }),
-        details: [],
-      };
-    }
-    case "unassigned-queue": {
-      const display = w.params.label ?? w.params.queueId;
-      return {
-        message: t("warning.unassignedQueue.message", { display }),
-        details: [],
-      };
-    }
-    case "unassigned-storage": {
-      const display = w.params.label ?? w.params.storageId;
-      return {
-        message: t("warning.unassignedStorage.message", { display }),
-        details: [],
-      };
-    }
-    case "style-conflict":
-      return {
-        message: t("warning.styleConflict.message", { selector: w.params.selector }),
-        details: w.params.sheetIndices.map((index) =>
-          t("warning.styleConflict.sheetLabel", { index }),
-        ),
-      };
-    case "missing-runtime":
-      return {
-        message: t("warning.missingRuntime.message", { nodeId: w.params.nodeId }),
-        details: [],
-      };
-    case "missing-realizes":
-      return {
-        message: t("warning.missingRealizes.message", { nodeId: w.params.nodeId }),
-        details: [],
-      };
-    case "unresolved-realizes":
-      return {
-        message: t("warning.unresolvedRealizes.message", {
-          deployNodeId: w.params.deployNodeId,
-          target: w.params.target,
-        }),
-        details: [],
-      };
-    case "invalid-owns":
-      return {
-        message: t("warning.invalidOwns.message", {
-          teamId: w.params.teamId,
-          ownedId: w.params.ownedId,
-          ownedKind: w.params.ownedKind,
-        }),
-        details: [],
-      };
-    case "cross-system-ref-unresolved":
-      return {
-        message: t("warning.crossSystemRefUnresolved.message", { ref: w.params.ref }),
-        details: [],
-      };
-    case "unresolved-edge-endpoint":
-      return {
-        message: t("warning.unresolvedEdgeEndpoint.message", {
-          from: w.params.from,
-          to: w.params.to,
-          unresolvedId: w.params.unresolvedId,
-        }),
-        details: [],
-      };
-    case "edge-endpoint-not-at-scope": {
-      const { ownerId, endpointId, endpointKind, scopeKind, from, to } = w.params;
-      const details = [edgeScopeHint(w.params, t)];
-      if (w.params.pathSource) {
-        const message = t("warning.edgeEndpointNotAtScope.pathSourceMessage", { from, to });
-        return { message, details };
-      }
-      return {
-        message: t("warning.edgeEndpointNotAtScope.message", {
-          from,
-          to,
-          endpointId,
-          endpointKind,
-          ownerId: ownerId ?? "",
-          ownerKind: w.params.ownerKind ?? "",
-          scopeId: w.params.scopeId,
-          scopeKind,
-        }),
-        details,
-      };
-    }
-    case "edge-target-ambiguous":
-      return {
-        message: t("warning.edgeTargetAmbiguous.message", {
-          path: w.params.path,
-          candidates: w.params.candidates,
-        }),
-        // The candidate paths and the "qualify further" fix are in the message
-        // itself, matching the four `*-target-ambiguous` diagnostics.
-        details: [],
-      };
-    case "cross-system-ref-implicit-external":
-      return {
-        message: t("warning.crossSystemRefImplicitExternal.message", {
-          ref: w.params.ref,
-          sourceSystemId: w.params.sourceSystemId,
-          sourceNodeId: w.params.sourceNodeId,
-        }),
-        details: [
-          t("warning.crossSystemRefImplicitExternal.suppressHint", {
-            targetSystemId: w.params.targetSystemId,
-            sourceSystemId: w.params.sourceSystemId,
-          }),
-        ],
-      };
-    case "delivers-target-not-client":
-      return {
-        message: t("warning.deliversTargetNotClient.message", {
-          serviceId: w.params.serviceId,
-          targetId: w.params.targetId,
-        }),
-        details: [],
-      };
-    case "client-resource-duplicate-id":
-      return {
-        message: t("warning.clientResourceDuplicateId.message", {
-          clientId: w.params.clientId,
-          id: w.params.id,
-        }),
-        details: [],
-      };
-    case "client-capability-duplicate":
-      return {
-        message: t("warning.clientCapabilityDuplicate.message", {
-          clientId: w.params.clientId,
-          name: w.params.name,
-        }),
-        details: [],
-      };
-    case "tag-not-builtin":
-      return {
-        message: t("warning.tagNotBuiltin.message", {
-          nodeId: w.params.nodeId,
-          tag: w.params.tag,
-        }),
-        details: [t("warning.tagNotBuiltin.migrationNote")],
-      };
-    case "tag-not-applicable":
-      return {
-        message: t("warning.tagNotApplicable.message", {
-          nodeId: w.params.nodeId,
-          tag: w.params.tag,
-          nodeKind: w.params.nodeKind,
-          appliesTo: w.params.appliesTo.join(", "),
-        }),
-        details: [t("warning.tagNotApplicable.applicabilityNote")],
-      };
-    case "annotation-not-builtin":
-      return {
-        message: t("warning.annotationNotBuiltin.message", {
-          nodeId: w.params.nodeId,
-          annotation: w.params.annotation,
-        }),
-        details: [t("warning.annotationNotBuiltin.migrationNote")],
-      };
-    case "style-tag-selector-not-builtin":
-      return {
-        message: t("warning.styleTagSelectorNotBuiltin.message", {
-          tag: w.params.tag,
-          selector: w.params.selector,
-        }),
-        details: [t("warning.styleSelectorNotBuiltin.migrationNote")],
-      };
-    case "style-annotation-selector-not-builtin":
-      return {
-        message: t("warning.styleAnnotationSelectorNotBuiltin.message", {
-          annotation: w.params.annotation,
-          selector: w.params.selector,
-        }),
-        details: [t("warning.styleSelectorNotBuiltin.migrationNote")],
-      };
-    case "facet-not-declared":
-      return {
-        message: t("warning.facetNotDeclared.message", {
-          subject: w.params.subject,
-          facetId: w.params.facetId,
-        }),
-        details: [t("warning.facetNotDeclared.declarationNote")],
-      };
-    case "legend-ref-unresolved":
-      return {
-        message: t("warning.legendRefUnresolved.message", {
-          target: w.params.target,
-          legendTitle: w.params.legendTitle,
-        }),
-        details: [],
-      };
-    case "style-column-ignored-non-system-view":
-      return {
-        message: t("warning.styleColumnIgnoredNonSystemView.message", {
-          nodeId: w.params.nodeId,
-          viewType: w.params.viewType,
-        }),
-        details: [],
-      };
-    case "style-invalid-enum-value":
-      return {
-        message: t("warning.styleInvalidEnumValue.message", w.params),
-        details: [],
-      };
-    case "style-invalid-hex-color":
-      return {
-        message: t("warning.styleInvalidHexColor.message", w.params),
-        details: [],
-      };
-    case "style-missing-length-unit":
-      return {
-        message: t("warning.styleMissingLengthUnit.message", w.params),
-        details: [],
-      };
-    case "style-invalid-length-unit":
-      return {
-        message: t("warning.styleInvalidLengthUnit.message", w.params),
-        details: [],
-      };
-    case "style-out-of-range":
-      return {
-        message: t("warning.styleOutOfRange.message", w.params),
-        details: [],
-      };
-    case "style-unknown-property":
-      return {
-        message: t("warning.styleUnknownProperty.message", w.params),
-        details: [],
-      };
-    case "style-unknown-icon":
-      return {
-        message: t("warning.styleUnknownIcon.message", w.params),
-        details: [],
-      };
-    case "cyclic-dependency": {
-      const { cyclePath } = w.params;
-      const path =
-        cyclePath.length === 2 && cyclePath[0] === cyclePath[1]
-          ? `${cyclePath[0]} → ${cyclePath[0]}`
-          : cyclePath.join(" → ");
-      return {
-        message: t("warning.cyclicDependency.message", { path }),
-        details: [],
-      };
-    }
-  }
-  // `w` is typed as `never` here if the switch is exhaustive; the
-  // throw makes TypeScript's control-flow analysis happy and guards
-  // against new WarningKind values being added to core without a
-  // corresponding case here.
-  const exhaustiveCheck: never = w;
-  throw new Error(`Unhandled warning kind: ${JSON.stringify(exhaustiveCheck)}`);
-}
+/** Every kind has a renderer: `satisfies` rejects a kind no family holds. */
+const RENDERERS = {
+  ...vocabularyWarnings,
+  ...edgesWarnings,
+  ...identityWarnings,
+  ...placementWarnings,
+  ...sharingWarnings,
+  ...clientsWarnings,
+  ...realizesOwnsWarnings,
+  ...styleWarnings,
+} satisfies Record<WarningKind, unknown>;
 
-/**
- * One code, one hint per fix: the split ADR-2075 chose over new codes. The
- * detector decides which fix works, since only it sees the model.
- */
-function edgeScopeHint(
-  p: WarningParamsByKind["edge-endpoint-not-at-scope"],
-  t: TranslateFn,
-): string {
-  const [target = ""] = p.candidates ?? [];
-  if (p.fix === "spell") {
-    const { endpointId, candidates = [] } = p;
-    return t("warning.edgeEndpointNotAtScope.descendHint", { endpointId, candidates });
-  }
-  if (p.fix === "qualify") return t("warning.edgeEndpointNotAtScope.qualifyHint", { target });
-  if (p.fix !== "apart" && p.placement !== undefined) {
-    const { hostKind, host, source, arrow, target: to } = p.placement;
-    const placement = { hostKind, host, edge: `${source} ${arrow} ${to}` };
-    if (p.pathSource) return t("warning.edgeEndpointNotAtScope.pathSourceHint", placement);
-    if (p.fix === "anchor") return t("warning.edgeEndpointNotAtScope.anchorHint", placement);
-    return t("warning.edgeEndpointNotAtScope.placeHint", placement);
-  }
-  return t("warning.edgeEndpointNotAtScope.apartHint");
+/** Render a `Warning` to a `FormattedWarning` using the supplied translator. */
+export function renderWarning(w: Warning, t: TranslateFn): FormattedWarning {
+  // Looked up by `w.kind`, the renderer takes that kind's params. TypeScript
+  // cannot follow the pairing through a union, so it is stated once here.
+  const render = RENDERERS[w.kind] as
+    | ((params: Warning["params"], t: TranslateFn) => FormattedWarning)
+    | undefined;
+  if (render === undefined) throw new Error(`Unhandled warning kind: ${JSON.stringify(w)}`);
+  return render(w.params, t);
 }

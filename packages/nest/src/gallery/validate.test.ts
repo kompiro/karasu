@@ -127,9 +127,10 @@ describe("validateSubmission", () => {
     expect(rejection("Shop", document).message).toMatch(/github-token at line 3/);
   });
 
-  it("names a multi-line rule without inventing a line for it", () => {
-    // `private-key-block` spans lines on purpose, so the line-by-line pass
-    // cannot see it. Reporting it without a line beats reporting a wrong one.
+  it("places a multi-line rule on the line where it begins", () => {
+    // `private-key-block` spans lines on purpose. A line-by-line pass could not
+    // see it and reported it without a line; the lines now come from the scan
+    // itself (#3667), so the block is placed where it starts.
     // The armour is assembled from a label rather than written out, so the
     // literal `gitleaks` scans for never appears in this source file
     // (`redact.test.ts` builds its fixture the same way).
@@ -140,8 +141,57 @@ describe("validateSubmission", () => {
       "Shop",
       `system Shop {\n  service api {\n    description "${pem}"\n  }\n}\n`,
     ).message;
-    expect(message).toContain("private-key-block");
-    expect(message).not.toMatch(/private-key-block at line/);
+    expect(message).toContain("(private-key-block at line 3)");
+  });
+
+  it("names every line a rule fired on, once each, in order", () => {
+    const secret = `ghp_${"a".repeat(36)}`;
+    const document =
+      `system Shop {\n  service api {\n    description "${secret} ${secret}"\n  }\n` +
+      `  service web {\n    description "${secret}"\n  }\n}\n`;
+    expect(rejection("Shop", document).message).toContain("(github-token at line 3, 6)");
+  });
+
+  it("names the first ten lines of a rule and counts the rest", () => {
+    // A document at the size cap can hold tens of thousands of findings.
+    const secret = `ghp_${"a".repeat(36)}`;
+    const services = Array.from(
+      { length: 12 },
+      (_unused, index) => `  service s${index} {\n    description "${secret}"\n  }\n`,
+    ).join("");
+    const message = rejection("Shop", `system Shop {\n${services}}\n`).message;
+    expect(message).toContain(
+      "(github-token at line 3, 6, 9, 12, 15, 18, 21, 24, 27, 30 and 2 more)",
+    );
+  });
+
+  it("locates a refusal in a document at the size cap in bounded time (#3667)", () => {
+    // Locating used to scan every line again with every rule: 1 MiB of blank
+    // lines holding one token took over four seconds, against a 5-second CPU
+    // limit on the Worker. One scan places it in tens of milliseconds.
+    const secret = `ghp_${"a".repeat(36)}`;
+    const tail = `  service api {\n    description "${secret}"\n  }\n}\n`;
+    const head = "system Shop {\n";
+    const blank = MAX_SUBMISSION_BYTES - head.length - tail.length;
+    const document = head + "\n".repeat(blank) + tail;
+    const started = performance.now();
+    const message = rejection("Shop", document).message;
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(message).toContain(`(github-token at line ${blank + 3})`);
+  });
+
+  it("accepts Japanese prose after a secret-sounding name (#3879)", () => {
+    // The same sentence in English was accepted: its value stopped at the
+    // first space. Japanese has none, so the whole sentence read as a secret.
+    const krs = withDescription("ApiKeySetup: 保存されたキーがないとき、Chat タブに通知を表示する");
+    expect(validateSubmission("Shop", krs).ok).toBe(true);
+  });
+
+  it("still refuses a bare secret written inside Japanese prose (#3879)", () => {
+    // Built at run time so no literal in this file reads as a key to `gitleaks`.
+    const value = "a1B2c3D4".repeat(2);
+    const krs = withDescription(`APIキーは API_KEY=${value} を使う`);
+    expect(rejection("Shop", krs).message).toMatch(/assigned-secret-bare at line 3/);
   });
 
   it("never puts the matched value in the message, wherever it was found", () => {

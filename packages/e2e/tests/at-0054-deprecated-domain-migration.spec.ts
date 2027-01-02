@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/opfs.js";
 import { bootMemoryApp } from "../fixtures/boot.js";
+import { expectNoWarningMatching, openDiagnostics } from "../fixtures/editor.js";
 import { openViewTab } from "../fixtures/tabs.js";
 
 /**
@@ -77,12 +78,10 @@ test.describe("AT-0054 Deprecated domain migration annotations", () => {
     await bootMemoryApp(page, opfs, ANNOTATED_KRS);
     await openViewTab(page, "System");
 
-    // Case 1: Diagnostics banner must not report the uniqueness error.
+    // Case 1: The diagnostics must not include the uniqueness error.
     // Wait for the diagram to settle before asserting absence.
     await expect(page.locator('[data-node-id="LegacyService"]')).toBeVisible();
-    await expect(
-      page.locator(".diagnostic-banner__item", { hasText: UNIQUE_ERROR_PATTERN }),
-    ).toHaveCount(0);
+    await expectNoWarningMatching(page, UNIQUE_ERROR_PATTERN);
 
     // Case 2: both services and the target render, and the system diagram
     // draws at least two edges (Legacy→Billing + New→Billing derive from the
@@ -106,11 +105,10 @@ test.describe("AT-0054 Deprecated domain migration annotations", () => {
     // fact karasu visualizes. No uniqueness error, the diagram renders, and
     // the dispersal is surfaced as an info note.
     await expect(page.locator('[data-node-id="A"]')).toBeVisible();
+    await expectNoWarningMatching(page, UNIQUE_ERROR_PATTERN);
+    const panel = await openDiagnostics(page);
     await expect(
-      page.locator(".diagnostic-banner__item", { hasText: UNIQUE_ERROR_PATTERN }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".warning-item--info", { hasText: DISPERSAL_INFO_PATTERN }),
+      panel.locator(".diagnostics-panel__item--info", { hasText: DISPERSAL_INFO_PATTERN }),
     ).toHaveCount(1);
   });
 
@@ -123,9 +121,7 @@ test.describe("AT-0054 Deprecated domain migration annotations", () => {
 
     await expect(page.locator('[data-node-id="LegacyService"]')).toBeVisible();
     await expect(page.locator('[data-node-id="NewService"]')).toBeVisible();
-    await expect(
-      page.locator(".diagnostic-banner__item", { hasText: UNIQUE_ERROR_PATTERN }),
-    ).toHaveCount(0);
+    await expectNoWarningMatching(page, UNIQUE_ERROR_PATTERN);
 
     const edgeLines = page.locator("g.edges line");
     await expect.poll(() => edgeLines.count()).toBeGreaterThanOrEqual(2);

@@ -16,7 +16,7 @@ export type OnCopy = (copy: KrsNode, source: KrsNode) => void;
  * it reaches again and of the blocks that lead to it; a block without an edge
  * below it stays shared. Nothing is written into a block: it may still be
  * another file's (TPL-3847). Run after everything that looks a block up by the
- * object (`NodeArrival.declarationKey`, `gatherFacets`).
+ * object (`NodeArrival.declarationKey`, `gatherLists`).
  */
 export function giveEachPlaceItsEdges(file: KrsFile, onCopy: OnCopy): void {
   const seenNodes = new WeakSet<KrsNode>();

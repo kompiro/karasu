@@ -5,14 +5,13 @@
 // only import paths were adjusted from "./x" to "../x" for the new location.
 // ---------------------------------------------------------------------------
 
-import type { ParseResult, KrsFile, Diagnostic, KrsNode, DeployNode } from "../types/ast.js";
-import { DEPLOY_AFFORDANCE_KIND_SET, OWNABLE_KIND_SET } from "../types/ast.js";
+import { resolveDeployStyles } from "../renderer/deploy-styles.js";
+import type { ParseResult, KrsFile, Diagnostic } from "../types/ast.js";
+import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet, ResolvedStyles } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import { Parser } from "../parser/parser.js";
 import { StyleParser, unplacedStyleDiagnostics } from "../parser/style-parser.js";
-import { getDraftState } from "../annotations/draft-confidence.js";
-import { getMigrationIntent } from "../annotations/migration-intent.js";
 import {
   assignEdgeCanonicalIds,
   validateProjectEdgeIdUniqueness,
@@ -29,9 +28,11 @@ import {
   buildDrillDownSvg as _buildDrillDownSvg,
   buildDrillDownSvgOrg as _buildDrillDownSvgOrg,
   buildAllViewsSvg as _buildAllViewsSvg,
+} from "../renderer/drill-down-svg.js";
+import {
   renderEntityView as _renderEntityView,
   type EntityViewResult,
-} from "../renderer/drill-down-svg.js";
+} from "../renderer/entity-view-svg.js";
 import {
   buildAllLayersSvg as _buildAllLayersSvg,
   buildAllLayersSvgOrg as _buildAllLayersSvgOrg,
@@ -42,26 +43,27 @@ import {
 import type { DisplayMode } from "../renderer/layout.js";
 import { type DiagramTheme } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
+import { modelAnchors } from "../renderer/system-anchor-paths.js";
 import { collectLegendUsage } from "../legend/usage.js";
 import { resolveFacetOverlay, knownFacetIds } from "../renderer/facet-overlay.js";
 import { buildFacetOverview } from "../renderer/facet-overview.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractView } from "../view/view-extract.js";
-import { viewSpelledEdges, type ViewPath, type ViewSlice } from "../view/view-slice.js";
+import {
+  foreignEdges,
+  viewSpelledEdges,
+  type ViewPath,
+  type ViewSlice,
+} from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
 import { extractModelDeployView } from "../view/deploy-view-extract.js";
-import {
-  extractTeamDependencies,
-  type TeamDependencyReport,
-} from "../view/team-dependency-extract.js";
+import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
 import { withDisplayModeSheet } from "../builtins/display-mode-sheets.js";
-import { bareIdView, nodePathKey, nodePathRefId } from "../parser/node-path.js";
 import "../renderer/shapes.js"; // ensure built-in shapes are registered
-import type { DeployViewSlice } from "../view/deploy-view-extract.js";
-import { summarizeDescription } from "../renderer/description-summary.js";
+import { buildDeployNodeMetadata } from "./deploy-node-metadata.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import { physicalTargetsOf } from "../spec/infra-index.js";
 import * as storageMeta from "./client-storage-metadata.js";
@@ -72,11 +74,16 @@ export type {
   DeployBlockInfo,
   CompileOptions,
   SystemCompileResult,
+  EntityViewCompileResult,
   DeployCompileResult,
   OrgCompileResult,
   CompileResult,
 } from "./compile-types.js";
-import type { NodeMetadata, CompileOptions, CompileResult } from "./compile-types.js";
+import type { CompileOptions, CompileResult } from "./compile-types.js";
+import { buildNodeMetadata } from "./system-node-metadata.js";
+import { compileEntityView } from "./entity-view.js";
+import { alignTopLevelPaths } from "./align-top-level-paths.js";
+import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -87,7 +94,35 @@ interface PreparedCompileInput {
   krsFile: KrsFile;
   diagnostics: Diagnostic[];
   sheets: StyleSheet[];
-  nodeFileIndex: Map<string, string>;
+  fileIndexes: NodeFileIndexes;
+}
+
+/** What `render` needs to frame the groups of `groupBy` and fold the collapsed ones. */
+function groupingOptions(
+  krsFile: KrsFile,
+  groupBy: CompileOptions["groupBy"],
+  collapsedGroups: CompileOptions["collapsedGroups"],
+) {
+  const declaredGroupOrder = declaredGroupOrderOf(krsFile, groupBy);
+  return {
+    groupBy,
+    boundaryMembership: krsFile.boundaryMembership,
+    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
+    declaredGroupOrder,
+    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
+    collapsedGroups:
+      groupBy === "team" && collapsedGroups
+        ? collapsedTeamKeys(collapsedGroups, declaredGroupOrder)
+        : collapsedGroups,
+  };
+}
+
+/** Every facet the model knows, with its label where one is declared. */
+function facetEntries(krsFile: KrsFile): { id: string; label?: string }[] {
+  return knownFacetIds(krsFile).map((id) => {
+    const declared = krsFile.facets.find((f) => f.id === id);
+    return declared?.label ? { id, label: declared.label } : { id };
+  });
 }
 
 /**
@@ -98,7 +133,7 @@ function _compileFromPreparedInput(
   input: PreparedCompileInput,
   opts: CompileOptions,
 ): CompileResult {
-  const { krsFile, diagnostics, sheets, nodeFileIndex } = input;
+  const { krsFile, diagnostics, sheets, fileIndexes } = input;
   const {
     diagramType = "system",
     viewPath,
@@ -119,6 +154,9 @@ function _compileFromPreparedInput(
   // so collisions between explicit edges and resource rows surface even when
   // they live in different views' slices.
   diagnostics.push(...validateProjectEdgeIdUniqueness(krsFile));
+  // What holds for every canvas of the project. The view below adds its own to
+  // `diagnostics`, which are not the entity view's (#4533).
+  const projectDiagnostics = [...diagnostics];
 
   const warnings = collectModelWarnings(krsFile, sheets);
 
@@ -152,8 +190,10 @@ function _compileFromPreparedInput(
         diagnostics,
         warnings,
         nodePathIndex: krsFile.nodePathIndex,
+        ...modelAnchors(krsFile),
         organizations: krsFile.organizations,
         ownerIndex: krsFile.ownerIndex,
+        orgFileIndexByPath: krsFile.orgFileIndexByPath,
         styles,
       },
       krsFile,
@@ -189,19 +229,11 @@ function _compileFromPreparedInput(
   const serviceIdsWithDeploy = new Set(
     deploySliceForStyle.containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])),
   );
-  const ownerIndex = krsFile.ownerIndex;
+  const ownerIndex = krsFile.ownerTeamKeys;
   const teamLabels = buildTeamLabelIndex(krsFile);
 
   if (diagramType === "deploy") {
-    const styles = resolveStyles(
-      krsFile.systems,
-      resolveSheets,
-      deployUnits,
-      undefined,
-      [...krsFile.services, ...krsFile.domains],
-      undefined,
-      krsFile.nodePathRanking,
-    );
+    const styles = resolveDeployStyles(krsFile, resolveSheets, deploySliceForStyle);
     mergeResolvedStyleWarnings(styles);
     const svg = renderDeploy(deploySliceForStyle, styles, displayMode, {
       emptyLabels: emptyStateLabels,
@@ -219,7 +251,7 @@ function _compileFromPreparedInput(
       diagramType: "deploy",
       svg,
       warnings,
-      diagnostics,
+      diagnostics: [...diagnostics, ...(deploySliceForStyle.edgeDiagnostics ?? [])],
       nodeMetadata,
       deployBlocks,
       deployTree: krsFile.deploys,
@@ -227,25 +259,23 @@ function _compileFromPreparedInput(
   }
 
   // system (default)
-  // extractView must be called before resolveStyles so that derived edges (e.g. implicit
-  // service edges synthesized from cross-service domain edges) can be included in the
-  // edgeStyles cache. Without this, derived edges fall back to defaultEdgeStyle.
+  // extractView must be called before resolveStyles: a derived edge (e.g. an implicit
+  // service edge) that is not handed to it falls back to defaultEdgeStyle.
   //
-  // `effectiveSystems` (computed above) wraps top-level (unassigned)
-  // services/domains in a synthesized "Unassigned" pseudo-system so they
-  // render in their own labeled frame rather than being merged into
-  // systems[0]. extractView only needs the systems list; the legacy
-  // unassigned* params are left empty for that reason.
+  // `effectiveSystems` (computed above) wraps top-level (unassigned) nodes in a
+  // synthesized "Unassigned" pseudo-system so they render in their own labeled
+  // frame rather than being merged into systems[0]. extractView only needs the
+  // systems list, so the legacy unassigned* params are left empty.
   const physicalTargets = physicalTargetsOf(krsFile);
   const viewSlice = extractView(
     effectiveSystems,
     viewPath ?? [],
     [],
     [],
-    expandedContainers,
+    groupBy ? undefined : expandedContainers,
     physicalTargets,
   );
-  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges));
+  diagnostics.push(...assignEdgeCanonicalIds(viewSlice.childEdges, foreignEdges(viewSlice)));
   const styles = resolveStyles(
     effectiveSystems,
     resolveSheets,
@@ -268,27 +298,25 @@ function _compileFromPreparedInput(
     collapsedCategories,
     interactive,
     nodeControls,
-    groupBy,
-    boundaryMembership: krsFile.boundaryMembership,
-    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-    declaredGroupOrder: declaredGroupOrderOf(krsFile, groupBy),
-    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
+    ...groupingOptions(krsFile, groupBy, collapsedGroups),
     teamLabels,
-    collapsedGroups,
     // A membership the banded view could not frame is only knowable after
     // layout, so `render` reports it here rather than the parser (#2179).
     diagnosticSink: diagnostics,
     facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
   });
-  const { byId: nodeMetadata, byPath: nodeMetadataByPath } = buildNodeMetadata(
-    viewSlice,
-    serviceIdsWithDeploy,
-    ownerIndex,
-    teamLabels,
-    krsFile.nodePathIndex,
-    krsFile.nodePathRanking,
-    storageMeta.buildClientStorageContext(krsFile, physicalTargets),
-  );
+  const clientStorage = storageMeta.buildClientStorageContext(krsFile, physicalTargets);
+  const metadataOf = (slice: ViewSlice) =>
+    buildNodeMetadata(
+      slice,
+      serviceIdsWithDeploy,
+      ownerIndex,
+      teamLabels,
+      krsFile.nodePathIndex,
+      krsFile.nodePathRanking,
+      clientStorage,
+    );
+  const { byId: nodeMetadata, byPath: nodeMetadataByPath } = metadataOf(viewSlice);
   return {
     diagramType: "system",
     svg,
@@ -296,18 +324,22 @@ function _compileFromPreparedInput(
     diagnostics,
     nodeMetadata,
     nodeMetadataByPath,
+    entityView: compileEntityView(
+      { krsFile, systems: effectiveSystems, physicalTargets, sheets: resolveSheets },
+      projectDiagnostics,
+      opts,
+      metadataOf,
+    ),
     hasDeployDiagram,
     hasOrgDiagram,
     hasBoundaries,
-    facets: knownFacetIds(krsFile).map((id) => {
-      const declared = krsFile.facets.find((f) => f.id === id);
-      return declared?.label ? { id, label: declared.label } : { id };
-    }),
+    facets: facetEntries(krsFile),
     facetOverview: buildFacetOverview(krsFile),
     physicalTargets,
     deployBlocks,
     systems: effectiveSystems,
-    nodeFileIndex,
+    nodeFileIndex: fileIndexes.nodeFileIndex,
+    nodeFileIndexByPath: fileIndexes.nodeFileIndexByPath,
   };
 }
 
@@ -327,36 +359,12 @@ function _compileCore(krsSource: string, opts: CompileOptions): CompileResult {
   }
   // Value-level validation runs inside `_compileFromPreparedInput` so
   // its output joins the existing `warnings` channel (not `diagnostics`)
-  // and shows up in the App's WarningPanel.
+  // and shows up in the App's DiagnosticsPanel.
 
   return _compileFromPreparedInput(
-    { krsFile: parseResult.value, diagnostics, sheets, nodeFileIndex: new Map<string, string>() },
+    { krsFile: parseResult.value, diagnostics, sheets, fileIndexes: emptyNodeFileIndexes() },
     opts,
   );
-}
-
-/**
- * Attach `teamDependencies` to `result` as an accessor that derives on first
- * read and caches after.
- *
- * Defined **on the result object**, never spread onto it: object spread reads
- * every own enumerable property, so `{ ...carrier }` invokes the getter and
- * copies a plain value — the derivation would run on every org compile and the
- * laziness would be silently undone. `enumerable` and `configurable` keep the
- * shape a plain reader expects; a later spread or `JSON.stringify` of the
- * result does materialize it, which is the honest behaviour for a field the
- * type says is always there.
- */
-function withLazyTeamDependencies<T extends object>(
-  result: T,
-  krsFile: KrsFile,
-): T & { teamDependencies: TeamDependencyReport } {
-  let cached: TeamDependencyReport | undefined;
-  return Object.defineProperty(result, "teamDependencies", {
-    get: () => (cached ??= extractTeamDependencies(krsFile)),
-    enumerable: true,
-    configurable: true,
-  }) as T & { teamDependencies: TeamDependencyReport };
 }
 
 async function _compileProjectCore(
@@ -367,6 +375,13 @@ async function _compileProjectCore(
   const resolver = new ImportResolver(fs);
   const resolved = await resolver.resolve(entryPath);
   const diagnostics = [...resolved.diagnostics];
+  const { comparedWith } = opts;
+  const krsFile = comparedWith
+    ? alignTopLevelPaths(
+        await new ImportResolver(comparedWith.fs).resolve(comparedWith.entryPath),
+        resolved,
+      )[1].krsFile
+    : resolved.krsFile;
 
   // Build sheets for conflict analysis: [builtin(theme), ...userSheets]
   // Icon theme is intentionally excluded from analysis to avoid false style-conflict warnings.
@@ -376,17 +391,9 @@ async function _compileProjectCore(
   ];
   // Value-level validation runs inside `_compileFromPreparedInput` so
   // its output joins the existing `warnings` channel (not `diagnostics`)
-  // and shows up in the App's WarningPanel.
+  // and shows up in the App's DiagnosticsPanel.
 
-  return _compileFromPreparedInput(
-    {
-      krsFile: resolved.krsFile,
-      diagnostics,
-      sheets,
-      nodeFileIndex: resolved.krsFile.nodeFileIndex,
-    },
-    opts,
-  );
+  return _compileFromPreparedInput({ krsFile, diagnostics, sheets, fileIndexes: krsFile }, opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -417,167 +424,6 @@ export function compileProject(
   options: CompileOptions = {},
 ): Promise<CompileResult> {
   return _compileProjectCore(entryPath, fs, options);
-}
-
-// ---------------------------------------------------------------------------
-// Node metadata builders (internal)
-// ---------------------------------------------------------------------------
-
-function buildNodeMetadata(
-  viewSlice: ViewSlice,
-  serviceIdsWithDeploy?: Set<string>,
-  ownerIndex?: Map<string, string>,
-  teamLabels?: ReadonlyMap<string, string>,
-  nodePathIndex?: Map<string, string[]>,
-  nodePathRanking?: ReadonlyMap<string, readonly (readonly string[])[]>,
-  clientStorage?: storageMeta.ClientStorageContext,
-): { byId: Map<string, NodeMetadata>; byPath: Map<string, NodeMetadata> } {
-  const byPath = new Map<string, NodeMetadata>();
-
-  // ownerIndex is keyed by full path (#2548); each add-site below passes the
-  // node's path prefix (canvas scope, owning system, or ghost system).
-  const canvasScope =
-    viewSlice.containerNode !== null
-      ? [...viewSlice.ancestorChain.map((n) => n.id), viewSlice.containerNode.id]
-      : [];
-
-  function addNode(node: KrsNode, pathPrefix: readonly string[]): void {
-    const id = node.id;
-    const description = node.properties.description;
-    // Resolve owner team from the organization graph (org.team.owns). Every
-    // kind a team can `owns` reports it — the panel row went missing on
-    // `client` while the org view drew the same ownership (Issue #2157).
-    const team = OWNABLE_KIND_SET.has(node.kind)
-      ? ownerIndex?.get(nodePathRefId([...pathPrefix, id]))
-      : undefined;
-    const fullPath = [...pathPrefix, id];
-    const meta: NodeMetadata = {
-      kind: node.kind,
-      label: node.label ?? node.id,
-      description,
-      descriptionSummary: description ? summarizeDescription(description) : undefined,
-      links: node.properties.links,
-      team,
-      teamLabel: team !== undefined ? teamLabels?.get(team) : undefined,
-      role: node.kind === "user" ? node.properties.role : undefined,
-      tags: [...node.tags],
-      annotations: [...node.annotations],
-      migrationIntent: getMigrationIntent(node.annotationParams),
-      draft: getDraftState(node.annotations, node.annotationParams),
-      hasChildren: node.children.length > 0,
-      ...storageMeta.clientStorageMetadata(node, clientStorage),
-      capabilities:
-        node.kind === "client" && node.properties.capabilities.length > 0
-          ? [...node.properties.capabilities]
-          : undefined,
-      hasDeployContainer: DEPLOY_AFFORDANCE_KIND_SET.has(node.kind)
-        ? (serviceIdsWithDeploy?.has(id) ?? false)
-        : undefined,
-      // Keyed by the path this very node sits at, so a click that carries
-      // `data-node-path` lands on this node's metadata and drills to it, not to
-      // the `nodePathIndex` winner of a shared bare id (#2917).
-      viewPath: fullPath,
-    };
-    byPath.set(nodePathRefId(fullPath), meta);
-  }
-
-  // A domain spliced onto the canvas by in-place expansion (#1921) belongs to
-  // its expanded service: key it (and resolve its owner) under that path, the
-  // same path the layout stamps on its card (#2917). On the multi-system root
-  // the canvas scope is empty, so the owning system is found from the frame's
-  // service (a member is spliced only from the system that declares it).
-  const expandedPrefixOf = new Map<string, readonly string[]>();
-  for (const frame of viewSlice.expandedFrames) {
-    for (const memberId of frame.memberIds) {
-      const owningSystem = viewSlice.systems.find((s) =>
-        s.children.some(
-          (c) => c.id === frame.containerId && c.children.some((d) => d.id === memberId),
-        ),
-      );
-      const systemPrefix =
-        owningSystem === undefined || owningSystem.id === "__unassigned__"
-          ? canvasScope
-          : [owningSystem.id];
-      expandedPrefixOf.set(memberId, [...systemPrefix, frame.containerId]);
-    }
-  }
-  for (const node of viewSlice.childNodes) {
-    addNode(node, expandedPrefixOf.get(node.id) ?? canvasScope);
-  }
-  for (const node of viewSlice.ghostUsers) {
-    addNode(node, []);
-  }
-  // Root view (multi-system): add services from each system so drill-down has viewPath metadata
-  for (const sys of viewSlice.systems) {
-    // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
-    // whose full paths carry no system prefix.
-    const prefix = sys.id === "__unassigned__" ? [] : [sys.id];
-    for (const child of sys.children) {
-      addNode(child, prefix);
-    }
-  }
-  // Service view: add visible services from ghost systems (outgoing). The
-  // prefix is the resolved path's ancestors, so a deep ghost
-  // (`Shop.Checkout.Payment`, #2577) gets the viewPath that actually drills to
-  // it rather than one anchored at the system.
-  for (const gs of viewSlice.ghostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
-  }
-  // Service view: add visible services from caller ghost systems (incoming)
-  for (const gs of viewSlice.callerGhostSystems) {
-    for (const svc of gs.visibleServices) {
-      addNode(svc.node, svc.path.slice(0, -1));
-    }
-  }
-
-  // The bare-id view is derived, not built beside `byPath`: a shared id gets the
-  // ranking's winner (#2934), where it used to get whichever system was added
-  // last, mixed with the winner's `viewPath`. Its `viewPath` stays the bare-id
-  // drill target `nodePathIndex` names, as it always was, so a model without a
-  // shared id reads exactly as before (a kind the index does not cover has no
-  // `viewPath`, and a root-view orphan drills to its own top-level path).
-  const byId = new Map<string, NodeMetadata>();
-  for (const [id, meta] of bareIdView(byPath, nodePathRanking ?? new Map())) {
-    byId.set(id, { ...meta, viewPath: nodePathIndex?.get(id) });
-  }
-  return { byId, byPath };
-}
-
-function buildDeployNodeMetadata(deploySlice: DeployViewSlice): Map<string, NodeMetadata> {
-  const map = new Map<string, NodeMetadata>();
-
-  function makeEntry(unit: DeployNode): NodeMetadata {
-    return {
-      kind: unit.kind,
-      label: unit.id,
-      links: [],
-      tags: [],
-      annotations: [],
-      hasChildren: false,
-      runtime: unit.properties.runtime,
-      type: unit.properties.type,
-      image: unit.properties.image,
-      schedule: unit.properties.schedule,
-      // Author notation, joined (#2088): a path ref reads back as written.
-      realizes: unit.properties.realizes?.map((target) => nodePathKey(target.path)),
-    };
-  }
-
-  // Classified units: key is "${serviceId}::${unit.id}" to match the layout node key,
-  // allowing the same unit to appear in multiple containers with distinct keys.
-  for (const container of deploySlice.containers) {
-    for (const unit of container.units) {
-      map.set(`${container.serviceId}::${unit.id}`, makeEntry(unit));
-    }
-  }
-  // Unclassified units appear exactly once: key is unit.id.
-  for (const unit of deploySlice.unclassifiedUnits) {
-    map.set(unit.id, makeEntry(unit));
-  }
-
-  return map;
 }
 
 // ---------------------------------------------------------------------------
@@ -624,8 +470,8 @@ export function buildDrillDownSvg(
 /**
  * Renders the live, single-level **entity view** of the domain addressed by
  * `viewPath` (its entities + intra-domain relations). The interactive
- * counterpart to the static `#krs-entity-<id>` bundle level — the app swaps
- * this SVG in when the entity sub-mode is toggled on for a drilled domain.
+ * counterpart to the static `#krs-entity-<id>` bundle level, for one file's text.
+ * A project with imports gets the same drawing as `entityView` of its compile.
  *
  * @param krsSource   - Raw .krs source
  * @param viewPath    - Drill path to the domain (same shape as the system view)

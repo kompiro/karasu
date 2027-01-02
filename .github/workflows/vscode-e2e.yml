@@ -1,7 +1,7 @@
 name: VS Code E2E
 
 # Triggered by path filter, not by `vscode-e2e` / `vscode-webview-e2e` labels
-# (ADR-1724, extending ADR-1729 to the VS Code suites). The labels
+# (ADR-1742, extending ADR-1729 to the VS Code suites). The labels
 # were an opt-in that created a detection blind spot (TPL-1725): a PR
 # changing a surface these suites assert on but missing the label could merge
 # with stale assertions undetected. Both jobs share the same build chain
@@ -13,8 +13,20 @@ name: VS Code E2E
 # and this job is long and not required, so they do not start it. The cost is
 # the blind spot TPL-1725 names, for the app alone: an app change that breaks
 # the VS Code preview surfaces at the next PR that touches the extension (or
-# core / i18n / lsp), not on the app PR itself.
+# core / i18n / lsp) or at the weekly run, not on the app PR itself.
+#
+# The weekly run on main (#3724, TPL-976) finds a break that no run here has
+# seen: that app change, or a new VS Code release, since the extension host
+# suite downloads the current stable (the WebView one takes the newest version
+# ExTester supports, ADR-2782). Tuesday 21:17 UTC (Wednesday 06:17 JST) is about
+# three hours before the extension's weekly pre-release (`vscode-release.yml`).
+# The `notify` job opens, updates or closes an Issue labelled
+# `ci: weekly-vscode-e2e`. A dispatch on main does the same, to close the Issue
+# after a fix.
 on:
+  schedule:
+    - cron: "17 21 * * 2"
+  workflow_dispatch:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -50,6 +62,8 @@ jobs:
     # all of this budget exists for setup. The bound that means "the tests hung"
     # is the one on the test step.
     timeout-minutes: 30
+    outputs:
+      result: ${{ steps.run-tests.outcome }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -69,15 +83,30 @@ jobs:
             libnss3 libgbm1 libxshmfence1 libgtk-3-0 libasound2t64 \
             libxss1 libxkbfile1 libsecret-1-0 xvfb
 
+      # The suite runs the newest stable VS Code. `vscode-test` asks this same
+      # API which one that is, and skips the download when the folder of that
+      # version is there. With the version in the key, a new stable misses the
+      # cache and is downloaded, so there are no `restore-keys`: another version
+      # is of no use. Without an answer the cache is skipped, not the tests.
+      - name: Find the newest stable VS Code
+        id: vscode-stable
+        run: |
+          version="$(curl -fsS --retry 3 --max-time 30 'https://update.code.visualstudio.com/api/releases/stable?released=true' | jq -Rsr '(fromjson? // []) | .[0]? // ""')"
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not read the newest stable VS Code version; its download is not cached in this run."
+          fi
+
       - name: Cache VS Code download
+        if: steps.vscode-stable.outputs.version != ''
         uses: actions/cache@v6.1.0
         with:
-          path: ~/.vscode-test
-          key: ${{ runner.os }}-vscode-test-${{ hashFiles('.github/workflows/vscode-e2e.yml', 'packages/vscode-e2e/.vscode-test.mjs') }}
-          restore-keys: |
-            ${{ runner.os }}-vscode-test-
+          path: packages/vscode-e2e/.vscode-test/vscode-linux-x64-${{ steps.vscode-stable.outputs.version }}
+          key: ${{ runner.os }}-vscode-stable-${{ steps.vscode-stable.outputs.version }}
 
       - name: Run extension host smoke tests
+        id: run-tests
         # The bound that means "the tests hung" (ADR-3257). They run in ~20s;
         # the margin is for a cold VS Code download inside the step.
         timeout-minutes: 10
@@ -105,6 +134,8 @@ jobs:
     # clears that on top of the test step bound. The bound that means "the
     # suite hung" sits on the test step, not here.
     timeout-minutes: 35
+    outputs:
+      result: ${{ steps.run-tests.outcome }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -135,6 +166,7 @@ jobs:
             ${{ runner.os }}-extester-
 
       - name: Run WebView E2E (ExTester)
+        id: run-tests
         # The bound that means "the suite hung" (ADR-3257). Runs in ~45s with a
         # warm cache; the margin covers a cold ExTester / chromedriver download
         # and the retry attempts in the WebView specs.
@@ -151,3 +183,130 @@ jobs:
             packages/vscode-e2e/test-resources/screenshots/**
             packages/vscode-e2e/out/**
           retention-days: 14
+
+  notify:
+    name: Update tracking issue
+    needs: [vscode-e2e, vscode-webview-e2e]
+    # The tracker is about main, so a PR run and a dispatch on another branch
+    # leave it alone.
+    if: ${{ always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    # GitHub-hosted on purpose (ADR-1890): a few API calls, no build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open / update / close tracking issue
+        uses: actions/github-script@v9.0.0
+        env:
+          # The job result and the test step's outcome, for the reason given in
+          # `e2e-nightly.yml`: a job cancelled during setup reached no verdict
+          # and must not be reported as a failing suite (ADR-3257).
+          HOST_JOB: ${{ needs.vscode-e2e.result }}
+          HOST_TESTS: ${{ needs.vscode-e2e.outputs.result }}
+          WEBVIEW_JOB: ${{ needs.vscode-webview-e2e.result }}
+          WEBVIEW_TESTS: ${{ needs.vscode-webview-e2e.outputs.result }}
+        with:
+          script: |
+            const label = "ci: weekly-vscode-e2e";
+            const suites = [
+              { name: "VS Code extension host", job: process.env.HOST_JOB, tests: process.env.HOST_TESTS },
+              { name: "VS Code WebView (ExTester)", job: process.env.WEBVIEW_JOB, tests: process.env.WEBVIEW_TESTS },
+            ];
+            const describe = ({ name, job, tests }) => {
+              if (tests === "success") return `${name}: passed`;
+              if (tests === "failure") return `${name}: failed`;
+              // Install broke, for example: main is unverified, so report it,
+              // without claiming that a test failed.
+              if (job === "failure") return `${name}: could not run, the job failed before the tests`;
+              return `${name}: no verdict (job: ${job}, tests: ${tests || "never ran"})`;
+            };
+            const summary = suites.map((suite) => `- ${describe(suite)}`);
+            const broken = suites.some(
+              ({ job, tests }) => tests === "failure" || (tests !== "success" && job === "failure"),
+            );
+            const green = suites.every(({ tests }) => tests === "success");
+
+            if (!broken && !green) {
+              core.notice(`Tracking issue left untouched.\n${summary.join("\n")}`);
+              return;
+            }
+
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+
+            // Re-running an old run keeps its commit, and its verdict must not
+            // overwrite a newer one. The newest run is asked for by event,
+            // because a fork's PR can come from a branch named `main` too.
+            for (const event of ["schedule", "workflow_dispatch"]) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                ...repo,
+                workflow_id: "vscode-e2e.yml",
+                branch: "main",
+                event,
+                per_page: 1,
+              });
+              const newest = data.workflow_runs[0];
+              if (newest && newest.run_number > context.runNumber) {
+                core.notice(`Run ${newest.run_number} is newer. Tracking issue left untouched.`);
+                return;
+              }
+            }
+
+            const repoUrl = `${context.serverUrl}/${repo.owner}/${repo.repo}`;
+            const runUrl = `${repoUrl}/actions/runs/${context.runId}`;
+            const shortSha = context.sha.slice(0, 7);
+            const { data: openIssues } = await github.rest.issues.listForRepo({
+              ...repo,
+              state: "open",
+              labels: label,
+              direction: "asc",
+              per_page: 100,
+            });
+
+            if (green) {
+              for (const issue of openIssues) {
+                await github.rest.issues.createComment({
+                  ...repo,
+                  issue_number: issue.number,
+                  body: `Weekly VS Code E2E recovered on \`${shortSha}\`. Closing.\n\nRun: ${runUrl}`,
+                });
+                await github.rest.issues.update({
+                  ...repo,
+                  issue_number: issue.number,
+                  state: "closed",
+                  state_reason: "completed",
+                });
+              }
+              return;
+            }
+
+            const body = [
+              `Weekly VS Code E2E did not pass on \`${shortSha}\`.`,
+              ``,
+              ...summary,
+              ``,
+              `- Run: ${runUrl}`,
+              `- Commit: ${repoUrl}/commit/${context.sha}`,
+              ``,
+              `Logs of a failed suite are attached to the run for 14 days.`,
+            ].join("\n");
+
+            if (openIssues.length === 0) {
+              // Spelled out, not `...repo`: `workflow-issue-topic-label.test.ts`
+              // reads this call's labels and gives up on a spread.
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: "Weekly VS Code E2E failing on main",
+                body,
+                labels: [label, "topic: testing"],
+              });
+            } else {
+              // Comment on the oldest open tracker; ignore any duplicates.
+              await github.rest.issues.createComment({
+                ...repo,
+                issue_number: openIssues[0].number,
+                body,
+              });
+            }

@@ -2,7 +2,7 @@
 
 - **日付**: 2026-08-31
 - **関連 Issue**: [#2350](https://github.com/kompiro/karasu/issues/2350)
-- **対象ファイル**: `packages/app/src/utils/docs-site-links.ts`,
+- **対象ファイル**: `packages/i18n/src/docs-site-links.ts`,
   `packages/app/src/components/ReferenceContent.tsx`,
   `scripts/lint/reference-docs-links.ts`,
   `docs/tools/app.md`
@@ -54,11 +54,11 @@ Reference の発見可能性側の隣人は [TPL-2316](../test-perspectives/TPL-
 
 - [x] docs サイトの URL を綴るのは所有モジュール 1 つだけで、別のコンポーネントが直接リテラルを書いたら落ちる（ルート検査を素通りするため）
 
-  > ✅ Automated — `scripts/lint/reference-docs-links.test.ts` › `unownedUrlLiterals` › `finds no app module spelling the docs-site URL besides its owner` / `would report a module that pasted the URL in (negative control)`
+  > ✅ Automated — `scripts/lint/reference-docs-links.test.ts` › `unownedUrlLiterals` › `finds no module spelling the docs-site URL besides its owner` / `would report a module that pasted the URL in (negative control)`
 
 - [x] 実リポジトリの signpost リンクが finding ゼロである
 
-  > ✅ Automated — `scripts/lint/reference-docs-links.test.ts` › `check` › `passes for the signpost routes the app ships`
+  > ✅ Automated — `scripts/lint/reference-docs-links.test.ts` › `check` › `passes for the routes the app and the language server ship`
 
 ## 手動確認
 

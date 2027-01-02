@@ -1,11 +1,15 @@
-import type { Diagnostic, KrsFile } from "../types/ast.js";
+import type { Diagnostic, KrsFile, KrsNode } from "../types/ast.js";
 import type { SourceRange } from "../types/tokens.js";
-import { resolvePath } from "./path-utils.js";
+import type { BlockOwnership } from "./block-ownership.js";
+import { importTargets } from "./import-form.js";
+import { isInfra } from "./infra-merge.js";
+import { type ListedBlock, ReopenedLists } from "./reopened-lists.js";
 
 type ReconciledProperty = "label" | "description";
+type TextBlock = ReconciledBlock & { label?: string; properties: { description?: string } };
 type BlockKind = "system" | "deploy" | "organization";
 
-/** A top-level block S3 reconciles across files: `system`, `deploy` or `organization`. */
+/** A block reconciled across files: `system`, `deploy`, `organization` or infra. */
 interface ReconciledBlock {
   id: string;
   loc: SourceRange;
@@ -18,9 +22,10 @@ interface PropertyOrigin {
 }
 
 /**
- * S3 / S4 of the syntax reference: when a `system`, `deploy` or `organization`
- * is reopened across files, its `label` / `description` come from the file
- * closest to the entry (`ImportResolver.resolve(entryPath)`).
+ * S3 / S4 / S4.5 of the syntax reference: when a `system`, `deploy`,
+ * `organization` or infra block is reopened across files, its `label` /
+ * `description` come from the file closest to the entry
+ * (`ImportResolver.resolve(entryPath)`).
  *
  * The resolver merges bottom-up, so a deeper file's value can reach a block
  * before a closer file's does. Deciding by merge order let a label two levels
@@ -30,7 +35,7 @@ interface PropertyOrigin {
  * the tie-break. One instance per `resolve()`.
  */
 export class PropertyReconciler {
-  /** The file each top-level block was parsed from. */
+  /** The file each reopenable block was parsed from. */
   private blockFile = new WeakMap<object, string>();
   /** Each loaded file's shortest import distance from the entry. */
   private fileDepth = new Map<string, number>();
@@ -43,14 +48,22 @@ export class PropertyReconciler {
    * must not decide the warning.
    */
   private conflicts = new WeakMap<object, Map<ReconciledProperty, Map<string, PropertyOrigin>>>();
+  private readonly lists = new ReopenedLists((block) => this.blockDepth(block));
 
   constructor(private readonly report: (diagnostic: Diagnostic) => void) {}
 
-  /** Files every top-level `system` / `deploy` / `organization` of `file` under `filePath`. */
+  /** Files every block of `file` that another file can reopen under `filePath`. */
   recordBlocks(file: KrsFile, filePath: string): void {
-    for (const block of [...file.systems, ...file.deploys, ...file.organizations]) {
-      this.blockFile.set(block, filePath);
-    }
+    const blocks: object[] = [
+      ...file.systems,
+      ...file.deploys,
+      ...file.organizations,
+      ...file.databases,
+      ...file.queues,
+      ...file.storages,
+      ...file.systems.flatMap((system) => system.children.filter(isInfra)),
+    ];
+    for (const block of blocks) this.blockFile.set(block, filePath);
   }
 
   /** A copy of `source` (a named-import stub) stands for the same declaration. */
@@ -65,6 +78,9 @@ export class PropertyReconciler {
         copy,
         new Map([...conflicts].map(([property, values]) => [property, new Map(values)])),
       );
+    }
+    if (file !== undefined && "properties" in source) {
+      this.lists.inherit(copy as ListedBlock, source as ListedBlock);
     }
   }
 
@@ -88,10 +104,7 @@ export class PropertyReconciler {
       const next = (depth.get(filePath) ?? 0) + 1;
       for (const nodeImport of file.nodeImports) {
         if (nodeImport.path === "") continue;
-        const targets = nodeImport.path.endsWith("/")
-          ? (dirExpansions.get(resolvePath(filePath, nodeImport.path)) ?? [])
-          : [resolvePath(filePath, nodeImport.path)];
-        for (const target of targets) {
+        for (const target of importTargets(filePath, nodeImport, dirExpansions)) {
           if (depth.has(target) || !fileMap.has(target)) continue;
           depth.set(target, next);
           queue.push(target);
@@ -128,6 +141,56 @@ export class PropertyReconciler {
       (block, value) => {
         block.properties.description = value;
       },
+    );
+  }
+
+  /**
+   * The tags, annotations, facets and links of a reopened `system` (S3) or infra
+   * block (S4.5): see {@link ReopenedLists}.
+   */
+  unionLists(target: ListedBlock, source: ListedBlock): void {
+    this.lists.union(target, source);
+  }
+
+  /** The links of a reopened `organization` (S4), the only one of those lists it has. */
+  unionLinks(target: ListedBlock, source: ListedBlock): void {
+    this.lists.union(target, source);
+  }
+
+  /** S4.5: what a reopened infra block says of itself, by the same rules as a `system`'s (#4234). */
+  reconcileInfra(target: TextBlock & ListedBlock, source: TextBlock & ListedBlock): void {
+    this.reconcileLabel(target, source);
+    this.reconcileDescription(target, source);
+    this.unionLists(target, source);
+  }
+
+  /** Whether {@link gatherLists} would change `block`. */
+  lacksEntries(block: ListedBlock): boolean {
+    return this.lists.lacksEntries(block);
+  }
+
+  /** Once nothing more arrives, on a block whose fields and `properties` may be set. */
+  gatherLists(block: ListedBlock): void {
+    this.lists.gather(block);
+  }
+
+  /** Whether `block` has, or will have once its lists are gathered, the tag `external`. */
+  readonly isExternal = (block: ListedBlock): boolean => this.lists.isExternal(block);
+
+  /**
+   * Whether reopening `target` with `source` would leave its `label`,
+   * `description` and lists as they are, but for the order of the lists.
+   */
+  hasAllOf(target: TextBlock & ListedBlock, source: TextBlock & ListedBlock): boolean {
+    const keeps = (property: ReconciledProperty, mine = "", theirs = "") =>
+      theirs.trim() === "" ||
+      theirs.trim() === mine.trim() ||
+      (mine.trim() !== "" &&
+        this.originOf(target, property).depth <= this.originOf(source, property).depth);
+    return (
+      keeps("label", target.label, source.label) &&
+      keeps("description", target.properties.description, source.properties.description) &&
+      this.lists.covers(target, source)
     );
   }
 
@@ -198,8 +261,10 @@ export class PropertyReconciler {
   /**
    * One `system-property-conflict` per value that lost, naming the value the
    * merged model ended with and anchored on the losing declaration (the one to
-   * edit). Reads the blocks `merged` holds, so only merges that reached the
-   * model count. Call once, after the merge.
+   * edit). `related` points at the declaration the value in use came from. Reads
+   * the blocks `merged` holds, so only merges that reached the model count.
+   * Infra is left out: S4.5 keeps its conflicts silent. Call once, after the
+   * merge.
    */
   reportConflicts(merged: KrsFile): void {
     type Block = ReconciledBlock & { label?: string; properties?: { description?: string } };
@@ -219,6 +284,7 @@ export class PropertyReconciler {
             code: "system-property-conflict",
             params: { blockId: block.id, blockKind, property, chosen, ignored },
             loc: origin.loc,
+            related: [{ role: "kept", loc: this.originOf(block, property).loc }],
           });
         }
       }
@@ -228,9 +294,14 @@ export class PropertyReconciler {
   private originOf(block: ReconciledBlock, property: ReconciledProperty): PropertyOrigin {
     const recorded = this.propertyOrigin.get(block)?.get(property);
     if (recorded) return recorded;
+    return { depth: this.blockDepth(block), loc: block.loc };
+  }
+
+  /** The distance of the file `block` was declared in; unknown files sort last. */
+  private blockDepth(block: object): number {
     const file = this.blockFile.get(block);
     const depth = file !== undefined ? this.fileDepth.get(file) : undefined;
-    return { depth: depth ?? Number.POSITIVE_INFINITY, loc: block.loc };
+    return depth ?? Number.POSITIVE_INFINITY;
   }
 
   private originsOf(block: object): Map<ReconciledProperty, PropertyOrigin> {
@@ -240,5 +311,25 @@ export class PropertyReconciler {
       this.propertyOrigin.set(block, origins);
     }
     return origins;
+  }
+}
+
+/** Gathers the lists of every reopened `system` and infra block of `entry`, in blocks of its own. */
+export function gatherReopened(
+  entry: KrsFile,
+  reconciler: PropertyReconciler,
+  blocks: BlockOwnership,
+): void {
+  const gather = (list: KrsNode[], block: KrsNode) =>
+    reconciler.gatherLists(blocks.writable(entry, list, block));
+  const reopened = (list: readonly KrsNode[]) => list.filter((b) => reconciler.lacksEntries(b));
+  for (const list of [entry.systems, entry.databases, entry.queues, entry.storages]) {
+    for (const block of reopened(list)) gather(list, block);
+  }
+  for (const system of entry.systems) {
+    const infra = reopened(system.children);
+    if (infra.length === 0) continue;
+    const { children } = blocks.writable(entry, entry.systems, system);
+    for (const block of infra) gather(children, block);
   }
 }

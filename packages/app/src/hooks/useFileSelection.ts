@@ -2,6 +2,7 @@ import { useCallback, useRef, type Dispatch } from "react";
 import type { FileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { endDeepLinkRestore } from "../state/deep-link-restore.js";
+import { keepDocumentFor, openDocument } from "../state/open-document.js";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope.js";
 
 /**
@@ -14,6 +15,8 @@ export type FileSelectionStatus = "opened" | "failed" | "superseded";
 interface InFlightSelection {
   path: string;
   fallback: string | undefined;
+  /** A document was opened after this was asked for, and stays when it lands (#4479). */
+  keepsDocument?: boolean;
   landed: Promise<FileSelectionStatus>;
 }
 
@@ -33,9 +36,10 @@ interface UseFileSelectionResult {
   keepOpenFile: () => void;
   /**
    * The visitor's click on `path` while `openFilePath` is open. Clicking the
-   * open file keeps its buffer (`keepOpenFile`); any other file is read. So a
-   * write from another tab, which the watcher does not see, is not loaded by
-   * this click, only by opening another file and back.
+   * open file keeps its buffer (`keepOpenFile`); any other file is read. A
+   * write from another tab, which the watcher does not see, is loaded by
+   * `useFollowOtherTabs` or on coming back to the tab, not by this click (#4075).
+   * A document opens beside the diagram, and the editor keeps its file (#4479).
    */
   clickFile: (path: string, openFilePath: string | null) => void;
   selectFileWithContent: (path: string, content: string) => void;
@@ -113,12 +117,16 @@ export function useFileSelection(
               // eslint-disable-next-line no-console
               console.error(`Failed to read file; keeping current selection: ${target}`);
               // Nothing newer was asked for, so the fallback opens instead.
-              if (request.fallback) void select(request.fallback);
+              if (request.fallback) {
+                void select(request.fallback);
+                if (inFlightRef.current) inFlightRef.current.keepsDocument = request.keepsDocument;
+              }
               return "failed";
             }
             content = "";
           }
           if (seq !== latestSelectionRef.current) return "superseded";
+          if (request.keepsDocument) keepDocumentFor(target);
           dispatch({ type: "SELECT_FILE", path: target, content });
           return "opened";
         })().finally(() => {
@@ -132,20 +140,34 @@ export function useFileSelection(
     [fs, dispatch],
   );
 
-  const keepOpenFile = useCallback(() => {
+  /** A later click wins over a file that is still being read. */
+  const dropPending = useCallback(() => {
     latestSelectionRef.current++;
     inFlightRef.current = null;
+  }, []);
+
+  const keepOpenFile = useCallback(() => {
+    dropPending();
     // The click asks for the root: a drill still pending must not land over it.
     endDeepLinkRestore();
     dispatch({ type: "RESET_FILE_VIEW" });
-  }, [dispatch]);
+  }, [dispatch, dropPending]);
 
   const clickFile = useCallback(
     (path: string, openFilePath: string | null) => {
-      if (path === openFilePath) keepOpenFile();
-      else void selectFile(path);
+      if (path.endsWith(".md")) {
+        // The editor keeps its file. Without one, it still gets the one being read.
+        if (openFilePath) dropPending();
+        else if (inFlightRef.current) inFlightRef.current.keepsDocument = true;
+        openDocument(path);
+      } else if (path === openFilePath) keepOpenFile();
+      else {
+        void selectFile(path);
+        // It can be the file still being read, now asked for after the document.
+        if (inFlightRef.current) inFlightRef.current.keepsDocument = false;
+      }
     },
-    [selectFile, keepOpenFile],
+    [selectFile, keepOpenFile, dropPending],
   );
 
   const followFileChange = useCallback(
@@ -158,6 +180,7 @@ export function useFileSelection(
       if (!isAtOrBelow(pending.path, from)) return;
       if (to !== null) {
         void selectFile(pathAfterMove(pending.path, from, to), pending.fallback);
+        if (inFlightRef.current) inFlightRef.current.keepsDocument = pending.keepsDocument;
       } else {
         latestSelectionRef.current++;
         inFlightRef.current = null;

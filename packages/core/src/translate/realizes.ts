@@ -1,4 +1,7 @@
 import { parse as parseYaml } from "yaml";
+import { YAML_OPTIONS } from "./yaml-options.js";
+import { canonicalReference } from "./identifier.js";
+import type { OnTranslateWarning } from "./warnings.js";
 
 /**
  * Parses `karasu.map.yaml` content into a map from deploy unit name →
@@ -9,7 +12,7 @@ import { parse as parseYaml } from "yaml";
 export function parseMapFile(content: string | undefined): Map<string, string[]> {
   const result = new Map<string, string[]>();
   if (!content) return result;
-  const doc = parseYaml(content) as Record<string, unknown>;
+  const doc = parseYaml(content, YAML_OPTIONS) as Record<string, unknown>;
   if (!doc || typeof doc !== "object") return result;
   for (const [key, value] of Object.entries(doc)) {
     if (typeof value === "string") {
@@ -73,12 +76,47 @@ export function resolveRealizes(
   const mapped = mapFile.get(unitName);
   if (mapped && mapped.length > 0) return { resolved: true, services: mapped };
 
-  // Stage 3: naming heuristic (only apply when name contains a hyphen)
+  // Stage 3: naming heuristic (only apply when name contains a hyphen). The
+  // guess is made a reference here, so realizesLines does not report a name
+  // the user never wrote (`2fa-svc` → `_2faSvc`, `web-}` → `Web`).
   if (unitName.includes("-")) {
-    return { resolved: true, services: [kebabToPascal(unitName)] };
+    const guess = canonicalReference(kebabToPascal(unitName));
+    if (guess !== undefined) return { resolved: true, services: [guess.ref] };
   }
 
   return { resolved: false };
+}
+
+/**
+ * The resolved targets as `.krs` references. A target comes from a label, the
+ * map file or the unit name, none of which karasu controls, so each goes
+ * through canonicalReference (#3790): a target that is already a reference is
+ * kept as written, one that is not (`Foo }`) is canonicalized with a warning,
+ * since it may no longer name the node meant, and one with nothing usable is
+ * dropped with a warning. Targets that end up the same are emitted once.
+ */
+function realizesTargets(
+  unitName: string,
+  services: readonly string[],
+  onWarning?: OnTranslateWarning,
+): string[] {
+  const targets: string[] = [];
+  for (const raw of services) {
+    const canonical = canonicalReference(raw);
+    if (canonical === undefined) {
+      onWarning?.({ code: "realizes-target-ignored", params: { unitName, target: raw } });
+      continue;
+    }
+    const target = canonical.ref;
+    if (!canonical.exact) {
+      onWarning?.({
+        code: "realizes-target-rewritten",
+        params: { unitName, target: raw, emitted: target },
+      });
+    }
+    if (!targets.includes(target)) targets.push(target);
+  }
+  return targets;
 }
 
 /**
@@ -89,12 +127,13 @@ export function resolveRealizes(
 export function realizesLines(
   unitName: string,
   result: RealizesResult,
-  onWarning?: (message: string) => void,
+  onWarning?: OnTranslateWarning,
 ): string[] {
   if (result.resolved) {
-    return result.services.map((s) => `    realizes ${s}`);
+    const targets = realizesTargets(unitName, result.services, onWarning);
+    if (targets.length > 0) return targets.map((s) => `    realizes ${s}`);
   }
-  onWarning?.(`Could not resolve realizes for "${unitName}"`);
+  onWarning?.({ code: "realizes-unresolved", params: { unitName } });
   return [
     `    // TODO: realizes ? — could not resolve from naming convention`,
     `    // Add karasu/realizes label or karasu.map.yaml entry`,

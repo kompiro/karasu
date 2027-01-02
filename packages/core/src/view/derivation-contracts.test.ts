@@ -51,6 +51,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, it, expect } from "vitest";
 import { Parser } from "../parser/parser.js";
+import { extractModelDeployView } from "./deploy-view-extract.js";
 import { extractView } from "./view-extract.js";
 import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
 import { extractTeamDependencies } from "./team-dependency-extract.js";
@@ -182,6 +183,48 @@ system S {
       const edge = view.childEdges.find((e) => e.tags.includes("delivers"));
       if (!edge) throw new Error("expected delivers edge");
       return { from: edge.from, to: edge.to, kind: edge.kind, tags: edge.tags };
+    },
+  },
+  {
+    name: "extractDeployView: service edges → lines between the containers that realize them",
+    preserves: {
+      // One line per edge, so a sync and an async one stay two (#4497).
+      lines: [
+        ["Order", "Stock", "sync", "reserves"],
+        ["Order", "Stock", "async", "notifies"],
+      ],
+      // Style rules read the edge behind the line, tags included.
+      tags: [["external"], []],
+      // So do its ends: the ids of the model, also where a container is spelled by path.
+      modelEnds: ["Order->Stock"],
+    },
+    transforms: {
+      // A container that shares its bare id is spelled by path.
+      containerEnds: ["Shop.Order->Stock"],
+    },
+    observe: () => {
+      const linesOf = (rest: string) =>
+        extractModelDeployView(
+          Parser.parse(`
+system Shop {
+  service Order {}
+  service Stock {}
+  Order -> Stock "reserves" [external]
+  ${rest}
+deploy P {
+  oci o { realizes Shop.Order }
+  oci s { realizes Stock }
+  oci a { realizes Admin.Order }
+}`).value,
+        ).ghostEdges;
+      const lines = linesOf(`Order --> Stock "notifies"\n}`);
+      const qualified = linesOf(`}\nsystem Admin { service Order {} }`);
+      return {
+        lines: lines.map((l) => [l.from, l.to, l.kind, l.label]),
+        tags: lines.map((l) => l.modelEdge?.tags),
+        modelEnds: qualified.map((l) => `${l.modelEdge?.from}->${l.modelEdge?.to}`),
+        containerEnds: qualified.map((l) => `${l.from}->${l.to}`),
+      };
     },
   },
   {
@@ -607,6 +650,22 @@ describe("meta: every derivation path preserves and transforms documented attrib
  * right attributes stays with review.
  */
 const NOT_A_DERIVATION: Record<string, string> = {
+  // ghost-key.ts
+  freeGhostKey: "a layout key for a ghost card; no output edge or node",
+  freeCardKey: "a key for a card whose id is taken; no output edge or node",
+  createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
+  createFrameKeys: "the set of keys a system frame has given out; no output edge or node",
+  ghostKeyName: "spells a key for a reader; no output edge or node",
+  // mapped-table.ts
+  mappedTablesOf: "reads the table each entity maps to; no output edge or node",
+  // view-slice.ts
+  splicedPath: "reads the path of a card; no output edge or node",
+  frameCardsOf: "reads the cards of a frame off the slice; no output edge or node",
+  // expanded-services.ts
+  resolveExpandedServices: "picks the services the expanded set names; no output edge",
+  expandInFrame: "puts the domain cards in place of their service; no output edge",
+  // compare-slices.ts
+  extractComparedViews: "calls extractView for each side of a compare",
   // anchored-edges.ts
   nodeId: "reads a node's id; no output edge or node",
   drawnEdgeKey: "a map key for an edge; no output edge",
@@ -621,6 +680,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   collectAnchoredPeerEdges:
     "returns the authored edges whose endpoints are peers; one that spells its target as a path " +
     "comes back through withTarget, the rest as the same objects",
+  edgesPastPeers: "selects the authored edges of a system that end past its children, unchanged",
   withChildAnchoredEdges: "concatenates a block's authored edges with its children's, unchanged",
   containerCanvasEdges:
     "selects a container's authored edges; one that spells its target as a path comes back " +
@@ -633,33 +693,44 @@ const NOT_A_DERIVATION: Record<string, string> = {
   formatCell: "formats a table cell",
   formatMatrixAsMarkdown: "serializes the CRUD matrix",
   formatMatrixAsCsv: "serializes the CRUD matrix",
+  // realizes-groups.ts
+  countOf: "reads one count from a map",
+  collectRealizesTargets: "lists the nodes a `realizes` ref can name, in declaration order",
+  groupByRealizes: "groups deploy units by the ref they already carry; draws no edge",
   // deploy-view-extract.ts
+  deployStyleNodes: "lists the top-level nodes for the style pass",
   extractModelDeployView:
     "calls extractDeployView with a file's deploys, wrapped systems and model-wide target index (#3794)",
-  extractDeployView:
-    "synthesizes ghost edges: re-endpoints `system.edges` and deriveInfraEdges' output onto " +
-    "deploy containers, keeps `label` and `kind`, drops tags and annotations, and dedupes by " +
-    "`from`/`to` alone, so a sync and an async edge between the same containers collapse into " +
-    "whichever came first. Not a row because neither distinction TPL-510 guards (`kind`, tags) " +
-    "reaches the deploy view: layoutDeploy hands the renderer only `from`, `to` and `label` " +
-    "(`label` passes through as authored), so every ghost edge is drawn in one style and the " +
-    "kept `kind` reaches no style rule. Once the deploy " +
-    "view styles ghost edges by `kind` or tags, this needs a row and a dedupe key with `kind`",
   // derived-edges.ts
   domainsByPath: "a lookup from a path to a domain and its owning service",
+  gatheredDomainEdges:
+    "selects the domain edges behind the lines between services; the edges are unchanged",
   deriveCanvasEdges:
     "composes deriveInfraEdges, deriveImplicitServiceEdges and deriveDeliversEdges (each a row) with authored edges; sets no attribute itself",
   // edge-key.ts
   edgeKey: "a map key",
+  edgeDiffKey: "a map key",
   edgeKindKey: "a map key",
   edgeStyleKey: "a map key",
+  edgeOwnStyleKey: "a map key",
+  mergedStyleKey: "a map key",
   // ghost-synthesis.ts
   emptyGhostSynthesis: "the empty result",
   // org-view-extract.ts
   extractOrgView: "slices teams and members as authored",
+  resolveTeamChain: "walks a path to the teams it names, as authored",
+  buildOrgPathIndex: "indexes the authored teams by id, no relation",
+  findOrgNode: "looks up the authored team or member at a path, no relation",
   // resource-promotion.ts
   buildResourceInferredTagsMap: "the index applyInferredTags reads (applyInferredTags is a row)",
   buildResourceLabelMap: "an index from resource id to its label",
+  // team-dependency-endpoints.ts
+  collectEdgeContainers: "a walk over the declared nodes; `extractTeamDependencies` derives",
+  topLevelRoots: "gathers the top-level collections of a file into one list",
+  endpointNodes: "looks up what a reference names; `extractTeamDependencies` derives",
+  childNodes: "looks up a node by its key; `extractTeamDependencies` derives",
+  // team-dependency-names.ts
+  teamDisplayNames: "names each team of the report for a projection, no relation",
   // team-dependency-format.ts
   formatTeamDependenciesAsMarkdown: "serializes extractTeamDependencies (a row)",
   formatTeamDependenciesAsCsv: "serializes extractTeamDependencies (a row)",
@@ -667,6 +738,17 @@ const NOT_A_DERIVATION: Record<string, string> = {
   synthesizeUnassignedSystem:
     "wraps top-level orphans in a pseudo-system; the nodes and edges inside are the authored ones",
   withoutUnassignedSegment: "strips the pseudo-system's id from a path",
+  canvasScopeOf: "spells the path of the node a canvas shows",
+  cardPathIn: "spells the path of a card on a canvas",
+  chainPathOf: "spells the path of the last node of a chain",
+  modelPathIn: "spells the path a walk reached a node by",
+  modelPathAmong: "spells the path a walk reached a node by",
+  rootPrefixOf: "says what the paths below a top-level block start with",
+  rootPrefixIn: "says what the paths below a top-level block start with",
+  // declared-node.ts
+  closestPaths: "picks among paths; builds no node or edge",
+  walkModelNodes: "lists the authored nodes with their paths",
+  findDeclaredNode: "looks one authored node up by its path",
   withUnassignedSystem: "adds synthesizeUnassignedSystem's pseudo-system to the system list",
   isUnassignedSystem: "a predicate",
   // view-extract.ts / view-path.ts / view-slice.ts
@@ -675,6 +757,7 @@ const NOT_A_DERIVATION: Record<string, string> = {
   resolveContainerChain: "resolves a view path to nodes",
   emptySlice: "the empty slice",
   systemFrameKey: "a map key for a system frame",
+  foreignEdges: "concatenates the edge lists of a slice beside `childEdges`, unchanged",
   viewSpelledEdges: "concatenates two edge lists of a slice, unchanged, for the style map",
   physicalTargetsOf:
     "re-exported index of what a `<Parent>.<Child>` can name (#3794); builds no node or edge",

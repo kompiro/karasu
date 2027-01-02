@@ -56,7 +56,7 @@ function nodeOf(res: LayoutResult, id: string): LayoutNode | undefined {
 function endpoints(res: LayoutResult): { node: LayoutNode; point: { x: number; y: number } }[] {
   const out: { node: LayoutNode; point: { x: number; y: number } }[] = [];
   for (const edge of res.edges) {
-    if (edge.ghost || edge.cyclic) continue;
+    if (edge.ghost) continue;
     const from = nodeOf(res, edge.from);
     const to = nodeOf(res, edge.to);
     if (from) out.push({ node: from, point: edge.fromPoint });
@@ -69,51 +69,37 @@ function inside(rect: Rect, p: { x: number; y: number }): boolean {
   return p.x > rect.x && p.x < rect.x + rect.width && p.y > rect.y && p.y < rect.y + rect.height;
 }
 
+/**
+ * Whether a point is on the drawn outline of a medallion card: `user`, `cylinder`, `queue`, `cloud`.
+ * The straight borders count only between the 8px rounded corners, where no port belongs.
+ */
+function onMedallionCard(card: Rect, p: { x: number; y: number }): boolean {
+  const medR = Math.min(13, card.height * 0.18);
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  const dx = p.x - (card.x + card.width / 2);
+  const top = card.y + medR;
+  if (near(p.x, card.x) || near(p.x, card.x + card.width)) {
+    return p.y >= top + 7.5 && p.y <= card.y + card.height - 7.5;
+  }
+  const betweenCorners = Math.abs(dx) <= card.width / 2 - 7.5;
+  if (near(p.y, card.y + card.height)) return betweenCorners;
+  if (p.y < top - 0.5) return near(Math.hypot(dx, p.y - top), medR);
+  return near(p.y, top) && Math.abs(dx) >= medR - 0.5 && betweenCorners;
+}
+
 describe("ports land on the drawn outline", () => {
-  it("pulls a cloud endpoint off the bounding box and into the blob", () => {
-    const res = layoutOf(MODEL);
-    const media = nodeOf(res, "Media")!;
-    const arrivals = endpoints(res).filter((e) => e.node.id === "Media");
-    expect(arrivals.length).toBeGreaterThan(0);
-    for (const { point } of arrivals) {
-      // The bbox top is empty canvas above the blob: the endpoint must be below it.
-      expect(point.y).toBeGreaterThan(media.y + 1);
-      expect(point.y).toBeLessThan(media.y + media.height - 1);
-    }
-  });
-
-  it("puts a cylinder endpoint on the rim rather than above it", () => {
-    const res = layoutOf(MODEL);
-    const db = nodeOf(res, "Db")!;
-    const ry = Math.min(db.height * 0.12, 15);
-    const offBody = endpoints(res)
-      .filter((e) => e.node.id === "Db")
-      .filter(({ point }) => {
-        const onSide =
-          Math.abs(point.x - db.x) < 0.5 || Math.abs(point.x - (db.x + db.width)) < 0.5;
-        if (onSide) {
-          // A side port belongs to the straight body between the two rims.
-          return point.y < db.y + ry - 0.5 || point.y > db.y + db.height - ry + 0.5;
-        }
-        // A top/bottom port lies on (or inside) the rim ellipse.
-        const cy = point.y < db.y + db.height / 2 ? db.y + ry : db.y + db.height - ry;
-        const u = (point.x - (db.x + db.width / 2)) / (db.width / 2);
-        const v = (point.y - cy) / ry;
-        return u * u + v * v > 1 + 1e-6;
-      });
-    expect(offBody).toEqual([]);
-  });
-
-  it("keeps a user card's endpoints off the medallion strip", () => {
-    const res = layoutOf(MODEL);
-    const user = nodeOf(res, "Customer")!;
-    const medR = Math.min(13, user.height * 0.18);
-    const underMedallion = endpoints(res)
-      .filter((e) => e.node.id === "Customer")
-      .filter(({ point }) => Math.abs(point.y - user.y) < medR + 0.5)
-      .filter(({ point }) => Math.abs(point.x - (user.x + user.width / 2)) < medR - 0.5);
-    expect(underMedallion).toEqual([]);
-  });
+  // A top port is on the medallion's crown or on the card's border clear of the
+  // medallion; a side port is on the card, below that border (#4376).
+  it.each(["Customer", "Db", "Media", "Events"])(
+    "seats every endpoint of %s on its card or its medallion",
+    (id) => {
+      const res = layoutOf(MODEL);
+      const card = nodeOf(res, id)!;
+      const arrivals = endpoints(res).filter((e) => e.node.id === id);
+      expect(arrivals.length).toBeGreaterThan(0);
+      expect(arrivals.filter(({ point }) => !onMedallionCard(card, point))).toEqual([]);
+    },
+  );
 
   it("leaves a diagram of plain boxes exactly where it was", () => {
     const boxes = `system S {
@@ -340,8 +326,8 @@ describe("the multi-system root view seats ports too (#2515)", () => {
   // passed no port resolver, so the root view kept bbox anchors while the same
   // system's drill-down view got the outline (TPL-219: a view state that
   // behaves differently across surfaces). Two arrivals per store, because a
-  // lone endpoint lands at the horizontal centre where the rim touches the
-  // bbox edge anyway and so cannot tell the two apart.
+  // lone endpoint lands at the horizontal centre where the medallion touches
+  // the bbox edge anyway and so cannot tell the two apart.
   const TWO_SYSTEMS = `
 system Shop {
   service Orders { label "Orders" }
@@ -358,7 +344,7 @@ system Billing {
   Ledger -> BillingDb "posts"
 }`;
 
-  it("puts cylinder endpoints on the rim in the root view", () => {
+  it("puts database endpoints on the card's border in the root view", () => {
     const res = layoutOf(TWO_SYSTEMS);
     // Two systems, so this is the multi-system path.
     expect(res.containers.filter((c) => !c.ghost).length).toBe(2);
@@ -368,16 +354,11 @@ system Billing {
       const db = [...res.nodes.values()].find((n) => n.id === dbId)!;
       const arrivals = endpoints(res).filter((e) => e.node.id === dbId);
       expect(arrivals.length, `${dbId} arrivals`).toBe(2);
-      const ry = Math.min(db.height * 0.12, 15);
-      const cx = db.x + db.width / 2;
       for (const { point } of arrivals) {
-        // Off-centre arrivals sat on the flat bbox edge before the resolver
-        // reached this path; the rim dips below it away from the centre.
+        // The arrivals sat on the box's edge before the resolver reached this
+        // path; the card's border runs a medallion radius below it.
         expect(point.y, `${dbId} port off the bbox edge`).toBeGreaterThan(db.y + 0.25);
-        // And it lands on the rim, not past it.
-        const u = (point.x - cx) / (db.width / 2);
-        const v = (point.y - (db.y + ry)) / ry;
-        expect(u * u + v * v, `${dbId} port on the rim`).toBeLessThanOrEqual(1 + 1e-6);
+        expect(onMedallionCard(db, point), `${dbId} port on the outline`).toBe(true);
       }
     }
   });

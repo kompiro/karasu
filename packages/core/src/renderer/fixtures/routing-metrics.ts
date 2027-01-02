@@ -113,7 +113,7 @@ export function totalPenetrations(res: LayoutResult): number {
   const nodes = [...res.nodes.values()];
   let total = 0;
   for (const e of res.edges) {
-    if (e.ghost || e.cyclic) continue;
+    if (e.ghost) continue;
     const [from, to] = endpointsOf(res, e);
     if (!from || !to) continue;
     const obstacles = obstaclesForEdge(

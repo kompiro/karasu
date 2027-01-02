@@ -11,7 +11,7 @@ type: product
 - **対象ファイル**:
   - `packages/app/src/components/PreviewColumn.tsx`（entity サブモードの描画分岐）
   - `packages/app/src/components/PreviewPane.tsx`（ペイン修飾クラスを受ける `className`）
-  - `packages/app/src/hooks/useViewSvg.ts`（`entityViewDiagnostics` の返却）
+  - `packages/app/src/hooks/useSystemView.ts`（`entityView` の返却）
   - `packages/app/src/hooks/usePreviewContextValue.ts` / `packages/app/src/state/preview-context.tsx`（配線）
 
 > entity サブモードだけが `.preview-container` の外に素の `<div>` で描かれており、フィットもズームもパンも効かなかった。Dify モデルの `IdentityAccess` の ER 図は 36,053px 幅で、スクロールだけのペインでは全体を一度も見られない。他の図と同じ `PreviewPane` を通す。
@@ -40,9 +40,9 @@ type: product
 
 ### AC-2: entity ビュー自身の診断が出る
 
-- [x] TC-5: `renderEntityView` が返した診断（#2179 の `boundary-membership-not-drawn`）が entity ペインのバナーに出る
+- [x] TC-5: エンティティビューのコンパイルが返した診断（#2179 の `boundary-membership-not-drawn`）が、図の下の診断パネルに出る
 
-  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)` › `shows the entity view's own diagnostics in the pane's banner`
+  > ✅ Automated — `packages/app/src/components/PreviewColumn.test.tsx` › `Entity view sub-mode (#1907)` › `lists the entity view's own diagnostics under the diagram`
 
 ### AC-3: AT-1907 の既存の振る舞いを壊さない
 
@@ -52,5 +52,6 @@ type: product
 
 ### 手動確認
 
-- [ ] Dify のような大きなモデル（`domain IdentityAccess` など）で entity ビューを開き、ドメイン全体の形が一度に読めること。ホイールで拡大したときに文字が潰れないこと
+- [ ] [AT-3880](3880-ghost-band-placement.md) の手動確認に埋めたモデルを `index.krs` として開き、`Shop › Commerce › Ordering` にドリルして ◇ Entities に切り替える。焦点の枠と、上下の外部ドメインの枠がすべてペインに収まり、全体の形が一度に読めること。ホイールで拡大したときに文字がぼやけないこと
+  - 当初は reverse した Dify のモデルの `IdentityAccess`（36,053px 幅）を開く手順だった。そのモデルは repo に無く、[#2823](https://github.com/kompiro/karasu/issues/2823) から ghost を段に折り返すので、同じ幅の図にもならない。#3717 で置き換えた
 - [ ] ズーム倍率が usecase ↔ entity の切り替えでリセットされる挙動が、実際の読み方の邪魔になっていないか（気になるなら #2799 の論点 2 で扱う）

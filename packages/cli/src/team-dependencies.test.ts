@@ -81,7 +81,7 @@ describe("team-dependencies CLI", () => {
     await teamDependencies(krsPath, { format: "csv", output: outPath });
     const content = await readFile(outPath, "utf-8");
     expect(content).toContain(
-      "relation,from_team,to_team,edge_kind,node,node_kind,inside_kind,edges,via",
+      "relation,from_team,to_team,edge_kind,node,node_kind,inside_kind,edges,via,from_team_path,to_team_path",
     );
     expect(content).toContain("cross-team,checkout,fulfillment,async,");
     expect(content).toContain("unowned,,,,Shop.Platform,service,,");
@@ -109,6 +109,33 @@ describe("team-dependencies CLI", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("keeps two teams of one id apart, in markdown and in csv (#4250)", async () => {
+    await writeFile(
+      krsPath,
+      `system S {
+  service P {}
+  service Q {}
+  service R {}
+  P -> Q "calls"
+  Q -> R "calls"
+}
+organization A { team T { owns P } }
+organization B {
+  team T { owns Q }
+  team U { owns R }
+}
+`,
+      "utf-8",
+    );
+    await teamDependencies(krsPath, {});
+    expect(stdout()).toContain("| from \\ to | A.T | B.T | U |");
+    expect(stdout()).toContain("| A.T | B.T | sync | cross-team | 1 |");
+    stdoutSpy.mockClear();
+    await teamDependencies(krsPath, { format: "csv" });
+    expect(stdout()).toContain('cross-team,T,T,sync,,,,1,"S.P -> S.Q ""calls""",A.T,B.T');
+    expect(stdout()).toContain('cross-team,T,U,sync,,,,1,"S.Q -> S.R ""calls""",B.T,B.U');
   });
 
   it("exits 1 on an unknown --format", async () => {

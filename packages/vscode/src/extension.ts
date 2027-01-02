@@ -1,5 +1,4 @@
 import * as fs from "fs";
-import * as path from "path";
 import * as vscode from "vscode";
 import {
   LanguageClient,
@@ -7,11 +6,12 @@ import {
   type ServerOptions,
   TransportKind,
 } from "vscode-languageclient/node";
+import type { DeclaredPath } from "@karasu-tools/core";
 import { resolveLocaleTag, translate } from "@karasu-tools/i18n";
 import { NodeAtPositionRequest, PositionOfNodeRequest } from "@karasu-tools/lsp/protocol";
-import { isKarasuSourcePath } from "./host-files.js";
+import { watchDisk, watchEditors } from "./disk-watcher.js";
 import { PreviewPanel } from "./preview-panel.js";
-import { resolveServerModule } from "./server-module.js";
+import { extensionAssets } from "./extension-assets.js";
 
 const CURSOR_DEBOUNCE_MS = 150;
 
@@ -29,28 +29,29 @@ export function activate(context: vscode.ExtensionContext): void {
   let previewPanel: PreviewPanel | undefined;
   let cursorDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // --- LSP ---
-  // The vscode build script copies the bundled server into `out/server.js`
-  // so installed extensions can load it from inside the .vsix. In the
-  // dev tree (F5 from packages/vscode) that copy might not exist yet;
-  // fall back to packages/lsp's build output as a sibling of the
-  // extension folder.
-  const serverModuleCandidates: [string, string] = [
-    context.asAbsolutePath(path.join("out", "server.js")),
-    context.asAbsolutePath(path.join("..", "lsp", "out", "server.js")),
-  ];
-  // A missing server is reported in the extension host log at once, and in the
-  // client's output channel ("karasu Language Server") once the client exists,
-  // ahead of the client's own failure (TPL-1024).
-  const missingServer: string[] = [];
-  const serverModule = resolveServerModule(serverModuleCandidates, fs.existsSync, (tried) => {
-    const message = translate(resolveLocaleTag(vscode.env.language), "vscode.server.notFound", {
+  // --- Assets ---
+  // Everything the extension loads from its own folder resolves through
+  // `assets` (TPL-1024). A missing asset is reported in the extension host log
+  // at once, and in the client's output channel ("karasu Language Server")
+  // once the client exists, ahead of the failure it causes.
+  const reportedMissing: string[] = [];
+  let reportToClient: ((message: string) => void) | undefined;
+  const assets = extensionAssets(context, fs.existsSync, (tried) => {
+    const message = translate(resolveLocaleTag(vscode.env.language), "vscode.asset.notFound", {
       tried,
     });
     // eslint-disable-next-line no-console
     console.error(message);
-    missingServer.push(message);
+    if (reportToClient) reportToClient(message);
+    else reportedMissing.push(message);
   });
+
+  // --- LSP ---
+  // The vscode build script copies the bundled server into `out/server.js`
+  // so installed extensions can load it from inside the .vsix. In the dev tree
+  // (F5 from packages/vscode) that copy might not exist yet; the asset table
+  // falls back to packages/lsp's build output there.
+  const serverModule = assets.path("languageServer");
 
   const serverOptions: ServerOptions = {
     run: { module: serverModule, transport: TransportKind.ipc },
@@ -69,7 +70,9 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   client = new LanguageClient("karasu", "karasu Language Server", serverOptions, clientOptions);
-  for (const message of missingServer) client.outputChannel.appendLine(message);
+  const outputChannel = client.outputChannel;
+  for (const message of reportedMissing) outputChannel.appendLine(message);
+  reportToClient = (message) => outputChannel.appendLine(message);
   // Wire the deactivate stop-path to the client as soon as it is *constructed*,
   // before `start()`. The client spawns the language-server child process, so
   // `deactivate()` (window reload / uninstall) must be able to stop it even if
@@ -88,7 +91,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // Jump from the preview to a node's definition (ADR-177), in the file that
   // defines it, which may be another file than the preview's entry (#3312).
   // The panel has checked that `filePath` is a readable .krs.
-  async function revealNode(nodeId: string, filePath: string): Promise<void> {
+  async function revealNode(nodeId: string, filePath: string, path?: DeclaredPath): Promise<void> {
     if (!client) return;
     const uri = vscode.Uri.file(filePath);
     const visible = vscode.window.visibleTextEditors.find(
@@ -109,6 +112,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const result = await client.sendRequest(PositionOfNodeRequest, {
       uri: editor.document.uri.toString(),
       nodeId,
+      path,
     });
     if (!result.range) return;
     const range = new vscode.Range(
@@ -118,10 +122,6 @@ export function activate(context: vscode.ExtensionContext): void {
     editor.selection = new vscode.Selection(range.start, range.start);
     editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
-
-  /** Whether a document is a .krs / .krs.style on disk, the only files the preview reads. */
-  const isSourceDocument = (doc: vscode.TextDocument) =>
-    doc.uri.scheme === "file" && isKarasuSourcePath(doc.uri.fsPath);
 
   // --- Preview ---
   const openPreviewCmd = vscode.commands.registerCommand("karasu.openPreview", () => {
@@ -135,11 +135,11 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!previewPanel || previewPanel.isDisposed) {
       previewPanel = PreviewPanel.create(
         {
-          extensionUri: context.extensionUri,
-          onRevealNode: (nodeId, filePath) => {
+          assets,
+          onRevealNode: (nodeId, filePath, path) => {
             // A file deleted since it was drawn, or an LSP that is not up:
             // the jump does nothing rather than leave a rejection unhandled.
-            revealNode(nodeId, filePath).catch(() => undefined);
+            revealNode(nodeId, filePath, path).catch(() => undefined);
           },
           onDispose: () => {
             previewPanel = undefined;
@@ -153,31 +153,11 @@ export function activate(context: vscode.ExtensionContext): void {
     previewPanel.reveal();
   });
 
-  // Every .krs / .krs.style buffer, not only the entry: an import's unsaved
-  // edit reaches the preview too (TPL-2996). The viewer debounces the compile.
-  const changeWatcher = vscode.workspace.onDidChangeTextDocument((e) => {
-    if (previewPanel && !previewPanel.isDisposed && isSourceDocument(e.document)) {
-      previewPanel.filesChanged([e.document.uri.fsPath]);
-    }
-  });
-
-  // Closing a buffer with unsaved edits puts the disk's text back in force.
-  const closeWatcher = vscode.workspace.onDidCloseTextDocument((doc) => {
-    if (previewPanel && !previewPanel.isDisposed && isSourceDocument(doc)) {
-      previewPanel.filesChanged([doc.uri.fsPath]);
-    }
-  });
-
-  // A change on disk that no editor made: a pull, a generator, another tool.
-  const fileWatcher = vscode.workspace.createFileSystemWatcher("**/*.{krs,krs.style}");
-  const onDiskChange = (uri: vscode.Uri) => {
-    if (previewPanel && !previewPanel.isDisposed && uri.scheme === "file") {
-      previewPanel.filesChanged([uri.fsPath]);
-    }
+  const fileChanged = (path: string) => {
+    if (previewPanel && !previewPanel.isDisposed) previewPanel.filesChanged([path]);
   };
-  fileWatcher.onDidChange(onDiskChange);
-  fileWatcher.onDidCreate(onDiskChange);
-  fileWatcher.onDidDelete(onDiskChange);
+  const editorChangeWatcher = watchEditors(fileChanged);
+  const diskWatcher = watchDisk(fileChanged);
 
   const editorWatcher = vscode.window.onDidChangeActiveTextEditor((editor) => {
     if (!editor || editor.document.languageId !== "krs") return;
@@ -214,8 +194,9 @@ export function activate(context: vscode.ExtensionContext): void {
           uri,
           position: { line: pos.line, character: pos.character },
         })
-        .then(({ nodeId }) => {
-          previewPanel?.highlight(nodeId);
+        .then(({ nodeId, path }) => {
+          const filePath = e.textEditor.document.uri.fsPath;
+          previewPanel?.highlight(nodeId, path && { path, filePath });
         });
     }, CURSOR_DEBOUNCE_MS);
   });
@@ -239,9 +220,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     { dispose: () => client?.stop() },
     openPreviewCmd,
-    changeWatcher,
-    closeWatcher,
-    fileWatcher,
+    editorChangeWatcher,
+    diskWatcher,
     editorWatcher,
     cursorWatcher,
     tidyStyleCmd,

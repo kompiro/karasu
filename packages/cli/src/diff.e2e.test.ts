@@ -182,3 +182,26 @@ describe("karasu diff: printed positions are not shifted (#2715)", () => {
     );
   });
 });
+
+describe("karasu diff: a diagnostic's other place names its file (#3762)", () => {
+  const entry = (label: string) =>
+    `import "./lib.krs"\n\nsystem Shop {\n  label "${label}"\n  service A {}\n}\n`;
+
+  it("names each side's entry, a stdin side as `-`", async () => {
+    await writeFile(join(tmpDir, "lib.krs"), 'system Shop {\n  label "Store"\n  service B {}\n}\n');
+    const after = join(tmpDir, "after.krs");
+    await writeFile(after, entry("After"));
+    const restore = pipeStdin(entry("Before"));
+    try {
+      await diff("-", after, { view: "system" });
+    } finally {
+      restore();
+    }
+    const under = (label: string) => {
+      const lines = stderr.split("\n");
+      return lines[lines.findIndex((l) => l.includes(`using "${label}"`)) + 1];
+    };
+    expect(under("Before")).toBe("  -:3:1: the value in use is declared here");
+    expect(under("After")).toBe(`  ${after}:3:1: the value in use is declared here`);
+  });
+});

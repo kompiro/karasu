@@ -26,7 +26,7 @@ export type ShapeRenderFn = (ctx: ShapeContext) => string;
  * Per-side distance from the bounding box to the shape's usable interior
  * (#2366 proposal F). Text layout clamps its clearance to
  * `max(NODE_PADDING, inset)` per side and centres the stack on the inset
- * box, so a cylinder's top ellipse or a hexagon's side notches never touch
+ * box, so a card's medallion or a hexagon's side notches never touch
  * the text. Values may depend on the node's final width/height.
  */
 export interface ShapeInsets {
@@ -43,22 +43,28 @@ export type ShapeContentInsetFn = (width: number, height: number) => ShapeInsets
  * outline sits there (#2422, the sibling of {@link ShapeContentInsetFn}).
  *
  * `spans` are fractions of the side's length, in ascending order — the parts
- * of the side the outline actually covers. A `user` card's top edge excludes
- * the interval under the medallion, where the bounding box has no outline at
- * all and an arrowhead used to end in mid-air; a hexagon's left side collapses
+ * of the side the outline actually covers. The top edge of a card with a
+ * medallion excludes the intervals where the circle falls away to the card's
+ * border, too steep to carry an arrowhead; a hexagon's left side collapses
  * to the single point of its vertex.
  *
  * `depth` moves the attachment inward along the side's normal, in px, for the
- * outlines that sit inside the box: a cylinder's rim, a cloud's margin.
+ * outlines that sit inside the box: the top border of a card with a medallion.
  */
 export interface ShapePortSide {
   spans: readonly { from: number; to: number }[];
   /**
    * Constant, or a function of the position along the side (0..1) for the
-   * outlines that curve — a cylinder's rim is deepest at the sides and
-   * touches the box at its centre.
+   * outlines that curve or step: a medallion touches the box at the centre,
+   * and the card's border beside it sits a medallion radius lower.
    */
   depth: number | ((along: number) => number);
+  /**
+   * A circle standing up out of this side, centred `r` px inside the box at
+   * `at` (0..1): a medallion. An edge must not run behind it to a port on its
+   * far side. Read on the top only.
+   */
+  bulge?: { at: number; r: number };
 }
 
 export interface ShapePortFrame {
@@ -184,6 +190,11 @@ const PICTOGRAM_SIZE = 20;
  * This is the whole of a card-design icon that a shape-mode card draws: the
  * rest of the icon's 160×100 body is its own label / description layout, which
  * a card measured from text does not use (#2803).
+ *
+ * `{{color}}` is the only placeholder a built-in pictogram may hold, here and in
+ * {@link renderPictogram}. A part that shows the surface behind it is a hole in
+ * the drawing, not a stroke in the background color: a usecase card is fill-less,
+ * so there is no color to pass (#4278).
  */
 export function pictogramGroup(
   def: SvgIconDef,
@@ -199,6 +210,7 @@ export function pictogramGroup(
 /**
  * Render the pictogram for a registered icon as an inline SVG string.
  * The returned SVG has a fixed viewBox of "0 0 20 20" and the given pixel size.
+ * A built-in drawing is not clipped to it: the `client` frame reaches past the box.
  * Returns undefined if the icon or its pictogramBody is not found.
  *
  * @param iconName - The registered icon name (e.g. "service", "user-card")
@@ -214,11 +226,13 @@ export function renderPictogram(
   if (!def?.pictogramBody) return undefined;
 
   let body = def.pictogramBody;
+  let overflow = "";
   if (def.builtIn) {
+    overflow = ' overflow="visible"';
     body = body.replace(/\{\{color\}\}/g, color);
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PICTOGRAM_SIZE} ${PICTOGRAM_SIZE}" width="${size}" height="${size}"${overflow}>${body}</svg>`;
 }
 
 /**

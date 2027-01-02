@@ -148,8 +148,10 @@ silent drop はとくに view 抽出側の filter で生まれる。
 - `packages/core/src/view/edge-target-render-or-warn.test.ts` — 宣言するブロック × 参照先の綴りの総当たり（#3655、#4038）。
   ブロックの子どうしのエッジ、起点をよそのブロックに持つエッジ、起点を path で書いたエッジも見る（#4050、#4052、#4062）。
   ブロックの種別は増えると型エラーになるが、参照先の表は手で保つので、新しい入れ子は自分で行を足す
+- `packages/core/src/compile/deploy-cross-system-lines.test.ts`: 別の system へのエッジを、deploy の図（`packages/core/src/view/deploy-view-extract.ts`）も system の図と同じように描く（#4512）
 - `packages/core/src/view/rejected-edge-outside-views.test.ts`: 起点で弾かれたエッジを、ブロックの外のどの view も使わない（#4142）
 - `packages/i18n/src/render-warning.test.ts` › `cross-system-ref-unresolved says what the diagram shows` — 文面と SVG を同じテストで照らす（#4036）
+- `packages/i18n/src/render-warning.test.ts` › `an edge that only the deploy view draws`: 論理ビューに無く deploy ビューにだけあるエッジを、診断の文面が「どのビューにも無い」と言わない（#4524）
 - `packages/core/src/parser/two-way-edge.test.ts` — 両向きの矢印が片方向として読まれずにエラーになる（#3655）
 - `packages/core/src/resolver/warnings.test.ts` › `edge-endpoint-not-at-scope warning`
 - `packages/core/src/view/view-extract.test.ts` › `service-anchored edges (#2223)`

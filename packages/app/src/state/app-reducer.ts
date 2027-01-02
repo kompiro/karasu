@@ -1,4 +1,11 @@
-import type { Project, DirEntry, DisplayMode } from "@karasu-tools/core";
+import {
+  nodePathRefId,
+  parseNodePathRefId,
+  UNASSIGNED_SYSTEM_ID,
+  type Project,
+  type DirEntry,
+  type DisplayMode,
+} from "@karasu-tools/core";
 import type { CompareSource } from "../fs/compare-source";
 import { isAtOrBelow, pathAfterMove } from "../utils/path-scope";
 
@@ -24,6 +31,8 @@ export interface AppState {
    */
   documentKey: string;
   fileContent: string;
+  /** What the last `SELECT_FILE` brought from the store. A new object each time (#4075). */
+  loadedFile: { path: string; content: string } | null;
   fileTree: DirEntry[];
   /**
    * Last `.krs` file the user opened (Issue #811). Used as the preview entry
@@ -34,6 +43,18 @@ export interface AppState {
   // ビュー
   viewPath: string[];
   activeView: ActiveView;
+  /**
+   * How many times the view was reset, which is how many times a file was
+   * opened: every reset puts the tab back to System. `useAutoSwitchView`
+   * switches once per opening (ADR-4289).
+   */
+  viewResets: number;
+  /**
+   * How many times the app chose the tab itself (`AUTO_SWITCH_VIEW`). The
+   * history replaces the entry of the empty tab a file opened on when such a
+   * switch leaves it (ADR-4289).
+   */
+  autoSwitches: number;
   selectedDeployBlockId: string | null;
   // クロスナビゲーション
   highlightedNodeId: string | null;
@@ -46,6 +67,13 @@ export interface AppState {
    * Every producer that omits it gets `data-node-id`.
    */
   highlightAttribute: HighlightAttribute;
+  /**
+   * The highlighted node's full path in the model, when the producer knows it:
+   * ids repeat across organizations and systems (#4237, #2935), so the pane then
+   * marks only that node's card. It is not always the card's `data-node-path`;
+   * `utils/node-card.ts` compares the two. Null: the first card of the id.
+   */
+  highlightedNodePath: string | null;
   // UI
   displayMode: DisplayMode;
   loading: boolean;
@@ -76,13 +104,17 @@ export const initialState: AppState = {
   currentFilePath: null,
   documentKey: "",
   fileContent: "",
+  loadedFile: null,
   fileTree: [],
   lastKrsFilePath: null,
   viewPath: [],
   activeView: "system",
+  viewResets: 0,
+  autoSwitches: 0,
   selectedDeployBlockId: null,
   highlightedNodeId: null,
   highlightAttribute: "data-node-id",
+  highlightedNodePath: null,
   displayMode: "shape",
   loading: true,
   initError: null,
@@ -106,14 +138,25 @@ function isKrsFile(path: string): boolean {
  */
 const VIEW_RESET: Pick<
   AppState,
-  "viewPath" | "activeView" | "selectedDeployBlockId" | "highlightedNodeId" | "highlightAttribute"
+  | "viewPath"
+  | "activeView"
+  | "selectedDeployBlockId"
+  | "highlightedNodeId"
+  | "highlightAttribute"
+  | "highlightedNodePath"
 > = {
   viewPath: [],
   activeView: "system",
   selectedDeployBlockId: null,
   highlightedNodeId: null,
   highlightAttribute: "data-node-id",
+  highlightedNodePath: null,
 };
+
+/** The reset of the view, counted. Every reset goes through here (ADR-4289). */
+function resetView({ viewResets }: AppState) {
+  return { ...VIEW_RESET, viewResets: viewResets + 1 };
+}
 
 /**
  * The SVG attribute a highlight is matched against (#2818). `data-node-id`
@@ -136,13 +179,30 @@ export type AppAction =
   | { type: "UPDATE_FILE_CONTENT"; path: string | null; content: string }
   | { type: "SET_FILE_TREE"; tree: DirEntry[] }
   | { type: "SET_VIEW_PATH"; path: string[] }
+  /**
+   * These ids of top-level nodes became those of a system too, so a path that starts
+   * with one names the system from now on (`useSharedIdPaths`, #4357).
+   */
+  | { type: "TOP_LEVEL_IDS_SHARED"; sharedById: ReadonlyMap<string, boolean> }
   | {
       type: "SET_ACTIVE_VIEW";
       activeView: ActiveView;
       highlightNodeId?: string | null;
       highlightAttribute?: HighlightAttribute;
+      highlightNodePath?: string | null;
     }
-  | { type: "SET_HIGHLIGHTED_NODE"; nodeId: string | null; highlightAttribute?: HighlightAttribute }
+  /**
+   * The tab chosen for a file that has no system view (`useAutoSwitchView`).
+   * Ignored once another tab is open: a deep link restored in the same commit
+   * has chosen one, with a drill that a switch would clear (#4241).
+   */
+  | { type: "AUTO_SWITCH_VIEW"; activeView: ActiveView }
+  | {
+      type: "SET_HIGHLIGHTED_NODE";
+      nodeId: string | null;
+      highlightAttribute?: HighlightAttribute;
+      nodePath?: string | null;
+    }
   | { type: "SET_LOADING"; loading: boolean }
   | { type: "SET_INIT_ERROR"; error: string | null }
   | { type: "SET_SELECTED_DEPLOY_BLOCK"; id: string | null }
@@ -160,15 +220,31 @@ function documentKeyFor({ currentFilePath, documentKey }: AppState, path: string
   return path === documentKey ? `${path}/` : path;
 }
 
+function entryAfterOpening(path: string, entry: string | null): string | null {
+  if (path === "") return null;
+  return isKrsFile(path) ? path : entry;
+}
+
+/**
+ * The open project may have a new name in the list (#4478). One that is not in it
+ * stays open: a list may be older than the project.
+ */
+function withProjects(state: AppState, projects: Project[]): AppState {
+  const { currentProject } = state;
+  if (!currentProject) return { ...state, projects };
+  const listed = projects.find(({ id }) => id === currentProject.id) ?? currentProject;
+  return { ...state, projects, currentProject: listed };
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "SET_PROJECTS":
-      return { ...state, projects: action.projects };
+      return withProjects(state, action.projects);
 
     case "SET_CURRENT_PROJECT":
       return {
         ...state,
-        ...VIEW_RESET,
+        ...resetView(state),
         currentProject: action.project,
         currentFilePath: null,
         documentKey: "",
@@ -182,16 +258,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SELECT_FILE":
       return {
         ...state,
-        ...VIEW_RESET,
+        ...resetView(state),
         currentFilePath: action.path,
         documentKey: documentKeyFor(state, action.path),
         fileContent: action.content,
-        lastKrsFilePath:
-          action.path === "" ? null : isKrsFile(action.path) ? action.path : state.lastKrsFilePath,
+        loadedFile: { path: action.path, content: action.content },
+        lastKrsFilePath: entryAfterOpening(action.path, state.lastKrsFilePath),
       };
 
     case "RESET_FILE_VIEW":
-      return { ...state, ...VIEW_RESET };
+      return { ...state, ...resetView(state) };
 
     // The open file, the diagram's entry and the compared file can be three
     // files (#4082). The buffer stays: what was typed while the file was being
@@ -203,7 +279,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const openIsMoved = openPath !== currentFilePath;
       return {
         ...state,
-        ...(openIsMoved && VIEW_RESET),
+        ...(openIsMoved && resetView(state)),
         currentFilePath: openPath,
         // A rename can take the extension away, or give it to the open file.
         lastKrsFilePath:
@@ -227,7 +303,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
       return {
         ...state,
-        ...(openIsGone && { ...VIEW_RESET, currentFilePath: "", documentKey: "", fileContent: "" }),
+        ...(openIsGone && {
+          ...resetView(state),
+          currentFilePath: "",
+          documentKey: "",
+          fileContent: "",
+        }),
         lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
         ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
       };
@@ -243,12 +324,39 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_VIEW_PATH":
       return { ...state, viewPath: action.path };
 
+    case "TOP_LEVEL_IDS_SHARED": {
+      // The paths of the org view are those of teams.
+      if (state.activeView === "org") return state;
+      const respell = (path: string[]) => {
+        const isLong = path[0] === UNASSIGNED_SYSTEM_ID;
+        const node = isLong ? path.slice(1) : path;
+        const isShared = action.sharedById.get(node[0]);
+        if (isShared === undefined || isShared === isLong) return path;
+        return isShared ? [UNASSIGNED_SYSTEM_ID, ...node] : node;
+      };
+      const { viewPath, highlightedNodePath } = state;
+      return {
+        ...state,
+        viewPath: respell(viewPath),
+        highlightedNodePath:
+          highlightedNodePath && nodePathRefId(respell(parseNodePathRefId(highlightedNodePath))),
+      };
+    }
+
+    case "AUTO_SWITCH_VIEW":
+      if (state.activeView !== "system") return state;
+      return {
+        ...appReducer(state, { type: "SET_ACTIVE_VIEW", activeView: action.activeView }),
+        autoSwitches: state.autoSwitches + 1,
+      };
+
     case "SET_ACTIVE_VIEW":
       return {
         ...state,
         activeView: action.activeView,
         viewPath: [],
         highlightedNodeId: action.highlightNodeId ?? null,
+        highlightedNodePath: action.highlightNodePath ?? null,
         highlightAttribute: action.highlightAttribute ?? "data-node-id",
       };
 
@@ -256,6 +364,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         highlightedNodeId: action.nodeId,
+        highlightedNodePath: action.nodePath ?? null,
         highlightAttribute: action.highlightAttribute ?? "data-node-id",
       };
 
@@ -269,10 +378,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, selectedDeployBlockId: action.id };
 
     case "ADD_PROJECT":
-      return {
-        ...state,
-        projects: [...state.projects, action.project],
-      };
+      // It is there when the list was read again since it was made (#4478).
+      if (state.projects.some(({ id }) => id === action.project.id)) return state;
+      return { ...state, projects: [...state.projects, action.project] };
 
     case "REMOVE_PROJECT":
       return {

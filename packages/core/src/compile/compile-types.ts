@@ -12,6 +12,7 @@ import type {
   ClientCapability as ClientCapabilityImpl,
 } from "../types/ast.js";
 import type { ResolvedStyles } from "../types/style.js";
+import type { ModelAnchorIds } from "../renderer/anchor-ids.js";
 import type { Warning } from "../types/warnings.js";
 import type { DraftState } from "../annotations/draft-confidence.js";
 import type { MigrationIntent } from "../annotations/migration-intent.js";
@@ -21,6 +22,8 @@ import type { DiagramTheme } from "../renderer/palette.js";
 import type { FacetOverviewEntry } from "../renderer/facet-overview.js";
 import type { TeamDependencyReport } from "../view/team-dependency-extract.js";
 import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
+import type { FileSystemProvider } from "../fs/types.js";
+import type { MappedTable } from "../view/mapped-table.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
@@ -34,6 +37,8 @@ export interface NodeMetadata {
   links: LinkEntry[];
   /** Owning team **id** — the identity `onNavigateToOrg` jumps by. */
   team?: string;
+  /** Its full path, organization first (`["Acme", "Web"]`): `team` alone can name two teams (#4237). */
+  teamPath?: readonly string[];
   /**
    * Owning team's declared `label`, when it has one. Detail panels show this
    * and fall back to {@link team}, matching the card chip (Issue #2157).
@@ -70,6 +75,8 @@ export interface NodeMetadata {
   resources?: ClientStorageEntry[];
   /** Resource-only: the client storage a `resource <ClientId>.<Id>` names (#3794). */
   clientStorage?: ClientStorageTarget;
+  /** Entity-only: the table it maps to (#4532). */
+  mappedTable?: MappedTable;
   /** Client-only: device / browser capabilities, in declaration order. */
   capabilities?: ClientCapabilityImpl[];
   /**
@@ -133,7 +140,7 @@ export interface CompileOptions {
    */
   interactive?: boolean;
   /**
-   * Draw the per-node info / deploy buttons (#2420). Separate from
+   * Draw the per-node info / deploy / document buttons (#2420). Separate from
    * `interactive` because the two describe different capabilities of the
    * viewer: the VS Code webview wires up `data-info-button` but implements no
    * category collapsing, so riding one flag would give it a dead ⊖ control.
@@ -155,8 +162,9 @@ export interface CompileOptions {
    */
   selectedFacets?: readonly string[];
   /**
-   * System-view team ids collapsed to a `<Team> (N)` stub (Issue #1858, P2a).
-   * Only meaningful with `groupBy: "team"`. Cross-group edges re-target onto the
+   * Groups collapsed to a `<Team> (N)` stub (Issue #1858, P2a), as the diagram's
+   * `data-collapse-group` names them. A bare team id collapses every team of it.
+   * Only meaningful with a `groupBy`. Cross-group edges re-target onto the
    * stub, so collapsing every team yields the group-dependency-DAG view. Omit
    * for the default fully-expanded grouped render.
    */
@@ -165,9 +173,36 @@ export interface CompileOptions {
    * System-view service ids expanded in place (Issue #1921). Each named service
    * is drawn with its domain children inside a boundary frame while siblings
    * stay collapsed; cross-boundary edges re-anchor to the exact internal domain.
-   * Phase 1 honours at most one entry and only in the ungrouped system view.
+   * Every service with one of these ids is expanded, in whichever system frame it is
+   * drawn (#4096). Only the ungrouped root view expands.
    */
   expandedContainers?: ReadonlySet<string>;
+  /**
+   * `compileProject` only: the project that a compare on screen sets against this
+   * one. The paths in the result are then those on the cards of the compare, which
+   * tells a top-level node from a system of either side (#4357).
+   */
+  comparedWith?: { entryPath: string; fs: FileSystemProvider };
+}
+
+/**
+ * The entity view of the domain that `viewPath` names (#4533): the other drawing
+ * of that level, from the same model as the usecase view in `svg`.
+ */
+export interface EntityViewCompileResult {
+  svg: string;
+  /**
+   * The whole list to show under this drawing: the project's own findings and
+   * those of this view, without those of the usecase view.
+   */
+  diagnostics: Diagnostic[];
+  /** Keyed as {@link SystemCompileResult.nodeMetadata}, for the entities of the domain. */
+  nodeMetadata: Map<string, NodeMetadata>;
+  /**
+   * Keyed by `data-node-path`. Not merged into the usecase view's map: `resource
+   * Order` there and `entity Order` here have one path (TPL-2818).
+   */
+  nodeMetadataByPath: Map<string, NodeMetadata>;
 }
 
 export interface SystemCompileResult {
@@ -184,6 +219,8 @@ export interface SystemCompileResult {
    * `viewPath` that drills to exactly that node.
    */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** Present when `viewPath` names a domain that owns entities. */
+  entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;
   /**
    * Whether the project has at least one `organization` block. Mirrors
@@ -215,6 +252,8 @@ export interface SystemCompileResult {
   physicalTargets: PhysicalTargetIndex;
   /** Maps each node id to the file path where it is defined. */
   nodeFileIndex: Map<string, string>;
+  /** The same per node, keyed by its full path in `nodePathRefId` form (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /**
    * Every facet the model knows, declared-first then reference-only, in the
    * order the overlay assigns colours (#2174). This is what the app's selector
@@ -253,9 +292,23 @@ export interface OrgCompileResult {
   diagnostics: Diagnostic[];
   warnings: Warning[];
   nodePathIndex: Map<string, string[]>;
+  /**
+   * The level `#krs-system-<id>` names for a drillable id `nodePathIndex` does
+   * not cover, such as a usecase (#4189): the level the static bundle shows
+   * for it. The app restores such a hash through this map.
+   */
+  systemAnchorPaths: Map<string, string[]>;
+  /**
+   * Every id of the model an anchor can name (`modelAnchorIds`). A hash names a
+   * node by its anchor form, which an index keyed by id cannot look up (#4138):
+   * `anchorIdIndex` finds the id among these first.
+   */
+  anchorIds: ModelAnchorIds;
   organizations: OrganizationBlock[];
   /** Maps each owned service/domain id to its resolved primary owner team id. */
   ownerIndex: Map<string, string>;
+  /** The defining file of each team and member, keyed by a card's `data-node-path` (#4237). */
+  orgFileIndexByPath: Map<string, string>;
   /** Resolved node/edge styles for use in tree view rendering. */
   styles: ResolvedStyles;
   /**

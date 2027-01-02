@@ -22,9 +22,9 @@
  * share a side or channel, plus column-shifting when stubs are blocked — is
  * out of scope here.
  *
- * Out of scope (per design): ghost edges and cyclic edges are skipped; they
- * keep the existing straight-line rendering so back-arc styling and ghost
- * anchor logic are not disturbed.
+ * Out of scope (per design): ghost edges outside the band are skipped; they
+ * keep the existing straight-line rendering so ghost anchor logic is not
+ * disturbed.
  */
 import type { LayoutEdge, LayoutNode } from "./layout-types.js";
 import type { Point } from "./edge-geometry.js";

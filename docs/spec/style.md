@@ -21,7 +21,9 @@ system Example {
 Two differences ([#3140](https://github.com/kompiro/karasu/issues/3140)):
 
 - A word may also contain `-` (`font-size`, `[team-1]`), and a `.` followed by a word joins a dot-notation id (`OrderDB.OrderTable`).
-- A `-` starts a signed number before a digit (`-20px`) and an arrow in `->` / `-->`. Any other `-` or `--`, like a non-ASCII character that starts no word, is a token no position accepts: in a value it is reported as `style-token-type-mismatch` and the declaration takes no effect (`label-offset: - 20px` is refused, not read as `20px`).
+- A `-` starts a signed number before a digit (`-20px`) and an arrow in `->` / `-->`. In a value, a `-` with a word right after it starts that word, as in CSS (`font-family: -apple-system`, [#3430](https://github.com/kompiro/karasu/issues/3430)). Any other `-` or `--`, like a non-ASCII character that starts no word, is a token no position accepts: in a value it is reported as `style-token-type-mismatch` and the declaration takes no effect (`label-offset: - 20px` is refused, not read as `20px`). A selector does not start a word with `-` (`[-x]` and `#-x` are refused).
+
+A string is written in double quotes and reads as a `.krs` string does ([syntax.md § String values and escapes](syntax.md#string-values-and-escapes)): `\n` is a newline, `\"` a double quote, `\\` a backslash, and any other `\X` is `X`. A quoted id or value copied from a model therefore means the same in a sheet (`edge#"a\nb"->c` names the edge from `"a\nb"`). `karasu fmt` writes a string value back on one line with these escapes ([#3523](https://github.com/kompiro/karasu/issues/3523)). As in CSS, the argument of `url()` may also be written without quotes or in single quotes, and then has no escapes: `url(database)`, `url('database')`.
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) (a character the lexer drops cannot be refused), [TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md) (every name position reads names with one lexical rule)
 
@@ -255,14 +257,28 @@ edge#A->B { color: #00FF00; }
 /* Async base form */
 edge#A-->B { stroke-width: 2px; }
 
+/* An edge to another system, or from a service into another one, with the target as `.krs` writes it */
+edge#Order->Bank.Pay { color: #0000FF; }
+
 /* Dot-notation node refs in the base id (e.g. usecase→resource synthesized edges) */
 edge#PlaceOrder->OrderDB.OrderTable { direction: down; }
 ```
 
+An edge between domains of two services of one system has the ids of the two
+domains as its base (`edge#Cart->Item`), on the page of either service and also
+when the model writes the whole path of the target. One between entities of two
+domains has the domain of the target too (`edge#Order->Billing.Invoice`), on both
+entity pages.
+
 When two edges share the same computed base id and neither has an
 author id, the parser raises an `ambiguous-edge-base` warning and the
 `edge#<base>` selector matches **none** of them. To disambiguate, give
-one of the edges an `#<id>` in `.krs`. See
+one of the edges an `#<id>` in `.krs`. An edge that has an end outside the
+view (in another system, or on a ghost card on the page of a service) never
+takes the base from an edge between two cards of the view: the selector still
+matches the one inside, and the warning is raised on the other alone. Two
+such edges with the same base both get the warning, and the selector matches
+neither, as above. See
 [`docs/spec/syntax.md`](syntax.md#edge-declaration) and
 [`docs/adr/1096-edge-id-selector.md`](../adr/1096-edge-id-selector.md).
 
@@ -298,10 +314,8 @@ edge#"a-"->c   { stroke-style: dashed; } /* sync, apart from the async a-->c */
 ```
 
 `"a->b" -> c` and `a -> "b->c"` get different bases (`"a->b"->c` and
-`a->"b->c"`), so the warning no longer fires for that pair. Until
-[#3481](https://github.com/kompiro/karasu/issues/3481) is fixed, the two still
-share one resolved style when they are in the same view, so a rule for one of
-them is drawn on both.
+`a->"b->c"`), so the warning does not fire for that pair, and a rule for one of
+them styles that one only.
 
 The parser normalizes the base the same way, so a needless literal
 (`edge#"a"->c`) is the same selector as `edge#a->c`, and a spaced
@@ -384,7 +398,8 @@ length needs its `px`, except `0`, which is the same in every unit
 (`border-width: 0`). A whole value that holds more than one part without a
 comma (`opacity: 0.5 0.2`) is rejected, except where a property takes two
 parts (`label-offset`) or a font name of several words (`font-family: Noto
-Sans, sans-serif`).
+Sans, sans-serif`). An unquoted font name may start with `-`
+(`font-family: -apple-system, sans-serif`).
 
 > Related TPLs: [TPL-3141](../test-perspectives/TPL-3141-style-diagnostic-describes-drawing.md) — a value's bounds live in the schema only and an invalid declaration is dropped once, in the cascade, so the diagnostic describes what is drawn.
 
@@ -427,12 +442,22 @@ On nodes, `border-style` is the only line-style property —
 | Keyword | Shape | Typical use |
 |---------|-------|-------------|
 | `box` | Rounded rectangle | service, domain (default) |
-| `user` | Person icon (head + body) | user |
-| `cylinder` | Cylinder | databases |
-| `queue` | Horizontal cylinder | queues |
+| `user` | Card with a person on top | user |
+| `cylinder` | Card with a cylinder on top | databases |
+| `queue` | Card with a horizontal cylinder on top | queues |
 | `hexagon` | Hexagon | microservices |
-| `cloud` | Cloud | external cloud services |
+| `cloud` | Card with a cloud on top | external cloud services |
 <!-- /gen:reference:shapes -->
+
+`user`, `cylinder`, `queue` and `cloud` are drawn the same way: a rounded card
+with a small pictogram in a circle (the medallion) on the middle of its top
+edge. The pictogram keeps its size and proportions however wide the card is
+(it shrinks as a whole on a card shorter than about 72px), and it is drawn in the
+node's `color`; the card and the medallion take `background-color` and
+`border-*`, except that the corner radius is fixed. These shapes look the same in
+every view that draws them. In the system view and its drill-down views, an edge
+that arrives at or near the middle of the top ends on the medallion, any other
+one on the card's border.
 
 Custom shapes — an SVG icon, named by `url(...)`:
 
@@ -443,10 +468,9 @@ service[external] {
 ```
 
 The argument is the **name of a registered icon**, not a path to a file. The
-built-in set — the manifest at `packages/core/icons/icons.json` (`service`,
-`database`, `cloud-node`, `client-web`, `table`, `oci`, … — the same icons
-icon mode draws) — is registered by core itself, so it resolves the same on
-every surface: the browser app, `karasu render`, the VS Code preview, the LSP.
+[built-in icons](#built-in-icons) — the same ones icon mode draws — are
+registered by core itself, so they resolve the same on every surface: the
+browser app, `karasu render`, the VS Code preview, the LSP.
 A host may add its own icons on top (`resolveIconManifest` /
 `loadAndRegisterIcon`). A `url()` that names no registered icon is reported as
 a `style-unknown-icon` warning at the declaration and the node falls back to
@@ -458,6 +482,50 @@ live in that host's process only: the language server and `karasu lint-style`
 run elsewhere and report a name they registered as unknown, while the host
 draws it correctly. An embedder that adds icons registers them before it
 compiles or validates.
+
+### Built-in icons
+
+Every icon name karasu ships:
+
+<!-- gen:reference:builtin-icons — DO NOT EDIT. Generated from packages/core/src/shapes/builtin-icons.generated.ts; run `pnpm gen:reference`. -->
+| Icon name | Written as |
+|-----------|------------|
+| `service` | `shape: url("service")` |
+| `client` | `shape: url("client")` |
+| `client-mobile` | `shape: url("client-mobile")` |
+| `client-web` | `shape: url("client-web")` |
+| `client-desktop` | `shape: url("client-desktop")` |
+| `client-cli` | `shape: url("client-cli")` |
+| `client-device` | `shape: url("client-device")` |
+| `client-extension` | `shape: url("client-extension")` |
+| `client-embed` | `shape: url("client-embed")` |
+| `user-card` | `shape: url("user-card")` |
+| `domain` | `shape: url("domain")` |
+| `resource` | `shape: url("resource")` |
+| `team` | `shape: url("team")` |
+| `member` | `shape: url("member")` |
+| `database` | `shape: url("database")` |
+| `queue-node` | `shape: url("queue-node")` |
+| `queue-card` | `shape: url("queue-card")` |
+| `cloud-node` | `shape: url("cloud-node")` |
+| `cloud-card` | `shape: url("cloud-card")` |
+| `usecase` | `shape: url("usecase")` |
+| `table` | `shape: url("table")` |
+| `api` | `shape: url("api")` |
+| `oci` | `shape: url("oci")` |
+| `lambda` | `shape: url("lambda")` |
+| `jar` | `shape: url("jar")` |
+| `war` | `shape: url("war")` |
+| `function` | `shape: url("function")` |
+| `assets` | `shape: url("assets")` |
+| `job` | `shape: url("job")` |
+| `artifact` | `shape: url("artifact")` |
+<!-- /gen:reference:builtin-icons -->
+
+> Related TPLs:
+> [TPL-1415](../test-perspectives/TPL-1415-shared-vocabulary-dual-representation.md)
+> — this table, the in-app reference and the registry read one generated
+> module, so a name listed here is a name `url()` resolves.
 
 ### How a `url()` icon is drawn
 
@@ -478,8 +546,16 @@ What is drawn on that card depends on what the icon declares.
 
 An icon carrying text slots (`krs-label` / `krs-description`) is a **card
 design**: its body is a card of its own, with its own place for a label and a
-description. In **icon mode** the node is drawn on exactly that card, so the
-body is used whole and its slots carry the node's text. In **shape mode** the
+description. In **icon mode** the body is used whole and its slots carry the
+node's text. It is drawn 160 px wide from the card's top-left corner with
+its `viewBox` ratio kept, never stretched to the card, so the pictogram and the
+label look the same on a short card (no description) as on a tall one. Every
+built-in icon is 160 wide, so it is drawn at its native size. The card's
+height does not follow the drawing. What a custom design paints below the card
+shows outside the frame, and is cut off at the edge of the diagram, so it keeps
+its drawing near the top and puts its slots where the built-in ones are: at
+160 px wide, the label at (30, 19) and the description at (8, 44), both with
+`text-anchor="start"`. Text placed there fits every card. In **shape mode** the
 card is measured from the node's own text instead, so only the icon's
 pictogram (`<g class="krs-pictogram">`) is taken: it is drawn at its native
 size in the card's top-left padding corner, and the text is the same stack
@@ -490,13 +566,19 @@ An icon with **no text slots** is a standalone drawing, and the node's text is
 drawn over it in the usual stack in either mode. Where the drawing sits differs:
 in **shape mode** it is fitted inside the card, keeps its `viewBox` ratio (never
 stretched to a card measured from the text) and is centred in the leftover
-space; in **icon mode** it fills the fixed card it is drawn on, which is the
-card the mode sizes every node to.
+space; in **icon mode** it fills the node's card.
+
+In icon mode a label has a fixed place on the card, and a longer one is cut with
+"…". It also stays clear of the annotation chip and the buttons in the card's
+top-right corner: when the two do not fit in one row, the chip drops its `badge-label` and
+keeps its `badge-icon`, and the label is cut only if that is not enough. A chip
+with no `badge-icon` keeps its `badge-label`. A custom design that puts its label
+slot under that corner is drawn as it is.
 
 > Related TPLs:
 > [TPL-2385](../test-perspectives/TPL-2385-attachment-follows-drawn-outline.md)
-> — the card frame stays on the node's box, so edges and chrome attach to what
-> is drawn while the body is fitted inside it.
+> — the card frame stays on the node's box, and edges and chrome attach to that
+> frame, whatever size the icon on it is drawn at.
 > [TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md)
 > — both display modes are checked on every drawing surface; the frame is
 > painted in both, and the modes differ in the card's size and in whether the
@@ -759,6 +841,13 @@ karasu layered layout.
   convention. See
   [`docs/adr/1135-edge-direction-horizontal.md`](../adr/1135-edge-direction-horizontal.md).
 
+A hint places the two cards an edge joins, so the edges from one card to
+another share one hint: the last one whose `direction` is not `auto` applies
+to all of them. The edges written directly in the system come first, then the
+ones written inside its services, and last the ones whose target is a path to
+something inside the other card (`A -> Shop.B.Cart`). In a diagram with several
+systems, each system frame reads only its own edges.
+
 #### Cycle / forced-layer fallback
 
 `up` is a hint, not a constraint. The engine drops the reversal in two
@@ -793,7 +882,12 @@ The renderer keeps the historical "longest-segment midpoint" heuristic
 when the value is the default (`0.5`) and `label-offset` is `0`, so
 existing diagrams stay byte-stable. As soon as the author sets either
 property, the anchor is computed by walking the edge polyline and
-landing at `position × totalLength`.
+landing at `position × totalLength`. In every view that draws edges between
+cards, an edge from a card to itself is the exception while its position is
+`0.5`: it is named beside the horizontal run of its loop, outside it, and
+`label-offset` alone moves the label from there. Any other `label-position`
+is walked along the loop in the same way. On a loop around a bottom corner of
+the card the label is under the line instead of above it, at every position.
 
 An invalid value (an unknown keyword, a number outside `[0, 1]`) is reported
 and dropped, as every invalid value is: the label is drawn where it would be
@@ -877,7 +971,7 @@ Whether the canvas draws the label at all. Default `auto`.
 
 | Value | The canvas draws the label |
 | --- | --- |
-| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position |
+| `auto` | only where it can be seated clear of node cards, other labels and other edges' lines, with no stroked frame border crossing the label box and on the same side of each frame as its default position (a ghost edge's label has exceptions, below) |
 | `always` | wherever it lands, even into a collision |
 | `hover` | never; the viewer shows it on hover |
 
@@ -894,6 +988,15 @@ position. A frame stroke merely touching the box edge is allowed. If no position
 its reach is clear, the label is left off the canvas instead of being
 drawn there, and the labels placed after it may use the room. A canvas whose labels all find a clear
 position is identical under `auto` and `always`.
+
+The label of a ghost edge (an edge to or from a card outside the current
+view's scope) also keeps off the lines of the other ghost edges, while a
+ghost line never moves the label of a non-ghost edge. When no clear
+position is left beside its own line, or only one nearer another edge's
+line, it may cross a frame border that its own line crosses, so that it
+stays with the line it names. If that gives no better position, it may lie
+across another ghost edge's line; a ghost line alone never leaves a label
+off the canvas.
 
 A label left off the canvas stays reachable on the same surface. The
 edge carries the authored text as `data-edge-label` and in a `<title>`,

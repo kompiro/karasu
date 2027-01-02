@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { useCallback, useReducer } from "react";
+import { useReducer, useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { appReducer, initialState } from "../state/app-reducer.js";
 import { useEditorDocument } from "./useEditorDocument.js";
+import type { EditorSaves } from "./useEditorSaves.js";
 import { useFileSelection } from "./useFileSelection.js";
 import { useFileTreeOps } from "./useFileTreeOps.js";
 import { useOpenFileTracking } from "./useOpenFileTracking.js";
@@ -23,17 +24,23 @@ async function setup(files: string[], open: string) {
     const [state, dispatch] = useReducer(appReducer, initialState);
     const { currentFilePath, fileContent } = state;
     const { selectFile, followFileChange, readAfterCopy } = useFileSelection(fs, dispatch);
-    const editor = useEditorDocument({ fs, currentFilePath, fileContent, dispatch, recompile });
+    const editorSavesRef = useRef<EditorSaves | null>(null);
+    const editor = useEditorDocument({
+      fs,
+      currentFilePath,
+      fileContent,
+      loadedFile: state.loadedFile,
+      dispatch,
+      recompile,
+      savesRef: editorSavesRef,
+    });
     const tracking = useOpenFileTracking({
       currentFilePath,
       fileContent,
       dispatch,
       followFileChange,
       readAfterCopy,
-      saveBuffer: useCallback(async () => {
-        const { editor: latest, state: committed } = result.current;
-        await latest.handleEditorChange(committed.fileContent);
-      }, []),
+      editorSavesRef,
     });
     const ops = useFileTreeOps({
       fs,
@@ -41,7 +48,7 @@ async function setup(files: string[], open: string) {
       onFileDeleted: tracking.handleFileDeleted,
       onFileRenamed: tracking.handleFileRenamed,
       onFileRenameStart: tracking.handleFileRenameStart,
-      settleSaves: editor.settleSaves,
+      settleSaves: async () => editorSavesRef.current?.settle(),
       confirm: () => true,
     });
     return { state, dispatch, selectFile, editor, ops };
@@ -50,7 +57,7 @@ async function setup(files: string[], open: string) {
     act(async () => void (await result.current.selectFile(`/p/${file}`)));
   /** Types, without waiting for the save. */
   const type = (content: string) => {
-    let saved: Promise<void> = Promise.resolve();
+    let saved: Promise<unknown> = Promise.resolve();
     act(() => void (saved = result.current.editor.handleEditorChange(content)));
     return saved;
   };
@@ -188,13 +195,14 @@ describe("useOpenFileTracking with a file being read (#4082)", () => {
     const selection = result.current.selectFile("/p/src/a.krs");
     await read.asked;
 
-    await act(async () => {
-      copy.release();
-      await rename;
-    });
+    copy.release();
+    await settle();
+    // The rename looks at the old files once more before it removes them, in turn
+    // with this read.
     await act(async () => {
       read.release();
       expect(await selection).toBe("superseded");
+      await rename;
     });
 
     expect(state().currentFilePath).toBe("/p/lib/a.krs");
@@ -429,13 +437,9 @@ describe("useOpenFileTracking while the visitor types (#4082)", () => {
     const copy = hold(store, "writeFile", "/p/lib/a.krs");
     const rename = result.current.ops.renameItem("/p/src", "lib", "directory");
     await copy.asked;
-    const write = fs.writeFile.bind(fs);
-    vi.spyOn(fs, "writeFile").mockImplementation(async (path, content) => {
-      // The editor's own save, not the copy: it has moved by then.
-      if (state().currentFilePath === "/p/lib/a.krs") throw new Error("store failed");
-      return write(path, content);
-    });
+    // The editor's own save, not the copy: it has moved by then.
     await type("last keys");
+    vi.spyOn(fs, "save").mockRejectedValue(new Error("store failed"));
     await act(async () => {
       copy.release();
       await expect(rename).rejects.toThrow("store failed");

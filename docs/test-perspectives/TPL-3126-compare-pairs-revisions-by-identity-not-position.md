@@ -11,6 +11,7 @@ known_consumers:
   - view-diff
 discovered_from:
   - issue: "#3126"
+  - issue: "#4551"
   - root_cause_file: "packages/core/src/diff/view-diff.ts"
 related_to:
   - TPL-219
@@ -38,6 +39,7 @@ compare モードは before と after から同じ手順で構造を作り、要
 - 誤った差分が別の要素の枠の中に描かれる（`Shop` の子が `Billing` の枠に入る）
 - テストの fixture が先頭を変えない変更（子の追加・説明の変更）だけを使うと、柵が素通りする。#3126 の Issue 本文も先頭を変えない 4 通りしか挙げていなかった
 - 部分集合の外にある要素（非先頭の system の子）は突き合わせ自体から漏れ、状態なしで描かれる
+- 要素は両側から集めたのに、要素が id で引く表（label の表など）は after のものだけを使い、消えた要素に after での答えが付く（#4551）。答えは、突き合わせる前に各 revision の要素へ載せる
 
 ## チェックリスト
 
@@ -51,8 +53,9 @@ compare モードの突き合わせを書く・変えるときに確認する:
 ## 既知の対処パターン
 
 - **エッジ**: `diffSystemFrames`（ADR-2756）は `systemEdges` を system id で引き、片方にしか無いフレームは空の相手と diff する。
-- **ノード**: `diffSystemViewSlices`（#3126）はフレームごとに同じ id の system の子を突き合わせる。先頭フレームは in-place 展開のために `childNodes` で表すが、before 側の相手は id で決める（`docs/design/root-diff-per-system-frame.md`）。
+- **ノード**: `diffSystemViewSlices`（#3126）はフレームごとに同じ id の system の子を突き合わせる。先頭フレームは `childNodes` で表すが、before 側の相手は id で決める（`docs/design/root-diff-per-system-frame.md`）。
 
 ## 関連テスト
 
 - `packages/core/src/renderer/multi-system-root-diff.test.ts`（先頭の system を足す / 消す fixture、片方にしか無い system、モデルを空にする場合を含む）
+- `packages/core/src/compile/compare-resource-labels.test.ts`（消えた `resource` のカードが、before での label を保つ）

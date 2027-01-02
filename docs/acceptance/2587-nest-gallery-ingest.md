@@ -74,7 +74,7 @@
 
 - [x] AT-O: 拒否メッセージがどのフィールドの何行目かを示し、一致した値そのものは載せない
 
-  > ✅ Automated — `packages/nest/src/gallery/validate.test.ts` › `says which field tripped, so the submitter knows where to look` / `gives a line number, because a rule id alone is not actionable` / `names a multi-line rule without inventing a line for it` / `never puts the matched value in the message, wherever it was found`
+  > ✅ Automated — `packages/nest/src/gallery/validate.test.ts` › `says which field tripped, so the submitter knows where to look` / `gives a line number, because a rule id alone is not actionable` / `places a multi-line rule on the line where it begins` / `never puts the matched value in the message, wherever it was found`
 
 - [x] AT-P: 転送レベルの拒否（413 `payload_too_large`）と文書の拒否（400 `too_large`）が別のコードになる
 

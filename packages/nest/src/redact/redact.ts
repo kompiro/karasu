@@ -16,10 +16,12 @@
  * and quietly cleaning it would ship the artifact while hiding the fault.
  */
 import {
+  isEmbeddedReference,
   isOwnPlaceholder,
   isPlaceholder,
   isSecretKey,
   REDACTION_RULES,
+  separatesEmbedded,
   type RedactionRule,
 } from "./rules.js";
 
@@ -52,8 +54,55 @@ const placeholderFor = (ruleId: string): string => `[REDACTED:${ruleId}]`;
  * `postgres://s3cr3t_admin:s3cr3t@host` redacted part of the username and
  * shipped the password. Group indices remove the guesswork.
  */
-const scanPattern = (rule: RedactionRule): RegExp =>
-  new RegExp(rule.pattern.source, `${rule.pattern.flags.replace(/[gd]/g, "")}gd`);
+const scanPattern = (rule: RedactionRule, sticky = ""): RegExp =>
+  new RegExp(rule.pattern.source, `${rule.pattern.flags.replace(/[gd]/g, "")}gd${sticky}`);
+
+/**
+ * The matches of a rule, in order and without overlap.
+ *
+ * A rule with `names` is walked name by name. `matchAll` would resume after the
+ * value of a name that is not a secret, and so miss a secret assigned inside it
+ * (`note:TokenService/token=…`). Such a value is measured once and then walked
+ * into, and a secret name's value is stepped over, so the walk stays linear.
+ * A secret name in there whose value is a reference is walked into as well: a
+ * secret may follow in the same run (`note:x/token=f(password=…)`).
+ */
+function* matchesOf(rule: RedactionRule, text: string): Generator<RegExpExecArray> {
+  if (rule.names === undefined) {
+    yield* text.matchAll(scanPattern(rule));
+    return;
+  }
+  const names = new RegExp(rule.names.source, "g");
+  const assignment = scanPattern(rule, "y");
+  /** Where the value being walked into ends. */
+  let insideUntil = 0;
+  /** Where a `<…>` that was turned down ends. A `<` inside it runs to the same `>`. */
+  let referenceUntil = 0;
+  for (let name = names.exec(text); name !== null; name = names.exec(text)) {
+    const [, key = "", separator = ""] = name;
+    const embedded = name.index < insideUntil;
+    const secret = isSecretKey(key);
+    if (embedded && !(secret && separatesEmbedded(separator))) continue;
+    if (name.index < referenceUntil && text.charAt(names.lastIndex) === "<") continue;
+    if (embedded && isEmbeddedReference(text, name.index, names.lastIndex)) continue;
+    assignment.lastIndex = name.index;
+    const match = assignment.exec(text);
+    if (match === null) continue;
+    const end = assignment.lastIndex;
+    if (!secret) {
+      insideUntil = end;
+      continue;
+    }
+    const value = match[rule.secretGroup] ?? "";
+    if (embedded && (isPlaceholder(value) || rule.isProse?.(value))) {
+      // Only for `<…>`: another value can itself be the next name (`token = token = <`).
+      if (value.startsWith("<")) referenceUntil = end;
+      continue;
+    }
+    names.lastIndex = end;
+    yield match;
+  }
+}
 
 /**
  * Replace credential-shaped material with typed placeholders.
@@ -64,13 +113,74 @@ const scanPattern = (rule: RedactionRule): RegExp =>
  * authentication at all.
  */
 export function redact(text: string, where = "input"): RedactionResult {
+  const { text: redacted, findings } = scan(text, where);
+  return { text: redacted, findings };
+}
+
+/** A finding's rule and the 1-based line of the original text it starts on. */
+export interface LocatedFinding {
+  ruleId: string;
+  line: number;
+}
+
+/**
+ * The same findings as `redact`, each with the line it starts on (#3667).
+ *
+ * The lines come from the one scan rather than from scanning each line again,
+ * which cost every rule per line: a 1 MiB document of blank lines took seconds.
+ * Reading them from the scan also places a finding that spans lines
+ * (`private-key-block`) on the line where it begins, which a line-by-line pass
+ * could not see at all.
+ */
+export function locateFindings(text: string): LocatedFinding[] {
+  const { findings, offsets } = scan(text, "submission");
+  const lineStarts = [0];
+  for (let index = text.indexOf("\n"); index !== -1; index = text.indexOf("\n", index + 1)) {
+    lineStarts.push(index + 1);
+  }
+  return findings.map((finding, index) => ({
+    ruleId: finding.ruleId,
+    line: lineOf(lineStarts, offsets[index] ?? 0),
+  }));
+}
+
+/** The 1-based line holding `offset`, by binary search over line starts. */
+function lineOf(lineStarts: readonly number[], offset: number): number {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if ((lineStarts[middle] ?? 0) <= offset) low = middle;
+    else high = middle - 1;
+  }
+  return low + 1;
+}
+
+/**
+ * The scan underneath `redact`, also giving each finding's offset in the
+ * **original** text.
+ *
+ * Each rule runs over the text the earlier rules already redacted, so a match
+ * offset is an offset into that rewritten text. `origin` maps it back: for
+ * each position of the current text, the position of the original it came
+ * from, with every character of a placeholder mapped to the start of the span
+ * it replaced. It exists only once a rule has replaced something, and is
+ * rebuilt only by a rule that did, so a document with no finding pays nothing
+ * for it.
+ */
+function scan(text: string, where: string): RedactionResult & { offsets: number[] } {
   const findings: Finding[] = [];
+  const offsets: number[] = [];
   let current = text;
+  let origin: Int32Array | undefined;
+  const originOf = (index: number): number => (origin === undefined ? index : origin[index]!);
 
   for (const rule of REDACTION_RULES) {
     let out = "";
     let copiedTo = 0;
-    for (const match of current.matchAll(scanPattern(rule))) {
+    /** Spans of `current` kept (`[from, to)`) or replaced (`to === -1`, at `from`). */
+    const pieces: { from: number; to: number }[] = [];
+    for (const match of matchesOf(rule, current)) {
       const span = match.indices?.[rule.secretGroup];
       if (span === undefined) continue;
       const [start, end] = span;
@@ -84,6 +194,7 @@ export function redact(text: string, where = "input"): RedactionResult {
       // The reference and placeholder heuristics apply only where the value
       // is not itself format-constrained. See `isPlaceholder`.
       if (rule.secretGroup > 0 && isPlaceholder(secret)) continue;
+      if (rule.isProse?.(secret)) continue;
       // An assignment rule fires on the name, not the value, which is what
       // lets its value pattern be wide enough to cover `.env` and YAML.
       if (rule.keyGroup !== undefined) {
@@ -92,13 +203,30 @@ export function redact(text: string, where = "input"): RedactionResult {
         if (!isSecretKey(current.slice(keySpan[0], keySpan[1]))) continue;
       }
       findings.push({ ruleId: rule.id, where, length: secret.length });
+      offsets.push(originOf(start));
       out += current.slice(copiedTo, start) + placeholderFor(rule.id);
+      pieces.push({ from: copiedTo, to: start }, { from: start, to: -1 });
       copiedTo = end;
     }
-    current = out + current.slice(copiedTo);
+    if (pieces.length === 0) continue;
+    pieces.push({ from: copiedTo, to: current.length });
+    const next = out + current.slice(copiedTo);
+    const nextOrigin = new Int32Array(next.length);
+    let filled = 0;
+    for (const { from, to } of pieces) {
+      if (to === -1) {
+        const length = placeholderFor(rule.id).length;
+        nextOrigin.fill(originOf(from), filled, filled + length);
+        filled += length;
+      } else {
+        for (let index = from; index < to; index += 1) nextOrigin[filled++] = originOf(index);
+      }
+    }
+    origin = nextOrigin;
+    current = next;
   }
 
-  return { text: current, findings };
+  return { text: current, findings, offsets };
 }
 
 /** Thrown when a document carries something credential-shaped. */

@@ -6,21 +6,28 @@ import type {
   Diagnostic,
   NodeIdPath,
   OrganizationBlock,
-  TeamNode,
 } from "../types/ast.js";
 import { INFRA_KIND_SET } from "../types/ast.js";
 import { bareIdView, nodePathRefId } from "../parser/node-path.js";
-import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
+import { modelPathIn, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { canvasSpelling } from "../view/anchored-edges.js";
-import { edgeStyleKey } from "../view/edge-key.js";
+import {
+  edgeOwnStyleKey,
+  edgeStyleKey,
+  mergedStyleKey,
+  UNCONFIRMED_MARKS,
+} from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
 import { assignEdgeCanonicalIds } from "./canonical-id.js";
+import { edgeSelectorMatches } from "./edge-selector.js";
+import { collectOrgNodes, orgNodeSelectorMatches, type OrgNodeDescriptor } from "./org-nodes.js";
 import { withoutLosingBuiltinVariants } from "./variant-rules.js";
 import { NON_AUTHOR_SHEET_IDS } from "../builtins/non-author-sheets.js";
 import { flattenSheetsInCascadeOrder, mergeInCascadeOrder } from "../style/cascade.js";
-import { viewSpelledEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
+import { unquoteString } from "../formatter/quote-string.js";
+import { foreignEdges, type RespelledEdge, type ViewSpelledEdges } from "../view/view-slice.js";
 import type {
   StyleSheet,
   StyleRule,
@@ -173,10 +180,11 @@ export function resolveStyles(
 
   // Recursively process nodes carrying down the nearest annotated ancestor's
   // annotations (`parentAnnotations`). When a node has no annotations of its
-  // own, it renders as if it carried the parent's — see
-  // ADR-517. Explicit annotations always
-  // win, and a child with its own annotations becomes the new propagation
+  // own, it renders as if it carried the parent's (ADR-517). Explicit annotations
+  // always win, and a child with its own annotations becomes the new propagation
   // root for its own subtree.
+  // The system the walk is in, whose top-level nodes have a path of their own form.
+  let owningSystem: Pick<KrsNode, "id"> = { id: "" };
   function processNodes(
     nodes: KrsNode[],
     parentAnnotations: string[],
@@ -184,7 +192,7 @@ export function resolveStyles(
   ): void {
     for (const node of nodes) {
       const path = [...prefix, node.id];
-      const pathKey = nodePathRefId(path);
+      const pathKey = nodePathRefId(node === owningSystem ? path : modelPathIn(owningSystem, path));
       // Inject inferred tag for dot-notation resource nodes with no explicit tags.
       let resolvedNode = node;
       if (
@@ -211,7 +219,7 @@ export function resolveStyles(
       // can tell "no hints of its own" from "a path this pass never saw".
       layoutHintsByPath.set(pathKey, hints ?? {});
       // Also keyed by the annotations, so two nodes of one id (migration coexistence)
-      // keep their own style on a card that knows no path (a ghost user, a stub).
+      // keep their own style on a card that knows no path (a stub).
       const qualifiedKey = nodeStyleKey(node.id, resolvedNode.annotations);
       if (qualifiedKey !== node.id) {
         nodeStyles.set(qualifiedKey, style);
@@ -225,25 +233,24 @@ export function resolveStyles(
           : node.kind === "service"
             ? node.annotations
             : resolvedNode.annotations;
-      // The synthesized "Unassigned" pseudo-system wraps top-level orphans,
-      // whose full paths carry no system prefix (the layout stamps them so).
-      const childPrefix = node.kind === "system" && node.id === UNASSIGNED_SYSTEM_ID ? [] : path;
-      processNodes(node.children, downAnnotations, childPrefix);
+      processNodes(node.children, downAnnotations, path);
     }
   }
 
   for (const system of systems) {
+    owningSystem = system;
     processNodes([system], [], []);
     for (const edge of collectEdges(system, withoutUnassignedSegment([system.id]))) {
       const style = resolveEdgeStyle(edge, allRules, cyclicTag);
-      // Kind-qualified key (preferred by the renderer) so parallel sync/async
-      // edges keep distinct styles; bare key as a fallback for synthetic edges.
+      // The edge's own entry, and the ones of its pair, which a collapse stub reads.
+      edgeStyles.set(edgeOwnStyleKey(edge), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, edge.kind), style);
       edgeStyles.set(edgeStyleKey(edge.from, edge.to, undefined), style);
     }
   }
 
   if (extraNodes) {
+    owningSystem = { id: "" };
     processNodes(extraNodes, [], []);
   }
 
@@ -280,6 +287,8 @@ export function resolveStyles(
     }
   }
 
+  const orgNodesByPath: ResolvedStyles["orgNodesByPath"] = new Map();
+  const orgLayoutHintsByPath: ResolvedStyles["orgLayoutHintsByPath"] = new Map();
   if (organizations) {
     for (const node of collectOrgNodes(organizations)) {
       const merged = mergeMatchingPropertiesForOrg(node, allRules);
@@ -291,10 +300,14 @@ export function resolveStyles(
           viewType: "org",
         });
       }
-      if (hint?.gridColumns !== undefined) {
-        layoutHints.set(node.id, { gridColumns: hint.gridColumns });
-      }
-      nodeStyles.set(node.id, toResolvedNodeStyle(merged));
+      // The bare entries hold one team per id; a card reads its own by path.
+      const pathKey = nodePathRefId(node.path);
+      const style = toResolvedNodeStyle(merged);
+      const gridHint = hint?.gridColumns !== undefined ? { gridColumns: hint.gridColumns } : {};
+      orgNodesByPath.set(pathKey, style);
+      orgLayoutHintsByPath.set(pathKey, gridHint);
+      if (gridHint.gridColumns !== undefined) layoutHints.set(node.id, gridHint);
+      nodeStyles.set(node.id, style);
       recordPaintedColors(node.id, paintedOf(merged));
     }
   }
@@ -312,9 +325,11 @@ export function resolveStyles(
       ),
     ),
     defaultNodeStyle: { ...DEFAULT_NODE_STYLE },
-    defaultEdgeStyle: resolveDefaultEdgeStyle(allRules),
+    ...resolveSharedEdgeStyles(allRules),
     layoutHints,
     layoutHintsByPath,
+    orgNodesByPath,
+    orgLayoutHintsByPath,
     warnings: resolvedStyleWarnings,
   };
 }
@@ -375,26 +390,18 @@ function mergeMatchingPropertiesForOrg(
   return mergeInCascadeOrder(rules.filter((rule) => orgNodeSelectorMatches(node, rule.selector)));
 }
 
-function orgNodeSelectorMatches(node: OrgNodeDescriptor, sel: StyleSelector): boolean {
-  // An id narrows the match, it does not short-circuit it. `#<id>` on its own
-  // still reaches whatever answers to that id, because nothing else in the
-  // selector constrains it; `team#<id>` (#2269) additionally has to agree on the
-  // kind. Returning early here would make the compound as wide as the bare form.
-  if (sel.id && sel.id !== node.id) return false;
-  if (sel.nodeType === "edge") return false;
-  if (sel.nodeType && sel.nodeType !== node.kind) return false;
-  // Org nodes carry no tags, so tag selectors never match. Same for `facets`:
-  // the property is on logical nodes, not on `team` / `member`.
-  if (sel.tags.length > 0) return false;
-  if (sel.facets.length > 0) return false;
-  // Annotation selectors (e.g. the default-style `@migration_target` / `@deprecated`
-  // badge rules) match a team carrying every required annotation — same semantics
-  // as nodeSelectorMatches, so org teams get migration/deprecation badges too (#1583).
-  if (sel.annotations.length > 0) {
-    if (!sel.annotations.every((a) => node.annotations.includes(a))) return false;
+/** The edge styles that belong to no edge of the model. */
+function resolveSharedEdgeStyles(
+  rules: StyleRule[],
+): Pick<ResolvedStyles, "defaultEdgeStyle" | "mergedEdges"> {
+  const mergedEdges = new Map<string, ResolvedEdgeStyle>();
+  for (const kind of ["sync", "async"] as const) {
+    for (const mark of [undefined, ...UNCONFIRMED_MARKS]) {
+      const edge = { from: "", to: "", kind, tags: mark ? [mark] : [] } as unknown as KrsEdge;
+      mergedEdges.set(mergedStyleKey(kind, mark), resolveEdgeStyle(edge, rules));
+    }
   }
-  if (!sel.nodeType && !sel.id && sel.annotations.length === 0) return false;
-  return true;
+  return { defaultEdgeStyle: resolveDefaultEdgeStyle(rules), mergedEdges };
 }
 
 /** Only a bare `edge` rule: one that names some edges says nothing about the others (#4095). */
@@ -538,14 +545,14 @@ function collectEdges(node: KrsNode, path: NodeIdPath): KrsEdge[] {
 }
 
 function resolveEdgeStyle(edge: RespelledEdge, rules: StyleRule[], cyclicTag = true) {
-  const matching = rules.filter(({ selector }) =>
-    [edge, edge.written ?? edge].some((e) => edgeSelectorMatches(e, selector, cyclicTag)),
-  );
-  return toResolvedEdgeStyle(mergeInCascadeOrder(matching));
+  const spellings = [edge, { ...(edge.written ?? edge), canonicalId: edge.canonicalId }];
+  const matches = (rule: StyleRule) =>
+    spellings.some((e) => edgeSelectorMatches(e, rule.selector, cyclicTag));
+  return toResolvedEdgeStyle(mergeInCascadeOrder(rules.filter(matches)));
 }
 
 function deployNodeSelectorMatches(unit: DeployNode, sel: StyleSelector): boolean {
-  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches`.
+  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches` (org-nodes.ts).
   if (sel.id && sel.id !== unit.id) return false;
   if (sel.nodeType === "edge") return false;
   if (sel.nodeType && sel.nodeType !== unit.kind) return false;
@@ -557,37 +564,8 @@ function deployNodeSelectorMatches(unit: DeployNode, sel: StyleSelector): boolea
   return true;
 }
 
-interface OrgNodeDescriptor {
-  id: string;
-  kind: "team" | "member";
-  annotations: string[];
-}
-
-function collectOrgNodes(organizations: OrganizationBlock[]): OrgNodeDescriptor[] {
-  const nodes: OrgNodeDescriptor[] = [];
-
-  function walk(team: TeamNode): void {
-    nodes.push({ id: team.id, kind: "team", annotations: team.annotations });
-    for (const child of team.children) {
-      if (child.kind === "member") {
-        nodes.push({ id: child.id, kind: "member", annotations: [] });
-      } else {
-        walk(child);
-      }
-    }
-  }
-
-  for (const org of organizations) {
-    for (const team of org.teams) {
-      walk(team);
-    }
-  }
-
-  return nodes;
-}
-
 function nodeSelectorMatches(node: KrsNode, selector: StyleSelector): boolean {
-  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches`. A bare
+  // Narrowing, not short-circuiting — see `orgNodeSelectorMatches` (org-nodes.ts). A bare
   // `#<id>` carries nothing else (the parser returns as soon as it reads one),
   // so it falls through every remaining test unchanged.
   if (selector.id && node.id !== selector.id) return false;
@@ -617,38 +595,6 @@ function nodeSelectorMatches(node: KrsNode, selector: StyleSelector): boolean {
     !selector.id
   ) {
     return false;
-  }
-  return true;
-}
-
-function edgeSelectorMatches(edge: KrsEdge, selector: StyleSelector, cyclicTag: boolean): boolean {
-  // Edge selectors require the explicit `edge` type; tag-only selectors
-  // (nodeType === undefined) never match edges.
-  if (selector.nodeType !== "edge") return false;
-  // `[facets=<id>]` on an edge (#2544), read the same way as on a node: straight
-  // off the element that declares the membership, and ANDed when repeated —
-  // `edge[facets=pii][facets=gdpr]` wants both.
-  if (selector.facets.length > 0) {
-    const facets = edge.facets;
-    if (!facets) return false;
-    if (!selector.facets.every((f) => facets.includes(f))) return false;
-  }
-  if (selector.edgeId !== undefined) {
-    if (edge.canonicalId === undefined) return false;
-    if (edge.canonicalId !== selector.edgeId) return false;
-  }
-  // `edge[from=<id>]` / `edge[to=<id>]` match by endpoint id. `edge.from` /
-  // `edge.to` hold the same id form (bare, or dot-notation for synthesized
-  // usecase→resource edges) that the canonical base id is built from, so the
-  // comparison stays consistent with `edge#<from>-><to>`.
-  if (selector.edgeFrom !== undefined && edge.from !== selector.edgeFrom) return false;
-  if (selector.edgeTo !== undefined && edge.to !== selector.edgeTo) return false;
-  if (selector.tags.length > 0) {
-    const edgeTags = [...edge.tags];
-    if (edge.kind === "async") edgeTags.push("async");
-    if (edge.kind === "sync") edgeTags.push("sync");
-    if (cyclicTag && edge.cyclic) edgeTags.push("cyclic");
-    if (!selector.tags.every((t) => edgeTags.includes(t))) return false;
   }
   return true;
 }
@@ -687,8 +633,8 @@ function toResolvedNodeStyle(props: Record<string, string>): ResolvedNodeStyle {
   if (props["shape"]) {
     const shapeVal = props["shape"];
     if (shapeVal.startsWith("url(")) {
-      const match = shapeVal.match(/url\("(.+?)"\)/);
-      style.shape = match ? { url: match[1] } : "box";
+      const match = shapeVal.match(/url\(("(?:[^"\\]|\\.)+")\)/);
+      style.shape = match ? { url: unquoteString(match[1]) } : "box";
     } else if (SHAPE_KEYWORDS.has(shapeVal)) {
       style.shape = shapeVal as ShapeKind;
     } else if (hasShape(shapeVal)) {
@@ -696,8 +642,8 @@ function toResolvedNodeStyle(props: Record<string, string>): ResolvedNodeStyle {
     }
   }
   if (props["badge-color"]) style.badgeColor = props["badge-color"];
-  if (props["badge-icon"]) style.badgeIcon = stripQuotes(props["badge-icon"]);
-  if (props["badge-label"]) style.badgeLabel = stripQuotes(props["badge-label"]);
+  if (props["badge-icon"]) style.badgeIcon = unquoteString(props["badge-icon"]);
+  if (props["badge-label"]) style.badgeLabel = unquoteString(props["badge-label"]);
 
   return style;
 }
@@ -779,11 +725,6 @@ function toResolvedEdgeStyle(props: Record<string, string>): ResolvedEdgeStyle {
   return style;
 }
 
-function stripQuotes(s: string): string {
-  if (s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1);
-  return s;
-}
-
 /**
  * Build the style-map key for a node.
  * When the node has annotations, append them (sorted) to the ID so that
@@ -801,12 +742,8 @@ export function nodeStyleKey(id: string, annotations: readonly string[] | undefi
 }
 
 /**
- * Style the edges of a view slice. An edge the model wrote gets its entry under
- * the spelling the view gave its end, so `A -> S.B` is styled like `A -> B`
- * (#3655); where several share an entry the last one decides. An edge a view
- * derives (implicit service edges, entity relations projected onto a store
- * canvas) only takes an entry the map lacks, so an authored edge on the same
- * pair keeps its own style.
+ * Style a slice's edges as the view spells their ends (#3655). One that kept its id decides its
+ * own entry; the last written one that of a pair, before a derived one of the page (#4413).
  */
 function styleSliceEdges(
   edgeStyles: Map<string, ResolvedEdgeStyle>,
@@ -814,12 +751,16 @@ function styleSliceEdges(
   edges: readonly RespelledEdge[],
   cyclicTag = true,
 ): void {
+  const onSlice = new Set<string>();
   for (const edge of edges) {
-    const keys = [edge.kind, undefined].map((kind) => edgeStyleKey(edge.from, edge.to, kind));
-    if (edge.target === undefined && edgeStyles.has(keys[0])) continue;
     const style = resolveEdgeStyle(edge, rules, cyclicTag);
-    for (const key of keys) {
-      if (edge.target !== undefined || !edgeStyles.has(key)) edgeStyles.set(key, style);
+    const own = edgeOwnStyleKey(edge);
+    if (edge.canonicalId !== undefined || !onSlice.has(own)) edgeStyles.set(own, style);
+    onSlice.add(own);
+    for (const kind of [edge.kind, undefined]) {
+      const key = edgeStyleKey(edge.from, edge.to, kind);
+      if (edge.target !== undefined || !onSlice.has(key)) edgeStyles.set(key, style);
+      onSlice.add(key);
     }
   }
 }
@@ -846,13 +787,13 @@ export function pageStyles(
   const rules = flattenSheetsInCascadeOrder(sheets);
   const stylesOf = (slice: ViewSpelledEdges): ResolvedStyles => {
     const edges = new Map(base.edges);
-    // `edge#` rules match the id an edge has on this page (#4097). Pages share the
-    // edges of the model: the ids go on copies, and an ambiguous one is reported once.
-    const childEdges = slice.childEdges.map((edge) => ({ ...edge }));
-    for (const d of assignEdgeCanonicalIds(childEdges)) {
+    // Pages share the edges, so the ids go on copies (#4097). Each problem is told once.
+    const own = slice.childEdges.map((edge) => ({ ...edge }));
+    const foreign = foreignEdges(slice).map((edge) => ({ ...edge }));
+    for (const d of assignEdgeCanonicalIds(own, foreign)) {
       if (!diagnostics.some((o) => o.code === d.code && o.loc === d.loc)) diagnostics.push(d);
     }
-    styleSliceEdges(edges, rules, viewSpelledEdges({ ...slice, childEdges }));
+    styleSliceEdges(edges, rules, [...own, ...foreign]);
     return { ...base, edges };
   };
   return { warnings: base.warnings, stylesOf };

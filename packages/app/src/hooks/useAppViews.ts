@@ -1,9 +1,9 @@
-import { useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useMemo, type Dispatch, type SetStateAction } from "react";
+import { anchorPathIndex, buildOrgAnchorIndex, buildOrgPathIndex } from "@karasu-tools/core";
 import type {
   DiagramTheme,
   DisplayMode,
   FileSystemProvider,
-  TeamNode,
   OrganizationBlock,
   SystemNode,
   PhysicalTargetIndex,
@@ -15,18 +15,25 @@ import type {
   NodeDiffMeta,
   CategoryId,
   FacetOverviewEntry,
+  EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode } from "../state/preview-context.js";
 import { useSystemView } from "./useSystemView.js";
+import { useHasEntityView } from "./useEntityView.js";
+import type { Folds } from "./useFolds.js";
 import { useDeployView } from "./useDeployView.js";
+import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
+import { pathIndexStateOf } from "./history-navigation-args.js";
 import { useHistoryNavigation } from "./useHistoryNavigation.js";
+import { useSharedIdPaths } from "./useSharedIdPaths.js";
 import {
   useAutoSwitchView,
   shouldAutoSwitchToDeploy,
   shouldAutoSwitchToOrg,
 } from "./useAutoSwitchView.js";
+import { useRecompile } from "./useRecompile.js";
 import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
 import type { SnapshotManager } from "../fs/snapshot-manager.js";
@@ -37,6 +44,10 @@ interface UseAppViewsArgs {
   fs: FileSystemProvider;
   viewPath: string[];
   activeView: ActiveView;
+  /** `AppState.viewResets`, for the automatic tab switch (ADR-4289). */
+  viewResets: number;
+  /** `AppState.autoSwitches`, for the history entry a switch replaces (ADR-4289). */
+  autoSwitches: number;
   selectedDeployBlockId: string | null;
   highlightedNodeId: string | null;
   displayMode: DisplayMode;
@@ -80,16 +91,32 @@ interface UseAppViewsArgs {
  * `useSystemView`'s return and `PreviewContextValue`.
  */
 export interface SystemViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
+  /**
+   * The level `svg` draws. Behind the view path while the next one compiles, and
+   * `null` while `svg` is still another file's (#3083).
+   */
+  svgViewPath: readonly string[] | null;
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodeMetadata: Map<string, NodeMetadata>;
   /** The same metadata keyed by a card's `data-node-path` (#2917). */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** The entity view of the level `svg` draws, when that is a domain with entities (#4533). */
+  entityView?: EntityViewCompileResult;
+  /**
+   * The level the view path names has an entity view: as the drawing on screen has
+   * it, or as the model says while the drawing is still of another level.
+   */
+  hasEntityView: boolean;
   hasDeployDiagram: boolean;
   resolvedSystems: SystemNode[];
   physicalTargets?: PhysicalTargetIndex;
   nodeFileIndex: Map<string, string>;
+  /** The same keyed by each node's full path, for the declarations of one id (#2935). */
+  nodeFileIndexByPath: Map<string, string>;
   /** Per-node diff metadata when diff mode is active. */
   nodeDiff?: Map<string, NodeDiffMeta>;
   /** The same keyed by each card's `data-node-path` (#3126). */
@@ -98,6 +125,7 @@ export interface SystemViewBundle {
   collapsedCategories: ReadonlySet<CategoryId>;
   toggleCategory: (category: CategoryId) => void;
   toggleGroup: (groupId: string) => void;
+  folds: Folds;
   /** In-place expanded service ids and their toggle (Issue #1921). */
   expandedContainers: ReadonlySet<string>;
   toggleExpand: (serviceId: string) => void;
@@ -131,6 +159,8 @@ export interface SystemViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
 export interface DeployViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
@@ -142,12 +172,16 @@ export interface DeployViewBundle {
 
 /** Exported for `usePreviewContextValue`'s `org` arg (#2015 point 8). */
 export interface OrgViewBundle {
+  /** The open entry once this view has compiled it, `null` while the state below is an older one's (#3179). */
+  settledEntryPath: string | null;
   svg: string;
   warnings: Warning[];
   diagnostics: Diagnostic[];
   nodePathIndex: Map<string, string[]>;
   organizations: OrganizationBlock[];
-  toggleTeamExpand: (teamId: string) => void;
+  /** The file of each team and member, keyed by a card's `data-node-path` (#4237). */
+  orgFileIndexByPath: Map<string, string>;
+  toggleTeamExpand: (teamKey: string) => void;
   orgTreeSvg: string;
   orgTreeExportSvg: string;
   teamDependencySvg: string;
@@ -164,15 +198,24 @@ interface UseAppViewsResult {
    * Top-level teams map to [] (visible at root); sub-teams map to their parent's path.
    */
   teamPathIndex: Map<string, string[]>;
-  /**
-   * Maps each team ID to the full org viewPath needed to show that team's children.
-   * e.g., top-level "ec-team" → ["ec-team"], sub-team "oncall" under "platform-team" →
-   * ["platform-team", "oncall"].
-   */
-  orgPathIndex: Map<string, string[]>;
   navigateActiveView: (view: ActiveView) => void;
   navigateViewPath: (path: string[]) => void;
   recompile: () => void;
+}
+
+/**
+ * The "after" side to draw and the "before" side to set it against. The swap
+ * applies only once the compare source has resolved: while it resolves, the
+ * un-swapped pair keeps the after side on screen.
+ */
+function comparedSides(
+  { entryPath, fs, swapped = false }: Pick<UseAppViewsArgs, "entryPath" | "fs" | "swapped">,
+  compareEntryPath: string | null,
+  compareFs: FileSystemProvider | null,
+) {
+  return swapped && compareEntryPath !== null && compareFs !== null
+    ? { effEntryPath: compareEntryPath, effFs: compareFs, effCompareEntryPath: entryPath }
+    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath };
 }
 
 /**
@@ -184,10 +227,11 @@ interface UseAppViewsResult {
  */
 export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const {
-    entryPath,
     fs,
     viewPath,
     activeView,
+    viewResets,
+    autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
     displayMode,
@@ -202,7 +246,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     compareSource = null,
     snapshotManager = null,
     projectRoot = null,
-    swapped = false,
     onFileChange,
   } = args;
 
@@ -213,12 +256,8 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     projectRoot,
   );
 
-  // Apply swap only once the compare source has resolved. While resolving,
-  // fall through to the un-swapped pair so the after-side keeps rendering.
-  const canSwap = swapped && compareEntryPath !== null && compareFs !== null;
-  const effEntryPath = canSwap ? compareEntryPath : entryPath;
-  const effFs = canSwap ? (compareFs as FileSystemProvider) : fs;
-  const effCompareEntryPath = canSwap ? entryPath : compareEntryPath;
+  const sides = comparedSides(args, compareEntryPath, compareFs);
+  const { effEntryPath, effFs, effCompareEntryPath } = sides;
   // `compile*Diff` takes a single FS that must resolve BOTH the before- and
   // after-side entry paths. For a snapshot compare source, `compareFs` is a
   // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
@@ -229,11 +268,17 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   const effCompareFs = compareFs;
 
   const {
+    compiledEntryPath: systemCompiledEntryPath,
+    compiledOpening,
+    settledEntryPath: systemSettledEntryPath,
+    settledOpening,
     svg: systemSvg,
+    svgViewPath,
     warnings: systemWarnings,
     diagnostics: systemDiagnostics,
     nodeMetadata: systemNodeMetadata,
     nodeMetadataByPath: systemNodeMetadataByPath,
+    entityView,
     hasDeployDiagram,
     hasOrgDiagram,
     hasBoundaries,
@@ -241,6 +286,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     systems: resolvedSystems,
     physicalTargets,
     nodeFileIndex,
+    nodeFileIndexByPath,
     collapsedCategories,
     toggleCategory,
     groupBy,
@@ -250,6 +296,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     facets,
     facetOverview,
     toggleGroup,
+    folds,
     expandedContainers,
     toggleExpand,
     anyCollapsible,
@@ -266,9 +313,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     effCompareEntryPath,
     effCompareFs,
     theme,
+    viewResets,
   );
+  const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
+  const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 
   const {
+    settledEntryPath: deploySettledEntryPath,
     svg: deploySvg,
     warnings: deployWarnings,
     diagnostics: deployDiagnostics,
@@ -287,11 +338,15 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const {
+    settledEntryPath: orgSettledEntryPath,
     orgSvg,
     orgDiagnostics,
     orgWarnings,
     nodePathIndex,
+    systemAnchorPaths,
+    anchorIds,
     organizations,
+    orgFileIndexByPath,
     compiledEntryPath,
     settledEntryPath,
     recompile: recompileOrg,
@@ -310,35 +365,58 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     isTeamDependenciesOpen,
   );
 
-  // One traversal builds both team-path maps: `teamPathIndex` maps a team to
-  // its ancestor path (excluding itself), `orgPathIndex` maps it to its full
-  // path (including itself). They differ only by that trailing id.
-  const { teamPathIndex, orgPathIndex } = useMemo(() => {
-    const teamPaths = new Map<string, string[]>();
-    const orgPaths = new Map<string, string[]>();
-    function traverse(team: TeamNode, ancestorPath: string[]) {
-      const myPath = [...ancestorPath, team.id];
-      teamPaths.set(team.id, ancestorPath);
-      orgPaths.set(team.id, myPath);
-      const subTeams = team.children.filter((c): c is TeamNode => c.kind === "team");
-      for (const sub of subTeams) {
-        traverse(sub, myPath);
-      }
-    }
-    for (const org of organizations) {
-      for (const team of org.teams) {
-        traverse(team, []);
-      }
-    }
-    return { teamPathIndex: teamPaths, orgPathIndex: orgPaths };
-  }, [organizations]);
+  // A bare team id to the level that shows the team's card.
+  const teamPathIndex = useMemo(
+    () =>
+      new Map([...buildOrgPathIndex(organizations)].map(([id, path]) => [id, teamLevelPath(path)])),
+    [organizations],
+  );
+
+  // A hash names a node by its anchor form (#4138), which these also answer to.
+  // `nodePathIndex` leaves out usecases, so a usecase level restores through
+  // the path the static bundle opens its anchor at (#4189); an id the index
+  // covers keeps its winner.
+  const historyIndexes = useMemo(() => {
+    const systemPaths = new Map(systemAnchorPaths);
+    for (const [id, path] of nodePathIndex) systemPaths.set(id, path);
+    return {
+      system: anchorPathIndex(systemPaths, anchorIds.system),
+      org: buildOrgAnchorIndex(organizations, anchorIds.org),
+    };
+  }, [nodePathIndex, systemAnchorPaths, organizations, anchorIds]);
+
+  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
+  // predicates (org yields when hasDeployDiagram), not via call order.
+  // Reordering the two `useAutoSwitchView` calls below would not change
+  // behavior. The predicate expressions live next to the hook (exported,
+  // unit-tested) so they cannot silently drift here.
+  const hasSystem = resolvedSystems.length > 0;
+  // The flags describe the file open before, or what this one held when it was
+  // last open, until this opening compiles (#4289).
+  const flagsAreCurrent =
+    systemCompiledEntryPath === effEntryPath && compiledOpening === viewResets;
+  const switchToDeploy =
+    flagsAreCurrent && shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem });
+  // `hasOrgDiagram` is read from systemCompile (same source of truth as
+  // `hasSystem` and `hasDeployDiagram`) to avoid the race where orgCompile lags
+  // behind an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  const switchToOrg =
+    flagsAreCurrent &&
+    shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram });
+  const openingSettled =
+    effEntryPath === null ||
+    (systemSettledEntryPath === effEntryPath && settledOpening === viewResets);
 
   const { navigateActiveView, navigateViewPath } = useHistoryNavigation({
     activeView,
+    viewResets,
+    // A switch due now is committed next: the tab is not settled before it.
+    tabSettled: openingSettled && !(activeView === "system" && (switchToDeploy || switchToOrg)),
+    autoSwitches,
     viewPath,
     currentFilePath,
-    nodePathIndex,
-    orgPathIndex,
+    nodePathIndex: historyIndexes.system,
+    orgPathIndex: historyIndexes.org,
     dispatch,
     isOrgTreeView: isOrgTreeViewOpen,
     setIsOrgTreeView: setIsOrgTreeViewOpen,
@@ -347,59 +425,63 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     highlightedNodeId,
     onFileChange,
     fileRoot: projectRoot,
-    pathIndexState:
-      compiledEntryPath === effEntryPath
-        ? "current"
-        : settledEntryPath === effEntryPath
-          ? "failed"
-          : "compiling",
+    pathIndexState: pathIndexStateOf({
+      currentFilePath,
+      entryPath: effEntryPath,
+      compiledEntryPath,
+      settledEntryPath,
+    }),
   });
 
-  const recompile = useCallback(() => {
-    recompileSystem();
-    recompileDeploy();
-    recompileOrg();
-  }, [recompileSystem, recompileDeploy, recompileOrg]);
+  useSharedIdPaths({
+    systems: resolvedSystems,
+    compiledOpening,
+    viewPath,
+    dispatch,
+  });
 
-  // Priority `system > deploy > org` is encoded via the `shouldSwitch`
-  // predicates (org yields when hasDeployDiagram), not via call order.
-  // Reordering these two would not change behavior. The predicate expressions
-  // live next to the hook (exported, unit-tested) so they cannot silently
-  // drift here.
-  const hasSystem = resolvedSystems.length > 0;
+  const recompile = useRecompile(fs, projectRoot, recompileSystem, recompileDeploy, recompileOrg);
 
   // Deploy-only file → switch to "deploy" (Issue #766).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "deploy",
-    shouldSwitch: shouldAutoSwitchToDeploy({ hasDeployDiagram, hasSystem }),
+    shouldSwitch: switchToDeploy,
     dispatch,
   });
 
-  // Org-only file → switch to "org" (Issue #817). `hasOrgDiagram` is read
-  // from systemCompile (same source of truth as `hasSystem` and
-  // `hasDeployDiagram`) to avoid the race where orgCompile lags behind
-  // an editor edit and reports a stale `hasOrg=true` (Issue #923).
+  // Org-only file → switch to "org" (Issue #817).
   useAutoSwitchView({
     entryPath: effEntryPath,
+    viewResets,
     activeView,
     target: "org",
-    shouldSwitch: shouldAutoSwitchToOrg({ hasOrg: hasOrgDiagram, hasSystem, hasDeployDiagram }),
+    shouldSwitch: switchToOrg,
     dispatch,
   });
+
+  // A view keeps its last result until the next one settles, so after a switch
+  // each view can still hold the previous entry's findings for a moment.
+  const openEntryOf = (settled: string | null) => (settled === effEntryPath ? settled : null);
 
   return {
     system: {
+      settledEntryPath: openEntryOf(systemSettledEntryPath),
       svg: systemSvg,
+      svgViewPath: drawnLevel,
       warnings: systemWarnings,
       diagnostics: systemDiagnostics,
       nodeMetadata: systemNodeMetadata,
       nodeMetadataByPath: systemNodeMetadataByPath,
+      entityView,
+      hasEntityView,
       hasDeployDiagram,
       resolvedSystems,
       physicalTargets,
       nodeFileIndex,
+      nodeFileIndexByPath,
       nodeDiff: systemNodeDiff,
       nodeDiffByPath: systemNodeDiffByPath,
       collapsedCategories,
@@ -413,6 +495,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamAxis: hasOrgDiagram,
       hasBoundaryAxis: hasBoundaries,
       toggleGroup,
+      folds,
       expandedContainers,
       toggleExpand,
       anyCollapsible,
@@ -421,6 +504,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       onCollapseAllToggle,
     },
     deploy: {
+      settledEntryPath: openEntryOf(deploySettledEntryPath),
       svg: deploySvg,
       warnings: deployWarnings,
       diagnostics: deployDiagnostics,
@@ -429,11 +513,13 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       deployTree,
     },
     org: {
+      settledEntryPath: openEntryOf(orgSettledEntryPath),
       svg: orgSvg,
       warnings: orgWarnings,
       diagnostics: orgDiagnostics,
       nodePathIndex,
       organizations,
+      orgFileIndexByPath,
       toggleTeamExpand,
       orgTreeSvg,
       orgTreeExportSvg,
@@ -444,7 +530,6 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       hasTeamDependencyView: organizations.length > 0,
     },
     teamPathIndex,
-    orgPathIndex,
     navigateActiveView,
     navigateViewPath,
     recompile,

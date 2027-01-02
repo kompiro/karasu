@@ -74,7 +74,7 @@ TPL-1296 と同じ「並列に存在するものは drift する」発想を診�
 ## 関連テスト
 
 - `packages/core/src/types/diagnostics-catalog.test.ts` — カタログ完全性の meta-test
-- `packages/core/src/types/diagnostic-ids.ts` と `scripts/lint/diagnostic-ids-history.ts` — コードの rename は、ID をそのまま新しいコードに付け替えれば履歴の検査が、新しい ID を取って古いコードを消せば番号の欠けの検査（`diagnostic-ids.test.ts`）が落とす。ただし履歴の検査は公開済みのリリースのレジストリと比べるので、レジストリを含むリリース（`karasu@0.10.0` より後）が出るまでは前者を捕まえない。それまで「rename していない」の項目は印なしにしておく
+- `packages/core/src/types/diagnostic-ids.ts` と `scripts/lint/diagnostic-ids-history.ts` — コードの rename は、ID をそのまま新しいコードに付け替えれば履歴の検査が、新しい ID を取って古いコードを消せば番号の欠けの検査（`diagnostic-ids.test.ts`）が落とす。履歴の検査は公開済みのリリースのレジストリと比べ、レジストリを含む `karasu@0.11.0` が出たので前者も捕まえる。ただし古いコードの ID を `RETIRED_DIAGNOSTIC_IDS` に移し、新しい綴りに次の ID を振る形（retire と追加）はどちらの検査も通るので、意図した rename と廃止を見分けられない。「rename していない」の項目は印なしのまま
 - `scripts/lint/spec-structure-sync.ts` — `diagnostics.md` / `.ja.md` の en/ja
   構造 parity（`SPEC_PAIRS` に登録）
 

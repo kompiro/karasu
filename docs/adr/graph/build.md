@@ -148,6 +148,7 @@ flowchart TD
     ADR_3421["ADR-3421<br/>Copilot で推論する gh-aw の workflow を外し、個人の課金で動かせるまで..."]
     ADR_3504["ADR-3504<br/>Low の ADR の PR は draft を経ずに作り、ゲートはその create を 1..."]
     ADR_3514["ADR-3514<br/>gh pr ready のゲートは --repo をそのまま渡して同じ PR を読み、base..."]
+    ADR_3528["ADR-3528<br/>paired stub が同名の check を success で報告しても、実 run の..."]
     ADR_3542["ADR-3542<br/>High の PR で人間が読む範囲を、合意済みの Design Doc で絞り、仕様の文面が..."]
     ADR_3571["ADR-3571<br/>PRD は docs/prd に置かず prd ラベルの Issue にし、展開した Epic..."]
     ADR_3575["ADR-3575<br/>Dependabot トリアージ 2026-11-02：npm 8 件をすべて採用し、LSP ..."]
@@ -155,20 +156,35 @@ flowchart TD
     ADR_3673["ADR-3673<br/>Low の PR は、main に固定した workflow が GitHub App の名義..."]
     ADR_3751["ADR-3751<br/>Dependabot トリアージ 2026-11-09：npm 14 件を採用し、@types..."]
     ADR_3786["ADR-3786<br/>Low のファイルが karasu のドメインの外へのリンクを足したら Medium にする"]
+    ADR_3797["ADR-3797<br/>@karasu-tools/core は pack の前に dist/ を空にする"]
     ADR_3799["ADR-3799<br/>app の Pages Functions を security 境界に数え、function..."]
     ADR_3818["ADR-3818<br/>試験導入の PR は Issue を閉じず、Design Doc は試験より前に置く"]
+    ADR_3819["ADR-3819<br/>Design Doc のパスを書いた Refs の行でも、合意済みの Design Doc が..."]
+    ADR_3827["ADR-3827<br/>Pages Functions のバンドルに残るモジュールを最後までたどり、境界の外のものはデ..."]
     ADR_3870["ADR-3870<br/>Dependabot トリアージ 2026-11-16：16 件を採用し jsdom 31 は..."]
     ADR_3896["ADR-3896<br/>レビューの指摘への対応は原則に従って Claude が決め、kompiro は一覧を見て違うも..."]
     ADR_3915["ADR-3915<br/>Dependabot トリアージ 2026-11-23：16 件を採用し Babel 8 と ..."]
     ADR_3920["ADR-3920<br/>実装・レビュー・検証のセッションが名前で宛先を決めて直接やりとりする"]
+    ADR_3923["ADR-3923<br/>実装セッションは、検証セッションがいなければ開くボタンを出し、受け渡しの行を prompt で渡す"]
+    ADR_3927["ADR-3927<br/>いちばん外側の関数に行数の上限を設け、超えている関数は関数ごとに pin する"]
     ADR_3944["ADR-3944<br/>release:approve は stage のジョブの結果だけで続け、タグが公開済みと示す..."]
     ADR_3965["ADR-3965<br/>Dependabot トリアージ 2026-11-30：15 件をすべて採用し dompuri..."]
     ADR_3969["ADR-3969<br/>セッション同士の受け渡しは Issue か PR の番号で宛先を決め、受け手は head を確..."]
     ADR_3977["ADR-3977<br/>Dependabot security alert 2026-12-03（minimatch ..."]
     ADR_4005["ADR-4005<br/>Dependabot トリアージ 2026-12-07：14 件すべてを bot PR のまま..."]
+    ADR_4020["ADR-4020<br/>公開済みなのにタグが無い拡張の版は、再実行の record がタグを打つ"]
     ADR_4028["ADR-4028<br/>Low PR merger の App に Issues の書き込み権限を足し、マージした P..."]
     ADR_4094["ADR-4094<br/>PR の途中で見つけた別の問題は、ふつうの使い方で困るものだけを Issue にし、ほかは P..."]
     ADR_4129["ADR-4129<br/>Dependabot トリアージ 2026-12-14：16 件すべてを採用し、oxlint ..."]
+    ADR_4164["ADR-4164<br/>Dependabot security alert 2026-12-20（semver は @..."]
+    ADR_4194["ADR-4194<br/>packages/ を変える High の PR では、手順 8 で組み込みの /code-r..."]
+    ADR_4230["ADR-4230<br/>Dependabot トリアージ 2026-12-21：21 件をすべて採用し、4 件を 3 ..."]
+    ADR_4257["ADR-4257<br/>core は TypeScript のままにし、Rust / wasm への移植は spike..."]
+    ADR_4258["ADR-4258<br/>Dependabot security alert 2026-12-24（domutils の..."]
+    ADR_4331["ADR-4331<br/>Web 版 MCP サーバーを専用の Worker で動かし、アクセスを制限せず、受け取ったモ..."]
+    ADR_4384["ADR-4384<br/>Dependabot トリアージ 2026-12-25：7 件をすべて採用し、TypeScri..."]
+    ADR_4435["ADR-4435<br/>Dependabot トリアージ 2026-12-29：11 件をすべて bot PR のまま..."]
+    ADR_4474["ADR-4474<br/>関数の行数の pin を下げるか消すだけの変更は、PR を High にしない"]
     ADR_9001["ADR-9001<br/>モノレポ構成の採用"]
     ADR_9020["ADR-9020<br/>npm publish を Trusted Publishing（GitHub OIDC）に移..."]
   end
@@ -202,6 +218,7 @@ flowchart TD
   ADR_3673 --> ADR_3286
   ADR_3896 --> ADR_3286
   ADR_3896 --> ADR_3542
+  ADR_3923 --> ADR_3969
   ADR_4028 --> ADR_3673
   ADR_4094 --> ADR_3896
   ADR_1974 --> ADR_1820
@@ -384,6 +401,7 @@ flowchart TD
   class ADR_3421 accepted
   class ADR_3504 accepted
   class ADR_3514 accepted
+  class ADR_3528 accepted
   class ADR_3542 accepted
   class ADR_3571 accepted
   class ADR_3575 accepted
@@ -391,20 +409,35 @@ flowchart TD
   class ADR_3673 accepted
   class ADR_3751 accepted
   class ADR_3786 accepted
+  class ADR_3797 accepted
   class ADR_3799 accepted
   class ADR_3818 accepted
+  class ADR_3819 accepted
+  class ADR_3827 accepted
   class ADR_3870 accepted
   class ADR_3896 accepted
   class ADR_3915 accepted
   class ADR_3920 superseded
+  class ADR_3923 accepted
+  class ADR_3927 accepted
   class ADR_3944 accepted
   class ADR_3965 accepted
   class ADR_3969 accepted
   class ADR_3977 accepted
   class ADR_4005 accepted
+  class ADR_4020 accepted
   class ADR_4028 accepted
   class ADR_4094 accepted
   class ADR_4129 accepted
+  class ADR_4164 accepted
+  class ADR_4194 accepted
+  class ADR_4230 accepted
+  class ADR_4257 accepted
+  class ADR_4258 accepted
+  class ADR_4331 accepted
+  class ADR_4384 accepted
+  class ADR_4435 accepted
+  class ADR_4474 accepted
   class ADR_9001 accepted
   class ADR_9020 accepted
   class ADR_8 ghost

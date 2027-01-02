@@ -142,9 +142,14 @@ organization Demo {
     // AT-2917 fixture: two systems that both declare `Api` (a parent, so the
     // drill half has somewhere to go) and a same-named leaf `Ops` whose
     // descriptions differ, so the detail panel proves which node it read.
+    // Two organizations each declare a team `T` too, for the jump of AT-4237.
     const at2917FixtureDir = path.join(storage, "at-2917-fixture");
     const at2917FixtureKrs = path.join(at2917FixtureDir, "at-2917.krs");
-    fs.mkdirSync(at2917FixtureDir, { recursive: true });
+    const at4481Note = path.join(at2917FixtureDir, "notes", "Worker.md");
+    fs.mkdirSync(path.dirname(at4481Note), { recursive: true });
+    // The document of AT-4481, which shares this fixture.
+    fs.writeFileSync(at4481Note, "# On disk\n");
+    process.env.KARASU_E2E_DOCUMENT_AT4481 = at4481Note;
     fs.writeFileSync(
       at2917FixtureKrs,
       `system Shop {
@@ -154,7 +159,7 @@ organization Demo {
   service Ops {
     description "Shop operations"
   }
-  service Worker {}
+  service Worker { link "./notes/Worker.md" "Worker note" }
   Api -> Worker "queues"
 }
 
@@ -165,6 +170,14 @@ system Admin {
   service Ops {
     description "Admin operations"
   }
+}
+
+organization A {
+  team T {}
+}
+
+organization B {
+  team T {}
 }
 `,
     );

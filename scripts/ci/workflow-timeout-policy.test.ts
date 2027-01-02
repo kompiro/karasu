@@ -46,8 +46,8 @@ const SUITE_JOBS = [
   },
 ] as const;
 
-/** Jobs in those workflows that run no suite: a single Issues API call. */
-const NON_SUITE_JOBS = ["e2e-nightly.yml#notify"];
+/** Jobs in those workflows that run no suite: Issues API calls only. */
+const NON_SUITE_JOBS = ["e2e-nightly.yml#notify", "vscode-e2e.yml#notify"];
 
 /**
  * Worst setup observed on this runner class, job start to test-step start:

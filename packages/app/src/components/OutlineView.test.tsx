@@ -24,6 +24,7 @@ function renderView(overrides: Partial<Parameters<typeof OutlineView>[0]> = {}) 
     highlightedNodeId: null,
     onSelectNode: vi.fn<(id: string) => void>(),
     onActivateNode: vi.fn<(id: string, ancestors: string[]) => void>(),
+    onShowDetails: vi.fn<(id: string, ancestors: string[]) => void>(),
     ...overrides,
   };
   return { ...render(<OutlineView {...props} />), props };
@@ -46,7 +47,7 @@ describe("OutlineView", () => {
   it("calls onSelectNode with the node id on a single click", () => {
     const { props } = renderView();
     fireEvent.click(screen.getByText("Orders"));
-    expect(props.onSelectNode).toHaveBeenCalledWith("Orders");
+    expect(props.onSelectNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
   });
 
   it("calls onActivateNode with the node id and ancestor chain on a double click", () => {
@@ -56,10 +57,62 @@ describe("OutlineView", () => {
     expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
   });
 
+  it("activates the node on Enter, once however long it is held (#3082)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    // `false`: the key's own click, which would select, is prevented.
+    expect(fireEvent.keyDown(entry, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(entry, { key: "Enter", repeat: true })).toBe(false);
+    expect(props.onActivateNode).toHaveBeenCalledTimes(1);
+    expect(props.onActivateNode).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+    expect(props.onSelectNode).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { key: " " },
+    { key: "Enter", ctrlKey: true },
+    { key: "Enter", metaKey: true },
+    { key: "Enter", altKey: true },
+  ])("leaves %j to the browser (#3082)", (init) => {
+    const { props } = renderView();
+    expect(fireEvent.keyDown(screen.getByText("Orders").closest("button")!, init)).toBe(true);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
+
+  it("asks for the node's details on Shift+Enter, without opening its level (#3083)", () => {
+    const { props } = renderView();
+    const entry = screen.getByText("Orders").closest("button")!;
+    expect(fireEvent.keyDown(entry, { key: "Enter", shiftKey: true })).toBe(false);
+    expect(props.onShowDetails).toHaveBeenCalledWith("Orders", ["Shop", "API"]);
+    expect(props.onActivateNode).not.toHaveBeenCalled();
+  });
+
   it("passes an empty ancestor chain when a top-level node is activated", () => {
     const { props } = renderView();
     fireEvent.doubleClick(screen.getByText("Shop"));
     expect(props.onActivateNode).toHaveBeenCalledWith("Shop", []);
+  });
+
+  it("marks the row of the highlighted path alone where a top-level node has a system's id (#4357)", () => {
+    const { container } = renderView({
+      nodes: [
+        node("system", "Web", [node("service", "A")]),
+        {
+          ...node("system", "__unassigned__", [node("service", "Web", [node("domain", "A")])]),
+          systemIds: new Set(["Web"]),
+        },
+      ],
+      highlightedNodeId: "A",
+      highlightedNodePath: "__unassigned__.Web.A",
+    });
+    const rows = [...container.querySelectorAll(".outline-item")];
+    expect(rows.map((row) => row.getAttribute("aria-current"))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      "true",
+    ]);
   });
 
   it("marks the highlighted node as selected", () => {

@@ -9,11 +9,8 @@ import type { KrsFile } from "../types/ast.js";
 import { analyze } from "./warnings.js";
 import { collectModelWarnings } from "./model-warnings.js";
 import { getBuiltinStyleSheet } from "../builtins/default-style.js";
-import {
-  buildDrillDownSvg,
-  buildAllViewsSvg,
-  renderEntityView,
-} from "../renderer/drill-down-svg.js";
+import { buildDrillDownSvg, buildAllViewsSvg } from "../renderer/drill-down-svg.js";
+import { renderEntityView } from "../renderer/entity-view-svg.js";
 import { buildAllLayersSvg } from "../renderer/all-layers-svg.js";
 import { buildDrawio } from "../exporter/drawio/build-drawio-project.js";
 

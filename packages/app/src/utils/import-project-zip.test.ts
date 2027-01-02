@@ -59,15 +59,26 @@ describe("parseZipForImport — extension filtering", () => {
     expect(files).toHaveLength(1);
   });
 
-  it("silently ignores non-.krs / non-.krs.style files", () => {
+  it("keeps the documents of the project and ignores every other file (#4479)", () => {
     const zip = makeZip({
       "my-project/index.krs": "",
       "my-project/README.md": "# readme",
       "my-project/image.png": "binary",
     });
     const { files } = parseZipForImport(zip);
-    expect(files).toHaveLength(1);
-    expect(files[0].path).toBe("index.krs");
+    expect(files.map((f) => f.path)).toEqual(["index.krs", "README.md"]);
+  });
+
+  it("finds the project's folder by its model, not by a document beside it (#4479)", () => {
+    const zip = makeZip({
+      "README.md": "# readme",
+      "other/NOTES.md": "# notes",
+      "shop/index.krs": "",
+      "shop/notes/Orders.md": "# orders",
+    });
+    const { files, detectedName } = parseZipForImport(zip);
+    expect(detectedName).toBe("shop");
+    expect(files.map((f) => f.path)).toEqual(["index.krs", "notes/Orders.md"]);
   });
 });
 

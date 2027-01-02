@@ -30,8 +30,11 @@
       "project": ["src/**/*.ts"]
     },
     "packages/nest": {
-      "project": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
+      "project": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**", "*.config.ts"],
       "ignoreDependencies": ["@karasu-tools/app"]
+    },
+    "packages/mcp": {
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "!**/*.test.ts"]
     },
     "packages/docs-site": {
       "entry": ["scripts/{sync,check-links}.ts"],

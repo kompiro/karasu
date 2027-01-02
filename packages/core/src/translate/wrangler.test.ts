@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { WranglerTranslator } from "./wrangler.js";
+import type { TranslateWarning } from "./warnings.js";
 import { Parser } from "../parser/parser.js";
 import type { TranslatorContext } from "./translator.js";
 
@@ -106,7 +107,7 @@ describe("WranglerTranslator", () => {
   // #3183: one Worker, one Durable Object class named after it. The numeric
   // dedupe suffix (`FooMcp2`) hid the class name.
   it("keeps a Durable Object named like its Worker readable, by role and label", async () => {
-    const warnings: string[] = [];
+    const warnings: TranslateWarning[] = [];
     const krs = await translator.translate(
       `
 name = "foo-mcp"
@@ -125,14 +126,17 @@ class_name = "FooMcp"
     expect(krs).toContain("FooMcp -> FooMcpObject");
     expect(krs).not.toContain("FooMcp2");
     expect(warnings).toEqual([
-      'Durable Object "FooMcp" shares the id "FooMcp"; declared as "FooMcpObject".',
+      {
+        code: "durable-object-id-renamed",
+        params: { className: "FooMcp", id: "FooMcp", renamedTo: "FooMcpObject" },
+      },
     ]);
     const { diagnostics } = Parser.parse(krs);
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
   it("falls back to a numeric suffix when the role-suffixed id is taken too", async () => {
-    const warnings: string[] = [];
+    const warnings: TranslateWarning[] = [];
     const krs = await translator.translate(
       `
 name = "foo-mcp"
@@ -154,7 +158,10 @@ class_name = "FooMcp"
     // One warning, naming the final id — not a second "duplicate binding name"
     // one for the generated `FooMcpObject`.
     expect(warnings).toEqual([
-      'Durable Object "FooMcp" shares the id "FooMcp"; declared as "FooMcpObject2".',
+      {
+        code: "durable-object-id-renamed",
+        params: { className: "FooMcp", id: "FooMcp", renamedTo: "FooMcpObject2" },
+      },
     ]);
   });
 
@@ -199,7 +206,7 @@ service = "foo-mcp-object"
   });
 
   it("warns and skips unknown top-level binding kinds without hallucinating", async () => {
-    const warnings: string[] = [];
+    const warnings: TranslateWarning[] = [];
     const input = `
 name = "edge"
 
@@ -218,10 +225,11 @@ id = "xyz"
     // Known binding still emitted; unknown one produces no node.
     expect(krs).toContain("database DB {");
     expect(krs).not.toContain("HYPER");
+    expect(warnings).toEqual([{ code: "binding-unsupported", params: { binding: "hyperdrive" } }]);
   });
 
   it("renames an external id that collides with an infra id (no duplicate node)", async () => {
-    const warnings: string[] = [];
+    const warnings: TranslateWarning[] = [];
     // A KV binding and the Workers AI binding both named "AI" would declare the
     // same id; the AI external must be renamed rather than duplicated.
     const input = `
@@ -240,7 +248,9 @@ binding = "AI"
     });
     expect(krs).toContain("database AI [cache] {");
     expect(krs).toContain("service AI2 [external] {");
-    expect(warnings.some((w) => w.includes("renamed to"))).toBe(true);
+    expect(warnings).toEqual([
+      { code: "binding-id-renamed", params: { id: "AI", renamedTo: "AI2" } },
+    ]);
     assertRoundTrips(krs);
   });
 

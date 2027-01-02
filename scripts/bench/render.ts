@@ -106,7 +106,7 @@ function walkLevels(krsFile: KrsFile): LevelTiming[] {
   const extractSlice = createViewExtractor(systems);
   const { sheets } = buildStyles(undefined);
   const { stylesOf } = pageStyles(systems, sheets, undefined, []);
-  const ownerIndex = krsFile.ownerIndex ?? new Map<string, string>();
+  const ownerIndex = krsFile.ownerTeamKeys ?? new Map<string, string>();
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
   const groupLabels = buildGroupLabelIndex(krsFile, undefined);
   const teamLabels = buildTeamLabelIndex(krsFile);

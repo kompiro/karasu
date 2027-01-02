@@ -42,9 +42,9 @@
 
 ### publish workflow（guard — TPL-1480）
 
-- [x] `vscode-release.yml` は `workflow_dispatch` のみ（push では走らない）
+- [x] `vscode-release.yml` は push では走らない（`workflow_dispatch` で手動でも起動できる）
 
-  > ✅ Automated — `packages/vscode/src/marketplace-manifest.test.ts` › `is manual-only (workflow_dispatch, not push)`
+  > ✅ Automated — `packages/vscode/src/marketplace-manifest.test.ts` › `does not run on push (workflow_dispatch stays available)`
 
 - [x] Entra ID（OIDC + `vsce publish --azure-credential`、PAT 不使用）で認証する
 

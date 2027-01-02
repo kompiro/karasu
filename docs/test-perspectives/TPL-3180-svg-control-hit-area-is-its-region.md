@@ -11,6 +11,7 @@ known_consumers:
   - main-canvas-edge
 discovered_from:
   - issue: "#3180"
+  - issue: "#4173"
   - root_cause_file: "packages/app/src/components/focus-canvas/build.ts"
 related_to:
   - TPL-2044
@@ -38,6 +39,7 @@ SVG の当たり判定は**塗った形の上**だけで起きる。`fill="none"
 - 押せるはずの要素が、線の上と文字の上でしか反応しない。単語のあいだ、行のあいだ、線の横を押しても何も起きない
 - pointer を動かすと、押せる表示（cursor: pointer）が文字の上でだけ点いたり消えたりする
 - 押せる領域を見える要素より前に描き、文字の選択やほかの要素の当たり判定を奪う
+- 状態ごとに要素の形をまとめて塗るスタイル（比較表示の `[data-diff-state] line` / `rect` など）が、透明な当たり判定まで塗り、14px の線が太い帯に、ラベルの rect が枠に見える（#4173）。まとめて塗るセレクタは当たり判定を除く（`:not(.krs-edge__hitline)`、`rect.krs-edge__label-hit` を塗らない規則）
 
 当たり判定の領域はあるのに、タッチのタップが近くの別の要素へ移る失敗は別の原因で起きる（[TPL-3437](TPL-3437-tap-target-needs-its-own-pressability-cue.md)）。
 
@@ -49,6 +51,7 @@ SVG の当たり判定は**塗った形の上**だけで起きる。`fill="none"
 - [ ] 実ブラウザで、ラベルの文字と文字のあいだ（折り返しなら行のあいだ）を `document.elementFromPoint` で調べ、その要素に当たることをテストしたか（jsdom は当たり判定を持たない）
 - [ ] 押せる領域は見える線と文字より後ろに描いたか（[TPL-2044] の重なり順）
 - [ ] 押せない状態（クリックを受けない描画）では、押せる領域を描いていないか
+- [ ] 状態でまとめて塗るスタイル（比較表示・hover）のセレクタが、当たり判定の要素を除いているか（#4173）
 
 ## 既知の対処パターン
 

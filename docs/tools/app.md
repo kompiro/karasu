@@ -32,7 +32,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 Open the printed URL (default **http://localhost:3000**). The page resolves which
@@ -67,8 +67,17 @@ same app with the editor enabled:
 - A **Monaco** editor with `.krs` syntax highlighting (light and dark themes).
 - A **file tree** for creating, renaming, and deleting `.krs` and `.krs.style`
   files — all stored locally in your browser (OPFS), so your work persists
-  between visits and never touches a server.
+  between visits and never touches a server. A Markdown file of an imported ZIP is
+  listed too, and opens beside the diagram.
 - The same live **preview pane** described below, updating as you type.
+
+You can open the playground in two browser tabs, for example to edit in one window
+and watch the whole diagram in another. Each tab follows what the other does: the
+file tree, the diagram, the project list, the open file and the document beside the
+diagram change without a reload.
+A file renamed in the other tab stays open under its new name, and one deleted there
+is closed. When both tabs changed the same file, karasu shows the difference and asks
+which content to keep.
 
 The playground opens `index.krs` by default. See
 [The editor](#the-editor-playground) for the editing features.
@@ -149,26 +158,63 @@ The three dimensions behind System / Deploy / Org are explained in
   diagram again after zooming or panning.
 - **Drill down** — click a node that has children to descend into it; a
   breadcrumb tracks your depth.
+- **Go to a neighbour** — inside a service, and in the entity view of a domain, the
+  nodes outside it that it connects to are drawn faded. Click one to move to the level it is on, where it is
+  highlighted. The entity view stays open when you click a faded entity. The
+  browser's Back returns.
 - **Node details** — click a leaf node (or its info button) to open a side panel
   with the node's id, description, tags, and related connections.
+  In the entity view of a domain, the panel of an entity also names the table it maps to
+  and lists what that table links to, such as its definition.
 - **Jump to the definition** — Cmd/Ctrl+click a node to move the editor to the
   line that defines it, opening the file it is defined in if that is another
   one. Drillable nodes jump too instead of drilling. The detail panel's
   **↗ Jump to editor** does the same.
+- **Documents** — a node, an edge or a facet whose `link` names a Markdown file of the
+  project ([syntax](../spec/syntax.md#documents-of-the-project)) opens it beside the
+  diagram: press 📖 on the card, or its button in the detail panel, where several are
+  listed. The 📖 of an entity also stands for the documents of its table. In the document, a link to another `.md` file opens in the same place, with
+  **← Back**, and an id written as code (`` `Orders` ``) that names one node of the model
+  highlights its card, moving to the level that has it when it is not on screen. Drag
+  the pane's left edge, or focus it and press ← / →, to change its width. ×, or **Esc**
+  while the focus is in the document, closes it. It stays open while you move between levels, and closes when you open another
+  file or project. Opening a document loads nothing from the web: an image reads as its
+  alternative text. `karasu serve` serves only the documents that a model links to, so a
+  link from one document to another that no model names is not found there. The VS Code
+  preview opens the documents of the workspace folder that holds the `.krs` file, and
+  shows an edit of one before it is saved. On Windows it opens no document: a relative
+  path, of an import too, does not resolve there.
 - **Edge in focus** — click an edge to open a second canvas over the preview with
   its two nodes and every edge between them, labels in full. A dense diagram
   shortens long labels and leaves off the ones that would overlap; this is where
-  they are read.
+  they are read. An edge with a description or links, or the label of an aggregated
+  one, opens a detail panel instead, and **⇄ Relations** in that panel opens this canvas.
+  On the canvas, such an edge has an **ⓘ** in front of its label that opens the same details.
 - **Node in focus** — hover a node to fade the edges it does not touch, then press
   **⇄ Relations** on its corner (zoom in first if the node is drawn too small for
   it to appear) to open it with every node it connects to: what
   depends on it on one side, what it depends on on the other. Click a node or an
   edge inside to move there, or drag to move the view (a press on text selects it instead); **← Back** returns,
-  **Esc** closes. Without a mouse: on a touch screen, tap a node's ⓘ and press
+  **Esc** closes. The **ⓘ** on a node or an edge there opens its details over the canvas, which
+  stays as it is: **Esc**, or a click on the drawing or beside it, closes the details first,
+  and the next one acts on the canvas. This canvas, like an edge's, opens as large as the panel's width
+  allows, down to three quarters of full size, and scrolls to the rest. **− Smaller**,
+  **＋ Larger** and `Ctrl/Cmd` + wheel change its size until you move to another. A node
+  that has children carries **↓ Drill down** on its lower
+  border: it closes this canvas and descends into the node, as a click on it in the
+  diagram does. Without a mouse: on a touch screen, tap a node's ⓘ and press
   **⇄ Relations** in its panel; from the keyboard, select the node in the
   **Outline** and run **Show Relations of Highlighted Node** from the command
-  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** moves between the nodes and
-  edges, and **Enter** or **Space** opens the one in focus.
+  palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** goes to the drawing, and
+  the arrow keys move in it as in the diagram (below): **↑** and **↓** between the nodes and edges, **←** and
+  **→** to their ⓘ and **↓ Drill down**. **Enter** or **Space** presses the one in focus.
+- **Buttons in the diagram** — **ⓘ**, **D**, the document button, the link count, the team
+  name, ⊕/⊖ and the label of a line that stands for several edges work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
+  **←** and **→** move along the buttons of a node, **↑** and **↓** to the previous and next node, and
+  **Home** and **End** to the first and last button. The ⊕/⊖ of a team, and the ⊖ of the
+  infrastructure and of the external systems, come after the nodes, and then the labels of the lines that stand for
+  several edges, which open their list. **Enter** or **Space** presses the button in focus, and
+  the diagram moves when that button is out of sight. A screen reader reads what each does and to what.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.
@@ -189,6 +235,13 @@ sheet can change them.
 
 - When a recorded edge and a projected one join the same two tables, only the
   recorded one is drawn.
+- **Folded groups**: with **Group by: Boundary**, each ⊖ folds a frame to one card and
+  **Collapse all** folds every frame. A line to or from a folded card stands for all the relations between the two
+  cards and shows how many they are, or the label of the relation when it stands for a single one that has a label. Press it, or its label, to list them; the label takes **Enter** and **Space** too. It has the
+  default colour only when all of them are confirmed: one `[projected]` or
+  `[inferred]` relation among them gives the line its colour. Press a folded card to
+  open it. Its tooltip tells how many relations are between its own tables. The card of the
+  folded external tables works the same way, without grouping too.
 - The diagram legend does not list these colours: they come from the built-in
   style, not from a `legend` block in your model.
 - The view is not a complete ER diagram of the store. Recorded edges always
@@ -201,10 +254,26 @@ sheet can change them.
 
 ### Diagnostics
 
-Parse errors, warnings, and informational messages appear in a banner above the
-diagram. While errors exist, the diagram keeps showing the last successfully
-parsed version with an **"⚠ Diagram is outdated — fix errors to update"** notice,
-so a typo never blanks your screen.
+Parse errors, warnings, and informational messages share one list under the
+diagram, so none of them covers it. The list's header counts each severity; press
+it to open or close the list. When there is nothing to report, neither the header
+nor the list is shown.
+
+When you open a model, the list starts open if there is an error or a warning,
+and closed if there are only informational messages. After that it opens and
+closes only when you press the header, and an open list keeps its height, so the
+diagram keeps its size as findings come and go. It changes only when the first
+one appears or the last one is fixed. An error that appears meanwhile shows up as
+a count in the header. Opening another `.krs` file, renaming the open one, and
+swapping the two sides of a comparison each count as opening a model.
+
+While errors exist, the diagram keeps showing the last successfully parsed
+version with an **"⚠ Diagram is outdated — fix errors to update"** notice, so a
+typo never blanks your screen.
+
+Each row shows the diagnostic's ID (`KRS041`) right after the severity icon. The
+ID links to the [diagnostics catalog](../spec/diagnostics.md), which says when it
+fires, and is the one the CLI and VS Code show for the same diagnostic.
 
 ### The preview's two control surfaces
 
@@ -237,9 +306,9 @@ the toolbar made it wrap to a second row at ordinary window widths.
   collapsible — team boundary frames **or** the external / infra layer bands —
   this button folds or unfolds all of them at once, reaching the compact overview
   ("collapse by default, open what you need"). It appears even when you are not
-  grouping, as long as there are external / infra bands to fold. In a single,
-  un-grouped system its **Expand all** direction also expands every service in
-  place at once (each service's domains shown in a boundary frame) — the bulk
+  grouping, as long as there are external / infra bands to fold. Without
+  grouping, its **Expand all** direction also expands every service of every
+  system in place at once (each service's domains shown in a boundary frame) — the bulk
   complement to Collapse all. Because the toggle is all-or-nothing, a model that
   has external / infra bands (they start open) reads "Collapse all" first, so you
   reach the fully-expanded state with Collapse all → Expand all; a model with no
@@ -247,11 +316,16 @@ the toolbar made it wrap to a second row at ordinary window widths.
   overload hint; Collapse all is the one-click way back to the overview.
 - **Entities** (System view, while drilled into a domain that has entities) —
   swap the usecase view for the domain's entity view.
+- **📖 documents** (System view, while the level's node has documents to open) — opens
+  one beside the diagram. Inside a node its own card is not drawn, so its documents are here;
+  at the top level, those of the systems. A document of a system that cannot be opened is
+  a name and a path.
 - **Tree View** (Org view) — swap the org grid for its tree rendering.
 - **Dependencies** (Org view, when the model declares an `organization`) — swap
   the org grid for the **derived** team-dependency graph: which teams depend on
   which, joined from `owns` and the logical edges. Nothing in `.krs` declares
-  these; `karasu team-dependencies` prints the same derivation as a table. A
+  these; `karasu team-dependencies` prints the same derivation as a table. Two
+  teams that share an id and a name are written with their organization (`A.T`). A
   solid arrow is a `sync` dependency and a dashed one `async`; a muted arrow is
   a pair where one team sits inside the other in the org tree. The footer says
   how many endpoints resolved to no team, so a sparse graph reads as an
@@ -294,7 +368,17 @@ assisted by:
 - A **live preview** that re-renders as you type — no save required.
 - A collapsible **sidebar** (`Ctrl/Cmd+B`) that switches between a **Files** tree
   (`Ctrl/Cmd+Shift+E`) and an **Outline** of the current model (`Ctrl/Cmd+Shift+O`).
-  Selecting an outline node highlights it in the diagram.
+  Selecting an outline node highlights it in the diagram, and a double click opens
+  its level. From the keyboard, **Space** highlights the focused node and **Enter**
+  opens its level. A node with no level of its own opens its parent's.
+  **Drill Into Highlighted Node** in the command palette does the same for the node
+  that is highlighted. **Shift+Enter** opens the node's detail panel (its description,
+  its links, the jump to its definition) and moves focus into it, and **Esc** closes it
+  and gives focus back. **Show Details of Highlighted Node** in the command palette opens
+  the same panel. On an entity the key opens the entity view of its domain first. Only the
+  System view's diagrams open it this way: on a system, in Deploy and Org, or while **Show
+  All Layers** covers the diagram, the key only highlights the node. So it does on a node
+  that is not an entity while the entity view is on.
 
 The edit pane also has a **Settings** tab. It holds the preferences that
 outlive a single diagram: **Language**, **Theme**, and **Display**.
@@ -339,6 +423,8 @@ reached the same way and share that limitation.
 | `Ctrl/Cmd+B`                | Toggle the sidebar (playground)                       |
 | `Ctrl/Cmd+Shift+E`          | Show the Files tree (playground)                      |
 | `Ctrl/Cmd+Shift+O`          | Show the Outline (playground)                         |
+| `Space` / `Enter`           | Outline: highlight / open the level (playground)      |
+| `Shift+Enter`               | Outline: open the node's details (playground)         |
 | `Shift+Alt+F`               | Format the current `.krs` file (playground)           |
 
 ## See also

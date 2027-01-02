@@ -8,6 +8,7 @@ import type {
 } from "@karasu-tools/core";
 import { usePreview, type GroupByMode, type PreviewContextValue } from "./preview-context.js";
 import type { HighlightAttribute } from "./app-reducer.js";
+import type { Folds } from "../hooks/useFolds.js";
 
 type BreadcrumbItem = { id: string; label: string };
 
@@ -23,13 +24,19 @@ export interface ActiveViewData {
   svg: string;
   diagnostics: Diagnostic[];
   warnings: Warning[];
+  /** The open entry these findings belong to; `null` while its compile is pending (#3179). */
+  settledEntryPath: string | null;
   viewPath: string[];
+  /** system: the level `svg` draws; see `SystemViewBundle` (#3083). */
+  svgViewPath?: readonly string[] | null;
   breadcrumbItems: BreadcrumbItem[];
   /** Breadcrumb / drill navigation — undefined for deploy (no view path). */
   onBreadcrumbNavigate?: (path: string[]) => void;
   highlightedNodeId?: string | null;
   /** The attribute `highlightedNodeId` is matched against, set by its producer (#2818). */
   highlightAttribute?: HighlightAttribute;
+  /** The card's `data-node-path`; tells two org cards of one id apart (#4237). */
+  highlightedNodePath?: string | null;
   onClearHighlight?: () => void;
   /** "Show All Layers" SVG for the active view — system / org only. */
   allLayersSvg?: string;
@@ -39,11 +46,15 @@ export interface ActiveViewData {
   /** system: click a service's deploy badge → switch to deploy. */
   onDeployButtonClick?: (serviceId: string) => void;
   /** system: click a node's team badge → switch to org. */
-  onTeamButtonClick?: (teamId: string) => void;
+  onTeamButtonClick?: (teamId: string, teamPath?: readonly string[]) => void;
+  /** system: click a ghost card → the level its node is on (#4366). */
+  onGhostClick?: (sourceNodePath: string) => void;
   /** system: click a category control → collapse/expand it (#1821). */
   onCategoryToggle?: (category: CategoryId) => void;
   /** system: click a group ⊖/⊕ control (#1858). */
   onGroupToggle?: (groupId: string) => void;
+  /** The folds of the system view, which a document can ask to open (#4479). */
+  folds?: Folds;
   /** system: click a ⊕/⊖ in-place expansion control on a service (#1921). */
   onExpandToggle?: (serviceId: string) => void;
   /** system: current Group-by axis (#1858). */
@@ -68,8 +79,8 @@ export interface ActiveViewData {
   expansionOverload?: boolean;
   /** system: collapse everything (frames + categories) if anything is open, else expand all (#1872). */
   onCollapseAllToggle?: () => void;
-  /** deploy: click a container group → highlight the node it realizes as a system node (null: switch only, #2818). */
-  onContainerClick?: (realizedNodeId: string | null) => void;
+  /** deploy: click a container group → highlight the node it realizes as a system node (both null: switch only, #2818). */
+  onContainerClick?: (realizedNodeId: string | null, realizedNodePath: string | null) => void;
   /** org: click an owned service → switch to system. */
   onOwnedServiceClick?: (serviceId: string) => void;
   /** system diff mode: per-node diff metadata. */
@@ -96,6 +107,7 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         svg: deployView.svg,
         diagnostics: deployView.diagnostics,
         warnings: deployView.warnings,
+        settledEntryPath: deployView.settledEntryPath,
         viewPath: [],
         breadcrumbItems: [],
         highlightedNodeId: deployView.highlightedNodeId,
@@ -108,11 +120,13 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         svg: orgView.svg,
         diagnostics: orgView.diagnostics,
         warnings: orgView.warnings,
+        settledEntryPath: orgView.settledEntryPath,
         viewPath: orgView.viewPath,
         breadcrumbItems: orgView.breadcrumbItems,
         onBreadcrumbNavigate: orgView.onBreadcrumbNavigate,
         highlightedNodeId: orgView.highlightedNodeId,
         highlightAttribute: orgView.highlightAttribute,
+        highlightedNodePath: orgView.highlightedNodePath,
         onClearHighlight: orgView.onClearHighlight,
         allLayersSvg: ctx.orgAllLayersSvg,
         getDrillDownSvg: ctx.getOrgDrillDownSvg,
@@ -124,20 +138,25 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
     case "matrix":
       return {
         svg: systemView.svg,
+        svgViewPath: systemView.svgViewPath,
         diagnostics: systemView.diagnostics,
         warnings: systemView.warnings,
+        settledEntryPath: systemView.settledEntryPath,
         viewPath: systemView.viewPath,
         breadcrumbItems: systemView.breadcrumbItems,
         onBreadcrumbNavigate: systemView.onBreadcrumbNavigate,
         highlightedNodeId: systemView.highlightedNodeId,
         highlightAttribute: systemView.highlightAttribute,
+        highlightedNodePath: systemView.highlightedNodePath,
         onClearHighlight: systemView.onClearHighlight,
         allLayersSvg: ctx.allLayersSvg,
         getDrillDownSvg: ctx.getDrillDownSvg,
         onDeployButtonClick: systemView.onDeployButtonClick,
         onTeamButtonClick: systemView.onTeamButtonClick,
+        onGhostClick: systemView.onGhostClick,
         onCategoryToggle: systemView.onCategoryToggle,
         onGroupToggle: systemView.onGroupToggle,
+        folds: systemView.folds,
         onExpandToggle: systemView.onExpandToggle,
         groupBy: systemView.groupBy,
         onGroupByChange: systemView.onGroupByChange,

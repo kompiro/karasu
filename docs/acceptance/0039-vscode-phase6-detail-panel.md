@@ -22,7 +22,7 @@ without test-only seams in production code (see
 "no extension-host stubs" rule).
 
 The harness job runs on pull requests that touch the extension or core / i18n /
-lsp, not on a change to the app alone (path filter, ADR-1742), skips draft PRs, and is **not** a required check.
+lsp, not on a change to the app alone (path filter, ADR-1742), skips draft PRs, runs on `main` once a week, and is **not** a required check.
 
 Issue #2068 (icon-mapping and section parity with the app's
 `NodeDetailPanel`) added three more cases to the same test file: a `store`

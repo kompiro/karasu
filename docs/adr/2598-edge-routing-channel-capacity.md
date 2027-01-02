@@ -15,7 +15,7 @@ assumptions:
   - "symbol: packages/core/src/renderer/layout-types.ts :: placementPasses"
   - "symbol: packages/core/src/renderer/layer-layout-logics.ts :: extraGapBeforeRow"
   - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: cheapestSide"
-  - "symbol: packages/core/src/renderer/edge-routing-groups.ts :: fanOutGutterPorts"
+  - "symbol: packages/core/src/renderer/edge-routing-gutter-ports.ts :: fanOutGutterPorts"
   - "symbol: packages/core/src/renderer/deploy-layout.ts :: routeDeployEdges"
   - "file: docs/acceptance/2608-channel-capacity.md"
   - "file: docs/acceptance/2609-deploy-routing-chain.md"

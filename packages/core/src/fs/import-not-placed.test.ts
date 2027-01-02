@@ -4,7 +4,8 @@ import { ImportResolver } from "./import-resolver";
 import { InMemoryFileSystemProvider } from "./in-memory-provider";
 
 // `import { Api }` puts a node of `system S` into the importer's own `system S`.
-// Without one the line brings nothing in, and says so (#4047, TPL-4048).
+// It is placed after the file's other imports; where none of them brings that
+// system either, the line brings nothing in, and says so (#4047, TPL-4048).
 // `import-arrival.test.ts` goes through the pairs of forms.
 
 const lib = `system S {\n  service Api {\n    domain Order {}\n    domain Pay {}\n  }\n  client Web {}\n}\n`;
@@ -186,121 +187,89 @@ describe("a bare-id import that brings nothing in (#4047)", () => {
     expect(held).toContain(id);
   });
 
+  // It is placed once every other line is read, so a later line can bring its system.
   it.each([
-    ["without the node", `import "./web.krs"\n`],
-    ["with a part of the node", `import { S.Api.Order } from "./lib.krs"\n`],
-    ["with another declaration of it", `import "./other.krs"\n`],
-    ["with another kind at the id", `import "./client.krs"\n`],
+    ["without the node", `import "./web.krs"\n`, ["Order", "Pay"], []],
+    ["with a part of the node", `import { S.Api.Order } from "./lib.krs"\n`, ["Order", "Pay"], []],
     [
-      "with a part of it that would collide",
-      `import { S.Api.Order } from "./lib.krs"\nimport { S.Api.Pay } from "./pay.krs"\n`,
+      "with another declaration of it",
+      `import "./other.krs"\n`,
+      ["Other"],
+      ["error duplicate-node-in-system"],
     ],
-  ])("is reported where a later line brings the system %s", async (_name, later) => {
-    const { params } = await project({
-      "index.krs": named + later,
+    [
+      "with another kind at the id",
+      `import "./client.krs"\n`,
+      [],
+      ["error duplicate-node-in-system"],
+    ],
+    [
+      "with a part of it that collides",
+      `import { S.Api.Order } from "./lib.krs"\nimport { S.Api.Pay } from "./pay.krs"\n`,
+      ["Order", "Pay"],
+      ["error duplicate-node-id-parent"],
+    ],
+  ])("the node lands where a later line brings the system %s", async (_name, later, held, says) => {
+    const files = {
       "web.krs": `system S {\n  client Web {}\n}\n`,
       "other.krs": `system S {\n  service Api {\n    domain Other {}\n  }\n}\n`,
       "client.krs": `system S {\n  client Api {}\n}\n`,
       "pay.krs": `system S {\n  service Api {\n    domain Pay {\n      usecase Refund {}\n    }\n  }\n}\n`,
-    });
-    expect(params).toEqual([notPlaced()]);
+    };
+    for (const index of [named + later, later + named]) {
+      const { systems, codes } = await project({ ...files, "index.krs": index });
+      const [api] = systems[0].children.filter((c) => c.id === "Api");
+      expect(api.children.map((c) => c.id)).toEqual(held);
+      expect(codes).toEqual(says);
+    }
   });
 
-  it.each([
-    ["edge", "Api", `import { S.Api.Order, S.Web } from "./full.krs"\n`],
-    ["boundary", "Api", `import "./name.krs"\nimport { S.Api.Order, S.Web } from "./full.krs"\n`],
-    ["relation", "DB", `import { S.DB.users, S.DB.sessions } from "./full.krs"\n`],
-    ["facet", "DB", `import "./leaves.krs"\n`],
-  ])("is reported where later lines bring its parts without its %s", async (what, id, later) => {
-    const lines: Record<string, string> = {
-      edge: "    Api -> Web\n",
-      boundary: "    boundary Core { contains Order }\n",
-      relation: "    sessions -> users\n",
-      facet: "    facets pii\n",
-    };
-    const [api, db] = id === "Api" ? [lines[what], ""] : ["", lines[what]];
-    const full = `system S {\n  service Api {\n    domain Order {}\n${api}  }\n  client Web {}\n  database DB {\n    table users {}\n    table sessions {}\n${db}  }\n}\n`;
+  // The other lines bring every part of it, but not what it says of itself.
+  it.each<[string, string, string, (node: KrsNode) => unknown]>([
+    ["edge", "Api -> Web", "Api", (n) => n.edges.map((e) => `${e.from} -> ${e.to}`)],
+    ["boundary", "boundary Core { contains Order }", "Api", (n) => n.boundaries?.map((b) => b.id)],
+    ["facet", "facets pii", "Api", (n) => n.facets],
+    ["label", `label "API"`, "Api", (n) => n.label],
+    ["relation", "sessions -> users", "DB", (n) => n.edges.map((e) => `${e.from} -> ${e.to}`)],
+    ["infra facet", "facets pii", "DB", (n) => n.facets],
+  ])("the node has its %s where later lines bring its parts", async (_what, line, id, read) => {
+    const [api, db] = id === "Api" ? [line, ""] : ["", line];
     const files = {
-      "full.krs": full,
-      "name.krs": `system S {\n  service Api {}\n}\n`,
-      "leaves.krs": `system S {\n  database DB {\n    table users {}\n    table sessions {}\n  }\n}\n`,
+      "full.krs": `system S {\n  service Api {\n    domain Order {}\n    ${api}\n  }\n  client Web {}\n  database DB {\n    table users {}\n    table sessions {}\n    ${db}\n  }\n}\n`,
     };
-    const index = `import { ${id} } from "./full.krs"\n${later}`;
-    expect((await project({ ...files, "index.krs": index })).params).toEqual([
-      notPlaced(id, "S", "./full.krs"),
-    ]);
-    // Without it, nothing is missing.
-    const bare = { ...files, "full.krs": full.replace(lines[what], "") };
-    expect((await project({ ...bare, "index.krs": index })).params).toEqual([]);
+    const lines = [
+      `import { ${id} } from "./full.krs"`,
+      `import { S.Api.Order, S.Web, S.DB.users, S.DB.sessions } from "./full.krs"`,
+    ];
+    const whole = await project({ ...files, "index.krs": `import "./full.krs"\n` });
+    const node = ({ systems }: typeof whole) => systems[0].children.find((c) => c.id === id);
+    const expected = read(node(whole)!);
+    expect(expected).toBeTruthy();
+    for (const index of [lines.join("\n"), [...lines].reverse().join("\n")]) {
+      const merged = await project({ ...files, "index.krs": index });
+      expect(read(node(merged)!)).toEqual(expected);
+      expect(merged.codes).toEqual([]);
+    }
   });
 
-  it.each([
-    ["tag", "service Api [external] {}"],
-    ["annotation", "service Api @deprecated {}"],
-    ["facet", "service Api { facets pii }"],
-    [
-      "parameter of an annotation",
-      `service Api @experimental(until: "2027") {}`,
-      `@experimental(until: "2026")`,
-    ],
-  ])(
-    "is reported where a service without content has a %s of its own",
-    async (_what, api, held = "") => {
-      const files = {
-        "index.krs": named + `import "./body.krs"\n`,
-        "body.krs": `system S {\n  service Api ${held} {\n    domain Order {}\n  }\n}\n`,
-      };
-      const says = await project({ ...files, "lib.krs": `system S {\n  ${api}\n}\n` });
-      expect(says.params).toEqual([notPlaced()]);
-      const saysNothing = await project({
-        ...files,
-        "lib.krs": `system S {\n  service Api {}\n}\n`,
-      });
-      expect(saysNothing.params).toEqual([]);
-    },
-  );
-
-  it.each([
-    ["label", `label "API"`],
-    ["description", `description "public"`],
-    ["link", `link "https://example.com/other" "Docs"`],
-    ["caption of a link", `link "https://example.com/api" "API"`],
-  ])("is reported where a place shows no %s of the service", async (_what, line) => {
-    const index = `import { Api } from "./say.krs"\nimport { S.Api.Order } from "./part.krs"\n`;
-    const part = `system S {\n  service Api {\n    link "https://example.com/api" "Docs"\n    domain Order {}\n  }\n}\n`;
-    const say = (body: string) => `system S {\n  service Api { ${body} }\n}\n`;
-    const missing = await project({
-      "index.krs": index,
-      "part.krs": part,
-      "say.krs": say(line),
+  it.each<[string, string, (node: KrsNode) => unknown]>([
+    ["tag", "service Api [external] {}", (n) => n.tags],
+    ["annotation", "service Api @deprecated {}", (n) => n.annotations],
+    ["facet", "service Api { facets pii }", (n) => n.facets],
+  ])("a service without content gives its %s to a later line's", async (_what, api, read) => {
+    const files = {
+      "lib.krs": `system S {\n  ${api}\n}\n`,
+      "body.krs": `system S {\n  service Api {\n    domain Order {}\n  }\n}\n`,
+    };
+    const alone = await project({ ...files, "index.krs": `import "./lib.krs"\n` });
+    const { systems, codes } = await project({
+      ...files,
+      "index.krs": named + `import "./body.krs"\n`,
     });
-    expect(missing.params).toEqual([notPlaced("Api", "S", "./say.krs")]);
-    const nothing = { "index.krs": index, "part.krs": part, "say.krs": say("") };
-    expect((await project(nothing)).params).toEqual([]);
-  });
-
-  it.each([
-    ["label", `label "API"`, ""],
-    ["facet", `facets pii`, ""],
-    ["tag", "", "[external]"],
-    ["annotation", "", "@deprecated"],
-  ])("is reported where a place has every part but not the %s", async (_what, line, head) => {
-    const declared = (at: string, body: string) =>
-      `system S {\n  service Api ${at} {\n    ${body}\n    domain Order {}\n    domain Pay {}\n  }\n}\n`;
-    const index = `import { Api } from "./lib.krs"\nimport { S.Api.Extra } from "./extra.krs"\nimport { S.Api.Order, S.Api.Pay } from "./lib.krs"\n`;
-    const extra = `system S {\n  service Api {\n    domain Extra {}\n  }\n}\n`;
-    const files = { "index.krs": index, "extra.krs": extra };
-    expect((await project({ ...files, "lib.krs": declared(head, line) })).params).toEqual([
-      notPlaced(),
-    ]);
-    expect((await project({ ...files, "lib.krs": declared("", "") })).params).toEqual([]);
-    // The same where another file declares the service without content.
-    const withName = { ...files, "name.krs": `system S {\n  service Api {}\n}\n` };
-    withName["index.krs"] += `import "./name.krs"\n`;
-    expect((await project({ ...withName, "lib.krs": declared(head, line) })).params).toEqual([
-      notPlaced(),
-    ]);
-    expect((await project({ ...withName, "lib.krs": declared("", "") })).params).toEqual([]);
+    const [merged] = systems[0].children;
+    expect(merged.children.map((c) => c.id)).toEqual(["Order"]);
+    expect(read(merged)).toEqual(read(alone.systems[0].children[0]));
+    expect(codes).toEqual([]);
   });
 
   it("names the first system that an entry can name", async () => {

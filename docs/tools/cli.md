@@ -37,7 +37,11 @@ follows your editor, see [Using the App](app.md).
 
 `serve` watches the `.krs` and `.krs.style` files in a directory and re-renders
 them in your browser every time you save. Imports resolve as they do in
-`karasu render`, so saving a file the open one imports redraws it too. You keep editing in your own editor; the preview
+`karasu render`, so saving a file the open one imports redraws it too. The `.md` files
+that a `link` in one of the models names
+([syntax](../spec/syntax.md#documents-of-the-project)) open beside the diagram and are
+watched as well; other `.md` files are not served, and
+neither is a symbolic link, wherever it leads. You keep editing in your own editor; the preview
 follows along. Reach for it during **local authoring**.
 
 ```bash
@@ -53,7 +57,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for .krs and .krs.style file changes...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 | Argument / option | Default | Meaning |
@@ -85,7 +89,8 @@ karasu serve /work --host 0.0.0.0
 ```
 
 `serve` then warns on startup: anyone who can reach that address can read the
-`.krs` and `.krs.style` files in the served directory.
+`.krs` and `.krs.style` files in the served directory, and the files in it that they
+name: the `.md` files of a `link`, and the `.svg` files of a `url()`.
 
 The file API (`/api/*`) answers only when the request's `Host` is `localhost`,
 a `*.localhost` name, or an IP address. This keeps a web page whose domain was
@@ -164,21 +169,22 @@ the formats the command's row names.
 | --- | --- |
 | `serve [dir]` | Serve `.krs` files from a directory with live preview |
 | `render <file>` | Render a `.krs` file to SVG or draw.io |
-| `check <file>` | Validate a `.krs` project without writing anything; exits `1` on any error. Runs the same compile as `render`, so a file that passes renders. Run it before `fmt`, which refuses unparseable files without saying where. Each diagnostic line carries its ID after the severity word (`Warning[KRS041]: ...`), which the [diagnostics catalog](../spec/diagnostics.md#how-the-cli-shows-a-diagnostic) lists; `--format json` prints the findings as one JSON document for scripts and agents |
+| `check <file>` | Validate a `.krs` project without writing anything; exits `1` on any error. Runs the same compile as `render`, so a file that passes renders. Run it before `fmt`, which refuses unparseable files without saying where. Each diagnostic line carries its ID after the severity word (`Warning[KRS041]: ...`), which the [diagnostics catalog](../spec/diagnostics.md#how-a-diagnostic-is-shown) lists; `--format json` prints the findings as one JSON document for scripts and agents |
 | `matrix <file>` | Render a usecase × resource CRUD matrix (`md` / `csv` / `svg`). `--service` narrows the rows; `--infra`, `--external` and `--no-external` narrow the columns; `--writes-only`, `--omit-empty` and `--no-totals` trim the table |
-| `team-dependencies <file>` | Derive which teams depend on which from `owns` × the logical edges, plus ownership that crosses containment (`md` / `csv`) |
+| `team-dependencies <file>` | Derive which teams depend on which from `owns` × the logical edges, plus ownership that crosses containment (`md` / `csv`). Two teams that share an id and a name are written with their organization (`A.T`) in `md`; in `csv`, the last two columns, `from_team_path` and `to_team_path`, carry it on every row that names a team |
 | `coverage <file>` | Report each domain's density to spot thinly modeled domains (`md` / `json`; `--threshold` sets the thin-score cut-off, 0..1) |
 | `subtree <node-id> <file>` | Extract one node's sub-tree as a standalone `.krs` (`--with-ancestors` keeps the full chain of ancestors) |
 | `fmt [files...]` | Format `.krs` files in place (`--check` for CI, `--stdin` for pipes) |
 | `tidy-style [files...]` | Tidy `.krs.style` files: merge duplicate rules, group properties (`--check` for CI, `--stdin` for pipes, `--no-merge` only reorders) |
 | `lint-style [files...]` | Lint `.krs.style` property values against the schema (`--stdin` for pipes) |
-| `translate <file>` | Translate an infra config or API spec into a `.krs` scaffold (`--from compose` \| `k8s` \| `openapi` \| `db` \| `wrangler`). `--map` points at a `karasu.map.yaml` (compose, k8s); `--system` wraps the emitted blocks in `system <name> {}` (openapi, db), names the system `wrangler` emits, and is ignored with a warning for compose and k8s; `--service` (openapi) and `--database` (db) name the service or database the spec becomes; `--granularity` picks resource or operation (openapi), aggregate or table (db); `--emit-bindings` adds usecase → resource bindings and `--emit-crud-decoration` also marks each operation's CRUD verb (both only with `--granularity resource` for openapi or `aggregate` for db; other sources and granularities ignore them with a warning) |
-| `apply <file>` | Apply piped `.krs` from stdin — replace a node by id, else append |
+| `translate <file>` | Translate an infra config or API spec into a `.krs` scaffold (`--from compose` \| `k8s` \| `openapi` \| `db` \| `wrangler`). `--map` points at a `karasu.map.yaml` (compose, k8s); `--system` wraps the emitted blocks in `system <name> {}` (openapi, db), names the system `wrangler` emits, and is ignored with a warning for compose and k8s (k8s writes one `deploy` per namespace); `--service` (openapi) and `--database` (db) name the service or database the spec becomes; `--granularity` picks resource or operation (openapi), aggregate or table (db); `--emit-bindings` adds usecase → resource bindings and `--emit-crud-decoration` also marks each operation's CRUD verb (both only with `--granularity resource` for openapi or `aggregate` for db; other sources and granularities ignore them with a warning) |
+| `apply <file>` | Apply piped `.krs` from stdin: merge into a `system` the file has, replace any other block of the same kind and id, append the rest (see [below](#karasu-apply-what-happens-to-each-block)) |
 | `append <file>` | Append piped `.krs` from stdin as a new top-level block |
 | `insert <parent-id> <file>` | Insert piped `.krs` from stdin as the last child of a node |
 | `remove <node-id> <file>` | Remove a node by id from a `.krs` file in place |
 | `diff <before> <after>` | Render a diff SVG between two `.krs` revisions (either side may be `-` for stdin; `--view` picks one view) |
 | `capabilities` | List the commands, flags and deprecated names this CLI accepts (`--json` for skills and scripts; see [below](#karasu-capabilities-what-this-cli-accepts)) |
+| `reference [topic]` | Print the karasu docs that match this CLI, as Markdown; without a topic, list the topics (see [below](#karasu-reference-the-docs-for-this-version)) |
 | `skill install [name]` | Copy the karasu agent skills (default: all) into `.claude/skills/` or `--dir <path>`, for agents that cannot install the Claude Code plugin (see [below](#karasu-skill-install-the-agent-skills)) |
 | `skill path [name]` | Print where the installed CLI keeps a skill |
 
@@ -189,6 +195,40 @@ the infrastructure side back into an existing model:
 # Translate a compose file and merge it into an existing deploy.krs
 karasu translate --from compose docker-compose.yml | karasu apply deploy.krs
 ```
+
+## `karasu apply`: what happens to each block
+
+All of stdin ends up in the file, or the command says what does not and exits
+with 1.
+
+Comments are the exception. When the file already has content, a comment goes in
+when it is right above or inside a block, edge or line that is added as a whole,
+or inside what replaces a part of the file. Any other comment in stdin can be
+left out without a warning, which does not change the exit status. A comment of
+the file beside a replaced part stays; one inside it goes with it.
+
+| In stdin | When the file has it | When it does not |
+|---|---|---|
+| `system` | Merged. `label` and `description` become stdin's; tags, annotations, `facets` and `link` lines are united (an annotation on both sides takes stdin's parameters); each child, `boundary` and edge is replaced or added. A child is looked for by its id, whatever its kind, among the children of that `system` only. What only the file has stays | Appended |
+| `service`, `client`, `domain`, `database`, `queue`, `storage`, and a `user` in a `system` | Replaced whole: from the top level of stdin, wherever it stands in the file; as a child of a `system`, in that `system`. Either way, when the file has it as the same kind and stdin gives it no children, edges or boundaries, the file's content stays, and only what stdin says of the node itself is merged in | Appended |
+| `deploy`, `organization`, `boundary`, `facet` | Replaced whole | Appended |
+| `import`, `@import`, `legend` | Left as it is | Added |
+
+- An edge of a `system` is the same one when it has the same `#id`, or the same
+  ends, arrow and label. An edge written with its ends only adds nothing when the
+  file has any edge with the same arrow between them, so a label you added by hand stays.
+- A child or an edge of a `system` that stdin does not have stays. Take a child
+  out with `karasu remove`, and an edge by hand. A block that is replaced whole loses what
+  stdin does not have.
+- Nothing is written when the file or stdin leaves a bracket, a comment or a
+  string open, when stdin has a parse error, or when the result would have an
+  error that `karasu check` does not report on the file now.
+- A block that has no one place, because the file has it twice, is reported and
+  left out. So is a block that stdin has already had, and a block whose
+  counterpart in the file holds a syntax error that hides where it ends. The
+  others are applied, and the exit status is 1. Some repeats in stdin are parse
+  errors, such as two children of one `system` with the same id or two `facet`
+  blocks with the same id: then nothing is written.
 
 ## `karasu capabilities`: what this CLI accepts
 
@@ -247,6 +287,37 @@ what to use instead. The line's format is fixed and not translated, so an agent
 can match it with
 `^karasu: (deprecated|removed): '(.+)' -> '(.+)' \(since (\S+), removal (\S+)\)$`.
 
+## `karasu reference`: the docs for this version
+
+`karasu reference` prints the karasu docs built from the same commit as the CLI
+you run, so the grammar an agent or a person reads is the grammar this CLI
+accepts. No network is needed.
+
+| Topic | What it covers |
+| --- | --- |
+| `syntax` | The `.krs` grammar |
+| `notation-cookbook` | Idiomatic `.krs` for common situations |
+| `tags-annotations` | Tags and annotations, and when to use a boundary or a facet instead |
+| `diagnostics` | What each diagnostic (`KRS041` and so on) means and how to fix it |
+| `style` | The `.krs.style` grammar |
+
+```bash
+# List the topics
+karasu reference
+
+# Save the grammar for an agent to read
+karasu reference syntax > syntax.md
+
+# Look a diagnostic up by its ID
+karasu reference diagnostics | grep KRS041
+```
+
+The output is the Markdown of the doc with nothing added, in English whatever
+your locale. The docs are long, so save one to a file before you hand it to an
+agent. They link to each other as `<topic>.md`, which opens when you save them
+side by side under those names. Other links point at the karasu repository on
+GitHub. An unknown topic exits `1` and lists the topics.
+
 ## `karasu skill`: install the agent skills
 
 The CLI ships the karasu agent skills (the
@@ -266,8 +337,8 @@ npx karasu skill install
 npx karasu skill install karasu-author --dir .agents/skills
 ```
 
-Each skill lands in `<dir>/<name>/` with its `SKILL.md` and the bundled
-reference docs. An installed skill is not overwritten unless you pass
+Each skill lands in `<dir>/<name>/`. It reads the karasu docs from the CLI, with
+[`karasu reference`](#karasu-reference-the-docs-for-this-version). An installed skill is not overwritten unless you pass
 `--force`, which replaces it with the copy from this CLI. `karasu skill path
 <name>` prints where the skill is, to point an agent at it without copying.
 

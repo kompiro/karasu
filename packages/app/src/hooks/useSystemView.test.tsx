@@ -7,6 +7,12 @@ import { useSystemView } from "./useSystemView.js";
 
 afterEach(cleanup);
 
+/** A team frame's id as the SVG's attribute text (#4237): the team's key names its organization. */
+function frameId(team: string, collapsed = false): string {
+  const id = `__group_${collapsed ? "collapsed_" : ""}${core.teamKey(["Org", team])}__`;
+  return id.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+}
+
 const ENTRY = "/project/index.krs";
 
 // Sources must have child nodes so the SVG renderer produces visible output
@@ -110,7 +116,7 @@ describe("useSystemView", () => {
 
     expect(result.current.groupBy).toBe("team");
     expect(result.current.svg).toContain('data-group="true"');
-    expect(result.current.svg).toContain("__group_payments__");
+    expect(result.current.svg).toContain(frameId("payments"));
     vi.useRealTimers();
   });
 
@@ -157,10 +163,24 @@ system Shop {
     expect(result.current.svg).toContain('data-node-id="Billing"');
 
     // Collapse the payments team → recompile folds it to a stub.
-    act(() => result.current.toggleGroup("payments"));
+    act(() => result.current.toggleGroup(core.teamKey(["Org", "payments"])));
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
+
+    // A document asks for the card (#4479): the folds open, and are not drawn at once.
+    expect(result.current.folds.areDrawn).toBe(true);
+    act(() => result.current.folds.clear());
+    expect(result.current.folds.areDrawn).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.folds.areDrawn).toBe(true);
+    expect(result.current.svg).toContain('data-node-id="Billing"');
+
+    // A fold that changes nothing on this level is drawn too.
+    act(() => result.current.toggleCategory("infra"));
+    expect(result.current.folds.areDrawn).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.folds.areDrawn).toBe(true);
     vi.useRealTimers();
   });
 
@@ -214,7 +234,9 @@ boundary cluster {
     act(() => result.current.setGroupBy("team"));
     await act(() => vi.advanceTimersByTimeAsync(300));
 
-    expect([...result.current.groupIds].sort()).toEqual(["catalog", "payments"]);
+    expect([...result.current.groupIds].sort()).toEqual(
+      ["catalog", "payments"].map((t) => core.teamKey(["Org", t])),
+    );
     expect(result.current.anyCollapsible).toBe(true);
     // Nothing collapsed yet.
     expect(result.current.allCollapsed).toBe(false);
@@ -236,8 +258,8 @@ boundary cluster {
     act(() => result.current.onCollapseAllToggle());
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(true);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_catalog__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
+    expect(result.current.svg).toContain(`data-node-id="${frameId("catalog", true)}"`);
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
 
     // Toggle again → expand all, service cards return.
@@ -245,7 +267,7 @@ boundary cluster {
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(false);
     expect(result.current.svg).toContain('data-node-id="Billing"');
-    expect(result.current.svg).not.toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).not.toContain(`data-node-id="${frameId("payments", true)}"`);
     vi.useRealTimers();
   });
 
@@ -424,7 +446,7 @@ organization Org {
     act(() => result.current.setGroupBy("team"));
     await act(() => vi.advanceTimersByTimeAsync(300));
     // A team frame plus both category bands are present and expanded.
-    expect(result.current.groupIds).toEqual(["payments"]);
+    expect(result.current.groupIds).toEqual([core.teamKey(["Org", "payments"])]);
     expect(result.current.svg).toContain('data-collapse-category="external"');
     expect(result.current.svg).toContain('data-collapse-category="infra"');
     expect(result.current.collapsedCategories.size).toBe(0);
@@ -435,7 +457,7 @@ organization Org {
     await act(() => vi.advanceTimersByTimeAsync(300));
     expect(result.current.allCollapsed).toBe(true);
     expect([...result.current.collapsedCategories].sort()).toEqual(["external", "infra"]);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_payments__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("payments", true)}"`);
     // Category members are dropped when their band is collapsed (#1821).
     expect(result.current.svg).not.toContain('data-node-id="ExtApi"');
 
@@ -507,13 +529,13 @@ organization Org {
     await act(() => vi.advanceTimersByTimeAsync(300));
 
     // The raw id (not the escaped `R&amp;D`) is exposed.
-    expect(result.current.groupIds).toContain("R&D");
+    expect(result.current.groupIds).toContain(core.teamKey(["Org", "R&D"]));
 
     act(() => result.current.onCollapseAllToggle());
     await act(() => vi.advanceTimersByTimeAsync(300));
     // Every team — including "R&D" — is folded, so the toggle flips.
     expect(result.current.allCollapsed).toBe(true);
-    expect(result.current.svg).toContain('data-node-id="__group_collapsed_R&amp;D__"');
+    expect(result.current.svg).toContain(`data-node-id="${frameId("R&D", true)}"`);
     expect(result.current.svg).not.toContain('data-node-id="Billing"');
     vi.useRealTimers();
   });
@@ -851,6 +873,150 @@ organization Acme {
     expect(result.current.systems.some((s) => s.id === "Shop")).toBe(true);
     expect(result.current.hasOrgDiagram).toBe(true);
 
+    vi.useRealTimers();
+  });
+
+  // #4289: the tab switch must not read the last entry's flags as this one's.
+  it("keeps naming the entry its model came from when the next one cannot compile", async () => {
+    vi.useFakeTimers();
+    const OTHER = "/project/other.krs";
+    const fs = makeFs("organization Acme { team Backend {} }");
+    fs.writeFile(OTHER, SOURCE_A);
+    const { result, rerender } = renderHook(({ entry }) => useSystemView(entry, fs, []), {
+      initialProps: { entry: ENTRY },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current).toMatchObject({ hasOrgDiagram: true, compiledEntryPath: ENTRY });
+
+    const spy = vi.spyOn(core, "compileProject").mockRejectedValueOnce(new Error("render crash"));
+    rerender({ entry: OTHER });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    spy.mockRestore();
+    expect(result.current).toMatchObject({
+      hasOrgDiagram: true,
+      compiledEntryPath: ENTRY,
+      settledEntryPath: OTHER,
+    });
+    vi.useRealTimers();
+  });
+
+  // Each edit leaves the drawing, the warnings and the metadata as they were, so
+  // only the published model can tell the two apart (#4314).
+  const SHOP = "system Shop { service A { domain D { usecase U {} } } service B {} }\n";
+  it.each([
+    ["organizations", "", "organization A { team T { member x {} } }"],
+    ["an empty deploy block", "", "deploy Prod {}"],
+    ["a boundary", SHOP, `${SHOP}boundary c { contains A }`],
+    ["a facet", SHOP, `${SHOP}facet pii { label "Personal data" }`],
+    ["a usecase below the open level", SHOP, SHOP.replace("U {}", "U {} usecase V {}")],
+  ])("publishes %s when it is added and when it is removed", async (_name, without, withIt) => {
+    vi.useFakeTimers();
+    const modelOf = (view: ReturnType<typeof useSystemView>) => ({
+      hasDeployDiagram: view.hasDeployDiagram,
+      hasOrgDiagram: view.hasOrgDiagram,
+      hasBoundaries: view.hasBoundaries,
+      facets: view.facets,
+      facetOverview: view.facetOverview,
+      systems: view.systems,
+      nodeFileIndex: [...view.nodeFileIndex],
+    });
+    const freshModel = async (source: string) => {
+      const freshFs = makeFs(source);
+      const { result, unmount } = renderHook(() => useSystemView(ENTRY, freshFs, []));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      const model = modelOf(result.current);
+      unmount();
+      return model;
+    };
+    const fs = makeFs(without);
+    const { result } = renderHook(() => useSystemView(ENTRY, fs, []));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const drawn = result.current.svg;
+    for (const source of [withIt, without]) {
+      const expected = await freshModel(source);
+      expect(modelOf(result.current)).not.toEqual(expected);
+      await act(async () => {
+        await fs.writeFile(ENTRY, source);
+        result.current.recompile();
+      });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(result.current.svg).toBe(drawn);
+      expect(modelOf(result.current)).toEqual(expected);
+    }
+    vi.useRealTimers();
+  });
+
+  it("keeps the published model when an edit only moves it down a line", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs(SHOP);
+    const { result } = renderHook(() => useSystemView(ENTRY, fs, []));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const { systems } = result.current;
+    await act(async () => {
+      await fs.writeFile(ENTRY, `\n${SHOP}`);
+      result.current.recompile();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(result.current.systems).toBe(systems);
+    vi.useRealTimers();
+  });
+
+  // #3179: the diagnostics panel reads a new entry as a model being opened.
+  it("settles on the new entry even when it compiles to the same view, or fails to", async () => {
+    vi.useFakeTimers();
+    const OTHER = "/project/other.krs";
+    const BROKEN = "/project/broken.krs";
+    const fs = makeFs(SOURCE_A);
+    fs.writeFile(OTHER, SOURCE_A);
+    fs.writeFile(BROKEN, INVALID_SOURCE);
+    const { result, rerender } = renderHook(({ entry }) => useSystemView(entry, fs, []), {
+      initialProps: { entry: ENTRY },
+    });
+    expect(result.current.settledEntryPath).toBeNull();
+    for (const entry of [ENTRY, OTHER, BROKEN]) {
+      rerender({ entry });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(result.current.settledEntryPath).toBe(entry);
+    }
+    vi.useRealTimers();
+  });
+
+  // The cards of a compare tell a top-level node from a system of either side, so
+  // the maps the details, the Outline and the jumps read must spell it alike.
+  it("keys the model as the cards of a compare whose other side has a system of the id (#4357)", async () => {
+    vi.useFakeTimers();
+    const service = `service Web { domain A { description "dom" } }`;
+    const fs = makeFs(service);
+    await fs.writeFile("/project/before.krs", `system Web { service A {} }\n${service}`);
+    const { result } = renderHook(() =>
+      useSystemView(ENTRY, fs, ["__unassigned__", "Web"], "shape", "/project/before.krs"),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(300));
+
+    const { svg, nodeMetadataByPath, nodeFileIndexByPath, systems } = result.current;
+    expect(svg).toContain('data-node-path="__unassigned__.Web.A"');
+    expect(nodeMetadataByPath.get("__unassigned__.Web.A")?.description).toBe("dom");
+    expect(nodeFileIndexByPath.has("__unassigned__.Web.A")).toBe(true);
+    expect(core.modelPathAmong(systems, ["__unassigned__", "Web", "A"])).toHaveLength(3);
+    vi.useRealTimers();
+  });
+
+  it("names the level of the svg, also where two levels draw the same, and keeps it when a compile throws (#3083)", async () => {
+    vi.useFakeTimers();
+    const fs = makeFs("system S { service A {} service B {} }");
+    const { result, rerender } = renderHook(({ id }) => useSystemView(ENTRY, fs, ["S", id]), {
+      initialProps: { id: "A" },
+    });
+    const settle = async (id: string) => {
+      rerender({ id });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      return result.current.svgViewPath;
+    };
+    expect(await settle("A")).toEqual(["S", "A"]);
+    expect(await settle("B")).toEqual(["S", "B"]);
+    const spy = vi.spyOn(core, "compileProject").mockRejectedValueOnce(new Error("crash"));
+    expect(await settle("A")).toEqual(["S", "B"]);
+    spy.mockRestore();
     vi.useRealTimers();
   });
 });

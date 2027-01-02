@@ -15,6 +15,11 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 - When a diff adds an AST field that keeps a value in a second, structured form, check that the
   formatter emits from the structured field so `karasu fmt` keeps what the author wrote.
   _(Important)_ (TPL-1101)
+- When a diff adds code outside the formatter that writes a node id into `.krs` text (translate, a
+  diagnostic hint that spells a path), check that each id goes through `quoteId` or
+  `quotedIdLiteral`, or is built only from forms the lexer reads as one bare word that is not a
+  reserved word, so an id with spaces, punctuation, a leading digit or a keyword's name reads back
+  as the same id. _(Important)_ (TPL-1101)
 - When a diff makes the parser accept a new form, adds a diagnostic, or changes when one fires,
   check that `docs/spec` (en and ja) documents it in the same PR: the form in a `krs` fence, the
   canonical spelling the formatter emits, the "Fires when" row in `diagnostics.md`, a before/after
@@ -63,6 +68,33 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 - When a diff runs calls concurrently on one instance (`Promise.all` over a shared resolver or
   other stateful object), read the method and check that it does not reset or accumulate instance
   fields or return an instance field the next call mutates. _(Important)_ (TPL-2879)
+- When a diff adds a list-valued field to `SystemNode` or `OrganizationBlock` that is not one value
+  to choose (as tags, annotations, facets and links are not), check that a reopen across files
+  unions it in `PropertyReconciler` (`unionLists` / `unionLinks`) instead of keeping only the merge
+  target's, and that the order follows the distance from the entry, with the earlier import
+  breaking ties only at equal distance. _(Important)_ (TPL-2168)
+- When a diff adds or changes a path by which an import brings a `system` or `deploy` block into a
+  merged model that already holds one with the same id, check that the held block's values still
+  go through `PropertyReconciler` as a whole-file import does, instead of staying as they were: a
+  `deploy`'s `label` through `reconcileLabel`, and a `system`'s `label` / `description` through
+  `reconcileLabel` / `reconcileDescription` and its lists through `unionLists`. _(Important)_ (TPL-2168)
+- When a diff adds or changes code that walks edges or references to decide something (a cycle,
+  reachability, whether a reference resolves), check that a test gives it cycles that share a node
+  (`A -> B`, `B -> C`, `C -> A`, `A -> C`) in every order of the lines and expects the same result,
+  and that an answer read while a cycle is still open is not kept as final. _(Important)_
+  (TPL-4389)
+
+## Written and generated `.krs`
+
+- When a diff changes how `applyKrs` puts input into a file, or adds another way to merge `.krs`
+  input into an existing file, check that every item of the input either reaches the result or is
+  reported as refused, that what only the file has stays as it was outside the range the change
+  decides to replace (`applyKrs` replaces a non-empty `service` as a whole), and that a test applies
+  the same input twice and gets the same text. _(Important)_ (TPL-4406)
+- When a diff changes the ids `translate` writes, or wraps or joins generated `.krs`, check that
+  the ids of each block go through `reserveIds` or `reserveId` with one shared `used` set, including
+  the ones karasu made with a suffix, that a test parses the output with and without `--system`
+  without an error, and that a renamed input name is reported in a warning. _(Important)_ (TPL-4432)
 
 ## Renderer and layout
 

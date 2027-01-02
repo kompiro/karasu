@@ -55,6 +55,80 @@ system Shop {
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md) — the lexer must not drop what the parser must refuse; `lexer-discard.test.ts` checks every non-ASCII code point against this table and pins the dropped ASCII set exactly.
 
+## Statements and line breaks
+
+One statement may be written over several lines. An edge may break before its
+arrow, its target, its tags, its `#<id>` or its property block, a declaration
+before its id, a property with a quoted value before that value, and a
+[path](#node-reference-path-notation) before a dot or a segment.
+
+```krs
+system Shop {
+  service
+    Web {
+      label
+        "Web front"
+    }
+  service Api {
+    domain Order {
+      usecase PlaceOrder {
+        resource OrderDB.Orders {
+          operations replace:delete,
+            create
+        }
+      }
+    }
+  }
+  database OrderDB { table Orders {} }
+
+  Web
+    ->
+    Api "calls"
+    [async]
+    #checkout
+    { description "Sends the cart" }
+  Web --> Shop
+    .Api
+  Web -> Shop.
+    Api "polls"
+}
+```
+
+These do not continue on a later line:
+
+- **A comma-separated list.** The first element sits on the keyword's line. Each
+  separator, and each element after one, sits on the line where the previous
+  element ended. The CRUD words after an `operations` verb (`list:read, update`)
+  belong to one element and may continue on a later line
+  (see [§ Comma-separated value lists](#comma-separated-value-lists)).
+- **The label of an edge or of a `link`.** It sits on the line where the edge's
+  target, or the link's URL, ends. A string that comes right after the target or
+  the URL, on a later line, is the source of the next edge when `->` or `-->`
+  follows it on its own line, and otherwise a `label-on-later-line` error.
+- **The target of an `entity`'s `table`.** The first id of the path sits on the
+  keyword's line.
+- **The name after a quoted storage id of a `client`.** On a later line, it leaves
+  the quoted string to be read as the name
+  (see [§ Referencing a client storage from a usecase](#referencing-a-client-storage-from-a-usecase-experimental)).
+
+```krs invalid
+system Shop {
+  service Web {
+    link "https://example.com/web"
+      "Runbook"   // label-on-later-line
+  }
+  service Api {}
+
+  Web -> Api
+    "calls"       // label-on-later-line
+}
+```
+
+An id or a string that opens an edge on its own line (`Web -> Api`) begins the
+next statement, also where the statement before it still lacks a value.
+
+> Related TPLs: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md) — a reader does not take the token that begins the next statement; `label-on-later-line.test.ts` pins the label's line and the breaks an edge allows.
+
 ---
 
 ## Overview of concepts
@@ -240,6 +314,25 @@ whose target is a leaf of **another** `database` is not drawn on either canvas;
 it gets the ordinary `edge-endpoint-not-at-scope` warning, since a `table`'s
 peers are its own store's leaves.
 
+**Folded groups.** Grouped by boundary, each frame of the canvas can be folded to
+one card, `id (number of its tables)`. Folded cards share rows with the tables of
+no group, instead of taking a row each. No relation is lost in the fold:
+
+- All the relations of one kind (`->` or `-->`) from one card to another are one
+  line, which says how many they are. A line that stands for a single relation
+  with a label shows that label. In the app, pressing the line or its label lists
+  every relation it stands for, with its label and its mark.
+- The line has the untagged colour only when every relation in it is confirmed.
+  With a `[projected]` one among them it is drawn as `[projected]`, otherwise
+  with an `[inferred]` one as `[inferred]`. In a `.krs.style` sheet, `edge`,
+  `edge[async]` and `edge[projected]` reach the line; a rule for `edge#<id>` or for
+  a tag of your own is about one relation, so it does not apply to the line.
+- The relations between two tables of the same group are not drawn. The tooltip
+  of the card tells how many there are.
+
+The card of the folded `[external]` tables keeps its relations in the same way,
+grouped or not.
+
 **The diff is reported, not only drawn.** `karasu coverage` compares the two
 sets per `database` and reports four lists of ordered `{from, to}` leaf pairs
 (the same shape as `unmappedButReferenced`, in the physical section and in
@@ -353,19 +446,50 @@ Properties are written inside the body block `{ }`. Properties come before child
 | `description` | `description "<text>"` | All | Description text (use `"""..."""` for multi-line) |
 | `role` | `role "<role-name>"` | user | Actor archetype, or a short one-line description of what this user does. **Not** an authz primitive (no `requires role = ...` predicate, no RBAC permission bundle) — see [ADR-832](../adr/832-no-runtime-authz-modeling.md) and [ADR-1281](../adr/1281-user-role-keyword-clarification.md) |
 | `delivers` | `delivers <ClientId>[, <ClientId>...]` | service | Client(s) this service ships (BFF / SSR pattern). The renderer draws each entry as a distinct dashed edge from the service to the referenced `client` |
-| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional |
+| `link` | `link "<URL>" "<label>"` | All | Link to related documentation (multiple allowed). Label is optional, and sits on the line where the URL ends. A string right after the URL on a later line is the source of the next edge when an arrow follows it on that line, and otherwise a `label-on-later-line` error ([§ Statements and line breaks](#statements-and-line-breaks)) |
 | `resource` | `resource <storageKind> [<Id>] "<name>"` | client | Operation-tied local storage on the client. Multiple allowed. The optional id is what a usecase's `resource <ClientId>.<Id>` resolves to (experimental). See client resource kinds below |
 | `capability` | `capability <name>` or `capability <name> { label "..." description "..." }` | client | Device / browser capability the client requests (camera, geolocation, notification, etc.). Multiple allowed. See client capabilities below |
 
 All properties are optional. `link` may appear multiple times within the same node.
 Using a property on a kind that does not support it produces an error.
 
-A `link` URL should be an absolute `http:` / `https:` / `mailto:` URL. Any other
-scheme (e.g. `javascript:`) or a relative path emits a
+A `link` URL should be an absolute `http:` / `https:` / `mailto:` URL, or the
+path of a [document of the project](#documents-of-the-project). Any other
+scheme (e.g. `javascript:`) or path emits a
 `link-url-scheme-not-allowed` warning. The link is kept in the model (so
 formatting does not delete it from your source), but preview panels — which
 render link URLs as clickable `<a href>` — only show `http:` / `https:` /
 `mailto:` links, since a `javascript:` href would execute in the app origin.
+
+#### Documents of the project
+
+A `link` can name a Markdown file that belongs to the project, such as the
+notes on why a boundary is where it is:
+
+```krs
+domain Gallery {
+  link "./notes/Gallery.md" "Architecture notes"
+}
+```
+
+- The URL is a relative path that ends in `.md`, without `?`, `#`, `%` or `\`.
+  Write spaces and other characters of the file name as they are. The path is
+  relative to the `.krs` file that contains the line, as an `import` path is,
+  and may use `..`.
+- It works on every node, on an edge and in a `facet` block. On an `organization`,
+  `team`, `member` or `boundary`, whose links no panel shows, the path gets
+  `link-url-scheme-not-allowed`.
+- The app opens the file beside the diagram, from a button on the card, the
+  detail panel, the breadcrumb or the file tree. The file must be inside the
+  project: a path that leads out of it, or to a file that is not there, gets a
+  `link-file-not-found` warning and no button. The 🔗 count of a card does not
+  include documents.
+- For the CLI, the project is the working directory, or the folder of the entry
+  file when that is outside it. For `karasu serve`, it is the served directory.
+  For the VS Code preview, it is the workspace folder that holds the entry file, or the
+  folder of the entry file when none does.
+- Where the files of the project are not at hand, as in a share link, the detail
+  panel shows the name and the path only.
 
 > Related TPLs: TPL-168 — `外部から来る input は trust boundary を越える前に validate / canonicalize する`
 
@@ -857,6 +981,33 @@ Only the dot form is accepted in v1; a bare `table orders` raises
 `expected-id-after`, and a path that goes past the leaf (`table OrderDB.orders.extra`,
 or a dot after `orders`) raises `infra-path-too-long`. Either way no mapping is recorded.
 
+The detail panel of an entity names its table and lists the `link`s of the table, so a
+document that describes the table is written once, on the `table`, and is read from the
+entity too:
+
+```krs
+system Shop {
+  service OrderService {
+    domain Ordering {
+      entity Order {
+        table OrderDB.orders
+        link "./notes/order.md" "Order notes"
+      }
+    }
+  }
+  database OrderDB {
+    table orders {
+      link "./notes/orders-table.md" "orders definition"
+    }
+  }
+}
+```
+
+The document button on the card of the entity counts [the documents](#documents-of-the-project)
+of both. A document that both link to is listed once, as the entity's own. The panel
+shows neither the description nor the columns of the table. When the reference finds no
+table the panel says so, except for an `[external]` entity.
+
 **Relations — one association, one edge.** Relations between entities use the
 existing edge syntax (`->` sync, `-->` async) declared inside the
 reference-holding entity's block. Unlike dependency edges between services /
@@ -901,7 +1052,11 @@ references this domain goes **above** the frame, and one this domain references
 goes **below**. A ghost with relations both ways goes to the side with more of
 them, and below on a tie. On each side, two or more ghosts of one foreign domain
 share a muted frame titled with that domain; a ghost that is the only one of its
-domain on that side is a card sub-labelled with its owning domain. The band
+domain on that side is a card sub-labelled with its owning domain. Where
+another domain on the canvas (the viewed one included) has the same label but
+belongs to a service with a different label, or to none, the title and the sub-label name
+the service as well (`Web › Account`); a top-level domain has no service and
+keeps its label alone. The band
 wraps into rows to keep the canvas screen-shaped. A **bare** id that does not match a local entity is **not** resolved
 cross-domain — it is dropped from the entity view (write it qualified to surface
 the relation).
@@ -980,6 +1135,11 @@ no `entity` mapping a leaf leaves the leaf unowned, so no diagnostic fires
 
 Edges can be written inside `system`, `service`, and `domain` blocks.
 
+The label is optional, and sits on the line where the target ends. A string that
+comes right after the target, on a later line, is the source of the next edge when
+an arrow follows it on that line, and otherwise a `label-on-later-line` error
+(see [§ Statements and line breaks](#statements-and-line-breaks)).
+
 An edge points one way. A two-way arrow (`<->`, `<-->`) is a `two-way-edge`
 error: write one edge from each end instead. An `entity` relation is still written
 once, on the side that holds the reference.
@@ -1029,10 +1189,16 @@ a node (`service` / `domain` / `entity`). **How far an endpoint may reach is
 decided by structure, not by spelling**: a bare id names something standing
 beside the edge, and a path names a system and descends into it.
 
+These rules are for the **logical views**: the system view, the views of the blocks
+below it, and the entity view. The deploy view joins the units that
+[realize](#realizing-shared-infra-the-store-kind) the two ends, so it can draw an edge
+that no logical view draws.
+
 Write `peers(C)` for the nodes standing beside a block `C`:
 
-- inside a `system` block — that block's own children (plus top-level
-  `domain`s, which the root view splices in beside them);
+- inside a `system` block — that block's own children, plus top-level
+  `domain`s, which count as peers although the system's frame does not hold them
+  (see the exception below);
 - inside any other block — that block and its siblings.
 
 Then:
@@ -1103,8 +1269,8 @@ in another file unions the children into one block (§S3), so an edge may name a
 peer that another file declared. Two `system` blocks with the same id in **one**
 file are not merged — they stay separate blocks with separate peers.
 
-Naming an endpoint that sits *below* that scope leaves the edge on no view at
-all. The most common shape is a domain dependency hoisted up to `system` scope:
+Naming an endpoint that sits *below* that scope leaves the edge on no logical
+view. The most common shape is a domain dependency hoisted up to `system` scope:
 
 ```krs
 system Shop {
@@ -1112,7 +1278,7 @@ system Shop {
     domain Ordering { usecase Place {} }
     domain Billing  { usecase Charge {} }
   }
-  Ordering -> Billing   // ✗ renders nowhere — reported as edge-endpoint-not-at-scope
+  Ordering -> Billing   // ✗ on no logical view — reported as edge-endpoint-not-at-scope
 }
 ```
 
@@ -1126,11 +1292,21 @@ domain Ordering {
 }
 ```
 
-Every edge whose target exists is therefore either drawn on some view or reported
-as `edge-endpoint-not-at-scope`, whichever block declares it and however the
-target is spelled. One edge is outside this rule: from a `system` block to a
-top-level `domain`, which only the draw.io export draws and nothing reports. The
-hint names a change that gets the edge drawn:
+Every edge whose target exists is therefore either drawn on some logical view or
+reported as `edge-endpoint-not-at-scope`, whichever block declares it and however the
+target is spelled. Edges written in a `system` block `C` that start or end at a
+top-level `domain` are outside this rule in two cases:
+
+- both ends are in `peers(C)`;
+- the top-level `domain` is the source, and the target is the whole path of any
+  node below a `system`.
+
+Nothing reports such an edge, and the system view does not draw it, in the SVG or
+in the draw.io export. Only the deploy view can draw it, when units of one
+`deploy` block realize both ends.
+
+The hint of `edge-endpoint-not-at-scope` names a change that gets the edge drawn,
+unless the change makes it one of these edges:
 
 - **Respell the target.** `Checkout.Payment` names a node whose path starts at
   `Shop`, so the reference is a fragment rather than a path. The hint gives the
@@ -1143,7 +1319,7 @@ hint names a change that gets the edge drawn:
   enclosing one: a `domain` → `service` edge, or a
   `domain` edge into another system, is drawn once the enclosing `service`
   declares it.
-- **Connect other blocks**, when no view draws both ends at all. An `entity` →
+- **Connect other blocks**, when no logical view draws both ends at all. An `entity` →
   `usecase` relation is one such edge.
 
 When a qualified endpoint reaches two or more nodes that differ in kind or
@@ -1154,7 +1330,7 @@ one anchored path can genuinely name two nodes.
 
 An endpoint that resolves nowhere is a different case. In every block, a bare one
 is reported as `unresolved-edge-endpoint` and a qualified one as
-`cross-system-ref-unresolved`. The edge is drawn on no view.
+`cross-system-ref-unresolved`. No logical view draws the edge.
 All of these diagnostics are catalogued in the
 [diagnostics & rules reference](diagnostics.md).
 
@@ -1194,7 +1370,9 @@ literal in that id: `"a b" -> c` is `"a b"->c`, so its selector is
 [Endpoints that are not one identifier](style.md#endpoints-that-are-not-one-identifier).
 If two edges share the same computed base and neither has an
 `#<id>`, an `ambiguous-edge-base` warning is raised and per-edge style
-selectors do not match either of them.
+selectors do not match either of them (an edge that leaves the view does not take
+the base from one inside it:
+[Edge ID selector](style.md#edge-id-selector-edgeid)).
 
 The same suffix is accepted on a `usecase` block's `resource` row to
 identify the synthesized usecase→resource edge:
@@ -1292,7 +1470,9 @@ it keeps the edge next to the source it belongs to, and it is what the
 
 A qualified target (`OtherSystem.Svc`) takes the cross-system path instead: the
 target system is drawn as a ghost on the declaring service's view, and the
-declaring service as a caller ghost on the target's view.
+declaring service as a caller ghost on the target's view. Caller ghosts are on the
+left and called ones on the right, so a service that does both has a card on each
+side.
 
 An explicit service edge — in either spelling — suppresses the implicit service
 edge that cross-service domain edges would otherwise derive for the same pair
@@ -1476,6 +1656,16 @@ When a service depends on a realized infra node (a usecase references it via `re
 and both the service and the store are realized, the deploy diagram draws a dependency edge from the
 service's container to the realized store's container ([ADR-1658](../adr/1658-deploy-infra-dependency-edges.md)).
 
+The deploy diagram draws each edge written between two realized children of a system, of the same one
+or of two, as a line of its own, with its label and its style, as the system diagram does. So it does
+for an edge that starts or ends at a realized node outside every system. The same edge written in
+the block of a service and in the one of its system is one line. An edge whose target is a path
+that ends below a service (`-> Shop.Order.Cart`) has no line there. One that names such a
+node in another service by its bare id (`Checkout -> Cart`) can have a line, when one container
+alone has that id. Where one container stands for nodes of several systems, edges with the same
+label that no style rule can tell apart are one line (or as many as the system that repeats the
+edge most). A line derived from a `resource` is drawn only where no written edge joins the two containers ([ADR-4497](../adr/4497-deploy-lines-one-per-edge.md)).
+
 > Scope: this stays within `deploy`'s **runtime-contract** layer (which concrete form backs the store).
 > Infrastructure topology — regions, AZs, clusters, nodes — remains out of scope (see [concepts.md](../concepts.md)).
 > Decided in [ADR-1632](../adr/1632-infra-physical-realize.md).
@@ -1610,6 +1800,7 @@ organization TechCorp {
     member alice {
       label "Alice Yamamoto"
       description "Tech lead of the EC team"
+      link "https://example.com/alice"
       slack "@alice"
       github "alice-yamamoto"
     }
@@ -1643,7 +1834,7 @@ organization TechCorp {
 - Team IDs must be unique within the same organization. Duplicates produce an error.
 - During parsing, an `ownerIndex` (`node full path → team id`, #2548) is built so that a logical-diagram node can look up its owner team; each `owns` reference is expanded through the suffix rule at build time.
 - `owns` accepts the kinds in the table below, at any depth; an infra **leaf** (`table` / `queue-item` / `bucket`) and a `capability` are not ownership units and are reported by `invalid-owns`.
-- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, because the rectangular chip does not fit a cylinder / cloud corner (the same constraint the deploy button carries). Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
+- Ownership is **rendered on the owned node's card** in the system view as a team chip (a person-group vector glyph, `data-meta-glyph="team"`), on the logical kinds only (`service` / `domain` / `client`) — an owned infra block draws no chip, as it draws no deploy button. Its ownership still reads on the system view under *Group by: team*, whose frames resolve by id, and in the org view. The chip shows the team's declared `label` (falling back to its id) so a card and a *Group by: team* frame name the same team the same way; clicking it navigates to the org view by team **id**.
 
 The kinds `owns` accepts:
 
@@ -1704,6 +1895,7 @@ Inheritance governs **derived** readings of ownership, not the declared index. `
 |----------|--------|-------------|
 | `label` | `label "<display-name>"` | Display name on the diagram |
 | `description` | `description "<text>"` | Description of the member |
+| `link` | `link "<URL>" "<label>"` | Link to related documentation (multiple allowed, label optional) |
 | `slack` | `slack "<handle>"` | Slack handle |
 | `github` | `github "<username>"` | GitHub username |
 
@@ -2128,7 +2320,7 @@ legend domain "Data access" {
 - **`ref`** resolves through **the same `.krs.style` cascade the nodes use** — matching rules are merged per property, weakest first, ordered by specificity and then by declaration order across every sheet (the built-in sheet first, your sheets after it). The swatch takes the merged `background-color`, falling back to `badge-color`. A rule you write always outranks the built-in rule it ties on specificity, on the swatch exactly as on the card.
 - A **fill-less** kind (merged `background-color: transparent`, e.g. the built-in `usecase`) is swatched with its `border-color`, because the border is what identifies it on the canvas.
 - A `ref` whose target appears on at least one node in the file but has no painting style rule renders with a **neutral fallback swatch** so semantic-only annotations / tags (e.g. `[human]`, `[ai]`) still surface in the legend.
-- A `ref` that matches no rule **and** no node is **dropped from the rendered footer** and surfaced in the warning panel as `legend-ref-unresolved`. Authors can then either remove the entry or add a matching style rule.
+- A `ref` that matches no rule **and** no node is **dropped from the rendered footer** and surfaced in the diagnostics panel as `legend-ref-unresolved`. Authors can then either remove the entry or add a matching style rule.
 - `.class` selectors are accepted by the parser for forward compatibility but always resolve as unresolved today (`.krs.style` has no class concept — see [`style.md`](style.md)).
 
 > Related TPLs: [TPL-2234](../test-perspectives/TPL-2234-one-entity-one-appearance-resolver.md) — the swatch and the node it stands for are one appearance, so both read one cascade implementation rather than each deriving the order (Issue #2445).
@@ -2227,7 +2419,7 @@ import { OrderSystemV2.OrderService } from "./services.krs"
 
 Bare ids (`import { ECommerce }`) keep working — they remain the simplest form when the id is unambiguous.
 
-A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
+A bare id that names a node **inside** a `system` goes into the `system` of that id in the importing file, whether the file declares it or any of its `import` lines brings it. Where the file has none, the import brings nothing in, and `import-target-not-placed` (warning) says so. A path brings the node together with its `system`:
 
 ```krs
 // index.krs (services.krs has: system ECPlatform { service ECommerce { … } })
@@ -2247,7 +2439,7 @@ system Backoffice {
 }
 ```
 
-The warning is decided once every `import` line of the file is read: it is not there when other lines bring all that the path would bring. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
+The order of the `import` lines does not matter (S7): there is no warning when a later line brings the `system`. An id can name several things in the file it is imported from: a node in each of two `system`s, a `system`, a top-level `service`, a deploy unit. The warning is there only when none of them has come in.
 
 #### Failure mode
 
@@ -2290,16 +2482,17 @@ The importer absorbs:
 
 When the same `system` id appears in more than one file (the importer's own file and an imported file, or two imported files), the blocks are **merged into one** rather than treated as duplicates:
 
-- **System body properties** (`label` / `description` / tags): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
-  - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for whole-file and directory imports, and for a named import of a whole `system` (`import { S }`); a path import into a block already there (`import { S.A }`) and a named import of a deploy unit do not reconcile the block's properties yet (#3720).
-  - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost.
+- **System body properties** (`label` / `description`): the declaration in the file **closer to the import-graph root** wins. The root is `ImportResolver.resolve(entryPath)`'s `entryPath` — in practice the file currently open in the App / VS Code extension, or the file passed to `karasu render`. The resolver walks the graph bottom-up; values from deeper imports fill in only where the closer file left them unset.
+  - "Closer" is the shortest import path from the root, whatever order the `import` lines come in. A value filled in from a deeper file keeps that file's distance, so a file one level down beats a value carried up from two levels down. At equal distance, the file merged first (the earlier `import`) wins. This holds for every import that brings the block: a whole-file or directory import, a named import of a whole `system` (`import { S }`), a path import through it (`import { S.A }`), and a named import of a deploy unit. A bare-id import of a child of a `system` (`import { A }`) brings the child only, not the block's properties.
+  - When two files declare conflicting non-empty values, the resolver picks the closer-to-root one and emits a `system-property-conflict` warning with the chosen and ignored values, located at the declaration that lost and naming the place of the one that won.
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, with no diagnostic. The entries of the file closer to the root come first, by the same distance and tie-break as above, and one declared twice is kept once (a `link` with the same URL and label, or, for a document, with the same resolved path and label). An annotation's parameters (`@deprecated(until: "…")`) come from the closest declaration that gives them. This holds for every import above that brings a `system` block, a path import through it included (#3809).
 - **Children**: merged by id with find-or-create. Two different ids merge cleanly. When a child arrives at an id the merged system already holds, what counts is which declaration each of the two is, not how it was imported:
   - **The same declaration**, reached twice or in parts (`import { S.A.B }`, then `import { S }`): one node with everything that arrived. No diagnostic.
-  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's.
+  - **A place** a path import made, and a declaration: the declaration fills the place. The children already there stay, and `label`, properties, edges and boundaries are the declaration's. Where the declaration is a `service` without content, `label` and `description` follow the rule below.
   - **Two declarations**: a `duplicate-node-in-system` error, and the first one stays. It does not matter which import form brings the second: the whole file, `import { S }`, `import { A }` or `import { S.A }`. A `database` / `queue` / `storage` merges instead (S4.5).
   - **Two kinds**: the same error. Siblings have unique ids whatever their kind, so a `client A` and a `service A` collide even where one has no content. A path import that goes through `A` (`import { S.A.B }`) and meets another kind there reports `A`, and `B` stays out.
-  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags and annotations of the first that has some, and the `label` and properties of the first (#3720). This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
-  - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are:
+  - **A `service` without content** (no children, edges or boundaries) says that the service is defined elsewhere, so it is no second declaration. Whichever side it is on, the two are one node with the children, edges, boundaries, `label` and properties of the one that has content, and the parts path imports added stay. Where the definition has no `label` or `description`, the one without content fills it. The definition's values are the ones written in it, also where a path import only went through it; a value filled in from elsewhere does not count. Its own tags and annotations win where it has any, and its facets are added to the definition's. Two of them are one node, with the tags, annotations, `label` and `description` of the first that has each, and the other properties of the first. This holds at the top level too, except that two `service` blocks that each have content, or parts, from different declarations stay side by side, even where one declaration without content is behind both.
+  - **A top-level `service` named by its id** (`import { A }`) goes to the first of these that there are, once the file's other imports are merged (S7):
     1. every `system` that asks for it: one that declares `A` without content, or one that has an edge from or to `A` written directly in it, and has neither an `A` whose content was written inside a `system` nor an `A` of another kind. In the edge, a whole path from that `system` through `A`, such as `S.A.B` in `S`, counts too. A `system` goes on asking after it got a definition, so a second, different one collides there
     2. every `system` that has `A` because a path import put it there, whole or in parts, where its content was not written inside a `system`
     3. a `system` that has an `A` whose content was written inside a `system`: the two collide. An `A` without content collides with none, and goes into each
@@ -2338,7 +2531,7 @@ system Legacy {
 
 ### S4. Same-id `deploy` / `organization` blocks merge
 
-Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
+Same rules as S3, applied to `deploy.nodes` (oci / k8s / vm / …) and `organization.teams` (and members). `realizes` / `owns` relations are unioned. Of the lists S3 unions, an `organization` has only `link` lines and a `deploy` has none: neither takes tags, annotations or `facets`. `import "p.krs"` therefore brings `deploy` and `organization` content alongside `system` content — there is no separate import form for the physical / org views.
 
 ### S5. DAG re-arrival vs. true cycles
 
@@ -2362,7 +2555,7 @@ b.krs:      import "a.krs"   // ← circular-import warning
 
 When an edge `A -> B` cannot resolve one of its endpoints (because the target id is not present in the merged model), the resolver:
 
-- drops the edge and emits an `unresolved-edge-endpoint` warning naming the unresolved id and the edge's source location;
+- leaves the edge out of the logical views and emits an `unresolved-edge-endpoint` warning naming the unresolved id and the edge's source location;
 - **keeps the node on the resolved side**. A node declared in some file is part of the model regardless of whether its outbound / inbound edges resolve.
 
 The same rule applies to `realizes` / `owns` / `handles` cross-references: the source node stays, the unresolved relation is reported.
@@ -2375,8 +2568,8 @@ An entity that carries **no** `table` mapping is a different thing entirely and 
 
 The same rules as S3 apply when the same `database`, `queue`, or `storage` id is declared in more than one file (or in more than one `system` block within one file's import graph):
 
-- **Facet membership** (`facets`): unioned. Each declaration's facet ids are kept, deduped, the root entry's first, so a facet a second file puts the block in is not dropped.
-- **Body properties** (`label`, `description`, tags): root-entry-wins silently. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
+- **Tags, annotations, `facets` and `link` lines**: the union of every declaration's, as in S3: the closer file's first, one declared twice kept once, and an annotation's parameters from the closest declaration that gives them (#4234). A facet a second file puts the block in is not dropped.
+- **Body properties** (`label`, `description`): the declaration in the file closer to the root wins, by S3's distance and tie-break, and a value it leaves unset is filled in from a deeper file. At equal distance, a block inside a `system` that is named by its id (`import { UserDB }`) gives way to one that another import form brings, whichever line is first, since it is merged after them (S7). This also holds for a path import through the block (`import { UserDB.users }`), which brings what its declaration says of the block itself. Unlike S3 (which warns on conflicting non-empty `label`/`description`), infra body conflicts emit no diagnostic — the intentional asymmetry: shared infra is more often refactored across files than `system`, and a property warning would be noise during a migration.
 - **Children** (`table` declarations and other leaves): merged by id with find-or-create. DAG re-arrival (same node instance reached via two import paths) dedups silently. Two **different** declarations with the same `(id, kind)` — e.g. `table users { ... cols A ... }` in one file and `table users { ... cols B ... }` in another — keep the first one and drop the second; an `infra-leaf-redeclared-silently` **info** diagnostic surfaces the dropped declaration so the loss is visible without blocking the build.
 - **Diagnostic**: an `infra-redeclared-across-files` **info** diagnostic surfaces the fact that the infra was declared in multiple places — listing the id and kind — without prescribing how to fix it. One declaration that arrives in parts (`import { UserDB.users }`, then the whole file) is not a redeclaration. It does not matter whether the second declaration comes with its whole file or is named, also inside a `system` (`import { Shop.UserDB }`).
 
@@ -2419,16 +2612,15 @@ No `infra-redeclared-across-files` diagnostic fires for this pattern — each in
 
 `mergedFile` order is determined by:
 
-1. import declarations are processed in source order within each file;
+1. import declarations are processed in source order within each file, except that a bare-id entry (`import { A }`) that names a node inside a `system`, or a top-level `service`, waits until the file's other imports are merged. Then the nodes inside a `system` are placed, in source order, and after them the top-level `service`s, in source order;
 2. directory imports expand to file names in alphabetical order;
 3. nodes are inserted into merged collections on first encounter (later merges only mutate existing entries via find-or-create).
 
 The same project always produces the same merged AST.
 
-Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exceptions are:
+So where a bare-id import puts its node does not depend on where its line is: a `system`, or an edge that asks for the node, can come from a later line. Where the node collides with one that another import form brings, the other one stays.
 
-- a bare-id import, whose node goes where a `system` already has a place for it when its line is read, so the line also decides whether it collides there, and whether `import-target-not-placed` is reported (#4047);
-- which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3720, #3809, #4070).
+Swapping `import` lines can change the order of the merged nodes and, where two declarations collide, which of them stays. It does not change whether something collides. Where nothing does, the nodes are the same in every order, and so are the codes and ids of the diagnostics; how many times one is reported can differ. The exception is which `label`, other properties, tags, facets and boundaries a block shows when several declarations are behind it and the rules above do not say whose, or say the first (at the same distance from the entry, or among declarations without content), and with it the diagnostics about those, such as `system-property-conflict` and `contains-target-not-found` (#3809, #4070).
 
 > **Related TPLs**:
 > - [TPL-1381](../test-perspectives/TPL-1381-import-dag-not-cycle.md) — DAG re-arrival is not a cycle (S5)
@@ -2438,7 +2630,7 @@ Swapping `import` lines can change the order of the merged nodes and, where two 
 > - [TPL-2170](../test-perspectives/TPL-2170-dangling-edge-preserves-node.md) — unresolved edge endpoint does not drop the surviving node (S6)
 > - [TPL-907](../test-perspectives/TPL-907-cross-reference-validation.md) — every cross-reference form, including the physical `resource` / `table` dot-notation, carries resolver-side validation and an unresolved warning (S6)
 > - [TPL-1385](../test-perspectives/TPL-1385-infra-redeclared-across-files.md) — same-id `database` / `queue` / `storage` reopens union-merge with an info diagnostic (S4.5)
-> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S5)
+> - [TPL-3847](../test-perspectives/TPL-3847-merge-does-not-write-into-shared-cached-result.md) — a reopened `system`, `deploy`, `organization` or infra block, or a path import into an imported node, changes only the importing file, not what other imports of the same file see (S2 / S3 / S4 / S4.5 / S5, § Path syntax)
 > - [TPL-4048](../test-perspectives/TPL-4048-import-order-and-form-do-not-lose-nodes.md) — no import form or order drops a node without a diagnostic, or draws one declaration twice in one place, except a top-level `service` without content that is behind two definitions (S3 / S5 / S7, § Path syntax)
 > - [TPL-4106](../test-perspectives/TPL-4106-per-place-value-not-on-shared-object.md) — a definition that an import puts into several systems draws or reports each of its edges in every one of them, as it would in one system alone, not only in the last (S2)
 
