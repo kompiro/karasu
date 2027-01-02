@@ -90,12 +90,14 @@ spike（`spike/4448-one-of-notation`）で parser と AST を試し、上の例�
 ### 記法
 
 ```krs
-entity RecordShare {
-  RecordShare -> Note | Task "shared record"
-  RecordShare -> WorkspaceMember | Role "principal"
-}
-entity MenuItemTarget {
-  -> Post "post ID" | PostType "post type name" | Term "term ID" | ...
+domain Example {
+  entity RecordShare {
+    RecordShare -> Note | Task "shared record"
+    RecordShare -> WorkspaceMember | Role "principal"
+  }
+  entity MenuItemTarget {
+    -> Post "post ID" | PostType "post type name" | Term "term ID" | ...
+  }
 }
 ```
 
