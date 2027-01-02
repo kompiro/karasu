@@ -4,6 +4,7 @@ import type { ResolvedStyleWarning, StyleSheet } from "../types/style.js";
 import type { Warning } from "../types/warnings.js";
 import type { DisplayMode } from "./layout-types.js";
 import { VIEW_TYPES } from "./bundle-views.js";
+import { withSharedPictures } from "./corner-pictogram.js";
 import { backButtonCss, renderBackButton } from "./back-button.js";
 import {
   VIEW_TARGET_CSS,
@@ -181,7 +182,7 @@ export function buildDrillDownSvg(
   levels.push(...entityLevels);
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${withSharedPictures(levels.map((l) => l.element).join(""))}</svg>`,
     diagnostics,
   };
 }
@@ -221,7 +222,7 @@ export function buildDrillDownSvgOrg(
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${levels.map((l) => l.element).join("")}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" ${XLINK_NS_ATTR} width="100%" height="100%"><style>${buildDrillDownCss(resolvePalette(theme))}</style>${withSharedPictures(levels.map((l) => l.element).join(""))}</svg>`,
     diagnostics,
   };
 }

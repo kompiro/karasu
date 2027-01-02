@@ -92,6 +92,8 @@ export const DIAGNOSTIC_SEVERITY = {
   "style-out-of-range": "error",
   "style-unknown-property": "warning",
   "style-unknown-icon": "warning",
+  "style-shape-file-not-found": "warning",
+  "style-shape-file-unusable": "warning",
   "circular-import": "warning",
   "file-not-found": "error",
   "directory-not-found": "error",

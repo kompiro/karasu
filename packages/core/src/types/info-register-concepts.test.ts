@@ -91,6 +91,8 @@ const WARNING_KINDS = Object.keys({
   "style-out-of-range": true,
   "style-unknown-property": true,
   "style-unknown-icon": true,
+  "style-shape-file-not-found": true,
+  "style-shape-file-unusable": true,
 } satisfies Record<WarningKind, true>) as WarningKind[];
 
 /**

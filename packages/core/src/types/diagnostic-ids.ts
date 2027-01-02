@@ -151,6 +151,8 @@ export const DIAGNOSTIC_IDS: Readonly<Record<DiagnosticCode | WarningKind, Diagn
   "drill-anchor-shared": "KRS119",
   "label-on-later-line": "KRS120",
   "link-file-not-found": "KRS121",
+  "style-shape-file-not-found": "KRS122",
+  "style-shape-file-unusable": "KRS123",
 };
 
 /**

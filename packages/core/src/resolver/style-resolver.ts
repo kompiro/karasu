@@ -18,6 +18,7 @@ import {
   UNCONFIRMED_MARKS,
 } from "../view/edge-key.js";
 import { hasShape } from "../shapes/shape-registry.js";
+import { shapeOfUrl } from "../shapes/url-shape.js";
 // `hasShape` answers for the built-in icons only once they are registered (#2802).
 import "../shapes/builtin-icons.js";
 import { assignEdgeCanonicalIds } from "./canonical-id.js";
@@ -633,8 +634,7 @@ function toResolvedNodeStyle(props: Record<string, string>): ResolvedNodeStyle {
   if (props["shape"]) {
     const shapeVal = props["shape"];
     if (shapeVal.startsWith("url(")) {
-      const match = shapeVal.match(/url\(("(?:[^"\\]|\\.)+")\)/);
-      style.shape = match ? { url: unquoteString(match[1]) } : "box";
+      style.shape = shapeOfUrl(shapeVal);
     } else if (SHAPE_KEYWORDS.has(shapeVal)) {
       style.shape = shapeVal as ShapeKind;
     } else if (hasShape(shapeVal)) {

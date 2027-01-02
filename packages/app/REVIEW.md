@@ -22,6 +22,9 @@ Adds to the root `REVIEW.md`. Only rules a program cannot decide. Rules end with
 - When a diff adds a size, length or count limit (share payloads and the like), check that it is
   exported as a predicate and enforced at every place that builds the value, not only where it is
   received, and that a value over the limit tells the user the cause. _(Important)_ (TPL-2259)
+- When a diff adds an entry point that turns a shared model into an image on the server (PNG, PDF,
+  thumbnail), check that the model goes through `withoutPictures`, as `sharePngSource` does, before
+  it is drawn. _(Important)_ (TPL-4501)
 
 ## Files and persistence
 

@@ -153,6 +153,13 @@ export function parseRepoPermalink(rawPath: string): ParseResult {
   return { ok: true, value: { owner, repo, filePath, ref } };
 }
 
+/**
+ * After this many files, no SVG file is fetched: its node is drawn as a box. A Worker may
+ * make 50 requests for one answer, and one over that would fail the whole model for the
+ * sake of an icon. Core reads the SVG files last, so what is left is a margin (#4501).
+ */
+const MAX_READS_BEFORE_SVG = 40;
+
 /** Thrown by the provider so `synthesizeSharePayload` propagates a missing file. */
 class FileNotFoundError extends Error {}
 
@@ -200,6 +207,9 @@ export class GitHubRawFileSystemProvider implements FileSystemProvider {
     const normalized = this.normalizeRepoPath(path);
     let pending = this.cache.get(normalized);
     if (!pending) {
+      if (/\.svg$/i.test(normalized) && this.cache.size >= MAX_READS_BEFORE_SVG) {
+        throw new FileNotFoundError(`No request left for: ${normalized}`);
+      }
       pending = this.fetchRaw(normalized);
       this.cache.set(normalized, pending);
     }
@@ -347,9 +357,15 @@ export async function resolveRepoPermalink(
         contentType: PLAIN,
       };
     }
-    const payload = await synthesizeSharePayload(entry, fs);
+    let encodedPayload = encodeShare(await synthesizeSharePayload(entry, fs));
     fs.assertNoFailedRead();
-    const encodedPayload = encodeShare(payload);
+    if (!fitsUnfurlPayload(encodedPayload)) {
+      // Without the SVG files of its `shape`s, the model may still fit: their nodes are
+      // then boxes, and the reader is told (#4501).
+      encodedPayload = encodeShare(
+        await synthesizeSharePayload(entry, fs, { withoutShapeFiles: true }),
+      );
+    }
     if (!fitsUnfurlPayload(encodedPayload)) {
       // The caller would put this straight into `Location: /s?s=…`, and `/s`
       // echoes it again into the `/render?s=…` OGP image URL — both travel in a

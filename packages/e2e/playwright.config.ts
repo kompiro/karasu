@@ -46,7 +46,7 @@ const appServer: WebServer = {
 // CLI nor fails when it cannot start.
 // `start-serve.ts` builds and stages the serve build the npm package ships
 // (#3303), so this project does not depend on the first entry's app build.
-const SERVE_SPECS = /at-(0032|3258|4480|4532-serve|4533-serve)-/;
+const SERVE_SPECS = /at-(0032|3258|4480|4501-serve|4532-serve|4533-serve)-/;
 const serveEnabled = process.env.E2E_SERVE === "1";
 const SERVE_URL = `http://localhost:${SERVE_PORT}`;
 

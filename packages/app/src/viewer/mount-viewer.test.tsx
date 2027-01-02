@@ -166,6 +166,21 @@ system Shop { service Web { domain Local { entity Cart { -> Customers.Customer }
     expect(node(el, "Orders")).not.toBeNull();
   });
 
+  it("redraws when the host reports a change of a shape's SVG file (#4501)", async () => {
+    const svgOf = (id: string) => `<svg xmlns="http://www.w3.org/2000/svg" id="${id}"/>`;
+    const fs = await projectFs();
+    await fs.writeFile(STYLE, '#Web { shape: url("./web.svg"); }');
+    await fs.writeFile("/p/web.svg", svgOf("one"));
+    const el = mount({ fs, entryPath: ENTRY });
+    await waitFor(() => expect(el.innerHTML).toContain(encodeURIComponent(svgOf("one"))));
+
+    await fs.writeFile("/p/web.svg", svgOf("two"));
+    handle!.filesChanged(["/p/web.svg"]);
+    await waitFor(() => expect(el.innerHTML).toContain(encodeURIComponent(svgOf("two"))), {
+      timeout: 3000,
+    });
+  });
+
   it("opens another entry and starts the view over", async () => {
     const fs = await projectFs();
     const el = mount({ fs, entryPath: ENTRY });

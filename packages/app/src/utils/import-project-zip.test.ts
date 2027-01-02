@@ -69,6 +69,16 @@ describe("parseZipForImport — extension filtering", () => {
     expect(files.map((f) => f.path)).toEqual(["index.krs", "README.md"]);
   });
 
+  it("keeps the SVG files that a shape can name, and never opens one first (#4501)", () => {
+    const zip = makeZip({
+      "my-project/index.krs": "",
+      "my-project/icons/pay.svg": "<svg/>",
+      "my-project/icons/Old.SVG": "<svg/>",
+    });
+    const { files } = parseZipForImport(zip);
+    expect(files.map((f) => f.path)).toEqual(["index.krs", "icons/pay.svg", "icons/Old.SVG"]);
+  });
+
   it("finds the project's folder by its model, not by a document beside it (#4479)", () => {
     const zip = makeZip({
       "README.md": "# readme",

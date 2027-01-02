@@ -122,6 +122,12 @@ const iconDefRegistry = new Map<string, SvgIconDef>();
 const contentInsetRegistry = new Map<string, ShapeContentInsetFn>();
 const portFrameRegistry = new Map<string, ShapePortFrameFn>();
 
+/**
+ * @deprecated Will stop being public in the next breaking release of core. For an icon,
+ * name its SVG file in the sheet (`shape: url("./icon.svg")`) or use `registerIcon`.
+ * A shape that draws its outline from the size of the card has no replacement: if you
+ * use one, say so at https://github.com/kompiro/karasu/issues.
+ */
 export function registerShape(
   name: string,
   render: ShapeRenderFn,
@@ -180,7 +186,7 @@ export function getIconDef(name: string): SvgIconDef | undefined {
 export const PICTOGRAM_OFFSET = { x: 6, y: 4 } as const;
 
 /** The coordinate space a `krs-pictogram` group's contents are drawn in. */
-const PICTOGRAM_SIZE = 20;
+export const PICTOGRAM_SIZE = 20;
 
 /**
  * The pictogram of a registered icon as an SVG `<g>` placed at `x` / `y`,

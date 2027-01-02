@@ -188,6 +188,25 @@ describe("karasu render output through the svgo pipeline", () => {
     expect(optimized).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
   });
 
+  it("keeps the SVG file of a shape", async () => {
+    const picture = '<svg xmlns="http://www.w3.org/2000/svg"><path id="pay" d="M0 0z"/></svg>';
+    const krsPath = join(tmpDir, "picture.krs");
+    writeFileSync(join(tmpDir, "pay.svg"), picture);
+    writeFileSync(join(tmpDir, "main.krs.style"), '#A { shape: url("pay.svg"); }');
+    writeFileSync(krsPath, '@import "main.krs.style"\nsystem S { service A {} }');
+    const svg = await renderToString(krsPath);
+    const optimized = optimize(svg, { multipass: true }).data;
+
+    /** What the card shows: the definition its `<use>` names, under whichever id. */
+    const shown = (input: string) =>
+      Array.from(input.matchAll(/<use\b[^>]*href="#([^"]+)"/g), ([, id]) => {
+        const image = input.match(/<image\b[^>]*>/g)?.find((tag) => tag.includes(` id="${id}"`));
+        return decodeURIComponent(/\shref="([^"]*)"/.exec(image ?? "")?.[1] ?? "");
+      });
+    expect(shown(svg)).toEqual([`data:image/svg+xml,${picture}`]);
+    expect(shown(optimized)).toEqual(shown(svg));
+  });
+
   // svgo turns the boxes of the tabs into paths, which a rule for `rect` lost, and
   // moves a rule for one tab onto it, where it wins over the one for the open tab.
   it.each([

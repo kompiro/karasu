@@ -1,3 +1,4 @@
+import { withSharedPictures } from "./corner-pictogram.js";
 import type { KrsFile, TeamNode, HierarchyNode, Diagnostic } from "../types/ast.js";
 import { resolveFacetOverlay } from "./facet-overlay.js";
 import type { StyleSheet } from "../types/style.js";
@@ -244,7 +245,7 @@ function assembleAllLayersSvg(levels: AllLayersLevel[], theme?: DiagramTheme): s
 
   yOffset += ALL_LAYERS_PADDING;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxWidth} ${yOffset}" width="${maxWidth}" height="${yOffset}" style="background:${palette.canvasBg}">${parts.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${maxWidth} ${yOffset}" width="${maxWidth}" height="${yOffset}" style="background:${palette.canvasBg}">${withSharedPictures(parts.join(""))}</svg>`;
 }
 
 function collectAllLayersLevelsGeneric<S>(

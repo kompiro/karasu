@@ -8,6 +8,7 @@ import {
   type DisplayMode,
   DEFAULT_OGP_BACKGROUND,
   parseOgpBackground,
+  withoutPictures,
   wrapSvgForOgpFrame,
 } from "@karasu-tools/core";
 import { decodeShare } from "../utils/inline-share.js";
@@ -132,6 +133,8 @@ const positiveCapped = (raw: string | null): number | undefined => {
  * (`scripts/ci/raster-input.test.ts`, TPL-1799) checks the SVG this picks and
  * not one the test picked.
  *
+ * The SVG files of the author's `shape`s are left out of it; their cards are drawn.
+ *
  * Query params as {@link renderSharePayload}, plus `width` / `height` (capped
  * at 4096), `bg` (a hex colour: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`;
  * anything else is ignored, #3773), and `fit=contain` (with width and height:
@@ -148,18 +151,16 @@ export function sharePngSource(params: URLSearchParams): SharePngSource {
 
   const result = renderSharePayload(own);
   if (result.status !== 200) return result;
+  // A browser draws an author's SVG at the reader's cost. Here it would be at ours: a
+  // file of a few kilobytes can hold filters that take resvg seconds (#4501).
+  const drawing = withoutPictures(result.body);
 
   const width = positiveCapped(own.get("width"));
   const height = positiveCapped(own.get("height"));
   // Validated before it reaches the frame's SVG attribute or resvg (#3773).
   const background = parseOgpBackground(own.get("bg"));
   if (own.get("fit") === "contain" && width && height) {
-    const svg = wrapSvgForOgpFrame(
-      result.body,
-      width,
-      height,
-      background ?? DEFAULT_OGP_BACKGROUND,
-    );
+    const svg = wrapSvgForOgpFrame(drawing, width, height, background ?? DEFAULT_OGP_BACKGROUND);
     return {
       status: 200,
       svg: svg as SharePngSvg,
@@ -168,5 +169,5 @@ export function sharePngSource(params: URLSearchParams): SharePngSource {
     };
   }
   const fitTo: RasterFit = width ? { mode: "width", value: width } : { mode: "original" };
-  return { status: 200, svg: result.body as SharePngSvg, fitTo, background };
+  return { status: 200, svg: drawing as SharePngSvg, fitTo, background };
 }

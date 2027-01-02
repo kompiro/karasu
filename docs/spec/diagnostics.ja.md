@@ -352,6 +352,8 @@ annotation 語彙（`.krs language v2.0` はツール語彙のみを受理する
 | --- | --- | --- | --- |
 | `style-unknown-property` | KRS083 | warning | スタイルのプロパティ名が認識されない。 |
 | `style-unknown-icon` | KRS084 | warning | `shape: url("<name>")` がどの登録済みアイコンにも一致せず、ノードが `box` で描かれる。組み込みアイコンは core 自身が登録するので、どの描画面でも同じ結果になる（[TPL-2802](../test-perspectives/TPL-2802-core-registry-contents-do-not-depend-on-host.md)）。 |
+| `style-shape-file-not-found` | KRS122 | warning | `shape: url("<path>.svg")` が指す [SVG ファイル](style.ja.md#自分の-svg-ファイルexperimental)が無く、ノードが `box` で描かれる。絵を省いた共有リンクのように、プロジェクト無しでシートの文字列だけを受け取ったときも出る。ファイルを読まない言語サーバと `lint-style` は報告しない。 |
+| `style-shape-file-unusable` | KRS123 | warning | `shape: url()` の絵が使えず、ノードが `box` で描かれる。理由はメッセージに書く。SVG でない、64 KiB を超える、リモートの URL、絶対パス、ほかの種類のデータ URI のどれか。 |
 | `style-invalid-enum-value` | KRS085 | error（`lint-style` / `tidy-style`）、warning（`render` / `check`） | スタイル値が許可された enum に無い。 |
 | `style-invalid-hex-color` | KRS086 | error（`lint-style` / `tidy-style`）、warning（`render` / `check`） | スタイルの hex color が不正。 |
 | `style-invalid-length-unit` | KRS087 | error（`lint-style` / `tidy-style`）、warning（`render` / `check`） | スタイルの length が許可されない単位を使う。 |

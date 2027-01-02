@@ -35,6 +35,7 @@ function baseProps() {
     svg: "",
     diagnostics: [],
     nodeMetadata: new Map(),
+    onPickEdgeDirection: vi.fn<(id: string, direction: string) => void>(),
   };
 }
 
@@ -744,6 +745,22 @@ describe("PreviewPane", () => {
       const svg = `<div data-edge-from="A" data-edge-to="B" data-edge-kind="sync" data-edge-canonical-id="A->B"></div>`;
       const { container } = render(
         <PreviewPane {...baseProps()} svg={svg} styleTargetPath="/style.krs.style" readOnly />,
+      );
+      const edge = container.querySelector("[data-edge-canonical-id]")!;
+      expect(fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 })).toBe(true);
+      expect(queryMenu()).toBeNull();
+    });
+
+    // #4501: an open `.svg` takes no direction, so the app passes no writer.
+    it("does not open the menu when nothing takes the direction", () => {
+      const svg = `<div data-edge-from="A" data-edge-to="B" data-edge-kind="sync" data-edge-canonical-id="A->B"></div>`;
+      const { container } = render(
+        <PreviewPane
+          {...baseProps()}
+          svg={svg}
+          styleTargetPath="/style.krs.style"
+          onPickEdgeDirection={undefined}
+        />,
       );
       const edge = container.querySelector("[data-edge-canonical-id]")!;
       expect(fireEvent.contextMenu(edge, { clientX: 50, clientY: 60 })).toBe(true);

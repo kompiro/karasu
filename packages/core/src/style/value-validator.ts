@@ -1,21 +1,10 @@
 import type { Diagnostic } from "../types/ast.js";
 import type { StyleSheet, ValueNode } from "../types/style.js";
-import { hasShape } from "../shapes/shape-registry.js";
 // The built-in icon set registers itself on import, so `hasShape` answers the
 // same on every surface — including the LSP, which never draws (#2802).
 import "../shapes/builtin-icons.js";
+import { undrawnUrl, type ValidateStyleValuesOptions } from "./undrawn-url.js";
 import { isKnownProperty, PROPERTY_SCHEMAS, type ValueSpec } from "./property-schema.js";
-
-export interface ValidateStyleValuesOptions {
-  /**
-   * Whether a `url("<name>")` argument names a registered shape. Defaults to
-   * the process-wide shape registry (`hasShape`), which core fills with its
-   * built-in icons on import; injectable so tests need not touch that
-   * registry, and so an embedder that registers its own icons *after*
-   * validating can still answer for them.
-   */
-  isRegisteredShape?: (name: string) => boolean;
-}
 
 /**
  * Walk every rule in `sheet`, look up the schema for each declared
@@ -31,13 +20,13 @@ export interface ValidateStyleValuesOptions {
  * A structurally valid `url("<name>")` whose name no registered icon
  * answers to produces a `style-unknown-icon` warning (#2802): the renderer
  * draws such a node as a `box`, and before this warning a typo in the name
- * was accepted silently on every surface (TPL-1503).
+ * was accepted silently on every surface (TPL-1503). One that names a picture
+ * which cannot be drawn gets its own two codes (#4501, `undrawnUrl`).
  */
 export function validateStyleValues(
   sheet: StyleSheet,
   options: ValidateStyleValuesOptions = {},
 ): Diagnostic[] {
-  const isRegisteredShape = options.isRegisteredShape ?? hasShape;
   const out: Diagnostic[] = [];
   // A grouped selector (`service, store { … }`) becomes one rule per
   // selector, all sharing the declaration as written; report it once.
@@ -80,14 +69,11 @@ export function validateStyleValues(
       validateAgainstSpec(node, schema, property, diags);
       if (diags.length === 0) {
         // Structure passed; now the one check that reads outside the sheet.
-        const unknownIcon = unregisteredUrlName(node, schema, isRegisteredShape);
-        if (unknownIcon !== undefined) {
-          diags.push({
-            severity: "warning",
-            code: "style-unknown-icon",
-            params: { property, name: unknownIcon },
-          });
-        }
+        const undrawn =
+          node.kind === "function" && specAcceptsUrl(schema)
+            ? undrawnUrl(node.argRaw, property, sheet, options)
+            : undefined;
+        if (undrawn) diags.push(undrawn);
       }
       // Use the value node's loc when available (more precise than the
       // whole declaration); fall back to the declaration loc.
@@ -351,23 +337,6 @@ function collectMismatch(node: ValueNode, spec: ValueSpec, property: string): Di
       throw new Error(`Unhandled ValueSpec kind: ${JSON.stringify(_exhaustive)}`);
     }
   }
-}
-
-/**
- * The `url()` argument of `node` when the schema accepts a `url` and no
- * registered shape answers to that name; `undefined` otherwise. The name is
- * `argRaw` — what the author wrote inside the parens, quotes stripped by the
- * parser — which is also exactly what the style resolver looks up, so this
- * warning fires precisely when the renderer would fall back to `box`.
- */
-function unregisteredUrlName(
-  node: ValueNode,
-  spec: ValueSpec,
-  isRegisteredShape: (name: string) => boolean,
-): string | undefined {
-  if (node.kind !== "function" || node.name !== "url") return undefined;
-  if (!specAcceptsUrl(spec)) return undefined;
-  return isRegisteredShape(node.argRaw) ? undefined : node.argRaw;
 }
 
 function readsNumbers(spec: ValueSpec): boolean {

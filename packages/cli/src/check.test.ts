@@ -262,3 +262,44 @@ describe("karasu check", () => {
     expect(rendered.stderr).toContain("KRS121");
   });
 });
+
+// AT-4501 (docs/acceptance/4501-svg-file-as-shape.md)
+describe("karasu render and check — an SVG file as a shape", () => {
+  const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0z"/></svg>';
+
+  async function shop(shape: string): Promise<string> {
+    await mkdir(join(tmpDir, "theme/icons"), { recursive: true });
+    await krsFile("theme/icons/pay.svg", SVG);
+    await krsFile("theme/icons/notes.svg", "secret notes");
+    await krsFile("theme/main.krs.style", `#Payment { shape: url("${shape}"); }`);
+    return krsFile(
+      "index.krs",
+      '@import "theme/main.krs.style"\nsystem Shop { label "Shop" service Payment { label "Pay" } }\n',
+    );
+  }
+
+  it("draws the file, by its path from the sheet, in one view and in all", async () => {
+    const entry = await shop("./icons/pay.svg");
+    for (const options of [{}, { view: "system" as const }]) {
+      const { stdout, stderr } = await run(() => render(entry, options));
+      expect(stdout).toContain(`href="data:image/svg+xml,${encodeURIComponent(SVG)}"`);
+      expect(stderr).not.toContain("style-shape-file");
+      expect(stderr).not.toContain("SVG file");
+    }
+  });
+
+  it.each([
+    ["./icons/gone.svg", "SVG file not found"],
+    ["./icons/notes.svg", "its root element is not <svg"],
+    ["https://example.com/pay.svg", "not an address"],
+  ])("warns of %s at the line of the sheet, and still draws the node", async (shape, message) => {
+    const entry = await shop(shape);
+    const checked = await run(() => check(entry));
+    expect(checked.stdout + checked.stderr).toMatch(/main\.krs\.style:1/);
+    expect(checked.stdout + checked.stderr).toContain(message);
+    const { stdout } = await run(() => render(entry, { view: "system" }));
+    expect(stdout).toContain('data-node-id="Payment"');
+    expect(stdout).not.toContain("<image");
+    expect(stdout).not.toContain("secret");
+  });
+});

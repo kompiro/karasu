@@ -161,6 +161,13 @@ function makeWarning(kind: Warning["kind"]): Warning {
       return { kind, params: { property: "color2" } };
     case "style-unknown-icon":
       return { kind, params: { property: "shape", name: "databse" } };
+    case "style-shape-file-not-found":
+      return { kind, params: { property: "shape", path: "./icons/pay.svg" } };
+    case "style-shape-file-unusable":
+      return {
+        kind,
+        params: { property: "shape", source: "./icons/pay.svg", reason: "not-svg" },
+      };
     case "client-resource-duplicate-id":
       return { kind, params: { clientId: "test-client", id: "ApiKey" } };
     case "client-capability-duplicate":

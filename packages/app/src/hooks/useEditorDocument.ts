@@ -53,6 +53,8 @@ interface EditorDocument {
   handleTidyStyle: () => void;
   /** True when the open file is a `.krs.style` stylesheet. */
   isStyleFile: boolean;
+  /** The open file is a picture (#4501): nothing that writes `.krs` may write into it. */
+  isSvgFile: boolean;
 }
 
 /**
@@ -177,6 +179,7 @@ export function useEditorDocument({
   const { handleFormat, handleTidyStyle } = useSourceFormatting(fileContent, handleEditorChange);
 
   const isStyleFile = currentFilePath?.endsWith(".krs.style") ?? false;
+  const isSvgFile = /\.svg$/i.test(currentFilePath ?? "");
 
   return {
     handleEditorChange,
@@ -187,5 +190,6 @@ export function useEditorDocument({
     handleFormat,
     handleTidyStyle,
     isStyleFile,
+    isSvgFile,
   };
 }

@@ -1,0 +1,6 @@
+@import "theme/main.krs.style"
+
+system Icons {
+  label "Icons"
+  service Payment { label "Payment" }
+}

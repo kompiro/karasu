@@ -68,7 +68,9 @@ same app with the editor enabled:
 - A **file tree** for creating, renaming, and deleting `.krs` and `.krs.style`
   files — all stored locally in your browser (OPFS), so your work persists
   between visits and never touches a server. A Markdown file of an imported ZIP is
-  listed too, and opens beside the diagram.
+  listed too, and opens beside the diagram. So is an SVG file, which a style sheet can use as
+  [the icon of a node](../spec/style.md#an-svg-file-of-your-own-experimental); to add one, make a file whose
+  name ends in `.svg` and paste its text.
 - The same live **preview pane** described below, updating as you type.
 
 You can open the playground in two browser tabs, for example to edit in one window

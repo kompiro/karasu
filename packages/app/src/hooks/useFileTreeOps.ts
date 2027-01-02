@@ -66,7 +66,7 @@ interface UseFileTreeOpsResult {
  * tree on success and invokes the matching callback so the caller can react
  * (e.g. reselect a renamed file).
  *
- * `createFile` defaults bare names to `.krs`; `.krs.style` is also accepted.
+ * `createFile` defaults bare names to `.krs`; `.krs.style` and `.svg` are also accepted.
  *
  * Creating and renaming never write over what is already there: the writes
  * below replace a file's content and merge a folder into another one without
@@ -104,7 +104,7 @@ export function useFileTreeOps({
     async (parentPath: string, name: string) => {
       if (!name.trim()) return null;
       let fileName = name.trim();
-      if (!fileName.endsWith(".krs") && !fileName.endsWith(".krs.style")) {
+      if (!/\.krs(\.style)?$/.test(fileName) && !/\.svg$/i.test(fileName)) {
         fileName += ".krs";
       }
       const fullPath = `${parentPath}/${fileName}`;

@@ -68,6 +68,24 @@ describe("fetchExampleProject", () => {
     expect(result.files.map((file) => file.path).sort()).toEqual(["system.krs", "theme.krs.style"]);
   });
 
+  it("fetches the SVG files a sheet names, and opens without one that is missing (#4501)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockFetch({
+        "system.krs": '@import "theme/a.krs.style"\nsystem S {}',
+        "theme/a.krs.style":
+          '#A { shape: url("../icons/pay.svg"); }\n#B { shape: url("./gone.svg"); }\n#C { shape: url("database"); }',
+        "icons/pay.svg": "<svg/>",
+      }),
+    );
+    const result = await fetchExampleProject("payment-platform", "en");
+    expect(result.files.map((file) => file.path).sort()).toEqual([
+      "icons/pay.svg",
+      "system.krs",
+      "theme/a.krs.style",
+    ]);
+  });
+
   it("throws on a fetch failure (404)", async () => {
     vi.stubGlobal("fetch", mockFetch({})); // entry missing → 404
     await expect(fetchExampleProject("payment-platform", "en")).rejects.toThrow(/HTTP 404/);

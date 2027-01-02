@@ -336,7 +336,7 @@ export function AppShell({
     onEditorReady,
     savesRef: editorSavesRef,
   });
-  const { handleEditorChange, trackAfterSaves, isStyleFile } = editorDocument;
+  const { handleEditorChange, trackAfterSaves, isStyleFile, isSvgFile } = editorDocument;
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 
@@ -484,7 +484,7 @@ export function AppShell({
     isEntityViewOpen,
     toggleEntityView,
     styleTargetPath: readOnly ? undefined : styleTargetPath,
-    onPickEdgeDirection: readOnly ? undefined : onPickEdgeDirection,
+    onPickEdgeDirection: readOnly || isSvgFile ? undefined : onPickEdgeDirection,
     readOnly,
     onExportSvg: downloadSvg,
     onExportDrawio,
@@ -529,7 +529,7 @@ export function AppShell({
               value={fileContent}
               onChange={handleEditorChange}
               onEditorReady={editorDocument.handleEditorReady}
-              onFormat={isStyleFile ? undefined : editorDocument.handleFormat}
+              onFormat={isStyleFile || isSvgFile ? undefined : editorDocument.handleFormat}
               onTidyStyle={isStyleFile ? editorDocument.handleTidyStyle : undefined}
               outsideChange={editorDocument.outsideChange}
               focusEditor={editorDocument.focusEditor}

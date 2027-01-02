@@ -281,7 +281,7 @@ export function PreviewPane({
 
   const handleContextMenu = useCallback(
     (e: MouseEvent<HTMLDivElement>) => {
-      if (readOnly) return;
+      if (readOnly || !onPickEdgeDirection) return;
       const target = e.target as Element;
       const edgeGroup = target.closest("[data-edge-canonical-id]");
       if (!edgeGroup) return;
@@ -300,7 +300,7 @@ export function PreviewPane({
         edgeLabel: edgeGroup.getAttribute("data-edge-label") ?? undefined,
       });
     },
-    [readOnly],
+    [readOnly, onPickEdgeDirection],
   );
 
   const handlePickDirection = useCallback(

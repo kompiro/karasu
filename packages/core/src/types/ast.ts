@@ -8,6 +8,7 @@ import type { EdgeDiagnosticParams } from "./edge-diagnostic-params.js";
 import type { ImportDiagnosticParams } from "./import-diagnostic-params.js";
 import type { RelatedLocation } from "./related-location.js";
 import type { RenderDiagnosticParams } from "./render-diagnostic-params.js";
+import type { StyleValueDiagnosticParams } from "./style-value-diagnostic-params.js";
 
 export type LogicalNodeKind =
   | "system"
@@ -806,7 +807,11 @@ export type { DiagnosticSeverity } from "./diagnostic-severity.js";
  * See ADR-34.
  */
 export interface DiagnosticParamsByCode
-  extends EdgeDiagnosticParams, ImportDiagnosticParams, RenderDiagnosticParams {
+  extends
+    EdgeDiagnosticParams,
+    ImportDiagnosticParams,
+    RenderDiagnosticParams,
+    StyleValueDiagnosticParams {
   // ── Token / parse structure ─────────────────────────────────────────────
   "token-type-mismatch": { expected: string; got: string; value: string };
   "unexpected-token-root": { tokenType: string; value: string };
@@ -921,25 +926,6 @@ export interface DiagnosticParamsByCode
   "expected-style-property-name": { got: string };
   "expected-semicolon-between-properties": { property: string };
   "unknown-edge-selector-attribute": { attribute: string };
-
-  // ── Style value validator (Phase 3) ────────────────────────────────────
-  "style-invalid-enum-value": { property: string; value: string; allowed: string[] };
-  "style-invalid-hex-color": { property: string; value: string };
-  "style-missing-length-unit": { property: string; value: string; allowedUnits: string[] };
-  "style-invalid-length-unit": {
-    property: string;
-    value: string;
-    unit: string;
-    allowedUnits: string[];
-  };
-  "style-out-of-range": { property: string; value: number; min?: number; max?: number };
-  "style-unknown-property": { property: string };
-  /**
-   * `shape: url("<name>")` names no registered icon (#2802). A warning, not
-   * an error: the renderer still draws the node, on a `box`. `name` is the
-   * `url()` argument as written, so a typo is visible in the message.
-   */
-  "style-unknown-icon": { property: string; name: string };
 
   // ── App-level synthetic diagnostics ─────────────────────────────────────
   // Constructed by the app when compile() throws, to surface a generic

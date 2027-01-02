@@ -27,6 +27,7 @@ const PARAMS_INTERFACES = [
   ["packages/core/src/types/edge-diagnostic-params.ts", "EdgeDiagnosticParams"],
   ["packages/core/src/types/import-diagnostic-params.ts", "ImportDiagnosticParams"],
   ["packages/core/src/types/render-diagnostic-params.ts", "RenderDiagnosticParams"],
+  ["packages/core/src/types/style-value-diagnostic-params.ts", "StyleValueDiagnosticParams"],
 ] as const;
 
 /** Member keys of `DiagnosticParamsByCode`. A part missing above fails "has a severity for exactly the diagnostic codes". */

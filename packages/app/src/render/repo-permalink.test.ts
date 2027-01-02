@@ -317,6 +317,83 @@ describe("resolveRepoPermalink", () => {
  * line bounded by Cloudflare's 16 KB URL limit, so the resolver must refuse
  * above `MAX_UNFURL_PAYLOAD` rather than emit an unusable redirect (TPL-2259).
  */
+describe("resolveRepoPermalink — SVG files of a shape (#4501)", () => {
+  const svgOf = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`;
+  const project = (sheet: string, files: Record<string, string>) => ({
+    "index.krs": '@import "theme/a.krs.style"\nsystem Shop { service Web {} }',
+    "theme/a.krs.style": sheet,
+    ...files,
+  });
+  const styleOf = (encoded: string | undefined) => {
+    const decoded = decodeShare(encoded ?? "");
+    if (!decoded) throw new Error("payload should decode");
+    return decoded.style ?? "";
+  };
+
+  it("carries the picture in the payload, by its path from the sheet", async () => {
+    const res = await resolveRepoPermalink(
+      "o/r@sha",
+      stubFetch(
+        project('#Web { shape: url("../icons/pay.svg"); }', {
+          "icons/pay.svg": svgOf('<path d="M1 2z"/>'),
+        }),
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(styleOf(res.encodedPayload)).toContain(encodeURIComponent('<path d="M1 2z"/>'));
+  });
+
+  it("opens the model without its pictures when only they do not fit", async () => {
+    let seed = 7;
+    const noise = Array.from({ length: 30_000 }, () =>
+      String.fromCharCode(97 + (((seed = (seed * 1103515245 + 12345) % 2147483648) >> 8) % 26)),
+    ).join("");
+    const res = await resolveRepoPermalink(
+      "o/r@sha",
+      stubFetch(
+        project('#Web { shape: url("../icons/big.svg"); }', {
+          "icons/big.svg": svgOf(`<desc>${noise}</desc>`),
+        }),
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(styleOf(res.encodedPayload)).toContain('url("../icons/big.svg")');
+  });
+
+  it("leaves requests for the rest of the model", async () => {
+    const names = Array.from({ length: 60 }, (_, i) => `i${i}.svg`);
+    const files = stubFetch(
+      project(
+        names.map((name) => `#Web { shape: url("./${name}"); }`).join("\n"),
+        Object.fromEntries(names.map((name) => [`theme/${name}`, svgOf("")])),
+      ),
+    );
+    let fetched = 0;
+    const res = await resolveRepoPermalink("o/r@sha", ((url: string) => {
+      fetched++;
+      return files(url);
+    }) as typeof fetch);
+    expect(res.status).toBe(200);
+    expect(fetched).toBe(40);
+  });
+
+  it("reads every sheet before the first picture", async () => {
+    const files = project('#Web { shape: url("../icons/a.svg"); }', {
+      "icons/a.svg": svgOf(""),
+      "theme/b.krs.style": "#Web { color: #123456; }",
+    });
+    // `a`, which names the picture, comes first.
+    files["index.krs"] = files["index.krs"].replace("\n", '\n@import "theme/b.krs.style"\n');
+    const fetchFiles = stubFetch(files);
+    const fetched: string[] = [];
+    await resolveRepoPermalink("o/r@sha", ((url: string) => {
+      fetched.push(url.replace(/.*\./, "."));
+      return fetchFiles(url);
+    }) as typeof fetch);
+    expect(fetched.slice(-3)).toEqual([".style", ".style", ".svg"]);
+  });
+});
+
 describe("resolveRepoPermalink — unfurl payload cap", () => {
   const ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 

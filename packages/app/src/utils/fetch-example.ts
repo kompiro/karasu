@@ -4,7 +4,13 @@
 // recursively from the same origin — `resolvePath` keeps every target under the
 // example root (it can't climb above "/"), so a crafted import can't escape.
 
-import { findOpenableExample, Parser, resolvePath } from "@karasu-tools/core";
+import {
+  findOpenableExample,
+  Parser,
+  resolvePath,
+  shapeFilesOf,
+  StyleParser,
+} from "@karasu-tools/core";
 
 const RAW_BASE = "https://raw.githubusercontent.com/kompiro/karasu/main/examples";
 
@@ -53,6 +59,8 @@ export async function fetchExampleProject(slug: string, lang: string): Promise<F
 
     const rel = abs.replace(/^\//, "");
     const res = await fetch(`${root}/${rel}`, { redirect: "error" });
+    // Without its picture a node is drawn as a box, and the reader is told.
+    if (!res.ok && /\.svg$/i.test(rel)) continue;
     if (!res.ok) throw new Error(`Failed to fetch ${rel} (HTTP ${res.status})`);
     const content = await res.text();
     total += content.length;
@@ -69,6 +77,8 @@ export async function fetchExampleProject(slug: string, lang: string): Promise<F
         const target = resolvePath(abs, dep);
         if (isImportable(target) && !seen.has(target)) queue.push(target);
       }
+    } else if (rel.endsWith(".krs.style")) {
+      queue.push(...shapeFilesOf(StyleParser.parse(content).value, abs));
     }
   }
 

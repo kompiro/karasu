@@ -32,7 +32,7 @@ export function collectModelWarnings(krsFile: KrsFile, sheets: StyleSheet[]): Wa
   // `validateStyleValues` directly, so this translation is only for the
   // App / compile-pipeline path.
   for (let i = 1; i < sheets.length; i++) {
-    for (const d of validateStyleValues(sheets[i])) {
+    for (const d of validateStyleValues(sheets[i], { shapeFilesRead: true })) {
       const w = diagnosticToWarning(d);
       if (w) warnings.push(w);
     }
@@ -73,6 +73,10 @@ function diagnosticToWarning(d: Diagnostic): Warning | null {
       return { kind: "style-unknown-property", params: d.params, ...loc };
     case "style-unknown-icon":
       return { kind: "style-unknown-icon", params: d.params, ...loc };
+    case "style-shape-file-not-found":
+      return { kind: "style-shape-file-not-found", params: d.params, ...loc };
+    case "style-shape-file-unusable":
+      return { kind: "style-shape-file-unusable", params: d.params, ...loc };
     default:
       return null;
   }
