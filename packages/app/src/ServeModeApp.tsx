@@ -79,7 +79,7 @@ export function ServeModeApp() {
   const { t } = useTranslation();
   const [entryPath, setEntryPath] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<LoadError | null>(null);
-  // Bumped after each refetch so the style sheets the entry imports are read again.
+  // Bumped after each refetch so the exports and Show All Layers read the project again.
   const [sourceRevision, setSourceRevision] = useState(0);
   const recompileRef = useRef<(() => void) | null>(null);
   const entryPathRef = useRef<string | null>(null);

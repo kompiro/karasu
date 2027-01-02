@@ -4,8 +4,8 @@ import { useLatestRef } from "./useLatestRef.js";
 
 /**
  * The window an input must stay unchanged for before the visible view is
- * compiled. Exported so `useViewSvg` (#2758) settles the export builders on
- * the same edit the view compiles: one number, one meaning, and the export
+ * compiled. Exported so `useProjectBundles` (#2758) settles the export builders
+ * on the same edit the view compiles: one number, one meaning, and the export
  * can never lag or lead the diagram by a window of its own.
  */
 export const DEBOUNCE_MS = 300;

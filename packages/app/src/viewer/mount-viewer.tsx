@@ -154,7 +154,7 @@ function ViewerProject({ controller, seeded, onRevealNode, readOnly }: ViewerPro
   }, [entryPath, seeded, selectFile, dispatch]);
 
   // Files changed behind `fs`. The open file's text is held in state (the
-  // style sheets and the jump read it), so it is re-read when it is one of
+  // jump reads it), so it is re-read when it is one of
   // them; the compile itself reads `fs` and only needs to run again. Going
   // through UPDATE_FILE_CONTENT rather than SELECT_FILE keeps the view.
   useEffect(() => {

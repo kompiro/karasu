@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { InMemoryFileSystemProvider, loadProjectBundles } from "@karasu-tools/core";
+import { createElement, type ReactNode } from "react";
+import {
+  InMemoryFileSystemProvider,
+  loadProjectBundles,
+  type ProjectBundles,
+} from "@karasu-tools/core";
+import { PreviewToolbarSlotContext } from "../components/preview-toolbar-slot.js";
 import { ObservableFileSystemProvider } from "../fs/observable-provider.js";
 import { useProjectBundles } from "./useProjectBundles.js";
 
@@ -93,11 +99,74 @@ describe("useProjectBundles (#4564)", () => {
     expect(result.current!.drillDown()).toContain("#00ff00");
   });
 
+  it("follows an import of any name, in any folder", async () => {
+    const fs = await project({
+      [ENTRY]: `import "./.shared/more.krs"\n@import "brand.style"\n`,
+      "/project/.shared/more.krs": krs("First"),
+      "/project/brand.style": sheet("#ff0000"),
+    });
+    const { result } = renderHook(() => useProjectBundles(ENTRY, fs));
+    await wait(0);
+    await act(() => fs.writeFile("/project/.shared/more.krs", krs("Second")));
+    await wait(300);
+    expect(result.current!.drillDown()).toContain("Second");
+    await act(() => fs.writeFile("/project/brand.style", sheet("#00ff00")));
+    await wait(300);
+    expect(result.current!.drillDown()).toContain("#00ff00");
+  });
+
+  it("does not let a slow read replace a later one (TPL-1534)", async () => {
+    const fs = await project();
+    const { result } = renderHook(() => useProjectBundles(ENTRY, fs));
+    await wait(0);
+    let endSlow!: (bundles: ProjectBundles) => void;
+    vi.mocked(loadProjectBundles).mockReturnValueOnce(new Promise((end) => (endSlow = end)));
+    await act(() => fs.writeFile(ENTRY, krs("Second")));
+    await wait(300);
+    const old = result.current!;
+    await act(() => fs.writeFile(ENTRY, krs("Third")));
+    await wait(300);
+    expect(result.current!.drillDown()).toContain("Third");
+    await act(async () => endSlow(old));
+    expect(result.current!.drillDown()).toContain("Third");
+  });
+
+  it("keeps the last builders when a read fails, and drops them when the entry is gone", async () => {
+    const fs = await project();
+    const { result } = renderHook(() => useProjectBundles(ENTRY, fs));
+    await wait(0);
+    const first = result.current;
+    expect(first).toBeDefined();
+    const read = vi.spyOn(fs, "readFile").mockRejectedValue(new Error("busy"));
+    await act(() => fs.writeFile(ENTRY, krs("Second")));
+    await wait(300);
+    expect(result.current).toBe(first);
+    read.mockRestore();
+    await act(() => fs.delete(ENTRY));
+    await wait(300);
+    expect(result.current).toBeUndefined();
+  });
+
+  it("reads nothing for a host that hides every control that needs it", async () => {
+    const fs = await project();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(
+        PreviewToolbarSlotContext.Provider,
+        { value: { hide: ["share", "export", "allLayers"] } },
+        children,
+      );
+    const { result } = renderHook(() => useProjectBundles(ENTRY, fs), { wrapper });
+    await wait(0);
+    expect(result.current).toBeUndefined();
+    expect(reads()).toBe(0);
+  });
+
   it("does not read again for a snapshot or a document", async () => {
     const fs = await project();
     renderHook(() => useProjectBundles(ENTRY, fs));
     await wait(0);
     await act(() => fs.writeFile("/project/.snapshots/index.krs/1.krs", krs("Old")));
+    await act(() => fs.delete("/project/.snapshots/index.krs/1.krs"));
     await act(() => fs.writeFile("/project/notes.md", "text"));
     await wait(300);
     expect(reads()).toBe(1);

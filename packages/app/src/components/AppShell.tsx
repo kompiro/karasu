@@ -91,7 +91,7 @@ interface AppShellProps {
   readOnly?: boolean;
   /**
    * Bumped by a host whose files change behind `fs` (the VS Code webview), so
-   * the imported style sheets are read again (#3311).
+   * the project is read again for the exports and Show All Layers (#3311, #4564).
    */
   sourceRevision?: number;
   /**
