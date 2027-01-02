@@ -164,7 +164,8 @@ export function unselectedDirs(dirs: readonly string[], selected: readonly strin
   return dirs.filter((dir) => !selectedSet.has(dir));
 }
 
-function collectNotices(packageDir: string): DependencyNotice[] {
+/** The notices of everything `packageDir` and the workspace packages it bundles depend on. */
+export function collectNotices(packageDir: string): DependencyNotice[] {
   // Select by directory, not by name: the private workspace root is also
   // named `karasu`, and `--filter karasu` picks up its dependencies too.
   const cwd = realpathSync(packageDir);

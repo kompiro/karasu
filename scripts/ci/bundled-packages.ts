@@ -467,10 +467,14 @@ const WORKER_QUERY = /[?&](?:shared)?worker(?:[&=]|$)/;
  * `new Worker(new URL(…))` worker, a `?url` import) and a `?worker` import,
  * whose code Vite builds apart and inlines or emits without listing its
  * modules in the chunk.
+ *
+ * With `inlined`, for a config whose own plugin moves the chunks into the HTML,
+ * the output is read before that plugin runs.
  */
 export async function viteChunksInMemory(
   packageRoot: string,
   configFile: string,
+  { inlined = false }: { inlined?: boolean } = {},
 ): Promise<BuiltChunk[]> {
   const vitePath = createRequire(join(packageRoot, "package.json")).resolve("vite");
   const vite = (await import(pathToFileURL(vitePath).href)) as Vite;
@@ -486,12 +490,23 @@ export async function viteChunksInMemory(
   process.chdir(packageRoot);
   let result: unknown;
   let readers: CssReaders;
+  const beforeInlining: ViteOutputFile[] = [];
+  const keepOutput = {
+    name: "keep-output-before-inlining",
+    generateBundle: {
+      order: "pre",
+      handler: (_options: unknown, bundle: Record<string, ViteOutputFile>) => {
+        beforeInlining.push(...Object.values(bundle));
+      },
+    },
+  };
   try {
     result = await vite.build({
       root: packageRoot,
       configFile: join(packageRoot, configFile),
       logLevel: "silent",
       build: { write: false },
+      plugins: inlined ? [keepOutput] : [],
     });
     readers = await cssReadersFrom(packageRoot, configFile);
   } finally {
@@ -499,7 +514,7 @@ export async function viteChunksInMemory(
     if (nodeEnv !== undefined) process.env.NODE_ENV = nodeEnv;
   }
   const outputs = (Array.isArray(result) ? result : [result]) as { output?: ViteOutputFile[] }[];
-  const files = outputs.flatMap((output) => output.output ?? []);
+  const files = inlined ? beforeInlining : outputs.flatMap((output) => output.output ?? []);
   const scriptAssets = files.filter(
     (file) => file.type === "asset" && SCRIPT_FILE.test(file.fileName),
   );

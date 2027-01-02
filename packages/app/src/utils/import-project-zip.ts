@@ -3,7 +3,7 @@ import { isSafeRelativePath } from "@karasu-tools/core";
 
 const MODEL_EXTENSIONS = [".krs", ".krs.style"];
 /** The model's files, and what its `link` and the `shape` of a sheet can name. */
-const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ".md", ".svg"];
+export const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ".md", ".svg"];
 
 /**
  * Caps that guard a malicious ZIP from exhausting the tab's memory

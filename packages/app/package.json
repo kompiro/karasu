@@ -5,6 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    "./embedded-project": "./src/viewer/standalone/embedded-project.ts",
+    "./import-project-zip": "./src/utils/import-project-zip.ts",
     "./inline-share": "./src/utils/inline-share.ts",
     "./vscode-webview-protocol": "./src/viewer/vscode/protocol.ts"
   },
@@ -14,6 +16,7 @@
     "build:viewer": "vite build --config vite.viewer.config.ts",
     "build:serve": "vite build --config vite.serve.config.ts",
     "build:mcp-view": "vite build --config vite.mcp.config.ts",
+    "build:standalone-view": "vite build --config vite.standalone.config.ts",
     "build:vscode-webview": "vite build --config vite.vscode-webview.config.ts",
     "preview": "vite preview",
     "test": "vitest run",

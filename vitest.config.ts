@@ -23,6 +23,7 @@ export default defineConfig({
       "packages/lsp/vitest.config.ts",
       "packages/nest/vitest.config.ts",
       "packages/mcp/vitest.config.ts",
+      "packages/sandbox-skill/vitest.config.ts",
       "packages/vscode/vitest.config.ts",
       "packages/docs-site/vitest.config.ts",
       "scripts/vitest.config.ts",

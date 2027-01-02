@@ -108,7 +108,6 @@ karasu でリポジトリを構成図にする入口として、ホスト型の 
 ### D1. スキルの名前と置き場所
 
 - 名前は `karasu-reverse-sandbox`。ホスト型の `karasu-reverse` と両方を入れた人が見分けられる
-<!-- absent-path-next-line: a package this design creates (#4525) -->
 - 非公開のパッケージ `packages/sandbox-skill` を作る。ここで ZIP を組み立てる
 - `packages/skills` には入れない。入れると、CLI がすでにある Claude Code の利用者にも CLI の写しが届く
 - 共通の断片は `packages/mcp/skill/` に置く。ホスト型の `SKILL.md` は今の `gen:skill` が、このスキルの `SKILL.md` は

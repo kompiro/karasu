@@ -1,0 +1,99 @@
+name: Sandbox skill
+
+# Builds the ZIP of the `karasu-reverse-sandbox` skill, unpacks it outside the
+# checkout and runs it with no network (Issue #4569, design in #4525).
+#
+# A workflow of its own, and not steps of `ci.yml`, because what the skill says
+# is Markdown: `ci.yml` skips a PR that changes only `.md` files, and such a PR
+# could leave the committed SKILL.md behind its fragments, or name a command the
+# CLI does not have.
+#
+# The release PR raises the version in `packages/cli/package.json`, so the ZIP of
+# that version is built here before the merge.
+
+# The weekly run on main is for what no PR here changes: a new Node.js 24 or
+# runner image (TPL-976). Tuesday 20:43 UTC is Wednesday 05:43 JST.
+
+on:
+  schedule:
+    - cron: "43 20 * * 2"
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      # What the two guides are made of.
+      - "packages/mcp/skill/**"
+      - "packages/mcp/scripts/**"
+      - "packages/sandbox-skill/**"
+      # What the ZIP is made of: the CLI, its reference texts and the viewer.
+      # One line each: a path filter has no `{a,b}`.
+      - "packages/app/**"
+      - "packages/cli/**"
+      - "packages/core/**"
+      - "packages/i18n/**"
+      - "docs/spec/**"
+      - "docs/guide/notation-cookbook.md"
+      - "LICENSE"
+      - "pnpm-lock.yaml"
+      - "tsconfig.json"
+      - "scripts/ci/bundled-packages.ts"
+      - "scripts/ci/generate-third-party-notices.ts"
+      - "scripts/lint/skill-cli-refs.ts"
+      - ".github/workflows/sandbox-skill.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: sandbox-skill-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-skill:
+    name: Sandbox skill
+    # Skipped on draft PRs: see the note in `ci.yml` (ADR-2643).
+    if: github.event.pull_request.draft != true
+    # GitHub-hosted (ADR-1890): a build of seconds and one short browser test.
+    runs-on: ubuntu-latest
+    # The bounds of the two test steps plus setup and teardown (ADR-3257).
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @karasu-tools/sandbox-skill exec playwright install --with-deps chromium
+
+      - name: Install Playwright system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @karasu-tools/sandbox-skill exec playwright install-deps chromium
+
+      - name: The guides match their fragments
+        timeout-minutes: 5
+        run: |
+          pnpm --filter @karasu-tools/mcp exec vitest run scripts
+          pnpm --filter @karasu-tools/sandbox-skill run test
+
+      - name: The guides name commands the CLI has
+        run: pnpm run lint:skill-cli-refs
+
+      - name: Run the skill from its ZIP
+        timeout-minutes: 10
+        run: pnpm --filter @karasu-tools/sandbox-skill run test:pack

@@ -1,0 +1,29 @@
+{
+  "name": "@karasu-tools/sandbox-skill",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The karasu-reverse-sandbox skill: draws a repository inside the agent's own sandbox, with the karasu CLI it carries",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "gen:skill": "node scripts/gen-skill.ts",
+    "build": "pnpm --filter @karasu-tools/app run build:standalone-view && tsx scripts/build.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:pack": "vitest run --config vitest.pack.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@karasu-tools/app": "workspace:*",
+    "@karasu-tools/core": "workspace:*",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

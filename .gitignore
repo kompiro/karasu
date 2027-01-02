@@ -8,7 +8,9 @@ dist-serve/
 dist-vscode-webview/
 # The MCP server's diagram (packages/app, `pnpm build:mcp-view`), one HTML file (#4331).
 dist-mcp/
-# The same page staged for the MCP server (#4331).
+# The one-file viewer that the sandbox skill ships (packages/app, `pnpm build:standalone-view`, #4569).
+dist-standalone/
+# The MCP server's page, staged for it (#4331).
 packages/mcp/view/
 # The same build staged for karasu-nest's static assets (#2998).
 viewer-assets/
