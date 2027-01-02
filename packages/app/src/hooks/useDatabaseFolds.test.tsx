@@ -339,6 +339,18 @@ describe("what hides a highlighted table, and no more (#4540)", () => {
   );
   const has = (svg: string, id: string) => svg.includes(`data-node-id="${id}"`);
 
+  it("keeps the axis of the picture on screen while the source has errors", async () => {
+    const page = await show(model(80));
+    await page.press(() => page.view().setGroupBy("domain"));
+    const { svg } = page.view();
+    await page.edit(ENTRY, `system Broken { capability {\n${model(80)}`);
+    expect(page.view().svg).toBe(svg);
+    expect(page.view().groupBy).toBe("domain");
+    expect(page.view().hasDomainAxis).toBe(true);
+    await page.press(() => page.view().setGroupBy("boundary"));
+    expect(page.view().modelGroupBy).toBe("none");
+  });
+
   it("waits for a picture without errors", async () => {
     const page = await show(model(80));
     const { svg } = page.view();

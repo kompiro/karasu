@@ -238,7 +238,8 @@ sheet can change them.
 - **A canvas with many lines opens folded**: when a `database` canvas would draw more
   than 60 lines, its tables open as one card per boundary. With three boundaries or
   fewer, they open as one card per domain: the domain of the entity that the table
-  belongs to. A canvas that neither can split into two groups opens with every table.
+  belongs to. When that gives fewer than two groups, the other way is used, and a canvas
+  that neither can split into two groups opens with every table.
   **Group by** shows which one is in use, and you can choose the other, or **None**
   for every table. What you choose and open here stays for this canvas until you open
   another file or reload the page, and is not carried to other levels. Going over 60

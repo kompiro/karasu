@@ -130,17 +130,21 @@ const databaseDrawingOf = ({
   hasDomainAxis,
 });
 
-/** The picture to export for the one on screen: a `database` canvas with nothing folded (#4540). */
-function useExportSvg() {
+/** The last `database` canvas without errors: its folds, and the picture to export (#4540). */
+function useLastDatabase() {
   // By the SVG it goes with: the last one stays on screen while the source has errors.
-  const unfolded = useRef<{ svg: string; render: () => string } | null>(null);
+  const last = useRef<{ svg: string; view: DatabaseView } | null>(null);
   return useMemo(
     () => ({
       remember: (svg: string, view: DatabaseView | undefined): void => {
-        unfolded.current = view ? { svg, render: view.renderUnfolded } : null;
+        last.current = view ? { svg, view } : null;
       },
-      of: (svg: string): string =>
-        unfolded.current?.svg === svg ? unfolded.current.render() : svg,
+      /** What `svg` was drawn with; `undefined` when it is not that canvas. */
+      drawingOf: (svg: string): DatabaseDrawing | undefined =>
+        last.current?.svg === svg ? databaseDrawingOf(last.current.view) : undefined,
+      /** With nothing folded. */
+      exportOf: (svg: string): string =>
+        last.current?.svg === svg ? last.current.view.renderUnfolded() : svg,
     }),
     [],
   );
@@ -197,7 +201,7 @@ export function useSystemView(
     comparedWith: [comparison, compareEntryPath],
   });
   const { foldsKey, expandKey } = foldState;
-  const exported = useExportSvg();
+  const lastDatabase = useLastDatabase();
   const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
 
   const lastEntityView = useLastEntityView();
@@ -254,7 +258,7 @@ export function useSystemView(
     const databaseView = diff ? diff.databaseView : sysBase.databaseView;
     const database = databaseView && databaseDrawingOf(databaseView);
     const model = publishedModelOf(sysBase);
-    const toState = (s: string): SystemViewState => ({
+    const toState = (s: string, drawn = database): SystemViewState => ({
       svg: s,
       svgViewPath: viewPath,
       svgFoldsKey: foldsKey,
@@ -267,7 +271,7 @@ export function useSystemView(
       physicalTargets: sysBase.physicalTargets,
       nodeDiff,
       nodeDiffByPath,
-      database,
+      database: drawn,
       compiledEntryPath: entryPath,
       compiledOpening: opening,
       settledEntryPath: entryPath,
@@ -293,9 +297,9 @@ export function useSystemView(
         lastEntityView.remember(currentKey, sysBase);
         if (diagnostics.some((d) => d.severity === "error")) return;
         foldState.remember(databaseView);
-        exported.remember(svg, databaseView);
+        lastDatabase.remember(svg, databaseView);
       },
-      errorState: (svgToShow) => toState(svgToShow),
+      errorState: (shown) => toState(shown, lastDatabase.drawingOf(shown)),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
       getDiagnostics: (s) => s.diagnostics,
@@ -366,7 +370,7 @@ export function useSystemView(
   return {
     ...result,
     ...foldControls,
-    getExportSvg: useCallback(() => exported.of(result.svg), [exported, result.svg]),
+    getExportSvg: useCallback(() => lastDatabase.exportOf(result.svg), [lastDatabase, result.svg]),
     selectedFacets: liveSelectedFacets,
     toggleFacet,
   };
