@@ -262,6 +262,17 @@ describe("a highlighted entity in a folded domain (#4541)", () => {
     expect(foreignIn(page.svg())).toEqual(ids("T", 6));
   });
 
+  it("is found by the id a shared link has, when one foreign entity alone has it", async () => {
+    const named = { type: "SET_HIGHLIGHTED_NODE", nodeId: "T3", nodePath: "Shop.App.Targets.T3" };
+    const page = await show(model(20), { highlight: { id: "T3", path: null } });
+    expect(page.dispatch.mock.calls).toEqual([[named]]);
+    const own = await show(model(20, "entity T3 {}"), { highlight: { id: "T3", path: null } });
+    expect(own.dispatch).not.toHaveBeenCalled();
+    const twice = model(20).replace("entity C0 {", "entity T3 { T3 -> Core.Hub }\nentity C0 {");
+    const two = await show(twice, { highlight: { id: "T3", path: null } });
+    expect(two.dispatch).not.toHaveBeenCalled();
+  });
+
   it("ends the highlight when the reader folds the domain again", async () => {
     const page = await show(model(20));
     await page.go({ highlight: { id: "T3", path: "Shop.App.Targets.T3" } });

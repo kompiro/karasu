@@ -90,6 +90,17 @@ test("an id in a document opens the domain of its entity alone (AC-3)", async ({
   await expect(page.locator(".breadcrumb-current")).toHaveText("Core");
 });
 
+test("a shared link opens the domain of the entity it names (AC-3)", async ({ page, opfs }) => {
+  await expect(folded(page)).toHaveCount(2);
+  await page.goto("about:blank");
+  await opfs.gotoApp("/#krs-entity-Core:T3");
+  await expect(page.locator('[data-source-node-path="Shop.App.Targets.T3"]')).toHaveClass(
+    /karasu-highlighted/,
+  );
+  await expect(foreign(page)).toHaveCount(6);
+  await expect(folded(page)).toHaveCount(1);
+});
+
 test("Export SVG writes every foreign entity, and leaves the screen folded (AC-4)", async ({
   page,
 }) => {

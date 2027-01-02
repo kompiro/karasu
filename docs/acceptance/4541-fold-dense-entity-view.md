@@ -51,6 +51,10 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4541-fold-dense-entity-view.spec.ts` › `an id in a document opens the domain of its entity alone (AC-3)`
 
+- [x] 共有リンクを開くと、リンクが名指す entity のドメインだけが開き、そのカードがハイライトされる。同じ id の entity がほかにもあれば、どれか決まらないので開かない
+
+  > ✅ Automated — `packages/e2e/tests/at-4541-fold-dense-entity-view.spec.ts` › `a shared link opens the domain of the entity it names (AC-3)`、`packages/app/src/hooks/useEntityFolds.test.tsx` › `is found by the id a shared link has, when one foreign entity alone has it`
+
 - [x] ハイライトの指定（VS Code のカーソルもここを通る）で開き、読み手が畳み直せる。パースエラーの間は、エラーが無くなってから開く
 
   > ✅ Automated — `packages/app/src/hooks/useEntityFolds.test.tsx` › `opens its domain alone`、`ends the highlight when the reader folds the domain again`、`waits for a picture without errors`

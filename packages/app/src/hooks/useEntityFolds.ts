@@ -32,15 +32,25 @@ export function useEntityFolds(canvas: FoldedCanvas) {
   };
 }
 
-/** Keeps how the entity view on screen opened, and opens the domain of a highlighted entity. */
+/**
+ * Keeps how the entity view on screen opened, and opens the domain of a highlighted entity.
+ * A shared link names an entity by its id alone, and a foreign one is found by its path.
+ */
 export function useEntityFoldsOnScreen(
   highlighted: Omit<Parameters<typeof useUnfoldHighlighted>[0], "folds">,
-  { folds, isOnScreen, markSeen }: EntityFoldControls,
+  { folds, foreignPathOf, isOnScreen, markSeen }: EntityFoldControls,
 ): void {
-  const { isShown } = highlighted;
+  const { nodeId, nodePath, isShown, dispatch } = highlighted;
   useEffect(() => {
     if (isShown && isOnScreen) markSeen();
   }, [isShown, isOnScreen, markSeen]);
+  const path =
+    isShown && folds.areDrawn && nodeId !== null && nodePath === null
+      ? foreignPathOf(nodeId)
+      : undefined;
+  useEffect(() => {
+    if (path !== undefined) dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId, nodePath: path });
+  }, [path, nodeId, dispatch]);
   useUnfoldHighlighted({ ...highlighted, folds });
 }
 
@@ -48,6 +58,8 @@ export function useEntityFoldsOnScreen(
 export interface EntityFoldControls {
   toggleGroup: (frameId: string) => void;
   folds: Folds;
+  /** The path of the one foreign entity with this id, unless the domain has one too. */
+  foreignPathOf: (nodeId: string) => string | undefined;
   /** Whether any foreign domain has a frame, or the card it folds to. */
   anyCollapsible: boolean;
   allCollapsed: boolean;
@@ -119,11 +131,22 @@ export function useEntityFoldControls(
       },
     };
   }, [areDrawn, frameOf, setFolded, isFrameFolded, isFoldedByReader]);
+  const foreignPathOf = useCallback(
+    (nodeId: string) => {
+      if (view?.nodeMetadata.has(nodeId)) return undefined;
+      const named = [...(frameOf?.keys() ?? [])].filter(
+        (path) => parseNodePathRefId(path).at(-1) === nodeId,
+      );
+      return named.length === 1 ? named[0] : undefined;
+    },
+    [view, frameOf],
+  );
   const getExportSvg = useCallback(() => exportOf(svg), [exportOf, svg]);
   return useMemo(
     () => ({
       toggleGroup,
       folds,
+      foreignPathOf,
       anyCollapsible,
       allCollapsed,
       onCollapseAllToggle,
@@ -134,6 +157,7 @@ export function useEntityFoldControls(
     [
       toggleGroup,
       folds,
+      foreignPathOf,
       anyCollapsible,
       allCollapsed,
       onCollapseAllToggle,

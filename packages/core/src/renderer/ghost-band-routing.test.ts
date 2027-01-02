@@ -390,35 +390,53 @@ ${below.map((d) => `    domain ${d} {\n      entity ${d}0 {}\n    }`).join("\n")
   });
 });
 
-describe("ghost band routing on rows of single cards (#4541)", () => {
-  // The cards stand in rows wider than the focus frame and no frame holds them, as the
-  // folded domains of a dense entity view do. A gutter beside the focus frame meets them.
-  const domains = Array.from({ length: 24 }, (_, i) => `D${i}`);
-  const src = `system S {
+// Each side alone: the rows of one would widen the lanes for the other.
+describe.each(["above", "below"])(
+  "ghost band routing on rows of single cards %s (#4541)",
+  (side) => {
+    // The cards stand in rows wider than the focus frame and no frame holds them, as the
+    // folded domains of a dense entity view do. A gutter beside the focus frame meets them.
+    const domains = Array.from({ length: 24 }, (_, i) => `D${i}`);
+    const refersTo = (i: number) =>
+      side === "above" ? `D${i}x -> Hub.E${i % 3}` : `E${i % 3} -> D${i}.D${i}x`;
+    const hub = (e: number) =>
+      side === "above"
+        ? ""
+        : domains.flatMap((_, i) => (i % 3 === e ? [refersTo(i)] : [])).join("\n");
+    const src = `system S {
   service A {
     domain Hub {
-      entity E0 { E0 -> E1 }
-      entity E1 { E1 -> E2 }
-      entity E2 {}
+      entity E0 {
+        E0 -> E1
+        ${hub(0)}
+      }
+      entity E1 {
+        E1 -> E2
+        ${hub(1)}
+      }
+      entity E2 {
+        ${hub(2)}
+      }
     }
   }
   service B {
-${domains.map((d, i) => `    domain ${d} { entity ${d}x { ${d}x -> Hub.E${i % 3} } }`).join("\n")}
+${domains.map((d, i) => `    domain ${d} { entity ${d}x { ${side === "above" ? refersTo(i) : ""} } }`).join("\n")}
   }
 }`;
-  const { res } = layoutOf(src, (s) => extractEntityView(s, ["S", "A", "Hub"]));
+    const { res } = layoutOf(src, (s) => extractEntityView(s, ["S", "A", "Hub"]));
 
-  it("has two rows or more, wider than the focus frame", () => {
-    const cards = [...res.nodes.values()].filter((n) => n.ghostBand !== undefined);
-    expect(new Set(cards.map((n) => n.y + n.height)).size).toBeGreaterThan(1);
-    expect(Math.min(...cards.map((n) => n.x))).toBeLessThan(focusOf(res).x);
-  });
+    it("has two rows or more, wider than the focus frame", () => {
+      const cards = [...res.nodes.values()].filter((n) => n.ghostBand === side);
+      expect(new Set(cards.map((n) => n.y)).size).toBeGreaterThan(1);
+      expect(Math.min(...cards.map((n) => n.x))).toBeLessThan(focusOf(res).x);
+    });
 
-  it("runs no line behind a card", () => {
-    expect(bandEdges(res)).toHaveLength(domains.length);
-    expect(bandPenetrations(res)).toEqual([]);
-  });
-});
+    it("runs no line behind a card", () => {
+      expect(bandEdges(res)).toHaveLength(domains.length);
+      expect(bandPenetrations(res)).toEqual([]);
+    });
+  },
+);
 
 describe("ghost band routing beside a ghost system (#3881)", () => {
   // The service view fixture with a caller system: the frame around the band

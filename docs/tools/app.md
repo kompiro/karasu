@@ -173,7 +173,7 @@ The three dimensions behind System / Deploy / Org are explained in
   many relations it stands for, and a press lists them. A frame you open stays open until
   you open another file or reload the page, or an edit turns its relations round so that
   it stands on the other side. Reaching 20 while you edit does not fold
-  the view you have seen. An id in a project document or the cursor in VS Code opens the
+  the view you have seen. An id in a project document, a shared link or the cursor in VS Code opens the
   frame that holds the entity. While the source has errors, the last picture stays and the
   cards do not open.
 - **Node details** — click a leaf node (or its info button) to open a side panel
