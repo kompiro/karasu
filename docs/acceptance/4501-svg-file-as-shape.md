@@ -6,7 +6,7 @@ type: product
 
 - **日付**: 2027-01-01
 - **関連 Issue**: [#4501](https://github.com/kompiro/karasu/issues/4501)
-- **関連 ADR**: [ADR-9005](../adr/9005-svg-icon-file-import.md)、[ADR-2802](../adr/2802-builtin-icon-registration.md)、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)
+- **関連 ADR**: [ADR-9005](../adr/9005-svg-icon-file-import.md)、[ADR-2802](../adr/2802-builtin-icon-registration.md)、[ADR-1314](../adr/1314-krs-spec-v1-freeze.md)、[ADR-4501](../adr/4501-svg-file-as-shape.md)
 - **Related TPLs**: [TPL-4501](../test-perspectives/TPL-4501-authors-picture-is-embedded-as-an-image.md)、[TPL-168](../test-perspectives/TPL-168-trust-boundary-input-validation.md)、[TPL-1001](../test-perspectives/TPL-1001-display-mode-cross-surface.md)、[TPL-1032](../test-perspectives/TPL-1032-derived-state-staleness.md)、[TPL-2259](../test-perspectives/TPL-2259-shared-budget-enforced-at-every-producer.md)、[TPL-1799](../test-perspectives/TPL-1799-raster-pipeline-glyph-coverage.md)、[TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)
 
 > `shape: url("…")` が受け取るのは登録済みアイコンの名前だけで、作者は自分のアイコンを使えなかった。
