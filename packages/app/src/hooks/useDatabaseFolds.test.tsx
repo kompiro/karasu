@@ -122,6 +122,8 @@ async function show(source: string, first: Shown = {}) {
   return {
     view,
     dispatch,
+    /** Hands over what is open now, before it is compiled. */
+    open: (next: Shown) => hook.rerender(next),
     go: async (next: Shown) => {
       hook.rerender(next);
       await settle();
@@ -183,6 +185,20 @@ describe("a database canvas in the app (#4540)", () => {
     expect(cardsIn(page.view().svg)).toHaveLength(9);
     await page.press(() => page.view().onCollapseAllToggle());
     expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("keeps what was opened by one axis while another is taken", async () => {
+    const page = await show(model(80));
+    const [first] = groupsIn(page.view().svg);
+    await page.press(() => page.view().toggleGroup(first));
+    await page.press(() => page.view().setGroupBy("domain"));
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+    await page.press(() => page.view().setGroupBy("boundary"));
+    expect(cardsIn(page.view().svg)).toHaveLength(3);
+    await page.press(() => page.view().setGroupBy("domain"));
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
   });
 
   it("keeps the axis chosen here to this canvas", async () => {
@@ -264,6 +280,39 @@ describe("a highlighted table in a folded group (#4540)", () => {
       nodeId: null,
     });
     expect(cardsIn(page.view().svg)).toEqual([]);
+  });
+
+  it("opens the group of the axis the reader takes next", async () => {
+    const highlight = { id: "t5", path: null };
+    const page = await show(model(80), { highlight });
+    await page.press(() => page.view().setGroupBy("domain"));
+    await settle();
+    expect(cardsIn(page.view().svg)).toContain("t5");
+    expect(groupsIn(page.view().svg)).toHaveLength(2);
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("opens the group that only a compare had open, when the compare ends", async () => {
+    const highlight = { id: "t0", path: null };
+    const page = await show(model(80).replace("t0 -> t4\n", ""));
+    await page.edit(BEFORE, model(80));
+    await page.go({ compareWith: BEFORE });
+    await page.go({ compareWith: BEFORE, highlight });
+    expect(cardsIn(page.view().svg)).toContain("t0");
+    await page.go({ highlight });
+    await settle();
+    expect(cardsIn(page.view().svg)).toContain("t0");
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("waits for the picture of the file that is open now, at the same level", async () => {
+    const page = await show(model(80));
+    expect(page.view().folds.areDrawn).toBe(true);
+    await page.edit(BEFORE, model(80));
+    page.open({ entry: BEFORE, opening: 1 });
+    expect(page.view().folds.areDrawn).toBe(false);
+    await settle();
+    expect(page.view().folds.areDrawn).toBe(true);
   });
 
   it("opens the group again after the highlight was on a node of another canvas", async () => {

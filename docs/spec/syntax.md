@@ -1938,7 +1938,8 @@ boundary frame around it, exactly as the team axis does — both axes resolve
 **per view, at every drill-down level** (see the `contains` bullet below), and
 the two axes are **mutually exclusive** (you pick one at a time) and
 **independent** (a node can sit in team A under *Group by: team* and boundary X
-under *Group by: boundary*).
+under *Group by: boundary*). In the app, the canvas of a `database` can also be
+grouped by **domain** (see "A dense canvas opens folded in the app", above).
 
 ```krs
 boundary payments {

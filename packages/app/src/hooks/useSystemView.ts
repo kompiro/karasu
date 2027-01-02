@@ -354,7 +354,7 @@ export function useSystemView(
       facetsKey,
     ],
   });
-  const foldControls = useFoldControls(foldState, result, viewPath);
+  const foldControls = useFoldControls(foldState, result, { viewPath, entryPath, opening });
   // Self-cleaning selection (TPL-1032): a facet edited out of the `.krs` must
   // not linger in the selection, where it would keep a legend row alive for a
   // facet the model no longer has. Intersecting on read rather than syncing on

@@ -19,7 +19,7 @@ function mountPane(first: { svg: string; areDrawn?: boolean; svgViewPath?: strin
         svgRef,
         svg,
         svgViewPath,
-        folds: { areDrawn, unfold, tableState: () => undefined },
+        folds: { areDrawn, unfold, tableState: () => undefined, tableAxis: undefined },
       });
     },
     { initialProps: first },

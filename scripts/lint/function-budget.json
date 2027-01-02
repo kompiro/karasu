@@ -22,7 +22,7 @@
     "packages/app/src/hooks/useViewSvg.ts::useViewSvg": 170,
     "packages/app/src/state/app-reducer.ts::appReducer": 159,
     "packages/cli/src/serve.ts::serve": 158,
-    "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 291,
+    "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 290,
     "packages/core/src/compile/compile.ts::_compileFromPreparedInput": 211,
     "packages/core/src/parser/block-contents.ts::parseBlockContentsWithProperties": 268,
     "packages/core/src/parser/node-parser.ts::parseNodeDecl": 163,

@@ -1,5 +1,7 @@
 import { nodePathRefId } from "../parser/node-path.js";
 import type { NodeDiffMeta } from "../diff/view-diff.js";
+import { declaredGroupOrderOf } from "../renderer/group-labels.js";
+import type { LayoutOptions } from "../renderer/layout-types.js";
 import { mergeMembership, parseBoundaryScopeKey, type KrsFile } from "../types/ast.js";
 
 /**
@@ -11,7 +13,7 @@ export function mergeBoundarySides(
   after: KrsFile,
   removedKeys: readonly string[],
   cards: ReadonlyMap<string, NodeDiffMeta>,
-): Pick<KrsFile, "boundaryMembership" | "scopedBoundaryMembership"> {
+): Pick<LayoutOptions, "boundaryMembership" | "scopedBoundaryMembership" | "declaredGroupOrder"> {
   const mergedBoundaryMembership = new Map<string, string[]>();
   for (const [id, boundaryIds] of after.boundaryMembership) {
     mergedBoundaryMembership.set(id, [...boundaryIds]);
@@ -53,5 +55,8 @@ export function mergeBoundarySides(
   return {
     boundaryMembership: mergedBoundaryMembership,
     scopedBoundaryMembership: mergedScopedBoundaryMembership,
+    declaredGroupOrder: [
+      ...new Set([after, before].flatMap((krsFile) => declaredGroupOrderOf(krsFile, "boundary"))),
+    ],
   };
 }

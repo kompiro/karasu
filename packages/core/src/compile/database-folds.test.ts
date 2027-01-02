@@ -136,6 +136,43 @@ describe("how a database canvas opens (#4540)", () => {
   });
 });
 
+describe("what counts as a group (#4540)", () => {
+  it("leaves out a boundary that has no frame, so that folding the other hides its table", () => {
+    const src = `system Shop { database Db {
+      table t0 {} table t1 {}
+      boundary Core { contains t0 }
+      boundary Pii { contains t0 }
+    } }`;
+    const byBoundary = open(src, { reader: { groupBy: "boundary" } });
+    const [core, ...others] = viewOf(byBoundary).groupsOf.get("t0")!;
+    expect(others).toEqual([]);
+    const folded = open(src, {
+      reader: { groupBy: "boundary", groups: new Map([[core, true]]) },
+    });
+    expect([...cardsIn(folded.svg)]).toEqual(["t1"]);
+  });
+
+  it("keeps both boundaries of a table where each has a frame", () => {
+    const src = `system Shop { database Db {
+      table t0 {} table t1 {} table t2 {}
+      boundary Core { contains t0 contains t1 }
+      boundary Pii { contains t0 contains t2 }
+    } }`;
+    const { groupsOf } = viewOf(open(src, { reader: { groupBy: "boundary" } }));
+    expect(groupsOf.get("t0")).toHaveLength(2);
+  });
+
+  it("takes a domain written in two blocks of its system for one", () => {
+    const part = (entities: string) => `service App { domain D { ${entities} } }`;
+    const src = `
+      system Shop { database Db { table t0 {} table t1 {} } ${part("entity A { table Db.t0 }")} }
+      system Shop { ${part("entity B { table Db.t0 } entity C { table Db.t1 }")} }`;
+    const { svg } = open(src, { reader: { groupBy: "domain", foldsAll: true } });
+    expect([...cardsIn(svg)]).toEqual([]);
+    expect(svg).toContain("D (2)");
+  });
+});
+
 describe("what the reader and the first draw add up to (#4540)", () => {
   const dense = model({ lines: 80, boundaries: 4, domains: 3 });
 

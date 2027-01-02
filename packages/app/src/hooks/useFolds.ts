@@ -24,10 +24,16 @@ export interface Folds {
    */
   readonly unfold: (nodeId: string) => void;
   /**
-   * Whether a table is drawn on the `database` canvas on screen or is in a folded group;
-   * `undefined` for a node that no group of that canvas holds, and on any other canvas.
+   * Whether a table is drawn on the `database` canvas on screen or is in a folded group,
+   * and then whether the reader folded it or the canvas did as it opened; `undefined` for
+   * a node that no group of that canvas holds, and on any other canvas.
    */
-  readonly tableState: (nodeId: string, nodePath: string | null) => "drawn" | "folded" | undefined;
+  readonly tableState: (
+    nodeId: string,
+    nodePath: string | null,
+  ) => "drawn" | "folded" | "folded-by-reader" | undefined;
+  /** What the `database` canvas on screen is grouped by. */
+  readonly tableAxis: GroupByMode | undefined;
 }
 
 /** What the system view offers to group, fold and open what it draws. */
@@ -84,6 +90,15 @@ interface FoldedDrawing {
   svgFoldsKey: string;
   diagnostics: readonly Diagnostic[];
   database?: DatabaseDrawing;
+  compiledEntryPath: string | null;
+  compiledOpening: number;
+}
+
+/** What is open now, which the drawing may still be behind. */
+interface OpenCanvas {
+  viewPath: readonly string[];
+  entryPath: string | null;
+  opening: number;
 }
 
 /**
@@ -152,9 +167,11 @@ export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
 interface FoldsValueArgs {
   areDrawn: boolean;
   database: DatabaseDrawing | undefined;
+  tableAxis: GroupByMode | undefined;
   /** The level on screen. */
   level: readonly string[];
   isGroupFolded: (group: string) => boolean;
+  isFoldedByReader: (group: string) => boolean;
   setTablesFolded: (groups: readonly string[], isFolded: boolean) => void;
   categories: ReturnType<typeof useCollapsibleSet<CategoryId>>;
   replaceGroups: () => void;
@@ -164,8 +181,10 @@ interface FoldsValueArgs {
 function useFoldsValue({
   areDrawn,
   database,
+  tableAxis,
   level,
   isGroupFolded,
+  isFoldedByReader,
   setTablesFolded,
   categories,
   replaceGroups,
@@ -174,6 +193,7 @@ function useFoldsValue({
   return useMemo<Folds>(
     () => ({
       areDrawn,
+      tableAxis,
       unfold: (nodeId) => {
         const holders = database?.groupsOf.get(nodeId) ?? [];
         const category = database?.categoryOf.get(nodeId);
@@ -195,18 +215,20 @@ function useFoldsValue({
         const category = database?.categoryOf.get(nodeId);
         if (holders.length === 0 && category === undefined) return undefined;
         if (nodePath !== null && nodePath !== nodePathRefId([...level, nodeId])) return undefined;
-        const isHidden =
-          (holders.length > 0 && holders.every(isGroupFolded)) ||
-          (category !== undefined && collapsedCategories.has(category));
-        return isHidden ? "folded" : "drawn";
+        // No canvas opens with a category folded.
+        if (category !== undefined && collapsedCategories.has(category)) return "folded-by-reader";
+        if (holders.length === 0 || !holders.every(isGroupFolded)) return "drawn";
+        return holders.some(isFoldedByReader) ? "folded-by-reader" : "folded";
       },
     }),
     [
       areDrawn,
       replaceGroups,
       database,
+      tableAxis,
       setTablesFolded,
       isGroupFolded,
+      isFoldedByReader,
       replaceCategories,
       collapsedCategories,
       level,
@@ -226,7 +248,7 @@ export function useFoldControls(
     foldsKey,
   }: ReturnType<typeof useFolds>,
   drawing: FoldedDrawing,
-  viewPath: readonly string[],
+  { viewPath, entryPath, opening }: OpenCanvas,
 ): FoldControls {
   const collapsedCategories = categories.set;
   const collapsedGroups = groups.set;
@@ -250,10 +272,12 @@ export function useFoldControls(
   const database = svgViewPath.join("/") === viewPath.join("/") ? drawing.database : undefined;
   const {
     isFolded: isTableGroupFolded,
+    isFoldedByReader,
     setFolded: setTablesFolded,
     foldAll: foldAllTables,
     setGroupBy: setDatabaseGroupBy,
   } = databaseFolds;
+  const tableAxis = database && (databaseFolds.groupBy ?? database.groupBy ?? "none");
   const isGroupFolded = useCallback(
     (id: string) => (database ? isTableGroupFolded(database, id) : collapsedGroups.has(id)),
     [database, isTableGroupFolded, collapsedGroups],
@@ -264,10 +288,10 @@ export function useFoldControls(
   );
   const setGroupBy = useCallback(
     (mode: GroupByMode) => {
-      if (database) setDatabaseGroupBy(mode);
+      if (database) setDatabaseGroupBy(mode, tableAxis ?? "none");
       else if (mode !== "domain") setModelGroupBy(mode);
     },
-    [database, setDatabaseGroupBy, setModelGroupBy],
+    [database, tableAxis, setDatabaseGroupBy, setModelGroupBy],
   );
   // In-place expansions count as "collapsible" too: Collapse all clears them,
   // giving a one-click return to the scoped-glance overview (#1923). Drillable
@@ -292,10 +316,16 @@ export function useFoldControls(
   const replaceExpansions = expansions.replace;
   const folds = useFoldsValue({
     areDrawn:
-      drawing.svgFoldsKey === foldsKey && !drawing.diagnostics.some((d) => d.severity === "error"),
+      // Another file can have the same level, and is compiled apart from the path (TPL-1534).
+      drawing.compiledEntryPath === entryPath &&
+      drawing.compiledOpening === opening &&
+      drawing.svgFoldsKey === foldsKey &&
+      !drawing.diagnostics.some((d) => d.severity === "error"),
     database,
+    tableAxis,
     level: svgViewPath,
     isGroupFolded,
+    isFoldedByReader,
     setTablesFolded,
     categories,
     replaceGroups,
@@ -324,7 +354,7 @@ export function useFoldControls(
   return {
     collapsedCategories,
     toggleCategory: categories.toggle,
-    groupBy: database ? (databaseFolds.groupBy ?? database.groupBy ?? "none") : groupBy,
+    groupBy: tableAxis ?? groupBy,
     modelGroupBy: groupBy,
     setGroupBy,
     hasDomainAxis: database?.hasDomainAxis === true,

@@ -431,7 +431,6 @@ export async function compileSystemDiff(
   const folds = resolveDatabaseFolds(
     diffed.slice,
     mergeStoreDomains(before, after, nodeDiffState),
-    options.groupBy,
     {
       ...boundarySides,
       ownerIndex: teams.ownerIndex,
@@ -439,7 +438,7 @@ export async function compileSystemDiff(
       edgeDiffState,
       nodeDiffMetaByPath: diffed.nodesByPath,
     },
-    options.databaseFolds,
+    options,
   );
   const groupBy = folds ? folds.groupBy : options.groupBy;
 

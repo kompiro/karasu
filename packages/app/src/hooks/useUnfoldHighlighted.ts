@@ -16,8 +16,9 @@ interface UnfoldHighlightedArgs {
  * the Outline, a shared link, a ghost card and the editor's cursor all name a node by
  * highlighting it, and the canvas can open with every table folded away.
  *
- * Once for each highlight. When the reader folds the group again the highlight has nothing
- * left to show, so it ends, and naming the same table once more opens the group again.
+ * When the reader folds the group again the highlight has nothing left to show, so it ends,
+ * and naming the same table once more opens the group again. A group that folds for another
+ * reason, such as another axis or the end of a compare, is opened for it.
  */
 export function useUnfoldHighlighted({
   nodeId,
@@ -32,17 +33,20 @@ export function useUnfoldHighlighted({
       answered.current = null;
       return;
     }
-    const highlight = JSON.stringify([nodeId, nodePath]);
-    // Another highlight between two of one table, also one that is no table here.
+    const highlight = JSON.stringify([nodeId, nodePath, folds.tableAxis]);
+    // Another highlight between two of one table, also one that is no table here, or
+    // other groups for the same one.
     if (answered.current !== highlight) answered.current = null;
     // Not on a picture that is about to change, nor on the last one before an error.
     const state = folds.areDrawn ? folds.tableState(nodeId, nodePath) : undefined;
     if (state === undefined) return;
-    if (answered.current === null) {
-      answered.current = highlight;
-      if (state === "folded") folds.unfold(nodeId);
-    } else if (state === "folded") {
+    const isAnswered = answered.current !== null;
+    answered.current = highlight;
+    if (state === "drawn") return;
+    if (isAnswered && state === "folded-by-reader") {
       dispatch({ type: "SET_HIGHLIGHTED_NODE", nodeId: null });
+    } else {
+      folds.unfold(nodeId);
     }
   }, [nodeId, nodePath, folds, isSystemView, dispatch]);
 }

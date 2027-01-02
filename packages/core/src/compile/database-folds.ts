@@ -3,18 +3,18 @@
  * groups are folded. A canvas with many lines opens folded. What the reader does after
  * that is the caller's to keep, per canvas; this file only says what the two add up to.
  */
-import type { KrsFile } from "../types/ast.js";
+import type { KrsFile, KrsNode } from "../types/ast.js";
 import type { CompileOptions } from "./compile-types.js";
-import type {
-  DatabaseAxis,
-  DatabaseFoldOptions,
-  DatabaseOpening,
-  DatabaseView,
-} from "./database-fold-types.js";
+import type { DatabaseAxis, DatabaseOpening, DatabaseView } from "./database-fold-types.js";
 import { groupingOptions } from "./grouping-options.js";
 import { canvasEdgesOf } from "../renderer/card-edge.js";
 import { categoryOf } from "../renderer/category-collapse.js";
-import { canvasMembershipFor, projectPathIndexOntoCanvas } from "../renderer/layout-grouping.js";
+import {
+  canvasMembershipFor,
+  projectPathIndexOntoCanvas,
+  resolveCanvasAxis,
+} from "../renderer/layout-grouping.js";
+import { declaredGroupOrderOf } from "../renderer/group-labels.js";
 import type { LayoutOptions } from "../renderer/layout-types.js";
 import type { RenderOptions } from "../renderer/render-options.js";
 import { edgeDiffKey } from "../view/edge-key.js";
@@ -53,6 +53,29 @@ function changedGroups(
   return [...changed];
 }
 
+/**
+ * The boundaries of each table that have a frame on this canvas (#2176). One without a
+ * frame has no control to fold it either, so it must not count as open.
+ */
+function framedBoundariesOf(slice: ViewSlice, layout: LayoutOptions): Membership {
+  const scope = canvasScopeOf(slice);
+  const options = { ...layout, groupBy: "boundary" } as const;
+  const membership = canvasMembershipFor(scope, options);
+  const isShown = (node: KrsNode) => {
+    const category = categoryOf(node);
+    return category === null || !layout.collapsedCategories?.has(category);
+  };
+  const shown = new Set(slice.childNodes.filter(isShown).map((n) => n.id));
+  const { groupIndex } = resolveCanvasAxis(membership, shown, options, scope);
+  const framed = new Set(groupIndex?.values());
+  return new Map(
+    slice.childNodes.flatMap(({ id }) => {
+      const groups = membership?.get(id)?.filter((group) => framed.has(group)) ?? [];
+      return groups.length > 0 ? [[id, groups] as const] : [];
+    }),
+  );
+}
+
 /** A table that a team owns is a finding (`invalid-owns`), but it is framed, and can fold. */
 function teamsOf(
   tables: ReadonlySet<string>,
@@ -72,9 +95,11 @@ function foldingAxis(boundaries: number, domains: number): DatabaseAxis | undefi
   return boundaries >= MIN_GROUPS ? "boundary" : undefined;
 }
 
+type FoldChoices = Pick<CompileOptions, "groupBy" | "collapsedCategories" | "databaseFolds">;
+
 /**
  * The axis and the folds of a `database` canvas; `undefined` for any other, and without
- * `options`, as the CLI compiles.
+ * `databaseFolds`, as the CLI compiles.
  *
  * `groupBy` is the axis chosen on the other levels. A canvas that opened folded does not
  * take it: a team chosen at the root would put every line back.
@@ -82,19 +107,14 @@ function foldingAxis(boundaries: number, domains: number): DatabaseAxis | undefi
 export function resolveDatabaseFolds(
   slice: ViewSlice,
   domains: StoreDomains,
-  groupBy: "team" | "boundary" | undefined,
   layout: LayoutOptions,
-  options: DatabaseFoldOptions | undefined,
+  { groupBy, collapsedCategories, databaseFolds }: FoldChoices,
 ): (Omit<DatabaseView, "renderUnfolded"> & { domains: StoreDomains }) | undefined {
-  if (!options || slice.containerNode?.kind !== "database") return undefined;
-  const { opening: known, reader = {} } = options;
+  if (!databaseFolds || slice.containerNode?.kind !== "database") return undefined;
+  const { opening: known, reader = {} } = databaseFolds;
   const tables = new Set(slice.childNodes.map((n) => n.id));
-  const boundaryAxis = canvasMembershipFor(canvasScopeOf(slice), {
-    ...layout,
-    groupBy: "boundary",
-  });
   const byAxis: Record<DatabaseAxis, Membership> = {
-    boundary: new Map([...(boundaryAxis ?? [])].filter(([id]) => tables.has(id))),
+    boundary: framedBoundariesOf(slice, { ...layout, collapsedCategories }),
     domain: new Map([...domains.axis].map(([id, group]) => [id, [group]])),
   };
 
@@ -181,21 +201,25 @@ export function drawDatabase(
 /** Draws the canvas of a level: a `database` with its folds, any other as `opts` groups it. */
 export function drawCanvas(
   { krsFile, slice, systems }: { krsFile: KrsFile } & ComparedSide,
-  { groupBy, collapsedGroups, databaseFolds }: CompileOptions,
+  options: CompileOptions,
   draw: (options: RenderOptions) => string,
 ): { svg: string; databaseView?: DatabaseView } {
+  const { groupBy, collapsedGroups } = options;
   const folds =
-    databaseFolds &&
+    options.databaseFolds &&
     resolveDatabaseFolds(
       slice,
       storeDomains(slice.containerNode, systems),
-      groupBy,
-      { ...krsFile, ownerIndex: krsFile.ownerTeamKeys },
-      databaseFolds,
+      {
+        ...krsFile,
+        ownerIndex: krsFile.ownerTeamKeys,
+        declaredGroupOrder: declaredGroupOrderOf(krsFile, "boundary"),
+      },
+      options,
     );
   if (!folds) return { svg: draw(groupingOptions(krsFile, groupBy, collapsedGroups)) };
   const axis = groupingOptions(krsFile, folds.groupBy, undefined);
-  return drawDatabase(folds, (options) => draw({ ...axis, ...options }));
+  return drawDatabase(folds, (folded) => draw({ ...axis, ...folded }));
 }
 
 /** The domains of a compare: the after model's, and for a removed table the one it had. */

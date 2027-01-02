@@ -211,21 +211,25 @@ export interface StoreDomains {
 export function storeDomains(store: KrsNode | null, systems: readonly KrsNode[]): StoreDomains {
   if (store?.kind !== "database") return { axis: new Map(), labels: new Map() };
   const leafIds = new Set(store.children.map(nodeId));
-  const entriesOf = new Map<string, Set<DomainEntityEntry>>();
+  // By its path: a system written in two blocks has an entry for each part of the domain.
+  const entriesOf = new Map<string, Map<string, DomainEntityEntry>>();
   for (const entry of systems.flatMap(buildDomainEntityIndex)) {
     for (const entity of entry.entities.values()) {
       const leaf = storeLeafOf(entity, store, leafIds);
       if (leaf === undefined) continue;
-      entriesOf.set(leaf, (entriesOf.get(leaf) ?? new Set()).add(entry));
+      const entries = entriesOf.get(leaf) ?? new Map<string, DomainEntityEntry>();
+      entriesOf.set(leaf, entries.set(nodePathRefId(entry.path), entry));
     }
   }
   const single = [...entriesOf].flatMap(([leaf, entries]) =>
-    entries.size === 1 ? [{ leaf, entry: [...entries][0] }] : [],
+    entries.size === 1 ? [...entries].map(([group, entry]) => ({ leaf, group, entry })) : [],
   );
-  const drawn = [...new Set(single.map(({ entry }) => entry))];
+  const drawn = new Map(single.map(({ group, entry }) => [group, entry]));
   return {
-    axis: new Map(single.map(({ leaf, entry }) => [leaf, nodePathRefId(entry.path)])),
-    labels: new Map(drawn.map((e) => [nodePathRefId(e.path), ghostDomainLabel(e, drawn)])),
+    axis: new Map(single.map(({ leaf, group }) => [leaf, group])),
+    labels: new Map(
+      [...drawn].map(([group, e]) => [group, ghostDomainLabel(e, [...drawn.values()])]),
+    ),
   };
 }
 

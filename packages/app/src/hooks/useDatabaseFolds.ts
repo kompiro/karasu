@@ -14,7 +14,15 @@ interface DatabaseFoldsArgs {
   comparedWith: readonly unknown[];
 }
 
-const UNTOUCHED: DatabaseReader = {};
+/** What the reader folded and opened among the groups of one axis. */
+type AxisFolds = Pick<DatabaseReader, "foldsAll" | "groups">;
+
+interface Reader extends DatabaseReader {
+  /** The folds of the axes the reader left, for when one is taken again. */
+  left?: ReadonlyMap<GroupByMode, AxisFolds>;
+}
+
+const UNTOUCHED: Reader = {};
 
 /**
  * How each `database` canvas is grouped and folded (#4540). Unlike the other levels, which
@@ -26,13 +34,13 @@ const UNTOUCHED: DatabaseReader = {};
  */
 export function useDatabaseFolds({ canvas, comparedWith }: DatabaseFoldsArgs) {
   const canvasKey = JSON.stringify(canvas);
-  const [readers, setReaders] = useState<ReadonlyMap<string, DatabaseReader>>(new Map());
+  const [readers, setReaders] = useState<ReadonlyMap<string, Reader>>(new Map());
   const reader = readers.get(canvasKey) ?? UNTOUCHED;
   // Not state: a picture that decides it is already drawn with it.
   const openings = useRef({ comparedWith, byCanvas: new Map<string, DatabaseOpening>() });
 
   const change = useCallback(
-    (update: (prev: DatabaseReader) => DatabaseReader) => {
+    (update: (prev: Reader) => Reader) => {
       setReaders((prev) => {
         const next = new Map(prev);
         next.set(canvasKey, update(prev.get(canvasKey) ?? UNTOUCHED));
@@ -41,9 +49,16 @@ export function useDatabaseFolds({ canvas, comparedWith }: DatabaseFoldsArgs) {
     },
     [canvasKey, setReaders],
   );
-  const setGroupBy = useCallback((groupBy: GroupByMode) => change(() => ({ groupBy })), [change]);
+  const setGroupBy = useCallback(
+    (groupBy: GroupByMode, drawn: GroupByMode) =>
+      change(({ foldsAll, groups, left }) => {
+        const folds = new Map(left).set(drawn, { foldsAll, groups });
+        return { ...folds.get(groupBy), groupBy, left: folds };
+      }),
+    [change],
+  );
   const foldAll = useCallback(
-    (foldsAll: boolean) => change(({ groupBy }) => ({ groupBy, foldsAll })),
+    (foldsAll: boolean) => change(({ groupBy, left }) => ({ groupBy, left, foldsAll })),
     [change],
   );
   const setFolded = useCallback(
@@ -80,6 +95,11 @@ export function useDatabaseFolds({ canvas, comparedWith }: DatabaseFoldsArgs) {
     isFolded: useCallback(
       (view: Pick<DatabaseView, "foldedGroups">, group: string): boolean =>
         reader.groups?.get(group) ?? reader.foldsAll ?? view.foldedGroups.includes(group),
+      [reader],
+    ),
+    /** Whether the reader folded `group`, and not how the canvas opened. */
+    isFoldedByReader: useCallback(
+      (group: string): boolean => reader.groups?.get(group) ?? reader.foldsAll ?? false,
       [reader],
     ),
     setGroupBy,

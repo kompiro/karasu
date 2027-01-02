@@ -36,8 +36,9 @@ const KRS = `system Shop {
 const folded = (page: Page) => page.locator(".preview-zoom-layer .krs-group-stub");
 const tables = (page: Page) => page.locator('.preview-zoom-layer [data-node-id^="t"]');
 
-/** Only the group of t5 is open, and t5 is lit. */
+/** Only the group of t5 is open, and t5 is lit and named by the URL. */
 async function expectShown(page: Page) {
+  await expect(page).toHaveURL(/#krs-system-Db:t5(\?|$)/);
   await expect(nodeLocator(page, "t5")).toHaveClass(/karasu-highlighted/);
   await expect(folded(page)).toHaveCount(3);
   await expect(tables(page)).toHaveCount(3);
