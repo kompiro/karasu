@@ -62,6 +62,12 @@ test("the same file shows in the preview, in icon mode, in the exports and behin
   );
   expect(exported).toContain(href);
 
+  await page.getByRole("button", { name: "Export options" }).click();
+  const drillDown = await readDownloadText(
+    await clickAndDownload(page.getByRole("menuitem", { name: "Export Drill-down SVG" })),
+  );
+  expect(drillDown).toContain(href);
+
   const popup = await openAllViews(page);
   expect(await shownPicture(popup.locator("use").first())).toBe(href);
   await expect(popup.locator("use").first()).toBeVisible();
