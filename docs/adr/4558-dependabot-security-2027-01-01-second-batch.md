@@ -36,12 +36,12 @@ Dependabot の security update PR も無かった。
 | #152 | `js-yaml` | GHSA-2xrw-5p2q-h55j / CVE-2026-162278 | 配列のキーの中で alias を繰り返すとメモリを使い切る | `>= 4.0.0, < 4.3.3` | 4.3.3 | 4.3.2 |
 | #153 | `ws` | GHSA-rx28-c24h-x234 / CVE-2026-162253 | 断片ごとに大きなバッファが残り、メモリを使い切る | `>= 8.0.0, < 8.23.2` | 8.23.2 | 8.23.1、8.23.4 |
 | #154 | `ws` | GHSA-w7p6-25gg-jppr / CVE-2026-162252 | 捕まえられない `TypeError` でプロセスが落ちる | `>= 8.0.0, < 8.23.2` | 8.23.2 | 同上 |
-| #155 | `ws` | GHSA-25qv-j4h4-x525 / CVE-2026-162251 | 細かい断片でイベントループが止まる | `>= 8.0.0, < 8.23.4` | 8.23.4 | 同上 |
+| #155 | `ws` | GHSA-25qv-j4h4-x525 / CVE-2026-162251 | 細かく分かれて届くデータでイベントループが止まる | `>= 8.0.0, < 8.23.4` | 8.23.4 | 同上 |
 | #156 | `ws` | GHSA-8862-65x6-997w / CVE-2026-162250 | 上限を超えた後も展開が続く | `>= 8.0.0, < 8.23.4` | 8.23.4 | 同上 |
 
 宣言レンジと突き合わせると、`ws: ^8.23.0` と `js-yaml@4: ^4.3.2` は、どちらも floor が脆弱範囲の内側にあった。直接の宣言は無い。
-利用元はすべて開発時の道具である。`ws` は `miniflare`（`packages/nest` の `wrangler`）と `selenium-webdriver`（ExTester）、
-`js-yaml` 4 系は `@kompiro/adr-tools` と `@kompiro/tpl-tools` が使う。
+利用元はどれも開発・テスト・デプロイの道具で、公開物にも Worker にも入らない。`ws` は `miniflare`（`packages/nest` の `cf` と
+`wrangler`）と `selenium-webdriver`（ExTester）、`js-yaml` 4 系は `@kompiro/adr-tools` と `@kompiro/tpl-tools` が使う。
 
 ## 決定
 
@@ -57,13 +57,15 @@ Dependabot の security update PR も無かった。
 ## 理由
 
 - **`ws` の floor は、4 件の修正版のうち高いほうの 8.23.4 にする。** 8.23.2 に合わせると、#155 と #156 の脆弱範囲の内側に残る
-- **上げる先の 2 つの版は、どの advisory にも入っていない**（ADR-4542 の手順で調べた）
+- **上げる先の 2 つの版は、GitHub の advisory データベースではどちらも該当なしだった**（ADR-4542 の手順で調べた）。ただし
+  `js-yaml` 4.3.3 は、データベースにまだ無い upstream の advisory 3 件の範囲に入っている（「影響」）。#4560 では気づいておらず、
+  この ADR のレビューで分かった
 - **外したキーは major をまたぐ override だった。** 当たる利用元が無いあいだは何もせず、glob 10 か minimatch 9 を宣言する
   パッケージが後から入ると、確かめていない利用元を黙って新しい major に乗せる。キーが無ければ、古い版は alert として見える。
   同じ major の中の floor として残した `brace-expansion@2`（ADR-3977）とは、この点が違う
-- **供給元に不審な点は無い。** publisher、ライセンス、依存は置き換えた版と同じで、ソースの差分は advisory の修正と合う。
-  どちらの版も前から provenance は無い。security fix なので 7 日の cooldown は待たない（ADR-1038）が、2 つとも公開から
-  7 日を過ぎていた
+- **供給元に不審な点は無い。** publisher、ライセンス、依存は置き換えた版と同じだった。ソースの差分は、`js-yaml` では advisory の
+  修正だけで、`ws` にはほかに 8.23.3 の handshake まわりの修正が入る。どちらの版も前から provenance は無い。security fix なので
+  7 日の cooldown は待たない（ADR-1038）が、2 つとも公開から 7 日を過ぎていた
 
 ### 検証
 
@@ -82,13 +84,20 @@ Dependabot の security update PR も無かった。
 
 ### `js-yaml` を 4.4.0 にする
 
-どの advisory にも入っていないが、2027-01-01 に公開されたばかりで、`minimumReleaseAge`（1 日）が採らない。4.3.3 で足りる。
+2027-01-01 に公開されたばかりで、`minimumReleaseAge`（1 日）が採らない。#152 は 4.3.3 で閉じる。4.4.0 も、翌日に公開された
+advisory（GHSA-82pm-4f9v-ffh7）の範囲に入った。
 
 ## 影響
 
 - 公開物とデプロイする Worker の中身は変わらない
+- **`js-yaml` は、もう一度上げる必要がある（[#4566](https://github.com/kompiro/karasu/issues/4566)）。** upstream が 2027-01-01 と 01-02 に
+  公開した 3 件（GHSA-crgq-37j7-w85h、GHSA-g2q5-q47w-mgwf、GHSA-82pm-4f9v-ffh7）は、4 系では 4.4.1 で直る。5 系の 2 つの版
+  （`mocha` と ExTester）も前の 2 件の範囲に入り、5.7.0 で直る
+- **ADR-4542 の問い合わせでは、パッケージの repo だけが公開した advisory は見えない。** そちらは
+  `gh api repos/<owner>/<repo>/security-advisories` で読める
 - **`cf`・`crossws`・`miniflare`・`playwright-core`・`vitest`・`wrangler` は、修正前の `ws` の写しを自分の bundle に持っている。** lock にも
-  alert にも現れず、override も届かないので、各パッケージの更新で入れ替わるのを待つ。`cf` は手元のほかに `nest-deploy.yml` の本番
-  デプロイでも動くが、デプロイする側のコマンドで、Worker には入らない。`crossws` は docs-site の依存（astro → unstorage → h3）で、
-  h3 は型だけを読む。残りの 4 つは開発とテストの道具である。`vite` の写しは 8.23.4 だった
+  alert にも現れず、override も届かないので、各パッケージの更新で入れ替わるのを待つ（`vite` の写しは 8.23.4 だった）。
+  `cf` と、`cf` が bundle のために呼ぶ `wrangler`、`wrangler` が読み込む `miniflare` は、karasu-nest の本番デプロイでも動く。デプロイする側の
+  コマンドで、Worker には入らない。`crossws` は docs-site の依存（astro → unstorage → h3）で、h3 は型だけを読む。
+  `playwright-core` と `vitest` はテストの道具である
 - `glob@13` と `minimatch@10` は、利用元が新しい major を宣言したら外せる（ADR-4542 のまま）
