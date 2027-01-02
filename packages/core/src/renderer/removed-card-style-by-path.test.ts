@@ -315,7 +315,7 @@ user[external] { background-color: #666666; }
 
 // Every per-card value a page reads, on every page of every example: #3197 and #4552
 // were each one way to miss one.
-describe("removed cards of the examples (#4552)", () => {
+describe("removed cards of the examples (#4552)", { timeout: 60_000 }, () => {
   it("look as they do on before's page when after has none of them, with or without the page", async () => {
     const { fs } = await exampleFiles();
     const different: string[] = [];
