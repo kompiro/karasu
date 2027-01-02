@@ -88,11 +88,23 @@ function teamsOf(
   );
 }
 
-/** Boundary when there are enough of them, else domain; the other one where that has too few groups. */
-function foldingAxis(boundaries: number, domains: number): DatabaseAxis | undefined {
-  if (boundaries >= MIN_BOUNDARIES_TO_FOLD_BY) return "boundary";
-  if (domains >= MIN_GROUPS) return "domain";
-  return boundaries >= MIN_GROUPS ? "boundary" : undefined;
+/** How many boundaries hold a table of this canvas, with a frame here or without one. */
+function boundariesWithTables(slice: ViewSlice, layout: LayoutOptions): number {
+  const membership = canvasMembershipFor(canvasScopeOf(slice), { ...layout, groupBy: "boundary" });
+  return new Set(slice.childNodes.flatMap(({ id }) => membership?.get(id) ?? [])).size;
+}
+
+/**
+ * Boundary when enough of them hold a table, else domain; the other one where that gives
+ * too few groups. Only a boundary with a frame is a group.
+ */
+function foldingAxis(
+  boundaries: number,
+  groups: Readonly<Record<DatabaseAxis, number>>,
+): DatabaseAxis | undefined {
+  const order: readonly DatabaseAxis[] =
+    boundaries >= MIN_BOUNDARIES_TO_FOLD_BY ? ["boundary", "domain"] : ["domain", "boundary"];
+  return order.find((axis) => groups[axis] >= MIN_GROUPS);
 }
 
 type FoldChoices = Pick<CompileOptions, "groupBy" | "collapsedCategories" | "databaseFolds">;
@@ -113,19 +125,24 @@ export function resolveDatabaseFolds(
   if (!databaseFolds || slice.containerNode?.kind !== "database") return undefined;
   const { opening: known, reader = {} } = databaseFolds;
   const tables = new Set(slice.childNodes.map((n) => n.id));
-  const byAxis: Record<DatabaseAxis, Membership> = {
+  const byAxis: Record<DatabaseAxis | "team", Membership> = {
     boundary: framedBoundariesOf(slice, { ...layout, collapsedCategories }),
     domain: new Map([...domains.axis].map(([id, group]) => [id, [group]])),
+    team: teamsOf(tables, slice, layout),
   };
 
   const decide = (): DatabaseOpening => {
     const isDense = canvasEdgesOf(slice).length > MAX_OPEN_DATABASE_LINES;
     const axis = isDense
-      ? foldingAxis(groupsIn(byAxis.boundary).size, groupsIn(byAxis.domain).size)
+      ? foldingAxis(boundariesWithTables(slice, layout), {
+          boundary: groupsIn(byAxis.boundary).size,
+          domain: groupsIn(byAxis.domain).size,
+        })
       : undefined;
     const opened = {
       boundary: changedGroups(slice, byAxis.boundary, layout),
       domain: changedGroups(slice, byAxis.domain, layout),
+      team: changedGroups(slice, byAxis.team, layout),
     };
     return axis === undefined ? { opened } : { axis, opened };
   };
@@ -133,13 +150,8 @@ export function resolveDatabaseFolds(
 
   const chosen = reader.groupBy ?? opening.axis ?? groupBy;
   const axis = chosen === "none" ? undefined : chosen;
-  const groupsOf: Membership =
-    axis === undefined
-      ? new Map()
-      : axis === "team"
-        ? teamsOf(tables, slice, layout)
-        : byAxis[axis];
-  const opened = axis === undefined || axis === "team" ? [] : opening.opened[axis];
+  const groupsOf: Membership = axis === undefined ? new Map() : byAxis[axis];
+  const opened = axis === undefined ? [] : opening.opened[axis];
   const isFolded = (group: string): boolean =>
     reader.groups?.get(group) ??
     reader.foldsAll ??

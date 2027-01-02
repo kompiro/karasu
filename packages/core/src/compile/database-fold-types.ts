@@ -12,7 +12,7 @@ export interface DatabaseOpening {
   /** The axis it opened folded by; absent when it opened as any other canvas does. */
   axis?: DatabaseAxis;
   /** The groups that were open from the start, because a compare shows a change in them. */
-  opened: Readonly<Record<DatabaseAxis, readonly string[]>>;
+  opened: Readonly<Record<DatabaseAxis | "team", readonly string[]>>;
 }
 
 /** What the reader changed on one `database` canvas. */

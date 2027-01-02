@@ -152,6 +152,29 @@ describe("what counts as a group (#4540)", () => {
     expect([...cardsIn(folded.svg)]).toEqual(["t1"]);
   });
 
+  const sharing = (domains: number) =>
+    model({
+      lines: 80,
+      domains,
+      extra: [
+        "boundary a { contains t0 contains t1 }",
+        "boundary b { contains t2 }",
+        "boundary c { contains t0 }",
+        "boundary d { contains t0 }",
+      ].join("\n"),
+    });
+
+  it("counts a boundary that holds a table, with a frame or without one", () => {
+    const view = viewOf(open(sharing(3)));
+    expect(view.groupBy).toBe("boundary");
+    expect(view.foldedGroups.length).toBeLessThan(4);
+  });
+
+  it("folds by domain where four boundaries make one frame", () => {
+    const src = sharing(3).replace("contains t2", "contains t0").replace("contains t1", "");
+    expect(viewOf(open(src)).groupBy).toBe("domain");
+  });
+
   it("keeps both boundaries of a table where each has a frame", () => {
     const src = `system Shop { database Db {
       table t0 {} table t1 {} table t2 {}
@@ -335,6 +358,16 @@ describe("a database canvas in a compare (#4540)", () => {
       .replaceAll(/^ *t\d+ -> t11$/gm, "");
     const { view } = await diff(base, after);
     expect(short(view.foldedGroups)).toEqual(["b0", "b1", "b2"]);
+  });
+
+  it("opens the team of a changed table, where the reader takes that axis", async () => {
+    const teams = "organization Org { team A { owns Shop.Db.t1 } team B { owns Shop.Db.t2 } }";
+    const after = base.replace("table t1 {}", 'table t1 { label "Renamed" }');
+    const reader = { groupBy: "team" } as const;
+    const { view, svg } = await diff(base + teams, after + teams, { reader });
+    expect(view.foldedGroups).toHaveLength(1);
+    expect(cardsIn(svg)).toContain("t1");
+    expect(cardsIn(svg)).not.toContain("t2");
   });
 
   it("opens a group with a changed relation inside it, and lets the reader fold it", async () => {
