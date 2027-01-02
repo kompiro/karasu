@@ -44,7 +44,7 @@ export type DetailPanelState =
       /** The canvas of its two cards on the diagram `svg`; null when none can be drawn. */
       pair: Visit | null;
       svg: string;
-      /** Set when the ⓘ of the focus canvas opened it. */
+      /** Set when the keyboard opened it, or the ⓘ of the focus canvas. */
       focus?: OpenedFocus;
     } & PanelPlace);
 

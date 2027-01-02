@@ -375,6 +375,12 @@ export interface ResolvedStyles {
   defaultNodeStyle: ResolvedNodeStyle;
   defaultEdgeStyle: ResolvedEdgeStyle;
   /**
+   * How a line that stands for several relations is drawn (#4539), by its kind and mark
+   * (`mergedStyleKey`). Only rules that hold for any such relation reach it: one that
+   * names an edge, or another tag, is about a relation and not about the line.
+   */
+  mergedEdges: ReadonlyMap<string, ResolvedEdgeStyle>;
+  /**
    * Per-node layout hints (e.g. `column`). Only nodes that resolved at
    * least one hint property are present. Empty when no `.krs.style` rule
    * produced a recognized layout hint.

@@ -5,6 +5,7 @@
  * former module-level set/reset state.
  */
 import type { KrsNode, LinkEntry } from "../types/ast.js";
+import type { FoldedCard } from "./folded-relations.js";
 import { OWNABLE_KIND_SET } from "../types/ast.js";
 import { displayGroupId, teamPathOf } from "../types/group-key.js";
 import type { ViewSlice } from "../view/view-slice.js";
@@ -138,7 +139,7 @@ export function cardLookupsOf({
  * old literals' key-presence differences carried no meaning.
  */
 export function makeLayoutNode(
-  node: KrsNode,
+  node: FoldedCard,
   key: string,
   opts: {
     label: string;
@@ -182,6 +183,7 @@ export function makeLayoutNode(
     width: opts.width,
     height: opts.height,
     ghost: opts.ghost ?? false,
+    ...(node.folded ? { folded: node.folded } : {}),
     ...(opts.ghostBand !== undefined ? { ghostBand: opts.ghostBand } : {}),
   };
 }

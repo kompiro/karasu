@@ -17,8 +17,11 @@ import type { LayoutEdge } from "./layout-types.js";
  */
 export function resolvedEdgeStyle(
   styles: ResolvedStyles,
-  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey">,
+  edge: Pick<LayoutEdge, "from" | "to" | "writtenTo" | "kind" | "styleKey" | "mergedStyleKey">,
 ): ResolvedEdgeStyle {
+  const merged =
+    edge.mergedStyleKey === undefined ? undefined : styles.mergedEdges.get(edge.mergedStyleKey);
+  if (merged) return merged;
   const to = edge.writtenTo ?? edge.to;
   return (
     (edge.styleKey === undefined ? undefined : styles.edges.get(edge.styleKey)) ??
@@ -26,6 +29,19 @@ export function resolvedEdgeStyle(
     styles.edges.get(edgeStyleKey(edge.from, to, undefined)) ??
     styles.defaultEdgeStyle
   );
+}
+
+/** Every look a line of the canvas can have, for the arrowheads to be defined in. */
+export function lineStylesOf(
+  styles: ResolvedStyles,
+  edges: readonly LayoutEdge[],
+): ResolvedEdgeStyle[] {
+  const merged = edges.filter((edge) => edge.mergedStyleKey !== undefined);
+  return [
+    styles.defaultEdgeStyle,
+    ...styles.edges.values(),
+    ...merged.map((edge) => resolvedEdgeStyle(styles, edge)),
+  ];
 }
 
 /**
