@@ -497,7 +497,9 @@ compiles or validates.
 An argument that ends in `.svg`, in upper or lower case, is a path to an SVG file. It
 is relative to the sheet that writes it, as in CSS, so a sheet and its icons can be
 moved together. `./` can be left out. A name that a host registered with `.svg` at
-its end is read as a path too, and no longer names that icon.
+its end is read as a path too, and no longer names that icon. The exception is a name that
+starts like an address, such as `brand:logo.svg`: it names the registered icon, and is
+reported when there is none.
 
 The file is drawn as a picture of 20 by 20 px in the card's top-left corner, where
 shape mode puts the pictogram of a built-in icon. It keeps its ratio, and the card, its text and

@@ -61,9 +61,10 @@ function hasSvgRoot(xml: string): boolean {
     if (end === -1) return false;
     rest = rest.slice(end).trimStart();
   }
-  const root = /^<(?:([\p{L}_][\p{L}\p{N}_.-]*):)?svg((?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?)>/u.exec(
-    rest,
-  );
+  const root =
+    /^<(?:([\p{L}_][\p{L}\p{N}_.-]*):)?svg((?:\s+[^\s=<>/"']+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>/u.exec(
+      rest,
+    );
   if (!root) return false;
   const declaration = root[1] === undefined ? "xmlns" : `xmlns:${root[1]}`;
   // The space before a name keeps this linear: without it, a long name that no `=` follows
@@ -75,9 +76,18 @@ function hasSvgRoot(xml: string): boolean {
     const value = double ?? single;
     const entity = /^&([^\s;&]+);$/.exec(value)?.[1];
     const prolog = text.slice(0, text.length - rest.length);
-    return (entity === undefined ? value : entityOf(prolog, entity)) === SVG_NAMESPACE;
+    const named = entity === undefined ? value : entityOf(prolog, entity);
+    return named !== undefined && withoutCharacterReferences(named) === SVG_NAMESPACE;
   }
   return false;
+}
+
+/** `text` with `&#103;` and `&#x67;` read as the character they stand for. */
+function withoutCharacterReferences(text: string): string {
+  return text.replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (reference, hex, decimal) => {
+    const code = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : reference;
+  });
 }
 
 /** The text a doctype gives `name`, as Adobe Illustrator writes the namespaces. */

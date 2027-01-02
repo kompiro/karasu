@@ -259,9 +259,9 @@ describe("an SVG file as a shape (#4501)", () => {
     expect(warnings.map((w) => w.kind)).toContain("style-shape-file-not-found");
   });
 
-  it("keeps drawing a registered icon whose name holds a colon", async () => {
-    registerIcon({ name: "brand:logo", body: '<path d="M1 1"/>' });
-    const fs = shop('#Payment { shape: url("brand:logo"); }');
+  it.each(["brand:logo", "brand:logo.svg"])("keeps drawing a registered %s", async (name) => {
+    registerIcon({ name, body: '<path d="M1 1"/>' });
+    const fs = shop(`#Payment { shape: url("${name}"); }`);
     const { svg, warnings } = await compileProject("/index.krs", fs);
     expect(svg).toContain('<path d="M1 1"/>');
     expect(warnings.filter((w) => w.kind.startsWith("style-"))).toEqual([]);

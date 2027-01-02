@@ -17,6 +17,7 @@ describe("pictureOfSvg", () => {
       `<svg width='1' data-a=">" xmlns = 'http://www.w3.org/2000/svg'/>`,
     ],
     ["a prefix", '<s:svg xmlns:s="http://www.w3.org/2000/svg"/>'],
+    ["character references", '<svg xmlns="http&#x3A;//www.w3.org/2000/sv&#103;"/>'],
   ])("draws %s as it is", (_, svg) => {
     expect(pictureOfSvg(svg)).toEqual(drawn(svg));
   });
@@ -29,6 +30,11 @@ describe("pictureOfSvg", () => {
     ["an svg of another namespace", '<svg xmlns="urn:x"/>'],
     ["a namespace bound to another prefix", '<svg xmlns:svg="http://www.w3.org/2000/svg"/>'],
     ["a longer element name", `<svgx ${NS}/>`],
+    ["an attribute without a value", `<svg ${NS} viewBox=><g/></svg>`],
+    ["an attribute without quotes", `<svg ${NS} width=24><g/></svg>`],
+    ["a name alone", `<svg ${NS} hidden><g/></svg>`],
+    ["two attributes without a space", `<svg ${NS}width="24"/>`],
+    ["a namespace of no character", '<svg xmlns="http://www.w3.org/2000/sv&#x110000;"/>'],
     ["an unclosed comment", `<!-- ${ICON}`],
     ["an unclosed doctype", `<!DOCTYPE svg [ ${ICON}`],
     ["half of a surrogate pair", `<svg ${NS}>\uD800</svg>`],
@@ -56,6 +62,8 @@ describe("pictureOfSvg", () => {
       `<svg ${"a".repeat(60_000)}>`,
       `<svg a${" ".repeat(60_000)}>`,
       `<svg ${" a=".repeat(20_000)}>`,
+      `<svg ${" a=''".repeat(12_000)}`,
+      `<svg xmlns="${"&#1".repeat(20_000)}">`,
       `<!DOCTYPE svg [${"<!--".repeat(15_000)}`,
       `<!DOCTYPE svg [${"<!ENTITY a '' ".repeat(4_000)}]><svg xmlns="&b;">`,
       `<!DOCTYPE ${"[".repeat(60_000)}`,
