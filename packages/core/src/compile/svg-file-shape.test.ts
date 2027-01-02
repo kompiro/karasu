@@ -285,6 +285,43 @@ describe("an SVG file as a shape (#4501)", () => {
     expect(svg).toContain(uriOf(RED));
   });
 
+  it("is on the cards of a database canvas with a folded group", () => {
+    const model = `system Shop {
+  database Db {
+    table orders {}
+    table customers {}
+    table audit_log {}
+    orders -> audit_log
+    boundary sales {
+      contains orders
+      contains customers
+    }
+  }
+}`;
+    const picture = `shape: url("data:image/svg+xml,${encodeURIComponent(BLUE)}");`;
+    const canvas = (style: string, collapsedGroups?: ReadonlySet<string>) => {
+      const result = compile(model, {
+        diagramType: "system",
+        viewPath: ["Shop", "Db"],
+        groupBy: "boundary",
+        interactive: true,
+        collapsedGroups,
+        styleSource: style,
+      });
+      return result.svg;
+    };
+    const everyTable = `table { ${picture} }`;
+    const open = canvas(everyTable);
+    expect(picturesIn(open)).toHaveLength(3);
+    const group = open.match(/data-collapse-group="([^"]+)"/)![1].replaceAll("&quot;", '"');
+    const folded = canvas(everyTable, new Set([group]));
+    expect(folded).toContain("krs-group-stub");
+    expect(picturesIn(folded)).not.toHaveLength(0);
+    expect(folded.split("data:image")).toHaveLength(2);
+    // A picture that only a folded card had is not in the drawing at all.
+    expect(canvas(`#orders { ${picture} }`, new Set([group]))).not.toContain("data:image");
+  });
+
   it("is drawn in an entity view", async () => {
     const fs = project({
       "/index.krs": `@import "theme/main.krs.style"

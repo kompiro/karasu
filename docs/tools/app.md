@@ -210,12 +210,13 @@ The three dimensions behind System / Deploy / Org are explained in
   palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** goes to the drawing, and
   the arrow keys move in it as in the diagram (below): **↑** and **↓** between the nodes and edges, **←** and
   **→** to their ⓘ and **↓ Drill down**. **Enter** or **Space** presses the one in focus.
-- **Buttons on a node** — **ⓘ**, **D**, the document button, the link count, the team
-  name and ⊕/⊖ work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
+- **Buttons in the diagram** — **ⓘ**, **D**, the document button, the link count, the team
+  name, ⊕/⊖ and the label of a line that stands for several edges work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
   **←** and **→** move along the buttons of a node, **↑** and **↓** to the previous and next node, and
   **Home** and **End** to the first and last button. The ⊕/⊖ of a team, and the ⊖ of the
-  infrastructure and of the external systems, come after the nodes. **Enter** or **Space** presses the button in focus, and
-  the diagram moves when that button is out of sight. A screen reader reads what each does and to which node.
+  infrastructure and of the external systems, come after the nodes, and then the labels of the lines that stand for
+  several edges, which open their list. **Enter** or **Space** presses the button in focus, and
+  the diagram moves when that button is out of sight. A screen reader reads what each does and to what.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.
@@ -236,6 +237,13 @@ sheet can change them.
 
 - When a recorded edge and a projected one join the same two tables, only the
   recorded one is drawn.
+- **Folded groups**: with **Group by: Boundary**, each ⊖ folds a frame to one card and
+  **Collapse all** folds every frame. A line to or from a folded card stands for all the relations between the two
+  cards and shows how many they are, or the label of the relation when it stands for a single one that has a label. Press it, or its label, to list them; the label takes **Enter** and **Space** too. It has the
+  default colour only when all of them are confirmed: one `[projected]` or
+  `[inferred]` relation among them gives the line its colour. Press a folded card to
+  open it. Its tooltip tells how many relations are between its own tables. The card of the
+  folded external tables works the same way, without grouping too.
 - The diagram legend does not list these colours: they come from the built-in
   style, not from a `legend` block in your model.
 - The view is not a complete ER diagram of the store. Recorded edges always

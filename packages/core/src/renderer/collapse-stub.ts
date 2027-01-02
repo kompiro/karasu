@@ -1,4 +1,4 @@
-import type { KrsNode } from "../types/ast.js";
+import type { KrsEdge, KrsNode } from "../types/ast.js";
 import { edgeKey } from "../view/edge-key.js";
 import { edgeDiffStateOf, type CardEdge } from "./card-edge.js";
 import type { SourceRange } from "../types/tokens.js";
@@ -52,12 +52,18 @@ export function makeStubNode(opts: {
   } as KrsNode;
 }
 
+/** The edges a collapse no longer draws one by one. */
+export interface SwallowedEdges {
+  byLine: Map<KrsEdge, KrsEdge[]>;
+  inside: Map<string, number>;
+}
+
 /**
  * Fold the diff states of the original edges that collapse onto one stub edge.
  * A single distinct state carries through; a mix reports `changed`, an existing
  * `DiffState` value (see `view-diff.ts`). Order-independent and deterministic.
  */
-function foldEdgeDiffStates(states: readonly string[]): string {
+export function foldEdgeDiffStates(states: readonly string[]): string {
   const distinct = new Set(states);
   return distinct.size === 1 ? [...distinct][0] : "changed";
 }

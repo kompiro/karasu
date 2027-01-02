@@ -5,14 +5,14 @@ import { CATEGORY_STUB_TAG } from "./category-collapse.js";
 import type { DisplayMode, LayoutNode, LayoutResult, Rect } from "./layout-types.js";
 import { renderArrowMarkers } from "./arrow-markers.js";
 import { renderPictureDefs } from "./corner-pictogram.js";
-import { edgeLineKeyOf } from "./edge-line-key.js";
+import { edgeLineKeyOf, lineStylesOf } from "./edge-line-key.js";
 import { containerStyleOf, renderBandFrame, renderContainer } from "./container-frame.js";
 import { buildLegendFooter, el, escapeXml, svgRoot } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
 import { cardControlNames } from "./card-control.js";
-import { DEFAULT_EMPTY_STATE_LABELS } from "./empty-state-labels.js";
+import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 import type { LegendViewScope } from "../types/ast.js";
-import { resolvePalette } from "./palette.js";
+import { type DiagramPalette, resolvePalette } from "./palette.js";
 import { nodePathRefId } from "../parser/node-path.js";
 import type { RenderOptions } from "./render-options.js";
 import { drawnLabelBoxesOf, renderEdgeLayer, withheldLabelsOf } from "./edge-layer.js";
@@ -22,6 +22,7 @@ import {
   renderCategoryControls,
   renderCategoryStub,
   renderExpandControls,
+  renderFoldedCard,
   renderGroupControls,
 } from "./canvas-controls.js";
 
@@ -209,6 +210,30 @@ export function render(
   );
 }
 
+/** What a layout with nothing on it is drawn as: one line of text. */
+function renderEmptyCanvas(palette: DiagramPalette, labels?: EmptyStateLabels): string {
+  return el(
+    "svg",
+    {
+      xmlns: "http://www.w3.org/2000/svg",
+      width: "100%",
+      height: "100%",
+      viewBox: "0 0 200 100",
+    },
+    el(
+      "text",
+      {
+        x: 100,
+        y: 50,
+        "text-anchor": "middle",
+        fill: palette.emptyStateText,
+        "font-family": "sans-serif",
+      },
+      escapeXml(labels?.systemNoNodes ?? DEFAULT_EMPTY_STATE_LABELS.systemNoNodes),
+    ),
+  );
+}
+
 export function renderFromLayout(
   layoutResult: LayoutResult,
   styles: ResolvedStyles,
@@ -220,26 +245,7 @@ export function renderFromLayout(
 ): string {
   const palette = resolvePalette(options?.theme);
   if (layoutResult.nodes.size === 0 && layoutResult.containers.length === 0) {
-    return el(
-      "svg",
-      {
-        xmlns: "http://www.w3.org/2000/svg",
-        width: "100%",
-        height: "100%",
-        viewBox: "0 0 200 100",
-      },
-      el(
-        "text",
-        {
-          x: 100,
-          y: 50,
-          "text-anchor": "middle",
-          fill: palette.emptyStateText,
-          "font-family": "sans-serif",
-        },
-        escapeXml(options?.emptyLabels?.systemNoNodes ?? DEFAULT_EMPTY_STATE_LABELS.systemNoNodes),
-      ),
-    );
+    return renderEmptyCanvas(palette, options?.emptyLabels);
   }
 
   assignChipZones(layoutResult, styles, palette, serviceIdsWithDeploy);
@@ -251,7 +257,7 @@ export function renderFromLayout(
   const parts: string[] = [];
 
   // Defs: arrow markers
-  const arrowMarkers = renderArrowMarkers([styles.defaultEdgeStyle, ...styles.edges.values()]);
+  const arrowMarkers = renderArrowMarkers(lineStylesOf(styles, layoutResult.edges));
   parts.push(el("defs", {}, ...arrowMarkers));
 
   // Background
@@ -402,7 +408,11 @@ export function renderFromLayout(
         );
     const isDimmedGhost =
       layoutNode.ghost && (diffState === undefined || diffState === "unchanged");
-    (isDimmedGhost ? ghostNodeParts : normalNodeParts).push(rendered);
+    if (isDimmedGhost) {
+      ghostNodeParts.push(rendered);
+    } else {
+      normalNodeParts.push(renderFoldedCard(layoutNode, rendered, palette, options));
+    }
     shapes.add(nodeStyle.shape);
   }
   parts.push(...renderPictureDefs(shapes));

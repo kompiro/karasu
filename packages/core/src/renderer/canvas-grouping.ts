@@ -10,8 +10,9 @@ import type { KrsNode, KrsEdge } from "../types/ast.js";
 import type { ViewSlice } from "../view/view-slice.js";
 import { canvasEdgesOf } from "./card-edge.js";
 import { collapseCategories } from "./category-collapse.js";
-import { withFolded } from "./collapse-stub.js";
+import { withFolded, type SwallowedEdges } from "./collapse-stub.js";
 import { assignExpansionLayers, expandedServiceOf } from "./expansion-band.js";
+import { listFolded } from "./folded-relations.js";
 import type { GroupBand } from "./group-layout.js";
 import { collapseAndAssignGroupLayers, resolveCanvasAxis } from "./layout-grouping.js";
 import type { LayoutOptions } from "./layout-types.js";
@@ -57,6 +58,7 @@ export function prepareCanvasGrouping(
     undefined,
     edgeDiffState,
   );
+  const isDatabase = viewSlice.containerNode?.kind === "database";
   let allNodes = collapsedCat.nodes;
   let allEdges: KrsEdge[] = collapsedCat.edges;
 
@@ -78,6 +80,7 @@ export function prepareCanvasGrouping(
   // group-by mode with an ownerIndex; a no-op otherwise. `stubGroup` tells the
   // grouping code which group a stub stands in for.
   let stubGroup = new Map<string, string>();
+  let byGroup: SwallowedEdges = { byLine: new Map(), inside: new Map() };
   // Survivors of a partial collapse belong to the boundary that is still
   // expanded, and the frames are built from the resolver below (#2180).
   let survivorGroup = new Map<string, string>();
@@ -111,10 +114,12 @@ export function prepareCanvasGrouping(
       edgeDiffState: withFolded(edgeDiffState, collapsedCat.foldedEdgeDiffState),
       bandOrder,
       membership: canvasMembership,
+      packsFolded: isDatabase,
     });
     allNodes = collapsed.nodes;
     allEdges = collapsed.edges;
     stubGroup = collapsed.stubGroup;
+    byGroup = collapsed.swallowed;
     survivorGroup = collapsed.survivorGroup;
     const groupRemap = collapsed.remapEndpoint;
     remapGhostEndpoint = (id) => groupRemap(collapsedCat.remapEndpoint(id));
@@ -124,6 +129,21 @@ export function prepareCanvasGrouping(
       groupBands = collapsed.grouped.groupBands;
       groupOrder = collapsed.grouped.groupOrder;
     }
+  }
+  if (isDatabase) {
+    const listed = listFolded(
+      { nodes: allNodes, edges: allEdges },
+      {
+        members: viewSlice.childNodes,
+        stubGroup,
+        byCategory: collapsedCat.swallowed,
+        byGroup,
+        edgeDiffState,
+      },
+    );
+    allNodes = listed.nodes;
+    allEdges = listed.edges;
+    foldedEdgeDiffState = new Map([...foldedEdgeDiffState, ...listed.diffStates]);
   }
   /** Group a node belongs to — its team owner, or the group a collapse stub stands in for. */
   // In-place expansion (#1921): map each expanded container's spliced domain

@@ -9,6 +9,7 @@ import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { UNASSIGNED_SYSTEM_ID, withoutUnassignedSegment } from "../view/unassigned-system.js";
 import { boundaryScopeKey } from "../types/ast.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
+import type { SwallowedEdges } from "./collapse-stub.js";
 import { collapseGroups } from "./group-collapse.js";
 import {
   assignGroupedLayers,
@@ -20,6 +21,12 @@ import {
 import { systemTier } from "./layer-assignment.js";
 import type { ResolvedLayoutHints } from "../types/style.js";
 import type { LayoutOptions } from "./layout-types.js";
+
+/**
+ * The one rank of every card outside an open group where the folded ones are packed
+ * (#4539), so that they stand among each other, below the groups.
+ */
+const UNBANDED_RANK = 2;
 
 /** Grouped-layer computation shared by {@link collapseAndAssignGroupLayers}. */
 interface GroupedLayerBands {
@@ -250,6 +257,7 @@ export function collapseAndAssignGroupLayers({
   stubScope,
   bandOrder,
   membership,
+  packsFolded = false,
 }: {
   nodes: readonly KrsNode[];
   edges: readonly KrsEdge[];
@@ -273,12 +281,18 @@ export function collapseAndAssignGroupLayers({
    * then reduce to no-ops.
    */
   membership?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Whether the folded cards share rows with the cards of no group (#4539), instead of
+   * a band each. A canvas with nothing folded keeps its tiers.
+   */
+  packsFolded?: boolean;
 }): {
   nodes: KrsNode[];
   edges: KrsEdge[];
   stubGroup: Map<string, string>;
   remapEndpoint: (id: string) => string;
   foldedEdgeDiffState: Map<string, string>;
+  swallowed: SwallowedEdges;
   groupIdOf: (id: string) => string | null;
   /**
    * Nodes that survived the collapse because one of their boundaries is still
@@ -332,16 +346,17 @@ export function collapseAndAssignGroupLayers({
   const groupIdOf = (id: string): string | null =>
     survivorGroup.get(id) ?? groupIndex.get(id) ?? collapsed.stubGroup.get(id) ?? null;
   let grouped: GroupedLayerBands | null = null;
+  const isPacked = packsFolded && collapsed.stubGroup.size > 0;
   if (groupIndex.size > 0) {
     const groupedNodes: GroupedNode[] = collapsed.nodes.map((n) => {
-      const groupId = groupIdOf(n.id);
+      const groupId = isPacked && collapsed.stubGroup.has(n.id) ? null : groupIdOf(n.id);
       // A collapse stub stands in for one group and has no membership of its
       // own, so it never carries a share — `membership` is keyed by real node.
       const declared = onCanvasMembership?.get(n.id) ?? membership?.get(n.id);
       return {
         id: n.id,
         groupId,
-        ungroupedRank: systemTier(n),
+        ungroupedRank: isPacked ? UNBANDED_RANK : systemTier(n),
         // The placement group leads, so `applySeamBias` reads the node's *other*
         // groups off the tail; a promoted member (#2176) is not in its own
         // declared list twice.
@@ -378,6 +393,7 @@ export function collapseAndAssignGroupLayers({
     survivorGroup,
     remapEndpoint: collapsed.remapEndpoint,
     foldedEdgeDiffState: collapsed.foldedEdgeDiffState,
+    swallowed: collapsed.swallowed,
     groupIdOf,
     grouped,
   };

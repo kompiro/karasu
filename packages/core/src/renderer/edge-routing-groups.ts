@@ -74,6 +74,7 @@ import {
 import { buildRowGrid, channelBandsOf, freeColumnLanes } from "./edge-routing-row-grid.js";
 import { claimedSegmentsOf, createClaimRegister } from "./edge-routing-claims.js";
 import { firstInOrder } from "./first-in-order.js";
+import { framePieces } from "./frame-geometry.js";
 
 export {
   GUTTER_GAP,
@@ -331,8 +332,8 @@ export function routeGroupedEdges(
       // lane pitch across their cards. Where a card side carries other ports
       // too, `fanOutGutterPorts` spreads them afterwards; on a side with only
       // this port the seat stays, short of `seatPortsOnOutline`'s nudge onto
-      // the outline.
-      if (frames.length === 0 && innerBottom < innerTop) {
+      // the outline. On a grouped canvas, only for two cards outside every frame (#4539).
+      if (innerBottom < innerTop && !isFramed(from, frames) && !isFramed(to, frames)) {
         trySameRowChannelRoute(
           edge,
           from,
@@ -375,6 +376,21 @@ export function routeGroupedEdges(
     if (pick.corridor) occupancy[pick.gutter.side].push(pick.corridor);
   }
 }
+
+/**
+ * Whether a frame of the canvas holds the card. A channel is measured from the cards
+ * alone, so beside a row in a frame it can fall in the header, or outside the frame.
+ */
+const isFramed = (card: EdgeBox, frames: readonly ContainerRect[]) =>
+  frames
+    .flatMap(framePieces)
+    .some(
+      (f) =>
+        card.x < f.x + f.width &&
+        card.x + card.width > f.x &&
+        card.y < f.y + f.height &&
+        card.y + card.height > f.y,
+    );
 
 /** A vertical extent, as the lane passes see a corridor. */
 interface YRange {

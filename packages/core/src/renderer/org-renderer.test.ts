@@ -43,6 +43,7 @@ function makeStyles(nodeMap: Map<string, ResolvedNodeStyle> = new Map()): Resolv
     edges: new Map(),
     boundaryFrames: { base: {}, byId: new Map() },
     teamFrames: { base: {}, byId: new Map() },
+    mergedEdges: new Map(),
     paintedColors: new Map(),
     paintedColorsByPath: new Map(),
     defaultNodeStyle: DEFAULT_STYLE,

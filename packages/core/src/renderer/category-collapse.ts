@@ -1,6 +1,6 @@
 import { INFRA_KIND_SET, unionEdgeFacets, type KrsNode, type KrsEdge } from "../types/ast.js";
 import { foldedEdge } from "./card-edge.js";
-import { diffStateFolder, makeStubNode } from "./collapse-stub.js";
+import { diffStateFolder, makeStubNode, type SwallowedEdges } from "./collapse-stub.js";
 
 /**
  * Collapsible node categories on the system view (Issue #1821, design
@@ -86,6 +86,11 @@ interface CategoryCollapseResult {
    * folds only, empty unless a diff map is given and something collapses.
    */
   foldedEdgeDiffState: Map<string, string>;
+  /**
+   * What the collapse left out of `edges` one by one: the edges each re-targeted line
+   * stands for, and the ones inside each stub, by its id (#4539).
+   */
+  swallowed: SwallowedEdges;
 }
 
 /**
@@ -118,6 +123,7 @@ export function collapseCategories(
       edges: edges as KrsEdge[],
       remapEndpoint: (id) => id,
       foldedEdgeDiffState: new Map(),
+      swallowed: { byLine: new Map(), inside: new Map() },
     };
   }
   const catOfId = new Map<string, CategoryId>();
@@ -143,6 +149,7 @@ export function collapseCategories(
   };
   const outEdges: KrsEdge[] = [];
   const stubEdges = new Map<string, KrsEdge>();
+  const swallowed: SwallowedEdges = { byLine: new Map(), inside: new Map() };
   // Same re-keying as the group axis (#1886): a stub edge into `Infra (N)` keeps
   // the diff state of the edges it stands for instead of drawing undecorated.
   const diffFold = diffStateFolder(edgeDiffState);
@@ -155,11 +162,16 @@ export function collapseCategories(
       outEdges.push(edge);
       continue;
     }
-    if (from === to) continue; // both endpoints folded into the same stub
+    if (from === to) {
+      // Both endpoints folded into the same stub.
+      swallowed.inside.set(from, (swallowed.inside.get(from) ?? 0) + 1);
+      continue;
+    }
     diffFold.add(edge, from, to);
     const key = `${from} ${to} ${edge.kind}`;
     const foldedInto = stubEdges.get(key);
     if (foldedInto) {
+      swallowed.byLine.get(foldedInto)?.push(edge);
       // De-duplication keeps one line per pair, but facet membership is a set,
       // so the dropped duplicates fold into it instead of vanishing — otherwise
       // collapsing a category takes the overlay away from edges the reader can
@@ -171,6 +183,7 @@ export function collapseCategories(
     }
     const stub = foldedEdge(edge, from, to);
     stubEdges.set(key, stub);
+    swallowed.byLine.set(stub, [edge]);
     outEdges.push(stub);
   }
 
@@ -179,5 +192,6 @@ export function collapseCategories(
     edges: outEdges,
     remapEndpoint: remap,
     foldedEdgeDiffState: diffFold.folded(),
+    swallowed,
   };
 }

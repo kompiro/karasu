@@ -26,7 +26,10 @@ export type ControlRows = Element[][];
 const isBefore = (a: Element, b: Element) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-/** One row for each card of the diagram that has controls, and one for each ⊖ of a frame. */
+/**
+ * One row for each card of the diagram that has controls, and one for each ⊖ of a frame.
+ * The labels of the lines come last: they are drawn first, under the cards.
+ */
 export function diagramRows(layer: Element): ControlRows {
   const rows = new Map<Element, { at: Element; controls: Element[] }>();
   const cards = [...layer.querySelectorAll("[data-node-path]")];
@@ -46,8 +49,10 @@ export function diagramRows(layer: Element): ControlRows {
     row.controls.push(control);
     rows.set(key, row);
   }
+  const isOfLine = (key: Element) => key.closest(".krs-edge") !== null;
   return [...rows]
     .sort(([keyA, a], [keyB, b]) => {
+      if (isOfLine(keyA) !== isOfLine(keyB)) return isOfLine(keyA) ? 1 : -1;
       if (a.at === b.at) return keyA === a.at ? 1 : keyB === b.at ? -1 : 0;
       return isBefore(a.at, b.at) ? -1 : 1;
     })

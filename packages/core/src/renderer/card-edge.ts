@@ -1,6 +1,43 @@
 import type { EdgeDirection } from "../types/style.js";
-import { edgeDiffKey, edgeKey, edgeOwnStyleKey, edgeStyleKey } from "../view/edge-key.js";
+import type { EdgeKind } from "../types/ast.js";
+import {
+  edgeDiffKey,
+  edgeKey,
+  edgeOwnStyleKey,
+  edgeStyleKey,
+  type UnconfirmedMark,
+} from "../view/edge-key.js";
 import type { RespelledEdge, ViewSlice } from "../view/view-slice.js";
+
+/** One relation that a merged line stands for, as the detail panel lists it (#4539). */
+export interface FoldedRelation {
+  from: string;
+  fromLabel: string;
+  to: string;
+  toLabel: string;
+  kind: EdgeKind;
+  label?: string;
+  /** Empty on a confirmed relation. */
+  marks: UnconfirmedMark[];
+  /** Set only in compare mode. */
+  diffState?: string;
+}
+
+/** What a line that ends on a folded card of a `database` canvas has besides (#4539). */
+export interface MergedLine {
+  /** Every relation the line stands for. */
+  foldedRelations?: FoldedRelation[];
+  /** The entry of `ResolvedStyles.mergedEdges` the line is drawn with. */
+  mergedStyleKey?: string;
+}
+
+/** What a folded card of a `database` canvas stands for (#4539). */
+export interface FoldedGroup {
+  /** The group, as `collapsedGroups` names it. Unset on the card of a category. */
+  groupId?: string;
+  /** The relations between its members, which no line on the canvas shows. */
+  inside: number;
+}
 
 /**
  * An edge as a canvas draws it. A path to a node deeper inside another block of
@@ -10,7 +47,7 @@ import type { RespelledEdge, ViewSlice } from "../view/view-slice.js";
  * edge from the others between the two cards, so style, `direction`
  * and compare-mode state are read by it. Unset where `to` is what the model names.
  */
-export interface CardEdge extends RespelledEdge {
+export interface CardEdge extends RespelledEdge, MergedLine {
   writtenTo?: string;
 }
 
