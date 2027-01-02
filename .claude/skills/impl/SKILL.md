@@ -124,7 +124,7 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
   当てられなかった理由があれば、記録の `Reviewers:` に書き、`gh pr ready` は `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を
   付けて実行する
 - Design Doc との照合と、`securityReview` が true のときの `/security-review` は、今までどおり自分の subagent で行う。
-  `/security-review` の subagent は Agent ツールに `model: "opus"` を渡して起動する（`review.md`「レビューの subagent のモデル」）
+  `/security-review` の subagent は、中で起動する subagent も含めて opus で動かす（渡し方は `review.md`「レビューの subagent のモデル」）
 
 ## 4. PR を `verify-<N>` に渡す
 
