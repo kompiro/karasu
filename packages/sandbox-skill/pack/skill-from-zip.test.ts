@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { RAW_CHARACTERS } from "@karasu-tools/app/embedded-project";
-import { type Browser, chromium, type FrameLocator, type Page } from "@playwright/test";
+import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -169,7 +169,7 @@ describe("the commands of the guide, with no network", () => {
       ...["translate", "--from", "compose", "compose.yml"],
       ...["--map", "karasu.map.yaml", "-o", "deploy.krs"],
     ]);
-    ok("karasu", ["append", "index.krs"], read("deploy.krs"));
+    ok("karasu", ["apply", "index.krs"], read("deploy.krs"));
     expect(read("index.krs")).toMatch(/realizes\s+Api/);
     ok("karasu", ["check", "index.krs"]);
 
@@ -189,6 +189,32 @@ describe("the commands of the guide, with no network", () => {
 
     files({ "broken.krs": "system {" });
     expect(run("karasu", ["check", "broken.krs"]).status).toBe(1);
+  });
+});
+
+describe("the configuration files of the guide", () => {
+  it("fill the store and the service that the outline has, once each", () => {
+    files({
+      "infra/index.krs":
+        'system Shop {\n  service Api {\n    domain Orders {}\n  }\n  database ShopDb {}\n  Api -> ShopDb "reads"\n}\n',
+      "infra/schema.sql": "CREATE TABLE orders (id int primary key);",
+      "infra/wrangler.toml":
+        'name = "api"\nmain = "x.ts"\n[[d1_databases]]\nbinding = "ShopDb"\ndatabase_name = "s"\ndatabase_id = "x"\n',
+    });
+    const into = (args: string[]) =>
+      ok("karasu", ["apply", "infra/index.krs"], ok("karasu", ["translate", ...args]));
+    into(["--from", "wrangler", "infra/wrangler.toml", "--system", "Shop"]);
+    into(["--from", "db", "infra/schema.sql", "--database", "ShopDb"]);
+
+    const model = read("infra/index.krs");
+    expect(model.match(/^system /gm)).toHaveLength(1);
+    expect(model.match(/service Api/g)).toHaveLength(1);
+    expect(model.match(/database ShopDb/g)).toHaveLength(1);
+    expect(model).toContain("domain Orders");
+    expect(model).toContain("table OrdersTable");
+    expect(model).toMatch(/realizes ShopDb/);
+    // What the guide says to delete: outside the system, so easy to find.
+    expect(model).toMatch(/^domain ShopDb/m);
   });
 });
 

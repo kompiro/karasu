@@ -1,10 +1,18 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PROJECT_SLOT } from "@karasu-tools/app/embedded-project";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseZipForImport } from "../../app/src/utils/import-project-zip.ts";
-import { CollectError, collectProject } from "./collect.ts";
+import { ALLOWED_EXTENSIONS, parseZipForImport } from "../../app/src/utils/import-project-zip.ts";
+import { CollectError, collectProject, KEPT } from "./collect.ts";
 import { handover, projectName, projectZip } from "./handover.ts";
 
 let dir: string;
@@ -88,6 +96,25 @@ describe("the files of a handover (#4569)", () => {
       "a.krs.style": 'system { shape: url("./x.svg"); }',
     });
     expect(await problems(entry)).toEqual(["x.svg does not exist"]);
+  });
+
+  it("names a picture at an absolute path, which would be drawn as a box", async () => {
+    const entry = project({
+      "index.krs": '@import "./a.krs.style"\nsystem S {}',
+      "a.krs.style": 'system { shape: url("/tmp/x.svg"); }',
+    });
+    expect(await problems(entry)).toEqual(["/tmp/x.svg is outside the folder of index.krs"]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("names a file that it may not read", async () => {
+    const entry = project({ "index.krs": 'system S { link "./a.md" }', "a.md": "" });
+    chmodSync(join(dir, "a.md"), 0o000);
+    expect(await problems(entry)).toEqual(["a.md cannot be read (EACCES)"]);
+  });
+
+  it("takes the kinds of files that the app keeps", () => {
+    expect(ALLOWED_EXTENSIONS.filter((extension) => !KEPT.test(`a${extension}`))).toEqual([]);
+    expect(KEPT.source.match(/\\\./g)).toHaveLength(ALLOWED_EXTENSIONS.length + 1); // .krs.style has two
   });
 
   it("names every file outside the folder, also when it is there", async () => {

@@ -15,9 +15,9 @@ type: product
 
 ### AC-1: 展開した ZIP だけで、ネットワークなしに図まで作れる
 
-- [x] AT-A: `check`・`translate`・`append`・`apply`・`fmt`・`coverage`・`reference` と `handover` が、ネットワークを使わずに動く。`apply` に渡した `domain` のブロックは、概要にある同じ `domain` と入れ替わる
+- [x] AT-A: `check`・`translate`・`apply`・`fmt`・`coverage`・`reference` と `handover` が、ネットワークを使わずに動く。`apply` に渡した `domain` のブロックは、概要にある同じ `domain` と入れ替わる
 
-  > ✅ Automated — `packages/sandbox-skill/pack/skill-from-zip.test.ts` › `draft, extend, check and format a model`
+  > ✅ Automated — `packages/sandbox-skill/pack/skill-from-zip.test.ts` › `draft, extend, check and format a model`、`fill the store and the service that the outline has, once each`
 
 - [x] AT-B: 手順書は、同梱する CLI の版を名乗る
 
@@ -43,7 +43,7 @@ type: product
 
   > ✅ Automated — `packages/sandbox-skill/pack/skill-from-zip.test.ts` › `the page has no raw control character, and neither file has the note nobody links to`
 
-- [x] AT-G: モデルがシンボリックリンク、フォルダの外のファイル、無いファイルを使うと、その名前を出して失敗し、何も書かない
+- [x] AT-G: モデルがシンボリックリンク、フォルダの外のファイル、無いファイル、読めないファイルを使うと、その名前を出して失敗し、何も書かない
 
   > ✅ Automated — `packages/sandbox-skill/src/handover.test.ts` › `the files of a handover (#4569)` ／ `packages/sandbox-skill/pack/skill-from-zip.test.ts` › `writes nothing and names the file when the model uses one that is not there`
 

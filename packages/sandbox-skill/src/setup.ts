@@ -7,7 +7,7 @@ import { join } from "node:path";
 export const RELEASES_URL = "https://github.com/kompiro/karasu/releases?q=karasu-reverse-sandbox";
 
 /** What the bundled CLI needs (`engines` of `packages/cli/package.json`). */
-const NEEDED_NODE = [22, 12] as const;
+export const NEEDED_NODE = [22, 12] as const;
 
 export function nodeIsTooOld(version: string): boolean {
   const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);

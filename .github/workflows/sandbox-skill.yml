@@ -26,8 +26,13 @@ on:
       - "packages/mcp/scripts/**"
       - "packages/sandbox-skill/**"
       # What the ZIP is made of: the CLI, its reference texts and the viewer.
-      - "packages/{app,cli,core,i18n}/**"
+      # One line each: a path filter has no `{a,b}`.
+      - "packages/app/**"
+      - "packages/cli/**"
+      - "packages/core/**"
+      - "packages/i18n/**"
       - "docs/spec/**"
+      - "docs/guide/notation-cookbook.md"
       - "LICENSE"
       - "pnpm-lock.yaml"
       - "scripts/ci/bundled-packages.ts"

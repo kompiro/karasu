@@ -34,7 +34,7 @@ interface HandoverOptions {
   viewer: string;
 }
 
-/** Writes the page to look at and the ZIP to keep. Writes neither when it cannot write both. */
+/** Writes the page to look at and the ZIP to keep. Writes neither when the model uses a file that cannot go with it. */
 export async function handover({ entry, repository, outDir, viewer }: HandoverOptions) {
   const name = projectName(repository);
   const { files, errors } = await collectProject(entry);

@@ -7,13 +7,14 @@ import {
   ImportResolver,
   isSafeRelativePath,
   Parser,
+  validateStyleValues,
 } from "@karasu-tools/core";
 
 /** The one name that the app opens after it imports a ZIP. */
 const ENTRY = "index.krs";
 
 /** What the app keeps of a ZIP it imports (`packages/app/src/utils/import-project-zip.ts`). */
-const KEPT = /(\.krs|\.krs\.style|\.md|\.[sS][vV][gG])$/;
+export const KEPT = /(\.krs|\.krs\.style|\.md|\.[sS][vV][gG])$/;
 
 export interface CollectedProject {
   /** The model's files by path, relative to the folder of `index.krs`. */
@@ -47,7 +48,9 @@ class ProjectFolder implements FileSystemProvider {
     if (kept) return kept.toString("utf8");
     await this.refuseUnlessInside(name, "file");
     if (!KEPT.test(name)) this.refuse(name, "is not a .krs, .krs.style, .md or .svg file");
-    const bytes = await readFile(this.onDisk(name));
+    const bytes = await readFile(this.onDisk(name)).catch((error: NodeJS.ErrnoException) =>
+      this.refuse(name, `cannot be read (${error.code})`),
+    );
     this.files.set(name, bytes);
     return bytes.toString("utf8");
   }
@@ -116,7 +119,13 @@ export async function collectProject(entryPath: string): Promise<CollectedProjec
     throw new CollectError([`${entryPath.split(sep).join("/")} is not named ${ENTRY}`]);
   }
   const folder = new ProjectFolder(dirname(entry));
-  const { diagnostics } = await new ImportResolver(folder).resolve(ENTRY);
+  const { diagnostics, styleSheets } = await new ImportResolver(folder).resolve(ENTRY);
+  // The resolver does not ask for a picture at an absolute path: it draws a box.
+  for (const { code, params } of styleSheets.flatMap((sheet) => validateStyleValues(sheet))) {
+    if (code === "style-shape-file-unusable" && params.reason === "absolute-path") {
+      folder.problems.set(params.source, `${params.source} is outside the folder of ${ENTRY}`);
+    }
+  }
   for (const [path, bytes] of [...folder.files]) {
     if (!path.endsWith(".krs")) continue;
     for (const { document } of documentLinksOf(Parser.parse(bytes.toString("utf8"), path).value)) {

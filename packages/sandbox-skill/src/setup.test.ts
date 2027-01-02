@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isNewer, latestKarasu, nodeIsTooOld, writeCommands } from "./setup.ts";
+import { isNewer, latestKarasu, NEEDED_NODE, nodeIsTooOld, writeCommands } from "./setup.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -15,6 +15,12 @@ afterEach(() => {
 });
 
 describe("setup of the sandbox skill (#4569)", () => {
+  it("asks for the Node.js that the CLI asks for", () => {
+    const cli = join(import.meta.dirname, "../../cli/package.json");
+    const { engines } = JSON.parse(readFileSync(cli, "utf8")) as { engines: { node: string } };
+    expect(`>=${NEEDED_NODE.join(".")}`).toBe(engines.node);
+  });
+
   it.each([
     ["v22.11.9", true],
     ["v20.19.0", true],
