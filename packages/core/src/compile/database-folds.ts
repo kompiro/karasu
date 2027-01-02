@@ -24,9 +24,9 @@ import { canvasScopeOf } from "../view/unassigned-system.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /** A `database` canvas with more lines than this opens folded. */
-export const MAX_OPEN_DATABASE_LINES = 60;
+const MAX_OPEN_DATABASE_LINES = 60;
 /** With fewer boundaries than this, the domains of the entities fold the tables. */
-export const MIN_BOUNDARIES_TO_FOLD_BY = 4;
+const MIN_BOUNDARIES_TO_FOLD_BY = 4;
 /** One card for the whole database says nothing. */
 const MIN_GROUPS = 2;
 
