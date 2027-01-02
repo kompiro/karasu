@@ -121,8 +121,8 @@ analysis. No tag means the store *is* the system of record. See
 **When** — a third-party API, a managed SaaS, or a store your system depends on but
 does not own.
 
-**Pattern** — suffix the node id with `[external]`. It applies to `service` and to
-the infra kinds `database` / `queue` / `storage`.
+**Pattern** — suffix the node id with `[external]`. It applies to `service`,
+`client`, the infra kinds `database` / `queue` / `storage`, `resource`, and `entity`.
 
 ```krs
 service PaymentGateway [external] {
@@ -134,10 +134,29 @@ database AnalyticsDB [external] {  // a managed third-party store
 }
 ```
 
-**Why** — `[external]` draws the node with a dashed, gray-toned border so a reader
-instantly sees the system boundary. External stores are also excluded from the
+```krs
+system Shop {
+  client PartnerApp [external] {
+    label "Partner's app"
+  }
+
+  service Ordering {
+    domain Cart {
+      usecase Checkout {
+        resource CrmDB.customers [external] { operations read }  // this model declares no CrmDB
+      }
+      entity Customer [external] { table CrmDB.customers }
+    }
+  }
+}
+```
+
+**Why** — `[external]` draws the node with a dashed border and a gray-toned fill so a
+reader instantly sees the system boundary. External stores are also excluded from the
 `shared-infra-fan-in` diagnostic (idiom #4) — sharing a vendor API across services
-is expected, not a design smell.
+is expected, not a design smell. On a `resource` or an `entity`, the tag also
+says that no store in the model has to declare what it refers to, so
+`unresolved-resource-ref` and `unresolved-table-ref` stay silent.
 
 ## 4. Shared infrastructure (fan-in)
 

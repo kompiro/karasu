@@ -113,8 +113,8 @@ deploy "production" {
 **When** — システムが依存するが所有はしない、サードパーティ API・マネージド SaaS・
 外部ストア。
 
-**パターン** — ノード id に `[external]` を付ける。`service` と infra kind
-（`database` / `queue` / `storage`）に適用できる。
+**パターン** — ノード id に `[external]` を付ける。`service`、`client`、infra kind
+（`database` / `queue` / `storage`）、`resource`、`entity` に適用できる。
 
 ```krs
 system Shop {
@@ -128,10 +128,29 @@ system Shop {
 }
 ```
 
-**Why** — `[external]` はノードを破線・グレー系のボーダーで描き、読者が即座に
+```krs
+system Shop {
+  client PartnerApp [external] {
+    label "パートナーのアプリ"
+  }
+
+  service Ordering {
+    domain Cart {
+      usecase Checkout {
+        resource CrmDB.customers [external] { operations read }  // CrmDB はこのモデルに無い
+      }
+      entity Customer [external] { table CrmDB.customers }
+    }
+  }
+}
+```
+
+**Why** — `[external]` はノードを破線の枠とグレー系の塗りで描き、読者が即座に
 システム境界を見て取れる。外部ストアは `shared-infra-fan-in` 診断（idiom #4）の
 対象からも除外される — ベンダー API を複数サービスで共有するのは想定内であって
-設計上の匂いではない。
+設計上の匂いではない。`resource` か `entity` に付けると、その参照先をモデル内の
+ストアが宣言していなくてよいという意味にもなり、`unresolved-resource-ref` と
+`unresolved-table-ref` は出ない。
 
 ## 4. 共有インフラ（fan-in）
 

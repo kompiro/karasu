@@ -1759,6 +1759,30 @@ system S {
     expect(warnings[0].params.nodeId).toBe("Bad");
   });
 
+  it("accepts [external] on an entity, where it exempts the table mapping (#4554)", () => {
+    // `unresolved-table-ref` skips an `[external]` entity, so the tag has an
+    // effect there. It comes from the parser and `tag-not-applicable` from
+    // `analyze`, so both are read: with either of them left, no spelling of
+    // this model is free of warnings.
+    const reported = (tag: string) => {
+      const { value, diagnostics } = Parser.parse(`
+system Shop {
+  service Ordering {
+    domain Cart {
+      entity Customer ${tag} { table CrmDB.customers }
+    }
+  }
+}
+      `);
+      return [
+        ...diagnostics.map((d) => d.code),
+        ...analyze(value, [getBuiltinStyleSheet()]).map((w) => w.kind),
+      ];
+    };
+    expect(reported("")).toEqual(["unresolved-table-ref"]);
+    expect(reported("[external]")).toEqual([]);
+  });
+
   it("renders as warning — same register as tag-not-builtin, the author's symptom is identical", () => {
     expect(warningSeverity("tag-not-applicable")).toBe("warning");
   });
