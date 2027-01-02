@@ -12,6 +12,9 @@ describe("the paths of sandbox-skill.yml (#4569)", () => {
     const parts = [
       ...REFERENCE_TOPICS.map(({ source }) => source),
       "packages/mcp/skill/fragments/domain.md",
+      "packages/mcp/scripts/assemble-skill.ts",
+      "scripts/ci/bundled-packages.ts",
+      "scripts/ci/generate-third-party-notices.ts",
       "packages/sandbox-skill/skill/frame.md",
       "packages/cli/package.json",
       "packages/app/src/viewer/mount-viewer.tsx",

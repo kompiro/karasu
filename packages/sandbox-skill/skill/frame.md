@@ -43,10 +43,11 @@ Then get the repository:
 - **A public one**: `git clone --depth 1 https://github.com/OWNER/REPO repo`
 - **A private one**: ask the user to attach it as a ZIP file, and unpack it into
   `repo`. Do not ask for a token, and do not use one that you are given.
-- **A `-karasu.zip` from an earlier conversation**: unpack it. Its one folder holds
-  `index.krs`: run the commands below on that file. In the table of
-  `./karasu coverage`, a domain with 0 usecases and 0 entities is not done, also
-  when it is not marked thin: go on with those. Get the repository as well, to
+- **A `-karasu.zip` from an earlier conversation**: unpack it into a folder of its
+  own, `unzip NAME-karasu.zip -d model`. `model/NAME/index.krs` is the model: run
+  the commands below on that file. In the table of `./karasu coverage`, a domain
+  with 0 usecases or 0 entities is not done, also when it is not marked thin: go
+  on with those. Get the repository as well, to
   read it.
 
 If you cannot get it, say so and stop. Do not draw a model from what you
@@ -85,13 +86,22 @@ db: LibraryDb
 
 Put the output into the model with a command, never by writing it again:
 `cat deploy.krs | ./karasu apply index.krs`. It merges a `system` with the one of
-the same id, and replaces any other block of the same id. When two files describe
-the same units (compose and k8s), use one of them. The other three kinds need this:
+the same id, and replaces any other block of the same id. So run each kind once:
+
+- **Several files of one kind** (k8s manifests, SQL migrations): join them into one
+  file first, with a `---` line between YAML files, and SQL in the order it runs.
+- **Several compose files, or compose and k8s**: use the one that describes
+  production.
+
+The other three kinds need this:
 
 - **wrangler**: add `--system <your system's id>`. Before `apply`, change the
-  service's and the stores' ids in the output to those of your outline.
+  service's and the stores' ids in the output to those of your outline, and
+  delete its `label` lines and the edges that your outline already has.
 - **db**: add `--database <your store's id>`. After `apply`, delete the `domain` it
   drafted, outside your system: step 5 writes the entities into the real domains.
+  The store block is replaced: give it its `label` back, and use the table ids it
+  has now (`LoansTable`) in step 5.
 - **openapi**: do not put it into the model. Its one `domain` follows the file, not
   the bounded contexts. Read it in step 5 as the list of operations to cover.
 
