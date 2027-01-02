@@ -7,7 +7,7 @@ type: product
 - **日付**: 2026-10-17
 - **関連 Issue**: [#3197](https://github.com/kompiro/karasu/issues/3197)、[#4552](https://github.com/kompiro/karasu/issues/4552)（AC-2）
 - **Related TPLs**: [TPL-3197](../test-perspectives/TPL-3197-removed-card-reads-every-per-node-value-from-before-by-path.md), [TPL-3126](../test-perspectives/TPL-3126-compare-pairs-revisions-by-identity-not-position.md)
-- **対象ファイル**: `packages/core/src/compile/compile-diff.ts`（`compileSystemDiff`）、`packages/core/src/compile/diff-removed-styles.ts`、`packages/core/src/diff/view-diff.ts`（`diffSystemViewSlices`）
+- **対象ファイル**: `packages/core/src/compile/compile-diff.ts`（`compileSystemDiff`）、`packages/core/src/compile/diff-removed-styles.ts`、`packages/core/src/compile/diff-team-sides.ts`、`packages/core/src/compile/diff-boundary-sides.ts`、`packages/core/src/diff/view-diff.ts`（`diffSystemViewSlices`）、`packages/core/src/view/compare-slices.ts`（`extractComparedViews`）
 
 > compare モードは after の model だけからスタイルを解決していたため、削除されたカードは bare id で引かれ、別の system の枠にある同名のカードのスタイルで描かれた。before の model も同じシートで解決し、削除されたカードの path にそのスタイルを補う。after に無いページは、before のページの枠と path で描く。
 
@@ -51,19 +51,27 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a usecase, where an entity has taken its id`
 
-- [x] AT-I: サービスを使わなくなったユーザーのカードは、そのユーザーが after で別の見た目になっていても、before のページの色で描かれる
+- [x] AT-I: 同じ場合に、削除された usecase のカードは、before で入っていた facet・boundary・team のまま描かれ、after の entity のものに入らない
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a usecase that %s, where an entity has taken its id` / `is in its own %s, not in that of an entity of its id`
+
+- [x] AT-J: サービスを使わなくなったユーザーのカードは、そのユーザーが after で別の見た目になっていても、before のページの色で描かれる
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a user who no longer uses the service, and has changed since`
 
-- [x] AT-J: after から消えた domain のページを compare で開くと、カードも、それを囲む枠（system・service・domain）も、before のページと同じ見た目で描かれる
+- [x] AT-K: after から消えた domain のページを compare で開くと、カードも、それを囲む枠（system・service・domain）も、before のページと同じように描かれる。最上位に置いた domain の外側の枠も同じ
 
-  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a whole page, with its frames, when after no longer has the domain`
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a whole page, with its frames, when after no longer has the domain` / `is the page of a top-level domain, with the frame around the top level`
 
-- [x] AT-K: ルートの compare で、削除された system の枠は、その system の `grid-columns` のとおりに並ぶ
+- [x] AT-L: そのページを囲む枠のうち、after にもまだある system と service は、after のラベルで描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `leaves the frames after still has around that page with after's look`
+
+- [x] AT-M: ルートの compare で、削除された system の枠は、その system の `grid-columns` のとおりに並ぶ
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a removed system, with the columns it had`
 
-- [x] AT-L: `examples/` のどのモデルのどのページでも、中身をすべて消した model と比べても、ページごと消えた model と比べても、削除されたカードはすべて before のページと同じ見た目で描かれる
+- [x] AT-N: `examples/` のどのモデルのどのページでも、中身をすべて消した model と比べても、ページごと消えた model と比べても、削除されたカードはすべて before のページと同じ見た目で描かれる
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `removed cards of the examples (#4552)` › `look as they do on before's page when after has none of them, with or without the page`
 

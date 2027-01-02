@@ -36,27 +36,30 @@ interface Page {
   after: string;
   sheet: string;
   viewPath: string[];
+  groupBy?: "team" | "boundary";
+  selectedFacets?: string[];
 }
 
 /** The page of `after` by itself. */
-async function pageSvg({ after, sheet, viewPath }: Page): Promise<string> {
+async function pageSvg({ after, sheet, ...view }: Page): Promise<string> {
   const fs = new InMemoryFileSystemProvider();
   await fs.writeFile("/theme.krs.style", sheet);
   await fs.writeFile("/after.krs", after);
-  return (await compileProject("/after.krs", fs, { viewPath })).svg;
+  return (await compileProject("/after.krs", fs, view)).svg;
 }
 
 /** The same page, compared with `before`. */
 async function compareSvg(page: Page & { before: string }): Promise<string> {
+  const { before, after, sheet, ...view } = page;
   const fs = new InMemoryFileSystemProvider();
-  await fs.writeFile("/theme.krs.style", page.sheet);
-  await fs.writeFile("/before.krs", page.before);
-  await fs.writeFile("/after.krs", page.after);
+  await fs.writeFile("/theme.krs.style", sheet);
+  await fs.writeFile("/before.krs", before);
+  await fs.writeFile("/after.krs", after);
   const result = await compileSystemDiff({
     beforeEntryPath: "/before.krs",
     afterEntryPath: "/after.krs",
     fs,
-    viewPath: page.viewPath,
+    ...view,
   });
   return result.svg;
 }
@@ -273,6 +276,53 @@ user[external] { background-color: #666666; }
     expect(look(card(compare, "S.App.D.Order"))).toBe(look(card(own, "S.App.D.Order")));
   });
 
+  it.each([
+    ["has no facet", "usecase Order {}", "entity Order { facets pii }"],
+    ["has a facet", "usecase Order { facets pii }", "entity Order {}"],
+  ])("is a usecase that %s, where an entity has taken its id", async (_, was, is) => {
+    const page = { sheet: RULES, viewPath: pageOfD, selectedFacets: ["pii"] };
+    const pii = 'facet pii { label "PII" }\n';
+    const before = app(`domain D { ${was} }`) + pii;
+    const own = await pageSvg({ ...page, after: before });
+    const compare = await compareSvg({ ...page, before, after: app(`domain D { ${is} }`) + pii });
+    expect(isInFacet(own, "S.App.D.Order")).toBe(was.includes("facets"));
+    expect(isInFacet(compare, "S.App.D.Order")).toBe(was.includes("facets"));
+  });
+
+  it.each([
+    ["boundary", "boundary", (id: string) => `boundary ${id} { contains S.App.D.Order }`, ""],
+    ["boundary of the domain", "boundary", () => "", "contains Order"],
+    ["team", "team", (id: string) => `organization O { team ${id} { owns S.App.D.Order } }`, ""],
+  ] as const)(
+    "is in its own %s, not in that of an entity of its id",
+    async (_, groupBy, top, own) => {
+      const model = (kind: string, group: string) =>
+        app(`domain D { ${kind} Order {} usecase X {} ${own && `boundary ${group} { ${own} }`} }`) +
+        top(group);
+      const page = { sheet: RULES, viewPath: pageOfD, groupBy };
+      const before = model("usecase", "Former");
+      const groups = (svg: string) => frames(svg).filter(([id]) => id.startsWith("__group_"));
+      const [former] = groups(await pageSvg({ ...page, after: before }));
+      expect(former[0]).toContain("Former");
+      const compare = await compareSvg({ ...page, before, after: model("entity", "Current") });
+      expect(groups(compare).map(([id]) => id)).toEqual([former[0]]);
+    },
+  );
+
+  it("is no boundary a usecase has left that is still there (ADR-1886)", async () => {
+    const model = (members: string) =>
+      app(`domain D { usecase X {} usecase Y {} boundary Group { contains ${members} } }`);
+    const page = { sheet: RULES, viewPath: pageOfD, groupBy: "boundary" as const };
+    const own = await pageSvg({ ...page, after: model("Y") });
+    const compare = await compareSvg({
+      ...page,
+      before: model("X\ncontains Y"),
+      after: model("Y"),
+    });
+    expect(frames(own)).toHaveLength(4);
+    expect(frames(compare)).toEqual(frames(own));
+  });
+
   it("is a user who no longer uses the service, and has changed since", async () => {
     const model = (user: string, edge: string) =>
       `@import "theme.krs.style"\nsystem S { ${user} service App { domain D {} } ${edge} }\n`;
@@ -299,6 +349,31 @@ user[external] { background-color: #666666; }
     expect(look(card(compare, "S.App.D.U"))).toBe(look(card(own, "S.App.D.U")));
     expect(frames(own).map(([id]) => id)).toEqual(["S", "App", "D"]);
     expect(frames(own).at(-1)?.[1]).toContain("#444444");
+    expect(frames(compare)).toEqual(frames(own));
+  });
+
+  it("leaves the frames after still has around that page with after's look", async () => {
+    const model = (version: string, domain: string) =>
+      `@import "theme.krs.style"
+system S { label "${version} S" service App { label "${version} App" ${domain} } }\n`;
+    const before = model("Old", 'domain D { label "Old D" usecase U {} }');
+    const compare = await compareSvg({
+      before,
+      after: model("New", ""),
+      sheet: RULES,
+      viewPath: pageOfD,
+    });
+    const titles = frames(compare).map(([, markup]) => />([^<]+)<\/text>/.exec(markup)?.[1]);
+    expect(titles).toEqual(["New S", "New App", "Old D"]);
+  });
+
+  it("is the page of a top-level domain, with the frame around the top level", async () => {
+    const sheet = "system { color: #777777; border-color: #888888; }\n";
+    const before = `@import "theme.krs.style"\ndomain Top { usecase U {} }\n`;
+    const own = await pageSvg({ after: before, sheet, viewPath: ["Top"] });
+    const after = `@import "theme.krs.style"\nsystem S { service Z {} }\n`;
+    const compare = await compareSvg({ before, after, sheet, viewPath: ["Top"] });
+    expect(frames(own)[0][1]).toContain("#888888");
     expect(frames(compare)).toEqual(frames(own));
   });
 
@@ -371,6 +446,13 @@ function frames(svg: string): [id: string, markup: string][] {
     id,
     markup,
   ]);
+}
+
+/** Whether the facet overlay rings the card of `path`, which dims every other one. */
+function isInFacet(svg: string, path: string): boolean {
+  const tag = /^[^>]*/.exec(card(svg, path))![0];
+  expect(tag.includes('opacity="0.28"')).toBe(!tag.includes("data-facet-member"));
+  return tag.includes("data-facet-member");
 }
 
 /** The markup of each card by its path. */

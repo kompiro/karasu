@@ -37,11 +37,13 @@ compare モードは after の model から index と style を作り、before �
 
 同じ path が after にもあることは、補わない理由にならない。`removed` のカードの path に after の node があるなら、それはこの画面に出ない別のもの（同じ id の entity、もうこのサービスを使わないユーザー）で、その値はカードのものではない。また、before からの補いはカードの path が before のページと同じであることを前提にする。after に無いページでカードの path を after から作ると、枠の分が抜けて bare id になり、どの値も bare id で引かれる（#4552）。
 
+この 2 つは style だけの話ではない。#4552 のレビューでは、facet・boundary・team の補いにも「after 側に path があれば飛ばす」が残っていて、削除された usecase のカードが、同じ id の entity の facet の輪や boundary の枠に入っていた。
+
 ## 想定される失敗モード
 
 - 削除されたカードが、別の枠にある同名のカードの色・形・バッジで描かれる（見た目は「削除された別の何か」に見える）
 - 同名のカードが 1 つしか無い fixture では bare id と path が同じ答えを返し、柵が素通りする
-- 削除されたカードと同じ path に after の別の種類の node があり、補いが「after 側に path がある」と見て飛ばす（#4552）
+- 削除されたカードと同じ path に after の別の種類の node があり、補いが「after 側に path がある」と見て飛ばす。style・facet・boundary・team のどの補いでも起きる（#4552）
 - after から消えた domain のページで、カードの path に枠の分が無く、別の domain の同名のカードの値を受け取る（#4552）
 - どの node の path でもない path を持つカード（`resource`）が、before の path キーの map に無いので補われない（#4552）
 - per-node の値を 1 種類足したとき、after からの解決だけを書き、before からの補いを足し忘れる

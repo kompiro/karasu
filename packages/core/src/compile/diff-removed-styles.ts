@@ -3,6 +3,7 @@ import { parseNodePathRefId } from "../parser/node-path.js";
 import { resolveNodeStyle } from "../renderer/node-style.js";
 import type { ResolvedLayoutHints, ResolvedNodeStyle, ResolvedStyles } from "../types/style.js";
 import { cardAnnotationsOf } from "../view/card-annotations.js";
+import { UNASSIGNED_SYSTEM_ID } from "../view/unassigned-system.js";
 import type { ViewSlice } from "../view/view-slice.js";
 
 /**
@@ -37,6 +38,14 @@ export function fillRemovedStyles(
     fill(key, style, before.layoutHintsByPath.get(key) ?? {});
     const painted = before.paintedColorsByPath.get(key);
     if (painted !== undefined) styles.paintedColorsByPath.set(key, painted);
+  }
+
+  // The frame of the top-level nodes has no path, and is styled by its id.
+  const topLevel = before.nodes.get(UNASSIGNED_SYSTEM_ID);
+  if (topLevel !== undefined && !styles.nodes.has(UNASSIGNED_SYSTEM_ID)) {
+    styles.nodes.set(UNASSIGNED_SYSTEM_ID, topLevel);
+    const painted = before.paintedColors.get(UNASSIGNED_SYSTEM_ID);
+    if (painted !== undefined) styles.paintedColors.set(UNASSIGNED_SYSTEM_ID, painted);
   }
 
   const annotationsOf = cardAnnotationsOf(beforeSlice);
