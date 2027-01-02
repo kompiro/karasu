@@ -33,7 +33,7 @@ async function resourceCard(before: Side, after: Side) {
   });
   const [id, meta] = [...nodeDiff].find(([key]) => key !== "U")!;
   const texts = [...svg.matchAll(/<text[^>]*>([^<]*)</g)].map(([, text]) => text);
-  // The breadcrumb, the usecase and the icon letters are on both sides.
+  // All but the card's own text: the breadcrumb, the usecase, and the `R` or `W` on its edge.
   const common = new Set(["S", "App", "D", "U", "R", "W"]);
   return { id, meta, drawn: texts.filter((text) => !common.has(text)) };
 }
