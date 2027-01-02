@@ -81,6 +81,13 @@ node scripts/review/tier.ts check --pr <n>    # CI と同じ判定
   `scripts/render-equivalence/label.ts`
 - **差分がセキュリティの境界か `.github/workflows/**` に触れる PR は、段階とは別に `/security-review` を当てる**
   （分類器の `securityReview` が true になる）
+- **レビューの subagent のモデル**：モデルを指定しない subagent（組み込みの Explore・Plan と Agent ツールの fork を除く）は、project の
+  既定（`.claude/settings.json` の `CLAUDE_CODE_SUBAGENT_MODEL`、sonnet）で動く。`/code-review` も同じである。例外は次の 2 つで、
+  どちらの指定も既定に勝つ（Claude Code 2.1.332 で確認。2.1.251 より前では、起動時の指定より既定が優先される）
+  - `/security-review` は opus で動かす。`/security-review` を当てる subagent を、Agent ツールに `model: "opus"` を渡して起動し、その prompt に
+    「スキルが求める subagent も、すべて `model: "opus"` を渡して起動する」と書く。`/security-review` は指摘を探す・ふるい分ける
+    subagent を自分で起動し、そこにモデルを指定しないので、書かないとその部分は sonnet で動く
+  - `/branch-review` は、スキルの `model: inherit` で、呼んだセッションのモデルで動く（ADR-3684 の試行は Opus でしか測っていない）
 - **段階のラベルは draft のうちに付ける。** CodeRabbit は `risk: high` / `risk: design` の付いた PR だけを、draft を
   外れたときにレビューする。ラベルを上げるのはよい（人間が CodeRabbit に見せたいと判断した PR など）。ready の後に
   `risk: high` へ上げた PR でレビューが始まらなければ、`@coderabbitai full review` を投げる。Low の ADR の PR だけは

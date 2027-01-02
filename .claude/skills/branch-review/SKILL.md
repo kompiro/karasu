@@ -13,6 +13,8 @@ description: >
 argument-hint: "[<PR number> | <PR number>@<sha> | <branch> [base=<ref>]]"
 context: fork
 agent: general-purpose
+# Without this it runs on sonnet, the project default. ADR-3684 measured it on Opus only.
+model: inherit
 ---
 
 # Branch Review
