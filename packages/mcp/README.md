@@ -12,15 +12,17 @@ and the kind of error.
 
 ## Layout
 
-| Path                            | Responsibility                                                            |
-| ------------------------------- | ------------------------------------------------------------------------- |
-| `src/worker.ts`                 | The Workers entry, and the only module that imports the built diagram     |
-| `src/http.ts`                   | `/mcp`, CORS, and 404 for the rest                                        |
-| `src/server.ts`                 | The tools, the skill and the diagram's `ui://` resource                   |
-| `src/{model,model-tools}.ts`    | What the tools do, with `@karasu-tools/core`                              |
-| `src/gaps.ts`                   | What a valid model still lacks, for `check`                               |
-| `skill/karasu-reverse/SKILL.md` | The guide. Run `gen:skill` after editing it: `src/skill.gen.ts` is a copy |
-| `scripts/stage-view.ts`         | Puts the diagram from `packages/app` and its hash into `view/`            |
+| Path                            | Responsibility                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `src/worker.ts`                 | The Workers entry, and the only module that imports the built diagram        |
+| `src/http.ts`                   | `/mcp`, CORS, and 404 for the rest                                           |
+| `src/server.ts`                 | The tools, the skill and the diagram's `ui://` resource                      |
+| `src/{model,model-tools}.ts`    | What the tools do, with `@karasu-tools/core`                                 |
+| `src/gaps.ts`                   | What a valid model still lacks, for `check`                                  |
+| `skill/karasu-reverse/frame.md` | What only this server's guide says: its tools, and how to check and show     |
+| `skill/fragments/*.md`          | What the guide shares with the skill in `packages/sandbox-skill`             |
+| `skill/karasu-reverse/SKILL.md` | The guide, built from the two above by `gen:skill`, as is `src/skill.gen.ts` |
+| `scripts/stage-view.ts`         | Puts the diagram from `packages/app` and its hash into `view/`               |
 
 ## The diagram
 

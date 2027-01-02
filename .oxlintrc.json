@@ -228,5 +228,5 @@
       "version": "19"
     }
   },
-  "ignorePatterns": ["dist", "dist-viewer", "dist-serve", "dist-vscode-webview", "dist-mcp", "viewer-assets", "out", "node_modules", "*.d.ts"]
+  "ignorePatterns": ["dist", "dist-viewer", "dist-serve", "dist-vscode-webview", "dist-mcp", "dist-standalone", "viewer-assets", "out", "node_modules", "*.d.ts"]
 }

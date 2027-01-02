@@ -20,7 +20,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const WORKFLOW_DIR = join(REPO_ROOT, ".github/workflows");
 
 /** Workflows whose jobs run a test suite behind unbounded setup. */
-const SUITE_WORKFLOWS = ["e2e-nightly.yml", "e2e.yml", "vscode-e2e.yml"];
+const SUITE_WORKFLOWS = ["e2e-nightly.yml", "e2e.yml", "sandbox-skill.yml", "vscode-e2e.yml"];
 
 /**
  * The budgets, in minutes. `stepTimeout` is the real bound — it says how long
@@ -32,6 +32,12 @@ const SUITE_WORKFLOWS = ["e2e-nightly.yml", "e2e.yml", "vscode-e2e.yml"];
 const SUITE_JOBS = [
   { key: "e2e-nightly.yml#e2e", testStep: "Run E2E tests", stepTimeout: 25, jobTimeout: 45 },
   { key: "e2e.yml#e2e", testStep: "Run E2E tests", stepTimeout: 25, jobTimeout: 45 },
+  {
+    key: "sandbox-skill.yml#sandbox-skill",
+    testStep: "Run the skill from its ZIP",
+    stepTimeout: 10,
+    jobTimeout: 30,
+  },
   {
     key: "vscode-e2e.yml#vscode-e2e",
     testStep: "Run extension host smoke tests",

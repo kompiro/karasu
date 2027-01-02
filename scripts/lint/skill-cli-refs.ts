@@ -5,7 +5,7 @@ import { DEPRECATIONS, type Deprecation } from "../../packages/cli/src/deprecati
 import { findReferenceTopic } from "../../packages/cli/src/reference-topics.ts";
 
 // Guards the `karasu <cmd>` command names hardcoded in skills (.claude/skills/**
-// and the published packages/skills/skills/**) against
+// the published packages/skills/skills/** and packages/sandbox-skill/skill/**) against
 // the CLI's actual command registry in packages/cli/src/index.ts (Issue #2093).
 //
 // Skills prescribe CLI commands as prose; the CLI evolves; CI sees nothing. Two
@@ -54,12 +54,14 @@ import { findReferenceTopic } from "../../packages/cli/src/reference-topics.ts";
 export const SKILLS_DIR = ".claude/skills";
 /** Skills published in the `karasu-skills` package (Issue #2932). */
 export const PACKAGED_SKILLS_DIR = "packages/skills/skills";
+/** The skill that carries the CLI, and the frame it is generated from (Issue #4569). */
+export const SANDBOX_SKILL_DIR = "packages/sandbox-skill/skill";
 /**
  * Every root scanned. `.claude/skills/reverse-architecture` is a symlink into
  * PACKAGED_SKILLS_DIR, so the walker skips symlinks and reads each file once,
  * at its real path.
  */
-export const SKILL_ROOTS = [SKILLS_DIR, PACKAGED_SKILLS_DIR];
+export const SKILL_ROOTS = [SKILLS_DIR, PACKAGED_SKILLS_DIR, SANDBOX_SKILL_DIR];
 export const CLI_INDEX = "packages/cli/src/index.ts";
 
 /** `.command("serve [dir]")` / `.command("render <file>")` → the command name. */
@@ -275,7 +277,7 @@ export function check(
 const ADVISORY =
   "note: name check only — it cannot see a wrong-command-for-the-job (#2084) " +
   "or a stale capability claim (#2090). If the CLI's command or adapter surface " +
-  "changed, re-read the skills (.claude/skills/**, packages/skills/skills/**) for claims about what the CLI can/can't do.";
+  "changed, re-read the skills (.claude/skills/**, packages/skills/skills/**, packages/sandbox-skill/skill/**) for claims about what the CLI can/can't do.";
 
 function main(): void {
   const problems = check(process.cwd());

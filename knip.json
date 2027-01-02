@@ -36,6 +36,10 @@
     "packages/mcp": {
       "project": ["src/**/*.ts", "scripts/**/*.ts", "!**/*.test.ts"]
     },
+    "packages/sandbox-skill": {
+      "entry": ["src/*-main.ts", "pack/**/*.test.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "pack/**/*.ts"]
+    },
     "packages/docs-site": {
       "entry": ["scripts/{sync,check-links}.ts"],
       "project": ["scripts/**/*.ts", "src/**/*.{ts,astro,mdx}"],

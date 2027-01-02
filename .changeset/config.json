@@ -13,6 +13,7 @@
     "@karasu-tools/lsp",
     "@karasu-tools/nest",
     "@karasu-tools/mcp",
+    "@karasu-tools/sandbox-skill",
     "@karasu-tools/e2e",
     "@karasu-tools/vscode-e2e"
   ],

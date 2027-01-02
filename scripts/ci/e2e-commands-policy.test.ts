@@ -42,6 +42,9 @@ const COMMANDS: Record<string, "playwright" | "mocha" | "no suite"> = {
   "xvfb-run -a pnpm --filter @karasu-tools/vscode-e2e run capture:screenshots": "no suite",
   "pnpm --filter @karasu-tools/e2e exec playwright install --with-deps chromium": "no suite",
   "pnpm --filter @karasu-tools/e2e exec playwright install-deps chromium": "no suite",
+  "pnpm --filter @karasu-tools/sandbox-skill exec playwright install --with-deps chromium":
+    "no suite",
+  "pnpm --filter @karasu-tools/sandbox-skill exec playwright install-deps chromium": "no suite",
 };
 /**
  * The other files that name an E2E package or its directory. Review holds that none starts

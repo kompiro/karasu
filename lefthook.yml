@@ -154,7 +154,7 @@ pre-push:
       run: pnpm run lint:e2e-command-coverage
     skill-cli-refs:
       # Every `karasu <cmd>` hardcoded in a skill (.claude/skills/**,
-      # packages/skills/skills/**) must be a registered
+      # packages/skills/skills/**, packages/sandbox-skill/skill/**) must be a registered
       # CLI command (Issue #2093). Catches a skill referencing a renamed/removed
       # command. Globbed on the CLI's command surface too — index.ts and the
       # translate adapters — so it re-runs (and prints its residual advisory)
@@ -164,7 +164,7 @@ pre-push:
       # deprecations.ts is in the glob, and one that names a missing `karasu
       # reference` topic, so reference-topics.ts is too (#3015). The vitest mirror in scripts/lint runs
       # it in CI.
-      glob: "{.claude/skills/**,packages/skills/skills/**,packages/cli/src/index.ts,packages/cli/src/deprecations.ts,packages/cli/src/reference-topics.ts,packages/core/src/translate/**,scripts/lint/skill-cli-refs.ts}"
+      glob: "{.claude/skills/**,packages/skills/skills/**,packages/sandbox-skill/skill/**,packages/cli/src/index.ts,packages/cli/src/deprecations.ts,packages/cli/src/reference-topics.ts,packages/core/src/translate/**,scripts/lint/skill-cli-refs.ts}"
       run: pnpm run lint:skill-cli-refs
     skill-diagnostic-codes:
       # A published skill judges by `karasu check --format json` codes, written

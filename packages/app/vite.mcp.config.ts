@@ -3,7 +3,7 @@
 // nothing. `src/viewer/mcp/build-config.test.ts` guards this file.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { defineConfig, mergeConfig, type Plugin } from "vite";
+import { defineConfig, mergeConfig, type Plugin, type UserConfig } from "vite";
 import base from "./vite.config";
 import { rejectMonaco } from "./vite.serve.config";
 
@@ -23,8 +23,23 @@ function storageShim(): string {
   return shim;
 }
 
+interface SingleHtmlOptions {
+  pageCss?: string;
+  /** Rewrites each script before it goes into the page. */
+  script?: (js: string) => string;
+  /** More of the head, from the scripts as they are in the page. */
+  head?: (scripts: readonly string[]) => string;
+  /** More of the body, between the root and the script. */
+  body?: string;
+}
+
 /** Puts the build's one script and one stylesheet into the page itself. */
-export function singleHtml(): Plugin {
+export function singleHtml({
+  pageCss = PAGE_CSS,
+  script = (text) => text,
+  head,
+  body,
+}: SingleHtmlOptions = {}): Plugin {
   return {
     name: "karasu-mcp-single-html",
     apply: "build",
@@ -39,21 +54,22 @@ export function singleHtml(): Plugin {
         delete bundle[name];
       }
       // `</script` and `<!--` would end or change the inline script.
-      js = js.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
+      js = script(js.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--"));
       css = css.replaceAll("</style", "<\\/style");
+      const shim = script(storageShim());
       const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>karasu</title>
-<script>${storageShim()}</script>
+${head ? `${head([shim, js])}\n` : ""}<title>karasu</title>
+<script>${shim}</script>
 <style>${css}</style>
-<style>${PAGE_CSS}</style>
+<style>${pageCss}</style>
 </head>
 <body>
 <div id="root"></div>
-<script type="module">${js}</script>
+${body ? `${body}\n` : ""}<script type="module">${js}</script>
 </body>
 </html>
 `;
@@ -62,23 +78,28 @@ export function singleHtml(): Plugin {
   };
 }
 
-export default mergeConfig(
-  base,
-  defineConfig({
+/** A build of one entry into one page that `singleHtml` writes, in `outDir`. */
+export function oneDocument(outDir: string, entry: string): UserConfig {
+  return {
     base: "./",
     publicDir: false,
-    plugins: [rejectMonaco("the MCP view build"), singleHtml()],
+    plugins: [rejectMonaco("the one-page view build")],
     build: {
-      outDir: "dist-mcp",
+      outDir,
       emptyOutDir: true,
       minify: true,
       sourcemap: false,
       modulePreload: false,
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-      rollupOptions: {
-        input: "src/viewer/mcp/main.tsx",
-        output: { codeSplitting: false },
-      },
+      rollupOptions: { input: entry, output: { codeSplitting: false } },
     },
-  }),
+  };
+}
+
+export default mergeConfig(
+  base,
+  mergeConfig(
+    defineConfig(oneDocument("dist-mcp", "src/viewer/mcp/main.tsx")),
+    defineConfig({ plugins: [singleHtml()] }),
+  ),
 );
