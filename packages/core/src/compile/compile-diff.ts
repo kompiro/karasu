@@ -45,7 +45,7 @@ import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
 import { toDiffStateMaps } from "../diff/diff-state-maps.js";
 import { diffOrgViews } from "../diff/org-view-diff.js";
 import { mergeBoundarySides } from "./diff-boundary-sides.js";
-import { fillRemovedCardStyles } from "./diff-removed-styles.js";
+import { fillRemovedStyles } from "./diff-removed-styles.js";
 import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
@@ -300,9 +300,9 @@ export async function compileSystemDiff(
     NO_CYCLIC_TAG,
   );
 
-  // A removed card is drawn with the style it had (#3197). The same sheets resolve the
-  // before model; only the removed cards' values are taken from it, the way owner,
-  // boundary and facet membership are backfilled below.
+  // What only before has is drawn with the style it had (#3197). The same sheets resolve
+  // the before model; only the values of removed cards and frames are taken from it, the
+  // way owner, boundary and facet membership are backfilled below.
   const beforeStyles = resolveStyles(
     beforeSystems,
     resolveSheets,
@@ -313,7 +313,7 @@ export async function compileSystemDiff(
     beforeResolved.krsFile.nodePathRanking,
     NO_CYCLIC_TAG,
   );
-  fillRemovedCardStyles(styles, beforeStyles, beforeSlice, diffed.nodesByPath);
+  fillRemovedStyles(styles, beforeStyles, beforeSlice, diffed.nodesByPath);
 
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 

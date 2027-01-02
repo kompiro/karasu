@@ -7,9 +7,9 @@ type: product
 - **日付**: 2026-10-17
 - **関連 Issue**: [#3197](https://github.com/kompiro/karasu/issues/3197)、[#4552](https://github.com/kompiro/karasu/issues/4552)（AC-2）
 - **Related TPLs**: [TPL-3197](../test-perspectives/TPL-3197-removed-card-reads-every-per-node-value-from-before-by-path.md), [TPL-3126](../test-perspectives/TPL-3126-compare-pairs-revisions-by-identity-not-position.md)
-- **対象ファイル**: `packages/core/src/compile/compile-diff.ts`（`compileSystemDiff`）、`packages/core/src/compile/diff-removed-styles.ts`
+- **対象ファイル**: `packages/core/src/compile/compile-diff.ts`（`compileSystemDiff`）、`packages/core/src/compile/diff-removed-styles.ts`、`packages/core/src/diff/view-diff.ts`（`diffSystemViewSlices`）
 
-> compare モードは after の model だけからスタイルを解決していたため、削除されたカードは bare id で引かれ、別の system の枠にある同名のカードのスタイルで描かれた。before の model も同じシートで解決し、削除されたカードの path にそのスタイルを補う。
+> compare モードは after の model だけからスタイルを解決していたため、削除されたカードは bare id で引かれ、別の system の枠にある同名のカードのスタイルで描かれた。before の model も同じシートで解決し、削除されたカードの path にそのスタイルを補う。after に無いページは、before のページの枠と path で描く。
 
 ## 受け入れ条件
 
@@ -33,13 +33,39 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `a removed resource card looks as it does on before's page (#4552)` › `has its own style and badge when another domain's reference is left` / `is placed by its own column hint, not by another reference's`
 
-- [x] AT-E: entity を指す `resource` のカードは、削除されても `resource` の色のままで、entity の色にならない。entity が同じ domain に移っていても同じ
+- [x] AT-E: entity を指す `resource` のカードは、削除されても before のページで出ていた色のままで、after にある entity の色に変わらない。別の domain にあった entity が、after で同じ domain に移っていても同じ
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `a removed resource card looks as it does on before's page (#4552)` › `has the style of a resource, not of the entity it names`
 
-- [x] AT-F: `examples/` のどのページでも、中身をすべて消した model と比べると、削除されたカードはすべて before のページと同じ見た目で描かれる
+- [x] AT-F: `usecase` に付いた `@deprecated` を受け継いで描かれていた `resource` のカードは、削除されてもその見た目のままで描かれる
 
-  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `removed cards of the examples (#4552)` › `look as they do on before's page when everything on the page is removed`
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `a removed resource card looks as it does on before's page (#4552)` › `has the style of the annotations it inherits from its usecase`
+
+- [x] AT-G: after に残っている `resource` のカードは、after のページの見た目で描かれ、before の見た目にならない（before だけが `@deprecated` だったときと、指す entity が before では同じ domain にあったとき）
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `a removed resource card looks as it does on before's page (#4552)` › `leaves a card that is still there with after's look`
+
+### AC-3: before にしか無いものは、どの種類でもどのページでも、before のページと同じ見た目で描かれる（#4552）
+
+- [x] AT-H: 削除された usecase の id を、after で entity が使っていても、usecase のカードは before のページの色で描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a usecase, where an entity has taken its id`
+
+- [x] AT-I: サービスを使わなくなったユーザーのカードは、そのユーザーが after で別の見た目になっていても、before のページの色で描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a user who no longer uses the service, and has changed since`
+
+- [x] AT-J: after から消えた domain のページを compare で開くと、カードも、それを囲む枠（system・service・domain）も、before のページと同じ見た目で描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a whole page, with its frames, when after no longer has the domain`
+
+- [x] AT-K: ルートの compare で、削除された system の枠は、その system の `grid-columns` のとおりに並ぶ
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a removed system, with the columns it had`
+
+- [x] AT-L: `examples/` のどのモデルのどのページでも、中身をすべて消した model と比べても、ページごと消えた model と比べても、削除されたカードはすべて before のページと同じ見た目で描かれる
+
+  > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `removed cards of the examples (#4552)` › `look as they do on before's page when after has none of them, with or without the page`
 
 ## 手動確認
 

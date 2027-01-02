@@ -32,26 +32,44 @@ system Admin {
 }
 `;
 
-async function diffSvg(before: string, after: string, sheet = SHEET): Promise<string> {
+interface Page {
+  after: string;
+  sheet: string;
+  viewPath: string[];
+}
+
+/** The page of `after` by itself. */
+async function pageSvg({ after, sheet, viewPath }: Page): Promise<string> {
   const fs = new InMemoryFileSystemProvider();
   await fs.writeFile("/theme.krs.style", sheet);
-  await fs.writeFile("/before.krs", before);
   await fs.writeFile("/after.krs", after);
+  return (await compileProject("/after.krs", fs, { viewPath })).svg;
+}
+
+/** The same page, compared with `before`. */
+async function compareSvg(page: Page & { before: string }): Promise<string> {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile("/theme.krs.style", page.sheet);
+  await fs.writeFile("/before.krs", page.before);
+  await fs.writeFile("/after.krs", page.after);
   const result = await compileSystemDiff({
     beforeEntryPath: "/before.krs",
     afterEntryPath: "/after.krs",
     fs,
-    viewPath: [],
+    viewPath: page.viewPath,
   });
   return result.svg;
 }
 
-/** The markup of the card drawn for `path`, up to the next card. */
+const diffSvg = (before: string, after: string, sheet = SHEET): Promise<string> =>
+  compareSvg({ before, after, sheet, viewPath: [] });
+
+/** The markup of the card drawn for `path`, up to the next card. A user beside a service has a source path. */
 function card(svg: string, path: string): string {
-  const start = svg.indexOf(`data-node-path="${path}"`);
-  if (start === -1) throw new Error(`no card for ${path}`);
-  const next = svg.indexOf("data-node-path=", start + 1);
-  return svg.slice(start, next === -1 ? undefined : next);
+  const cards = [...svg.matchAll(/data-(?:source-)?node-path="([^"]*)"/g)];
+  const at = cards.findIndex(([, drawn]) => drawn === path);
+  if (at === -1) throw new Error(`no card for ${path}`);
+  return svg.slice(cards[at].index, cards[at + 1]?.index);
 }
 
 describe("a removed card keeps its own style in compare mode (#3197)", () => {
@@ -147,21 +165,13 @@ system S {
 
   /** The card `id` of the page of `D`: on before's own page, and removed in the compare. */
   async function bothCards(before: Model, after: Model, id: string) {
-    const fs = new InMemoryFileSystemProvider();
-    await fs.writeFile("/theme.krs.style", RULES);
-    await fs.writeFile("/before.krs", model(before));
-    await fs.writeFile("/after.krs", model(after));
-    const own = await compileProject("/before.krs", fs, { viewPath: pageOfD });
-    const compare = await compileSystemDiff({
-      beforeEntryPath: "/before.krs",
-      afterEntryPath: "/after.krs",
-      fs,
-      viewPath: pageOfD,
-    });
+    const page = { sheet: RULES, viewPath: pageOfD };
+    const own = await pageSvg({ ...page, after: model(before) });
+    const compare = await compareSvg({ ...page, before: model(before), after: model(after) });
     const path = `S.App.D.${id.includes(".") ? `&quot;${id}&quot;` : id}`;
-    const removed = card(compare.svg, path);
+    const removed = card(compare, path);
     expect(removed).toMatch(/data-diff-state="removed"/);
-    return { own: card(own.svg, path), removed, compare: compare.svg };
+    return { own: card(own, path), removed, compare };
   }
 
   it("has the style of its kind when no other reference is left", async () => {
@@ -204,53 +214,168 @@ system S {
     const moved = await bothCards(before, { inD: "entity Order {}" }, "Order");
     expect(look(moved.removed)).toBe(look(moved.own));
   });
+
+  it("has the style of the annotations it inherits from its usecase", async () => {
+    // Declared first, the plain reference is the one the bare id answers with.
+    const above = `domain A { usecase V { ${reads("Db.T")} } }`;
+    const inD = `usecase Old @deprecated { ${reads("Db.T")} }`;
+    const { own, removed } = await bothCards({ inD, above }, { above }, "Db.T");
+    expect(own).toContain("#333333");
+    expect(look(removed)).toBe(look(own));
+  });
+
+  it("leaves a card that is still there with after's look", async () => {
+    const page = { sheet: RULES, viewPath: pageOfD };
+    /** The card `path` on the page of `after`, by itself and in the compare. */
+    const kept = async (before: Model, after: Model, path: string) => {
+      const compare = await compareSvg({ ...page, before: model(before), after: model(after) });
+      expect(card(compare, path)).toMatch(/^[^>]* data-diff-state="unchanged"/);
+      const own = await pageSvg({ ...page, after: model(after) });
+      return { own: card(own, path), compare: card(compare, path) };
+    };
+    const table = await kept(
+      { uses: reads("Db.T @deprecated") },
+      { uses: reads("Db.T") },
+      "S.App.D.&quot;Db.T&quot;",
+    );
+    expect(table.own).toContain("#222222");
+    expect(table.compare).toContain("#222222");
+    expect(table.compare).not.toContain("#333333");
+    // The entity it names was in this domain, where its path is the card's.
+    const entity = await kept(
+      { uses: reads("Order"), inD: "entity Order {}" },
+      { uses: reads("Order"), below: "domain E { entity Order {} }" },
+      "S.App.D.Order",
+    );
+    expect(entity.own).toContain("#111111");
+    expect(look(entity.compare)).toBe(look(entity.own));
+  });
+});
+
+describe("what only before has looks as it does on before's page (#4552)", () => {
+  const RULES = `usecase { background-color: #111111; }
+usecase@deprecated { background-color: #222222; }
+entity { background-color: #333333; }
+domain { border-color: #444444; }
+user { background-color: #555555; }
+user[external] { background-color: #666666; }
+`;
+  const app = (domains: string) =>
+    `@import "theme.krs.style"\nsystem S { service App { domain K {} ${domains} } }\n`;
+  const pageOfD = ["S", "App", "D"];
+
+  it("is a usecase, where an entity has taken its id", async () => {
+    const before = app("domain D { usecase Order {} usecase Other {} }");
+    const after = app("domain D { entity Order {} usecase Other {} }");
+    const own = await pageSvg({ after: before, sheet: RULES, viewPath: pageOfD });
+    const compare = await compareSvg({ before, after, sheet: RULES, viewPath: pageOfD });
+    expect(card(own, "S.App.D.Order")).toContain("#111111");
+    expect(look(card(compare, "S.App.D.Order"))).toBe(look(card(own, "S.App.D.Order")));
+  });
+
+  it("is a user who no longer uses the service, and has changed since", async () => {
+    const model = (user: string, edge: string) =>
+      `@import "theme.krs.style"\nsystem S { ${user} service App { domain D {} } ${edge} }\n`;
+    const before = model("user Buyer {}", "Buyer -> App");
+    const after = model("user Buyer [external] {}", "");
+    const own = await pageSvg({ after: before, sheet: RULES, viewPath: ["S", "App"] });
+    const compare = await compareSvg({ before, after, sheet: RULES, viewPath: ["S", "App"] });
+    expect(card(own, "S.Buyer")).toContain("#555555");
+    expect(card(compare, "S.Buyer")).toMatch(/data-diff-state="removed"/);
+    expect(look(card(compare, "S.Buyer"))).toBe(look(card(own, "S.Buyer")));
+  });
+
+  it("is a whole page, with its frames, when after no longer has the domain", async () => {
+    // `A` is declared first, so its deprecated `U` is the one the bare id answers with.
+    const before = app("domain A { usecase U @deprecated {} } domain D { usecase U {} }");
+    const own = await pageSvg({ after: before, sheet: RULES, viewPath: pageOfD });
+    const compare = await compareSvg({
+      before,
+      after: app(""),
+      sheet: RULES,
+      viewPath: pageOfD,
+    });
+    expect(card(own, "S.App.D.U")).toContain("#111111");
+    expect(look(card(compare, "S.App.D.U"))).toBe(look(card(own, "S.App.D.U")));
+    expect(frames(own).map(([id]) => id)).toEqual(["S", "App", "D"]);
+    expect(frames(own).at(-1)?.[1]).toContain("#444444");
+    expect(frames(compare)).toEqual(frames(own));
+  });
+
+  it("is a removed system, with the columns it had", async () => {
+    const sheet = "#T { grid-columns: 1; }\n";
+    const S = `@import "theme.krs.style"\nsystem S { service A {} }\n`;
+    const before = `${S}system T { service B {} service C {} service D {} }\n`;
+    const own = await pageSvg({ after: before, sheet, viewPath: [] });
+    const compare = await compareSvg({ before, after: S, sheet, viewPath: [] });
+    expect(new Set(["B", "C", "D"].map((id) => cardX(own, `T.${id}`))).size).toBe(1);
+    expect(frames(compare)).toEqual(frames(own));
+  });
 });
 
 // Every per-card value a page reads, on every page of every example: #3197 and #4552
 // were each one way to miss one.
 describe("removed cards of the examples (#4552)", () => {
-  it("look as they do on before's page when everything on the page is removed", async () => {
+  it("look as they do on before's page when after has none of them, with or without the page", async () => {
     const { fs } = await exampleFiles();
     const different: string[] = [];
     let compared = 0;
     for (const { name, krsFile } of await loadExampleCorpus()) {
       for (const chain of pagesOf(withUnassignedSystem(krsFile))) {
         const viewPath = chain.map((node) => node.id);
+        const ownSvg = (await compileProject(`/${name}`, fs, { viewPath })).svg;
+        const own = cardsByPath(ownSvg);
+        if (own.size === 0) continue;
         const emptied = chain.map(({ kind, id }) => `${kind} ${JSON.stringify(id)} {`).join("\n");
-        await fs.writeFile("/emptied.krs", emptied + "}".repeat(chain.length));
-        const { svg } = await compileSystemDiff({
-          beforeEntryPath: `/${name}`,
-          afterEntryPath: "/emptied.krs",
-          fs,
-          viewPath,
-        });
-        const own = cardsByPath((await compileProject(`/${name}`, fs, { viewPath })).svg);
-        for (const [path, markup] of cardsByPath(svg)) {
-          if (!markup.includes('data-diff-state="removed"')) continue;
-          compared++;
-          if (look(markup) !== look(own.get(path) ?? "")) different.push(`${name} ${path}`);
+        for (const after of new Set([emptied + "}".repeat(chain.length), ""])) {
+          await fs.writeFile("/after.krs", after);
+          const { svg } = await compileSystemDiff({
+            beforeEntryPath: `/${name}`,
+            afterEntryPath: "/after.krs",
+            fs,
+            viewPath,
+          });
+          const page = `${name} ${viewPath.join(".")} ${after === "" ? "gone" : "emptied"}`;
+          for (const [path, markup] of cardsByPath(svg)) {
+            if (!markup.includes('data-diff-state="removed"')) continue;
+            compared++;
+            if (look(markup) !== look(own.get(path) ?? "")) different.push(`${page} ${path}`);
+          }
+          // Those of the page itself: a ghost is after's, and so is the frame around it.
+          const around = frames(svg).map(([id]) => id);
+          const missing = frames(ownSvg).filter(
+            ([id]) => viewPath.includes(id) && !around.includes(id),
+          );
+          if (missing.length > 0) different.push(`${page} frames`);
         }
       }
     }
-    expect(compared).toBeGreaterThan(1000);
+    expect(compared).toBeGreaterThan(2000);
     expect(different).toEqual([]);
   });
 });
 
-/** The chain of nodes down to each page with cards, without the "Unassigned" system's. */
+/** The chain of nodes down to each page, which is empty for the root's. */
 function pagesOf(systems: readonly KrsNode[]): KrsNode[][] {
-  const drills = new Set(["system", "service", "domain", "database"]);
   const below = (node: KrsNode, above: KrsNode[]): KrsNode[][] => {
-    if (!drills.has(node.kind) || node.children.length === 0) return [];
-    const chain = [...above, node];
-    return [chain, ...node.children.flatMap((child) => below(child, chain))];
+    const chain = isUnassignedSystem(node) ? above : [...above, node];
+    const own = chain.length > 0 ? [chain] : [];
+    return [...own, ...node.children.flatMap((child) => below(child, chain))];
   };
-  return systems.filter((system) => !isUnassignedSystem(system)).flatMap((s) => below(s, []));
+  return [[], ...systems.flatMap((system) => below(system, []))];
+}
+
+/** The id of each frame around the cards, outermost first, and how it is drawn. */
+function frames(svg: string): [id: string, markup: string][] {
+  return [...svg.matchAll(/<g data-container-id="([^"]*)".*?<\/g>/gs)].map(([markup, id]) => [
+    id,
+    markup,
+  ]);
 }
 
 /** The markup of each card by its path. */
 function cardsByPath(svg: string): Map<string, string> {
-  const paths = [...svg.matchAll(/data-node-path="([^"]*)"/g)].map(([, path]) => path);
+  const paths = [...svg.matchAll(/data-(?:source-)?node-path="([^"]*)"/g)].map(([, path]) => path);
   return new Map(paths.map((path) => [path, card(svg, path)]));
 }
 

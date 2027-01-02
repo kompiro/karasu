@@ -455,23 +455,20 @@ export function diffSystemViewSlices(
   const beforeSystems = byFrame(before.systems);
   const afterSystems = byFrame(after.systems);
 
+  // The canvas is after's. Where after has no such page it is before's, so the cards of a
+  // deleted domain stand in the frames, and have the paths, they have there (#4552).
+  const opened = after.containerNode === null ? before : after;
+
   // The primary frame stays in the slice itself. Its before side is the same system's,
   // which need not be before's first one. A card is keyed by the path the layout will
-  // stamp on it, whose canvas scope is the after side's (see `slice` below). When after
-  // has no system at all, that scope says nothing about the primary: the multi-system
-  // layout then scopes it by its system, as it does every frame.
+  // stamp on it, whose scope is the canvas's (see `slice` below).
   const primary = unionSystems[0];
   const primaryCards = diffFrameCards(
     primary === undefined
       ? frameCardsOf(before, 0)
       : cardsInFrame(before, systemFrameKey(unionSystems, 0)),
     frameCardsOf(after, 0),
-    ({ splicedCards }) =>
-      recordCard(
-        primary !== undefined && after.systems.length === 0 && unionSystems.length > 1
-          ? frameCardPathOf(primary, { splicedCards })
-          : canvasCardPathOf({ ...after, splicedCards }),
-      ),
+    ({ splicedCards }) => recordCard(canvasCardPathOf({ ...opened, splicedCards })),
   );
   // Every other frame by itself. The union system node carries the children of both
   // sides, as an expanded service is no card and still a node of its system.
@@ -504,10 +501,10 @@ export function diffSystemViewSlices(
   );
 
   const slice: ViewSlice = {
-    containerNode: after.containerNode,
+    containerNode: opened.containerNode,
     ...primaryCards,
     childEdges,
-    ancestorChain: after.ancestorChain,
+    ancestorChain: opened.ancestorChain,
     ghostUsers,
     ghostUserEdges,
     systems,
