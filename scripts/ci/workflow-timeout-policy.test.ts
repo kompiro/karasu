@@ -36,7 +36,7 @@ const SUITE_JOBS = [
     key: "sandbox-skill.yml#sandbox-skill",
     testStep: "Run the skill from its ZIP",
     stepTimeout: 10,
-    jobTimeout: 30,
+    jobTimeout: 35,
   },
   {
     key: "vscode-e2e.yml#vscode-e2e",

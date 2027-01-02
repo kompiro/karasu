@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./embedded-project": "./src/viewer/standalone/embedded-project.ts",
+    "./import-project-zip": "./src/utils/import-project-zip.ts",
     "./inline-share": "./src/utils/inline-share.ts",
     "./vscode-webview-protocol": "./src/viewer/vscode/protocol.ts"
   },

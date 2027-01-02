@@ -14,7 +14,7 @@ import {
   packagesOfModules,
   viteChunksInMemory,
 } from "../../../scripts/ci/bundled-packages.ts";
-import { parseZipForImport } from "../../app/src/utils/import-project-zip.ts";
+import { parseZipForImport } from "@karasu-tools/app/import-project-zip";
 
 /**
  * The skill as a user gets it (#4569, TPL-1024 / TPL-1681): built by the
@@ -213,8 +213,8 @@ describe("the configuration files of the guide", () => {
     expect(model).toContain("domain Orders");
     expect(model).toContain("table OrdersTable");
     expect(model).toMatch(/realizes ShopDb/);
-    // What the guide says to delete: outside the system, so easy to find.
-    expect(model).toMatch(/^domain ShopDb/m);
+    // The guide has nothing to delete after this.
+    expect(model).not.toMatch(/domain ShopDb/);
   });
 });
 

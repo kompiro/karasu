@@ -5,13 +5,14 @@ import {
   readdirSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PROJECT_SLOT } from "@karasu-tools/app/embedded-project";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ALLOWED_EXTENSIONS, parseZipForImport } from "../../app/src/utils/import-project-zip.ts";
+import { ALLOWED_EXTENSIONS, parseZipForImport } from "@karasu-tools/app/import-project-zip";
 import { CollectError, collectProject, KEPT } from "./collect.ts";
 import { handover, projectName, projectZip } from "./handover.ts";
 
@@ -106,11 +107,21 @@ describe("the files of a handover (#4569)", () => {
     expect(await problems(entry)).toEqual(["/tmp/x.svg is outside the folder of index.krs"]);
   });
 
-  it.skipIf(process.getuid?.() === 0)("names a file that it may not read", async () => {
-    const entry = project({ "index.krs": 'system S { link "./a.md" }', "a.md": "" });
-    chmodSync(join(dir, "a.md"), 0o000);
-    expect(await problems(entry)).toEqual(["a.md cannot be read (EACCES)"]);
-  });
+  it.skipIf(process.getuid?.() === 0)(
+    "names a file and a folder that it may not read",
+    async () => {
+      const entry = project({
+        "index.krs": 'import "./parts/"\nsystem S { link "./a.md" }',
+        "a.md": "",
+        "parts/b.krs": "",
+      });
+      chmodSync(join(dir, "a.md"), 0o000);
+      chmodSync(join(dir, "parts"), 0o000);
+      const found = await problems(entry);
+      chmodSync(join(dir, "parts"), 0o700);
+      expect(found).toEqual(["a.md cannot be read (EACCES)", "parts cannot be read (EACCES)"]);
+    },
+  );
 
   it("takes the kinds of files that the app keeps", () => {
     expect(ALLOWED_EXTENSIONS.filter((extension) => !KEPT.test(`a${extension}`))).toEqual([]);
@@ -198,5 +209,18 @@ describe("the ZIP of a handover (#4569)", () => {
     writeFileSync(join(dir, "gone.md"), "");
     await handover(options);
     expect(readdirSync(outDir).sort()).toEqual(["architecture.html", "shop-karasu.zip"]);
+  });
+
+  it("is not written, nor is the page, when the app would not import it", async () => {
+    const entry = project({
+      "index.krs": 'system S { link "./large.md" }',
+      "large.md": "",
+      "view.html": PROJECT_SLOT,
+    });
+    truncateSync(join(dir, "large.md"), 51 * 1024 * 1024);
+    const outDir = join(dir, "out");
+    const options = { entry, repository: "shop", outDir, viewer: join(dir, "view.html") };
+    await expect(handover(options)).rejects.toThrow(/large\.md" exceeds the per-file size limit/);
+    expect(() => readdirSync(outDir)).toThrow(/ENOENT/);
   });
 });

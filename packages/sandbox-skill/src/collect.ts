@@ -58,7 +58,9 @@ class ProjectFolder implements FileSystemProvider {
   async readDir(path: string): Promise<DirEntry[]> {
     const name = posix.normalize(path);
     await this.refuseUnlessInside(name, "directory");
-    const entries = await readdir(this.onDisk(name), { withFileTypes: true });
+    const entries = await readdir(this.onDisk(name), { withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => this.refuse(name, `cannot be read (${error.code})`),
+    );
     // A symbolic link counts as a file, so that the model that imports the folder
     // is refused by its name instead of losing a part without a word.
     return entries.map((entry) => ({

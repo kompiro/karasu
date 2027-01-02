@@ -86,8 +86,8 @@ db: LibraryDb
 
 Put the output into the model with a command, never by writing it again:
 `cat deploy.krs | ./karasu apply index.krs`. It merges a `system` with the one of
-the same id, and replaces any other block of the same id. So give it each
-`deploy` or `database` block once:
+the same id, and replaces any other block of the same id, so give it each `deploy`
+or `database` block once:
 
 - **Several files of one kind** (k8s manifests, SQL migrations): join them into one
   file first, with a `---` line between YAML files, and SQL in the order it runs.
@@ -97,13 +97,12 @@ the same id, and replaces any other block of the same id. So give it each
 The other three kinds need this:
 
 - **wrangler**: run it for each `wrangler.toml` on its own, never joined. Add
-  `--system <your system's id>`. Before `apply`, change the
-  service's and the stores' ids in the output to those of your outline, and
-  delete its `label` lines and the edges that your outline already has.
-- **db**: add `--granularity table --database <your store's id>`. After `apply`, delete the `domain` it
-  drafted, outside your system: step 5 writes the entities into the real domains.
-  The store block is replaced: give it its `label` back, and use the table ids it
-  has now (`LoansTable`) in step 5.
+  `--system <your system's id>`. Before `apply`, change the service's and the
+  stores' ids in the output to those of your outline, and delete its `label` lines
+  and the edges that your outline already has.
+- **db**: add `--granularity table --database <your store's id>`. `apply` replaces
+  the store block: give it its `label` back, and use the table ids it has now
+  (`LoansTable`) in step 5.
 - **openapi**: do not put it into the model. Its one `domain` follows the file, not
   the bounded contexts. Read it in step 5 as the list of operations to cover.
 

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { embedProject } from "@karasu-tools/app/embedded-project";
+import { parseZipForImport } from "@karasu-tools/app/import-project-zip";
 import { zipSync } from "fflate";
 import { collectProject, type CollectedProject } from "./collect.ts";
 
@@ -38,11 +39,13 @@ interface HandoverOptions {
 export async function handover({ entry, repository, outDir, viewer }: HandoverOptions) {
   const name = projectName(repository);
   const { files, errors } = await collectProject(entry);
+  const zip = projectZip(name, files);
+  // Throws when the project is larger than the app imports: the ZIP would be of no use.
+  parseZipForImport(zip);
   const page = embedProject(await readFile(viewer, "utf8"), {
     name,
     files: Object.fromEntries([...files].map(([path, bytes]) => [path, bytes.toString("utf8")])),
   });
-  const zip = projectZip(name, files);
   await mkdir(outDir, { recursive: true });
   const written = [join(outDir, PAGE_FILE), join(outDir, `${name}-karasu.zip`)] as const;
   await writeFile(written[0], page);
