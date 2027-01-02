@@ -507,9 +507,11 @@ its edges are the same as with a built-in icon. In shape mode they are those of 
 drawn with a medallion, such as `user`, `database` or `queue`, loses it. Icon mode draws the
 picture at the same place.
 
-Only the root element of the file is checked. When the XML below it is broken, there
-is no warning, and the program that shows the diagram decides what the corner shows: nothing,
-a part of the picture, or its broken-image icon. The card and its text are as usual.
+The file is checked as text and not read as XML: its root element has to be an `<svg>` of the
+SVG namespace, with a quoted value for each attribute. When its XML is broken in another way, such
+as an element that is not closed or a prefix that is not declared, there is no warning, and the
+program that shows the diagram decides what the corner shows: nothing, a part of the picture, or
+its broken-image icon. The card and its text are as usual.
 
 The picture is put into the diagram as an image, never as elements of the diagram:
 
