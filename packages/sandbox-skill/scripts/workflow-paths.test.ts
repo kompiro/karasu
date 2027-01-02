@@ -21,6 +21,7 @@ describe("the paths of sandbox-skill.yml (#4569)", () => {
       "packages/core/src/index.ts",
       "packages/i18n/src/index.ts",
       "pnpm-lock.yaml",
+      "tsconfig.json",
       "LICENSE",
     ];
     expect(parts.filter((part) => !paths.some((path) => matchesGlob(part, path)))).toEqual([]);

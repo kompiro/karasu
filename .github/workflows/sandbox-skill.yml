@@ -35,6 +35,7 @@ on:
       - "docs/guide/notation-cookbook.md"
       - "LICENSE"
       - "pnpm-lock.yaml"
+      - "tsconfig.json"
       - "scripts/ci/bundled-packages.ts"
       - "scripts/ci/generate-third-party-notices.ts"
       - "scripts/lint/skill-cli-refs.ts"

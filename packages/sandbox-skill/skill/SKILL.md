@@ -188,7 +188,8 @@ db: LibraryDb
 
 Put the output into the model with a command, never by writing it again:
 `cat deploy.krs | ./karasu apply index.krs`. It merges a `system` with the one of
-the same id, and replaces any other block of the same id. So run each kind once:
+the same id, and replaces any other block of the same id. So give it each
+`deploy` or `database` block once:
 
 - **Several files of one kind** (k8s manifests, SQL migrations): join them into one
   file first, with a `---` line between YAML files, and SQL in the order it runs.
@@ -197,10 +198,11 @@ the same id, and replaces any other block of the same id. So run each kind once:
 
 The other three kinds need this:
 
-- **wrangler**: add `--system <your system's id>`. Before `apply`, change the
+- **wrangler**: run it for each `wrangler.toml` on its own, never joined. Add
+  `--system <your system's id>`. Before `apply`, change the
   service's and the stores' ids in the output to those of your outline, and
   delete its `label` lines and the edges that your outline already has.
-- **db**: add `--database <your store's id>`. After `apply`, delete the `domain` it
+- **db**: add `--granularity table --database <your store's id>`. After `apply`, delete the `domain` it
   drafted, outside your system: step 5 writes the entities into the real domains.
   The store block is replaced: give it its `label` back, and use the table ids it
   has now (`LoansTable`) in step 5.

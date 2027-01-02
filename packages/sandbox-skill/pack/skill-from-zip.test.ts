@@ -204,7 +204,7 @@ describe("the configuration files of the guide", () => {
     const into = (args: string[]) =>
       ok("karasu", ["apply", "infra/index.krs"], ok("karasu", ["translate", ...args]));
     into(["--from", "wrangler", "infra/wrangler.toml", "--system", "Shop"]);
-    into(["--from", "db", "infra/schema.sql", "--database", "ShopDb"]);
+    into(["--from", "db", "infra/schema.sql", "--granularity", "table", "--database", "ShopDb"]);
 
     const model = read("infra/index.krs");
     expect(model.match(/^system /gm)).toHaveLength(1);
