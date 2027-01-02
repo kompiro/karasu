@@ -587,6 +587,7 @@ describe("principle ids (#3896)", () => {
           ["--waived", "--into", into, "--waived"],
           ["--reviewers", "--reviewers", "--into", into],
           ["--waived", "--waived", "--verification", "--into", into],
+          ["--reviewers", "--into", into, "--reviewers", "--reviewer"],
           ["--reviewers", "--reviewers", "", "--into", into],
         ]) {
           const run = render(...args);

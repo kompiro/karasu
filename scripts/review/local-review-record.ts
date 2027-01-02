@@ -586,8 +586,8 @@ function optionProblem(argv: string[]): string | undefined {
   for (let i = 0; i < argv.length; i += 2) {
     const [name, value] = argv.slice(i, i + 2);
     if (!RENDER_OPTIONS.includes(name)) return `unknown option: ${name}`;
-    // The name of another option is not a value: the one before it lost its own.
-    if (!value?.trim() || RENDER_OPTIONS.includes(value)) return `no value for ${name}`;
+    // Another option, mistyped or not, is not a value: the one before it lost its own.
+    if (!value?.trim() || value.startsWith("--")) return `no value for ${name}`;
   }
   return undefined;
 }
