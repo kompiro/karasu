@@ -369,9 +369,9 @@ export class NodeArrival {
   /**
    * Gives `target`, what `held` and `incoming` became, the tags and annotations a
    * declaration without content has, whichever side it came on; `held`'s where
-   * both have some. Where neither does, `target` keeps those of its body. The
-   * `label` and `description` such a declaration writes are kept for
-   * {@link gatherLists}, which puts them where the definition has none.
+   * both have some. Where neither does, `target` keeps those of its body. Which
+   * definition `target` shows the `label` and `description` of, and those such a
+   * declaration writes, are kept for {@link gatherLists}, which puts them in.
    */
   private mergeNaming(target: KrsNode, held: KrsNode, incoming: KrsNode): void {
     this.blocks.stubs.add(target, incoming);
@@ -464,7 +464,8 @@ export class NodeArrival {
       this.reconciler.reconcileInfra(target, source);
     }
     this.blocks.standFor(target, source);
-    // What a declaration without content behind `source` writes arrives too (#3720).
+    // What decides the `label` and `description` of `source` arrives too: its
+    // definition (#4547), and what declarations without content write (#3720).
     this.blocks.stubs.add(target, source);
     return target;
   }

@@ -63,8 +63,11 @@ export class BlockOwnership {
   private standings = new WeakMap<KrsNode, ReadonlySet<KrsNode>>();
   private ownStandings = new WeakMap<KrsNode, Set<KrsNode>>();
   private namings = new WeakMap<KrsNode, Naming>();
-  /** The `label` and `description` of the declarations without content behind each block. */
-  readonly stubs = new StubTextRecord((node) => this.isBareDeclaration(node));
+  /** What decides the `label` and `description` of each block. */
+  readonly stubs = new StubTextRecord(
+    (node) => this.isBareDeclaration(node),
+    (node) => this.bodyOf(node),
+  );
   /** What each place for a service was made from, whose facets it shows. */
   private placeFor = new WeakMap<KrsNode, KrsNode>();
   /** The blocks already merged into each block, so one arriving again costs nothing. */
@@ -148,20 +151,9 @@ export class BlockOwnership {
     return naming;
   }
 
-  /**
-   * The `label` and `description` the service `node` shows (#3720). Its
-   * definition is its body, or for a place the first declaration with content a
-   * path import went through, as written: never what a merge filled in. What the
-   * definition writes wins; a declaration without content fills only what it
-   * lacks. Asked once nothing more arrives.
-   */
+  /** {@link StubTextRecord.shown}. */
   textsShown(node: KrsNode): StubTexts | undefined {
-    const standsFor = !this.bodyOf(node) && this.standings.has(node);
-    return this.stubs.shown(node, this.definitionOf(node), standsFor);
-  }
-
-  private definitionOf(node: KrsNode): KrsNode | undefined {
-    return this.bodyOf(node) ?? this.standings.get(node)?.values().next().value;
+    return this.stubs.shown(node);
   }
 
   /** Whether a declaration of `node` arrived, and not only parts of one. */
@@ -306,7 +298,7 @@ export class BlockOwnership {
    * content behind it.
    */
   isRestatedBy(held: KrsNode, node: KrsNode): boolean {
-    if (this.stubs.changesShown(held, node, this.definitionOf(held))) return true;
+    if (this.stubs.changesShown(held, node)) return true;
     const body = this.bodyOf(held) ? undefined : this.bodyOf(node);
     const [mine, arriving] = [this.namingOf(held), this.namingOf(node)];
     const theirs = arriving === mine ? undefined : arriving;
