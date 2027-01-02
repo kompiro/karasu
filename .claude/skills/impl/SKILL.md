@@ -124,8 +124,7 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
   当てられなかった理由があれば、記録の `Reviewers:` に書き、`gh pr ready` は `KARASU_LOCAL_REVIEW_SKIPPED=<理由>` を
   付けて実行する
 - Design Doc との照合と、`securityReview` が true のときの `/security-review` は、今までどおり自分の subagent で行う。
-  `/security-review` の subagent は Agent ツールに `model: "opus"` を渡して起動する（project の既定
-  `CLAUDE_CODE_SUBAGENT_MODEL` は sonnet。Claude Code 2.1.251 以降で起動時の指定が既定より優先される）
+  `/security-review` の subagent は Agent ツールに `model: "opus"` を渡して起動する（`review.md`「レビューの subagent のモデル」）
 
 ## 4. PR を `verify-<N>` に渡す
 
