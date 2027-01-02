@@ -19,7 +19,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `opens with every table at 60 lines, and folded at 61`、`packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens with every table at 60 lines, and folded at 61`
 
-- [x] boundary が 4 つなら boundary、3 つ以下ならドメインで畳む。2 つ以上の group に分かれなければ畳まない。「グループ化」に、使っている分け方が出る
+- [x] boundary が 4 つなら boundary、3 つ以下ならドメインで畳む。それで 2 つ以上の group に分かれなければもう一方で畳み、どちらでも分かれなければ畳まずに全部の table を描く。「グループ化」に、使っている分け方が出る
 
   > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `folds by $axis with $boundaries boundaries and $domains domains`、`packages/e2e/tests/at-4540-open-dense-database-folded.spec.ts` › `opens folded, says by what, and keeps an opened group over Back (AC-1, AC-2)`
 
@@ -40,6 +40,10 @@ type: product
 - [x] 編集で 60 本を超えても、開いているキャンバスは畳まれない
 
   > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `does not fold what is on screen when an edit adds the 61st line`
+
+- [x] 図が入れ替わる前の画面で group を押しても、次の分け方、階層、ファイルの状態は変わらない
+
+  > ✅ Automated — `packages/app/src/hooks/useDatabaseFolds.test.tsx` › `takes no press on a group while another axis is not drawn yet`、`takes no press on the picture of the file before`、`takes no press on its groups while another level is not drawn yet`
 
 ### AC-3: 畳まれた table へ移ると、その group だけが開く
 
@@ -67,7 +71,7 @@ type: product
 
 - [x] 変更のある table か、中だけの関連の変更を含む group が最初から開いていて、読み手が閉じられる
 
-  > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `opens the group of a changed table`、`opens the group that a removed table was in`、`opens a group with a changed relation inside it, and lets the reader fold it`、`packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the group with the change, and is decided again on the way in and out`
+  > ✅ Automated — `packages/core/src/compile/database-folds.test.ts` › `opens the group of a changed table`、`opens the group that a removed table was in`、`opens the team of a changed table, where the reader takes that axis`、`opens a group with a changed relation inside it, and lets the reader fold it`、`packages/app/src/hooks/useDatabaseFolds.test.tsx` › `opens the group with the change, and is decided again on the way in and out`
 
 - [x] 比較に入るたびに判定し直す。同じ場所に別の内容を貼り付けて比べ直したときも同じ。比較の左右を入れ替えても、読み手が選んだ分け方は残る
 

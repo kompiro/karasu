@@ -201,6 +201,50 @@ describe("a database canvas in the app (#4540)", () => {
     expect(cardsIn(page.view().svg)).toHaveLength(12);
   });
 
+  it("takes no press on a group while another axis is not drawn yet", async () => {
+    const page = await show(model(80));
+    const [group] = groupsIn(page.view().svg);
+    act(() => page.view().setGroupBy("domain"));
+    act(() => page.view().onCollapseAllToggle());
+    act(() => page.view().toggleGroup(group));
+    await settle();
+    expect(groupsIn(page.view().svg)).toHaveLength(3);
+    await page.press(() => page.view().setGroupBy("boundary"));
+    expect(groupsIn(page.view().svg)).toHaveLength(4);
+  });
+
+  it("takes a second press before the first is drawn", async () => {
+    const page = await show(model(80));
+    const [first, second] = groupsIn(page.view().svg);
+    act(() => page.view().toggleGroup(first));
+    act(() => page.view().toggleGroup(second));
+    await settle();
+    expect(groupsIn(page.view().svg)).toHaveLength(2);
+  });
+
+  it("takes no press on the picture of the file before", async () => {
+    const page = await show(model(80));
+    await page.edit(BEFORE, model(80));
+    const [group] = groupsIn(page.view().svg);
+    page.open({ entry: BEFORE, opening: 1 });
+    act(() => page.view().toggleGroup(group));
+    act(() => page.view().setGroupBy("domain"));
+    act(() => page.view().onCollapseAllToggle());
+    await settle();
+    expect(page.view()).toMatchObject({ groupBy: "boundary", modelGroupBy: "none" });
+    expect(groupsIn(page.view().svg)).toHaveLength(4);
+  });
+
+  it("takes no press on its groups while another level is not drawn yet", async () => {
+    const page = await show(model(80), { path: ["Shop"] });
+    await page.press(() => page.view().toggleExpand("App"));
+    await page.go({});
+    page.open({ path: ["Shop"] });
+    act(() => page.view().onCollapseAllToggle());
+    await settle();
+    expect([...page.view().expandedContainers]).toEqual(["App"]);
+  });
+
   it("keeps the axis chosen here to this canvas", async () => {
     const page = await show(model(80));
     await page.press(() => page.view().setGroupBy("domain"));

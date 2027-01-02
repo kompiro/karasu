@@ -236,6 +236,12 @@ function useFoldsValue({
   );
 }
 
+/** Another file can have the same level, and is compiled apart from the path (TPL-1534). */
+const isDrawingOf = (
+  { compiledEntryPath, compiledOpening }: FoldedDrawing,
+  { entryPath, opening }: Pick<OpenCanvas, "entryPath" | "opening">,
+): boolean => compiledEntryPath === entryPath && compiledOpening === opening;
+
 /** The controls over those folds, for the drawing on screen and the level it is of. */
 export function useFoldControls(
   {
@@ -278,20 +284,30 @@ export function useFoldControls(
     setGroupBy: setDatabaseGroupBy,
   } = databaseFolds;
   const tableAxis = database && (databaseFolds.groupBy ?? database.groupBy ?? "none");
+  const isOfOpenFile = isDrawingOf(drawing, { entryPath, opening });
+  // A press on a `database` picture of another file, level or axis than the open one is void.
+  const hasLiveGroups =
+    !drawing.database ||
+    (database !== undefined && isOfOpenFile && tableAxis === (database.groupBy ?? "none"));
   const isGroupFolded = useCallback(
     (id: string) => (database ? isTableGroupFolded(database, id) : collapsedGroups.has(id)),
     [database, isTableGroupFolded, collapsedGroups],
   );
   const toggleGroup = useCallback(
-    (id: string) => (database ? setTablesFolded([id], !isGroupFolded(id)) : toggleSharedGroup(id)),
-    [database, setTablesFolded, isGroupFolded, toggleSharedGroup],
+    (id: string) => {
+      if (!hasLiveGroups) return;
+      if (database) setTablesFolded([id], !isGroupFolded(id));
+      else toggleSharedGroup(id);
+    },
+    [hasLiveGroups, database, setTablesFolded, isGroupFolded, toggleSharedGroup],
   );
   const setGroupBy = useCallback(
     (mode: GroupByMode) => {
-      if (database) setDatabaseGroupBy(mode, tableAxis ?? "none");
-      else if (mode !== "domain") setModelGroupBy(mode);
+      if (database) {
+        if (isOfOpenFile) setDatabaseGroupBy(mode, tableAxis ?? "none");
+      } else if (mode !== "domain") setModelGroupBy(mode);
     },
-    [database, tableAxis, setDatabaseGroupBy, setModelGroupBy],
+    [database, isOfOpenFile, tableAxis, setDatabaseGroupBy, setModelGroupBy],
   );
   // In-place expansions count as "collapsible" too: Collapse all clears them,
   // giving a one-click return to the scoped-glance overview (#1923). Drillable
@@ -320,9 +336,7 @@ export function useFoldControls(
   const replaceExpansions = expansions.replace;
   const folds = useFoldsValue({
     areDrawn:
-      // Another file can have the same level, and is compiled apart from the path (TPL-1534).
-      drawing.compiledEntryPath === entryPath &&
-      drawing.compiledOpening === opening &&
+      isOfOpenFile &&
       drawing.svgFoldsKey === foldsKey &&
       !drawing.diagnostics.some((d) => d.severity === "error"),
     database,
@@ -335,6 +349,7 @@ export function useFoldControls(
     replaceGroups,
   });
   const onCollapseAllToggle = useCallback(() => {
+    if (!hasLiveGroups) return;
     if (allCollapsed) {
       collapseGroupsAll();
       collapseCategoriesAll();
@@ -345,6 +360,7 @@ export function useFoldControls(
       if (!database) replaceExpansions(); // fold every expanded container back to the overview
     }
   }, [
+    hasLiveGroups,
     allCollapsed,
     groupIds,
     categoryIds,
