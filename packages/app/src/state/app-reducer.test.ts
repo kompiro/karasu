@@ -171,6 +171,21 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     ])("does not count %s", (_name, action) => {
       expect(appReducer(open, action).viewResets).toBe(3);
     });
+
+    // A style is open beside the diagram of a.krs, and the diagram of another file follows.
+    const beside = { ...open, currentFilePath: "/p/a.krs.style", lastKrsFilePath: "/p/a.krs" };
+
+    it.each<[string, AppAction]>([
+      ["a deletion", { type: "FILE_OR_FOLDER_DELETED", path: "/p/a.krs" }],
+      [
+        "a rename without its extension",
+        { type: "FILE_OR_FOLDER_MOVED", from: "/p/a.krs", to: "/p/a.txt" },
+      ],
+    ])("counts %s of the diagram's file while another is open (#4540)", (_name, action) => {
+      const next = appReducer(beside, action);
+      expect(next).toMatchObject({ activeView: "system", viewResets: 4, lastKrsFilePath: null });
+      expect(next.currentFilePath).toBe("/p/a.krs.style");
+    });
   });
 
   describe("SELECT_FILE", () => {

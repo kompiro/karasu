@@ -247,6 +247,26 @@ function withProjects(state: AppState, projects: Project[]): AppState {
   return { ...state, projects, currentProject: listed };
 }
 
+/** What is left open when a file or a folder is deleted. */
+function afterDeletion(state: AppState, deleted: string): AppState {
+  const { currentFilePath, lastKrsFilePath, compareSource } = state;
+  const comparedIsGone = compareSource?.kind === "file" && isAtOrBelow(compareSource.path, deleted);
+  const openIsGone = !!currentFilePath && isAtOrBelow(currentFilePath, deleted);
+  const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, deleted);
+  return {
+    ...state,
+    // Another file is drawn when the entry alone is gone too (#4540).
+    ...((openIsGone || entryIsGone) && resetView(state)),
+    ...(openIsGone && {
+      currentFilePath: "",
+      documentKey: "",
+      fileContent: "",
+    }),
+    lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
+    ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
+  };
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "SET_PROJECTS":
@@ -288,9 +308,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const openPath = currentFilePath && pathAfterMove(currentFilePath, action.from, action.to);
       const entryPath = lastKrsFilePath && pathAfterMove(lastKrsFilePath, action.from, action.to);
       const openIsMoved = openPath !== currentFilePath;
+      // Without its extension it is no entry: another file is drawn (#4540).
+      const entryIsLost = !!entryPath && !isKrsFile(entryPath);
       return {
         ...state,
-        ...(openIsMoved && resetView(state)),
+        ...((openIsMoved || entryIsLost) && resetView(state)),
         currentFilePath: openPath,
         // A rename can take the extension away, or give it to the open file.
         lastKrsFilePath:
@@ -303,24 +325,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
     }
 
-    case "FILE_OR_FOLDER_DELETED": {
-      const { currentFilePath, lastKrsFilePath, compareSource } = state;
-      const comparedIsGone =
-        compareSource?.kind === "file" && isAtOrBelow(compareSource.path, action.path);
-      const openIsGone = !!currentFilePath && isAtOrBelow(currentFilePath, action.path);
-      const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
-      return {
-        ...state,
-        ...(openIsGone && {
-          ...resetView(state),
-          currentFilePath: "",
-          documentKey: "",
-          fileContent: "",
-        }),
-        lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
-        ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
-      };
-    }
+    case "FILE_OR_FOLDER_DELETED":
+      return afterDeletion(state, action.path);
 
     case "UPDATE_FILE_CONTENT":
       if (action.path !== state.currentFilePath) return state;
