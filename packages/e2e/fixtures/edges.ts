@@ -55,8 +55,13 @@ async function pointOnEdge(edge: Locator): Promise<{ x: number; y: number }> {
 
 /** Left-click an edge: opens the edge detail panel for an edge with a property block. */
 export async function clickEdge(page: Page, canonicalId: string): Promise<void> {
-  const { x, y } = await pointOnEdge(edgeLocator(page, canonicalId));
-  await page.mouse.click(x, y);
+  await clickEdgeGroup(edgeLocator(page, canonicalId));
+}
+
+/** Left-click an edge that carries no canonical id, as a relation between entities. */
+export async function clickEdgeGroup(edge: Locator): Promise<void> {
+  const { x, y } = await pointOnEdge(edge);
+  await edge.page().mouse.click(x, y);
 }
 
 /** Right-click an edge: opens the direction context menu (`EdgeContextMenu`). */

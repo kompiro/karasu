@@ -4,11 +4,6 @@ import type { ViewSlice } from "../view/view-slice.js";
 import type { CompileOptions, EntityViewCompileResult } from "./compile-types.js";
 import type { SystemNodeMetadata } from "./system-node-metadata.js";
 
-interface EntityViewInput extends EntityViewModel {
-  /** The findings that hold for every canvas of the project. */
-  projectDiagnostics: readonly Diagnostic[];
-}
-
 /**
  * The entity view beside the usecase view of one compile (#4533), so that both
  * draw one model: a domain of an imported file has its entities, and a relation to
@@ -16,15 +11,25 @@ interface EntityViewInput extends EntityViewModel {
  * no domain that owns entities.
  */
 export function compileEntityView(
-  { projectDiagnostics, ...model }: EntityViewInput,
-  { viewPath, displayMode, theme, groupBy, selectedFacets }: CompileOptions,
+  model: EntityViewModel,
+  /** The findings that hold for every canvas of the project. */
+  projectDiagnostics: readonly Diagnostic[],
+  {
+    viewPath,
+    displayMode,
+    theme,
+    groupBy,
+    selectedFacets,
+    nodeControls,
+    emptyStateLabels: emptyLabels,
+  }: CompileOptions,
   metadataOf: (slice: ViewSlice) => SystemNodeMetadata,
 ): EntityViewCompileResult | undefined {
   const diagnostics = [...projectDiagnostics];
   const drawn = drawEntityView(
     model,
     viewPath ?? [],
-    { displayMode, theme, groupBy, selectedFacets },
+    { displayMode, theme, groupBy, selectedFacets, nodeControls, emptyLabels },
     diagnostics,
   );
   if (!drawn) return undefined;

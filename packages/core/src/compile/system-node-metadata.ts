@@ -59,6 +59,7 @@ export function buildNodeMetadata(
       draft: getDraftState(node.annotations, node.annotationParams),
       hasChildren: node.children.length > 0,
       ...storageMeta.clientStorageMetadata(node, clientStorage),
+      mappedTable: viewSlice.mappedTables?.get(node),
       capabilities:
         node.kind === "client" && node.properties.capabilities.length > 0
           ? [...node.properties.capabilities]
@@ -121,8 +122,10 @@ export function buildNodeMetadata(
   for (const { key, path } of viewSlice.ghostUsers) {
     byId.set(key, { ...byPath.get(nodePathRefId(path))!, viewPath: nodePathIndex?.get(key) });
   }
-  // The domains of other services, for the details of a click (#2935). By path
-  // only, as a bare id never found them.
-  for (const { node, path } of viewSlice.ghostDomains) addNode(node, path.slice(0, -1));
+  // The domains of other services and the entities of other domains, for the details
+  // of a click (#2935, #4532). By path only, as a bare id never found them.
+  for (const { node, path } of [...viewSlice.ghostDomains, ...viewSlice.ghostEntities]) {
+    addNode(node, path.slice(0, -1));
+  }
   return { byId, byPath };
 }

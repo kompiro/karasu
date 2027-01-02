@@ -44,6 +44,7 @@ import {
   type FrameReach,
 } from "./group-frames.js";
 import {
+  cardLookupsOf,
   makeLayoutNode,
   makeOwnerResolver,
   measureNode,
@@ -213,7 +214,7 @@ function layoutInner(
     chipZoneFor: options.chipZoneFor,
     borderWidthFor: options.borderWidthFor,
     effectiveAnnotations,
-    drawnLabel: (n) => viewSlice.resourceLabelMap.get(n.id) ?? n.label ?? n.id,
+    ...cardLookupsOf(viewSlice),
   };
 
   // Multi-system root view: lay out all systems side by side. The same path
@@ -373,9 +374,9 @@ function layoutInner(
         y: box.y,
         width: box.width,
         height: box.height,
-        // The node's full path, which `data-node-path` carries (#2917); the
-        // same path the owner lookup above resolves.
+        // `data-node-path` (#2917), the path the owner lookup above resolves.
         path: canvasPathOf(nid),
+        tableLinks: measureCtx.tableLinksOf?.(krsNode),
       }),
     );
   }

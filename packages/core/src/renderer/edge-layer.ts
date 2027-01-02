@@ -11,6 +11,8 @@ import {
   renderTrunkBands,
   type MarkState,
 } from "./crossing-marks-svg.js";
+import { cardControlNames, type ControlAttributes, type NameCardControl } from "./card-control.js";
+import { edgeListAttributes } from "./edge-detail-attributes.js";
 import { frameBordersOf } from "./container-frame.js";
 import { el } from "./svg-builder.js";
 import { GHOST_OPACITY } from "./rendering-constants.js";
@@ -97,6 +99,36 @@ function expandedFramePathsOf(layoutResult: LayoutResult): Map<string, readonly 
   );
 }
 
+/** The card at one end of `edge`, as its SVG names it. */
+function endOf(
+  edge: LayoutResult["edges"][number],
+  side: "from" | "to",
+  { nodes }: LayoutResult,
+): EdgeEnd {
+  const id = edge[side];
+  const card = nodes.get(edge[`${side}Key`] ?? id);
+  if (!card) return { id };
+  // The far end of a line between systems reads `Shop.<id>`, which names no card.
+  if (card.id !== id) return { id, key: card.key ?? card.id };
+  return { id: cardNodeId(card), key: cardKey(card) };
+}
+
+/** What makes the label of `edge` a button, when it lists what the line stands for (#4539). */
+function listButtonOf(
+  edge: LayoutResult["edges"][number],
+  { nodes, containers }: LayoutResult,
+  nameControl: NameCardControl,
+): ControlAttributes | undefined {
+  if (!nameControl || !edgeListAttributes(edge)) return undefined;
+  const nameOf = (id: string, key = id) =>
+    nodes.get(key)?.label ?? containers.find((frame) => frame.nodeId === id)?.label ?? id;
+  return nameControl("controlEdgeList", {
+    from: nameOf(edge.from, edge.fromKey),
+    to: nameOf(edge.to, edge.toKey),
+    label: edge.label ?? "",
+  });
+}
+
 /**
  * The edge pass of `renderFromLayout`: ghost edges, trunk bands, edges and
  * crossing marks, in paint order. Returns the parts to append after the
@@ -109,7 +141,9 @@ export function renderEdgeLayer(
   palette: DiagramPalette,
   facetsFor: (nodeId: string, layoutId: string, path?: readonly string[]) => readonly string[],
   overlay: FacetOverlay | undefined,
-  options: Pick<RenderOptions, "edgeDiffState" | "nodeControls"> | undefined,
+  options:
+    | Pick<RenderOptions, "edgeDiffState" | "nodeControls" | "interactive" | "emptyLabels">
+    | undefined,
 ): string[] {
   const parts: string[] = [];
   // Ghost edges — ghost wrapper dims children to GHOST_OPACITY so they read
@@ -118,6 +152,7 @@ export function renderEdgeLayer(
   // are not washed out by the wrapper opacity.
   const ghostEdgeParts: string[] = [];
   const normalEdgeParts: string[] = [];
+  const nameControl = cardControlNames(options?.interactive, options?.emptyLabels);
   /**
    * An edge's own selected facets (#2544), read off the layout edge rather than
    * out of a membership map: an edge's `canonicalId` is `undefined` whenever its
@@ -193,14 +228,6 @@ export function renderEdgeLayer(
       const path = card ? (card.path ?? card.sourcePath) : expandedFramePaths.get(key);
       return facetsFor(card?.id ?? id, id, path);
     };
-    const endOf = (side: "from" | "to"): EdgeEnd => {
-      const id = edgeLayout[side];
-      const card = layoutResult.nodes.get(edgeLayout[`${side}Key`] ?? id);
-      if (!card) return { id };
-      // The far end of a line between systems reads `Shop.<id>`, which names no card.
-      if (card.id !== id) return { id, key: card.key ?? card.id };
-      return { id: cardNodeId(card), key: cardKey(card) };
-    };
     const edgeFacets = edgeFacetsFor(edgeLayout);
     const edgeDimmed =
       overlay !== undefined &&
@@ -217,8 +244,9 @@ export function renderEdgeLayer(
       overlay?.colorOf,
       deferredLabels.has(edgeIndex),
       markedEdges.has(edgeIndex) ? edgeIndex : undefined,
-      { from: endOf("from"), to: endOf("to") },
+      { from: endOf(edgeLayout, "from", layoutResult), to: endOf(edgeLayout, "to", layoutResult) },
       options?.nodeControls,
+      listButtonOf(edgeLayout, layoutResult, nameControl),
     );
     if (edgeDimmed) markState.dimmed.add(edgeIndex);
     markState.diffStates[edgeIndex] = diffState;

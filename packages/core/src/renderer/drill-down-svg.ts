@@ -11,6 +11,7 @@ import {
   type BundledLevel,
   type BundlePane,
 } from "./tabbed-bundle.js";
+import type { PhysicalTargetIndex } from "../spec/infra-index.js";
 import { extractEntityView } from "../view/entity-relations.js";
 import { createViewExtractor, physicalTargetsOf } from "../view/view-extract.js";
 import { modelPathAmong, withUnassignedSystem } from "../view/unassigned-system.js";
@@ -266,6 +267,7 @@ function collectEntityLevels(
   anchorOwners: SystemAnchorOwners = systemAnchorOwners(new Map(), diagnostics),
   /** `KrsFile.nodePathRanking`, for the bare-id style entries (#2934). */
   nodePathRanking?: KrsFile["nodePathRanking"],
+  physicalTargets?: PhysicalTargetIndex,
 ): BundledLevel[] {
   const levels: BundledLevel[] = [];
   const { stylesOf } = pageStyles(effectiveSystems, sheets, nodePathRanking, diagnostics);
@@ -284,7 +286,7 @@ function collectEntityLevels(
   }
 
   for (const { domain, path } of domainsWithPath) {
-    const slice = extractEntityView(effectiveSystems, path);
+    const slice = extractEntityView(effectiveSystems, path, physicalTargets);
     // Claimed last: a domain without entities must not keep the anchor (#4138).
     if (slice.childNodes.length === 0 || !anchorOwners.entity.claim(path)) continue;
     const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
@@ -450,7 +452,8 @@ export function buildAllViewsSvg(
   const teamLabels = buildTeamLabelIndex(krsFile);
   let systemLevels: BundledLevel[] = [];
   // One extractor per build: the model is fixed for the whole walk (#2759).
-  const extract = createViewExtractor(effectiveSystems, [], [], physicalTargetsOf(krsFile));
+  const physicalTargets = physicalTargetsOf(krsFile);
+  const extract = createViewExtractor(effectiveSystems, [], [], physicalTargets);
   // Shared by the system levels and the entity levels: both anchor on a node
   // id and resolve the same way in the SPA (#2933).
   const anchorOwners = bundleAnchorOwners(krsFile, effectiveSystems, extract, diagnostics);
@@ -506,6 +509,7 @@ export function buildAllViewsSvg(
     diagnostics,
     anchorOwners,
     krsFile.nodePathRanking,
+    physicalTargets,
   );
 
   // Collect deploy level

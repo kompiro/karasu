@@ -4,7 +4,7 @@ import { readFocusSource, relationsCount } from "../components/focus-canvas/buil
 import { cardKeyOf } from "../components/focus-canvas/edge-selectors.js";
 import type { FocusEdge } from "../components/focus-canvas/focus-types.js";
 import { detailsPathOf } from "../utils/node-card.js";
-import { followed, type DetailPanelState } from "./detail-panel-state.js";
+import { followed, type DetailPanelState, type NodePanelState } from "./detail-panel-state.js";
 import { useCardButton } from "./useCardButton.js";
 import { useEdgePanel } from "./useEdgePanel.js";
 import { useNodeDetails } from "./useNodeDetails.js";
@@ -29,6 +29,17 @@ interface UseDetailPanelArgs {
   canvas: number | null;
   /** Clears what would cover a panel that the keyboard opens. */
   uncover: () => void;
+}
+
+/** The card of the panel's node and the number of its edges; null when none is drawn. */
+function cardOfPanel(nodePanel: NodePanelState | null) {
+  if (nodePanel === null) return null;
+  const source = readFocusSource(nodePanel.svg);
+  const { cardKey, nodePath } = nodePanel;
+  if (nodePath !== null && !source.keysOfPath.get(nodePath)?.includes(cardKey)) return null;
+  // A removed card may be at the path of an expanded service that took its place.
+  if (source.cards.get(cardKey)?.removed) return null;
+  return { key: cardKey, relations: relationsCount(source, cardKey) };
 }
 
 /**
@@ -110,12 +121,13 @@ export function useDetailPanel({
     },
     [hasDetails, openDetailPanel, uncover],
   );
-  const { openEdgePanel, edgeInfoKey, edgeRelations } = useEdgePanel({
+  const { openEdgePanel, openEdgeList, edgeInfoKey, edgeRelations } = useEdgePanel({
     svg,
     systems,
     calcAnchor,
     detailPanel,
     setDetailPanel,
+    focusRequestsRef: focusRequests,
   });
   const overCanvas = useOverCanvas({
     containerRef,
@@ -156,16 +168,7 @@ export function useDetailPanel({
   if (nodePanel?.focus && nodePanel.svg === svg && !nodePanelMetadata) {
     setDetailPanel({ ...nodePanel, focus: undefined });
   }
-  /** The card of the panel's node and the number of its edges; null when none is drawn. */
-  const panelCard = useMemo(() => {
-    if (nodePanel === null) return null;
-    const source = readFocusSource(nodePanel.svg);
-    const { cardKey, nodePath } = nodePanel;
-    if (nodePath !== null && !source.keysOfPath.get(nodePath)?.includes(cardKey)) return null;
-    // A removed card may be at the path of an expanded service that took its place.
-    if (source.cards.get(cardKey)?.removed) return null;
-    return { key: cardKey, relations: relationsCount(source, cardKey) };
-  }, [nodePanel]);
+  const panelCard = useMemo(() => cardOfPanel(nodePanel), [nodePanel]);
 
   return {
     detailPanel,
@@ -178,6 +181,7 @@ export function useDetailPanel({
     openDetailPanel,
     openCardButton,
     openEdgePanel,
+    openEdgeList,
     openEdgeOverCanvas,
     edgeRelations,
     nodePanel,

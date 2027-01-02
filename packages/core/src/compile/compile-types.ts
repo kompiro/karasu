@@ -23,6 +23,7 @@ import type { FacetOverviewEntry } from "../renderer/facet-overview.js";
 import type { TeamDependencyReport } from "../view/team-dependency-extract.js";
 import type { AnnotationBadgeLabels } from "../builtins/default-style.js";
 import type { FileSystemProvider } from "../fs/types.js";
+import type { MappedTable } from "../view/mapped-table.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
@@ -75,6 +76,8 @@ export interface NodeMetadata {
   resources?: ClientStorageEntry[];
   /** Resource-only: the client storage a `resource <ClientId>.<Id>` names (#3794). */
   clientStorage?: ClientStorageTarget;
+  /** Entity-only: the table it maps to (#4532). */
+  mappedTable?: MappedTable;
   /** Client-only: device / browser capabilities, in declaration order. */
   capabilities?: ClientCapabilityImpl[];
   /**
@@ -138,7 +141,7 @@ export interface CompileOptions {
    */
   interactive?: boolean;
   /**
-   * Draw the per-node info / deploy buttons (#2420). Separate from
+   * Draw the per-node info / deploy / document buttons (#2420). Separate from
    * `interactive` because the two describe different capabilities of the
    * viewer: the VS Code webview wires up `data-info-button` but implements no
    * category collapsing, so riding one flag would give it a dead ⊖ control.

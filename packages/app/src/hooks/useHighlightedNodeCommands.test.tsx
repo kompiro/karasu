@@ -32,7 +32,13 @@ function drill(
     activeView = "system",
     viewPath = [],
     nodes = NODES,
-  }: { activeView?: ActiveView; viewPath?: string[]; nodes?: OutlineNode[] } = {},
+    showsEntities = false,
+  }: {
+    activeView?: ActiveView;
+    viewPath?: string[];
+    nodes?: OutlineNode[];
+    showsEntities?: boolean;
+  } = {},
   command = "view.drillIntoHighlighted",
 ) {
   const onActivateNode = vi.fn<(id: string, ancestors: string[]) => void>();
@@ -42,6 +48,7 @@ function drill(
     useHighlightedNodeCommands({
       activeView,
       viewPath,
+      showsEntities,
       nodes,
       highlightedNodeId,
       highlightedNodePath,
@@ -89,6 +96,23 @@ it("prefers the row on the level on screen, where the preview lights a link's no
 it("takes the shallowest row among those that share as much of the open path", () => {
   const nodes = [node("Shop", node("Api", node("Pay")), node("Pay"))];
   expect(drill("Pay", null, "data-node-id", { nodes })).toEqual([["Pay", ["Shop"]]]);
+});
+
+it("takes the entity or the resource of one id, whichever the view on screen draws (#4532)", () => {
+  const sales = node("Sales", node("Place", node("Order")), {
+    ...node("Order"),
+    kind: "entity",
+  });
+  const details = (showsEntities: boolean) =>
+    drill(
+      "Order",
+      null,
+      "data-node-id",
+      { nodes: [node("Shop", sales)], viewPath: ["Shop", "Sales"], showsEntities },
+      "view.showDetails",
+    );
+  expect(details(false)).toEqual([["Order", ["Shop", "Sales", "Place"]]]);
+  expect(details(true)).toEqual([["Order", ["Shop", "Sales"]]]);
 });
 
 it("finds the row under an open top-level node, whose path leaves the pseudo-system out", () => {

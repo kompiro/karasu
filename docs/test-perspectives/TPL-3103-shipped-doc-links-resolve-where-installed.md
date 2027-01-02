@@ -4,7 +4,7 @@ title: "配布物に入る文書のリンクは、配布物の中か絶対 URL �
 status: active
 date: 2026-10-17
 applicable_to:
-  - "repo 内の文書をコピー・同梱して配布する仕組み（skill の reference、パッケージの README・docs）"
+  - "repo 内の文書をコピー・同梱して配布する仕組み（`karasu reference` の資料、パッケージの README・docs）"
   - "repo のディレクトリ構成を前提にした相対リンクを持つ文書が、別の場所（インストール先・レジストリのページ）で読まれる経路"
   - "原本とコピーの一致を drift ガードで保証している同梱物"
 known_consumers:

@@ -163,6 +163,7 @@ export const en: Translations = {
   "emptyState.teamDependency.overlap": "{count} node(s) owned across a containment boundary",
   "canvasControl.expand": "Expand {name}",
   "canvasControl.collapse": "Collapse {name}",
+  "canvasControl.edgeList": "Relations from {from} to {to}: {label}",
   "canvasControl.foldedInside": "Relations inside: {count}",
   "canvasControl.infra": "infrastructure",
   "canvasControl.external": "external systems",

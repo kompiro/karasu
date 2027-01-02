@@ -5,8 +5,8 @@
     "packages/app/src/components/AppShell.tsx::AppShell": 444,
     "packages/app/src/components/FacetOverviewPanel.tsx::FacetOverviewPanel": 160,
     "packages/app/src/components/FileTree.tsx::FileTree": 285,
-    "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 231,
-    "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 451,
+    "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 224,
+    "packages/app/src/components/PreviewColumn.tsx::PreviewColumn": 427,
     "packages/app/src/components/PreviewPane.tsx::PreviewPane": 451,
     "packages/app/src/components/PreviewViewControls.tsx::PreviewViewControls": 170,
     "packages/app/src/components/ProjectSelector.tsx::ProjectSelector": 249,
@@ -31,10 +31,10 @@
     "packages/core/src/renderer/band-routing.ts::stepOffBoxes": 164,
     "packages/core/src/renderer/crossing-marks.ts::detectMarks": 230,
     "packages/core/src/renderer/deploy-layout.ts::layoutDeployForBudget": 188,
-    "packages/core/src/renderer/edge-layer.ts::renderEdgeLayer": 167,
+    "packages/core/src/renderer/edge-layer.ts::renderEdgeLayer": 163,
     "packages/core/src/renderer/edge-routing-groups.ts::routeGroupedEdges": 287,
     "packages/core/src/renderer/edge-routing-gutter-ports.ts::fanOutGutterPorts": 216,
-    "packages/core/src/renderer/edge-routing.ts::renderEdge": 214,
+    "packages/core/src/renderer/edge-routing.ts::renderEdge": 199,
     "packages/core/src/renderer/external-columns.ts::placeExternalServicesOnSides": 185,
     "packages/core/src/renderer/ghost-band.ts::placeGhostBand": 158,
     "packages/core/src/renderer/label-placement.ts::resolveLabelPlacements": 164,
@@ -52,6 +52,6 @@
     "packages/core/src/view/crud-matrix-extract.ts::extractCrudMatrix": 152,
     "packages/core/src/view/deploy-view-extract.ts::extractDeployView": 184,
     "packages/mcp/src/server.ts::createKarasuMcp": 200,
-    "packages/vscode/src/extension.ts::activate": 217
+    "packages/vscode/src/extension.ts::activate": 203
   }
 }

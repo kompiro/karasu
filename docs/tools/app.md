@@ -32,7 +32,7 @@ karasu serve
   Directory : /path/to/architecture
   Preview   : http://localhost:3000
 
-Watching for changes of .krs and .krs.style files, and the .md files they link to...
+Watching for changes of .krs and .krs.style files, and the .md and .svg files they name...
 ```
 
 Open the printed URL (default **http://localhost:3000**). The page resolves which
@@ -164,6 +164,8 @@ The three dimensions behind System / Deploy / Org are explained in
   browser's Back returns.
 - **Node details** — click a leaf node (or its info button) to open a side panel
   with the node's id, description, tags, and related connections.
+  In the entity view of a domain, the panel of an entity also names the table it maps to
+  and lists what that table links to, such as its definition.
 - **Jump to the definition** — Cmd/Ctrl+click a node to move the editor to the
   line that defines it, opening the file it is defined in if that is another
   one. Drillable nodes jump too instead of drilling. The detail panel's
@@ -171,7 +173,7 @@ The three dimensions behind System / Deploy / Org are explained in
 - **Documents** — a node, an edge or a facet whose `link` names a Markdown file of the
   project ([syntax](../spec/syntax.md#documents-of-the-project)) opens it beside the
   diagram: press 📖 on the card, or its button in the detail panel, where several are
-  listed. In the document, a link to another `.md` file opens in the same place, with
+  listed. The 📖 of an entity also stands for the documents of its table. In the document, a link to another `.md` file opens in the same place, with
   **← Back**, and an id written as code (`` `Orders` ``) that names one node of the model
   highlights its card, moving to the level that has it when it is not on screen. Drag
   the pane's left edge, or focus it and press ← / →, to change its width. ×, or **Esc**
@@ -206,12 +208,13 @@ The three dimensions behind System / Deploy / Org are explained in
   palette (`Ctrl/Cmd+Shift+P`). Inside, **Tab** goes to the drawing, and
   the arrow keys move in it as in the diagram (below): **↑** and **↓** between the nodes and edges, **←** and
   **→** to their ⓘ and **↓ Drill down**. **Enter** or **Space** presses the one in focus.
-- **Buttons on a node** — **ⓘ**, **D**, the document button, the link count, the team
-  name and ⊕/⊖ work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
+- **Buttons in the diagram** — **ⓘ**, **D**, the document button, the link count, the team
+  name, ⊕/⊖ and the label of a line that stands for several edges work without a mouse too. **Tab** goes to the diagram and, pressed again, past it. In it,
   **←** and **→** move along the buttons of a node, **↑** and **↓** to the previous and next node, and
   **Home** and **End** to the first and last button. The ⊕/⊖ of a team, and the ⊖ of the
-  infrastructure and of the external systems, come after the nodes. **Enter** or **Space** presses the button in focus, and
-  the diagram moves when that button is out of sight. A screen reader reads what each does and to which node.
+  infrastructure and of the external systems, come after the nodes, and then the labels of the lines that stand for
+  several edges, which open their list. **Enter** or **Space** presses the button in focus, and
+  the diagram moves when that button is out of sight. A screen reader reads what each does and to what.
 - **Cross-view navigation** — jump between related views, e.g. from a service in
   **System** to where it runs in **Deploy**, or to the team that owns it in
   **Org**.
@@ -244,7 +247,7 @@ sheet can change them.
   document or the cursor in VS Code opens only the group that holds the table.
 - **Folded groups**: with **Group by: Boundary** or **Domain**, each ⊖ folds a frame to one card and
   **Collapse all** folds every frame. A line to or from a folded card stands for all the relations between the two
-  cards and shows how many they are. Press it, or its label, to list them. It has the
+  cards and shows how many they are, or the label of the relation when it stands for a single one that has a label. Press it, or its label, to list them; the label takes **Enter** and **Space** too. It has the
   default colour only when all of them are confirmed: one `[projected]` or
   `[inferred]` relation among them gives the line its colour. Press a folded card to
   open it. Its tooltip tells how many relations are between its own tables. The card of the
@@ -384,9 +387,10 @@ assisted by:
   that is highlighted. **Shift+Enter** opens the node's detail panel (its description,
   its links, the jump to its definition) and moves focus into it, and **Esc** closes it
   and gives focus back. **Show Details of Highlighted Node** in the command palette opens
-  the same panel. Only the System view's diagram opens it this way: on a
-  system or an entity, in Deploy and Org, or while the entity view or **Show All Layers**
-  covers the diagram, the key only highlights the node.
+  the same panel. On an entity the key opens the entity view of its domain first. Only the
+  System view's diagrams open it this way: on a system, in Deploy and Org, or while **Show
+  All Layers** covers the diagram, the key only highlights the node. So it does on a node
+  that is not an entity while the entity view is on.
 
 The edit pane also has a **Settings** tab. It holds the preferences that
 outlive a single diagram: **Language**, **Theme**, and **Display**.

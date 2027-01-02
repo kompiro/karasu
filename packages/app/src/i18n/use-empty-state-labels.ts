@@ -28,6 +28,7 @@ export function useEmptyStateLabels(): EmptyStateLabels {
       teamDependencyOverlap: translate(locale, "emptyState.teamDependency.overlap"),
       controlExpand: translate(locale, "canvasControl.expand"),
       controlCollapse: translate(locale, "canvasControl.collapse"),
+      controlEdgeList: translate(locale, "canvasControl.edgeList"),
       foldedInside: translate(locale, "canvasControl.foldedInside"),
       controlInfra: translate(locale, "canvasControl.infra"),
       controlExternal: translate(locale, "canvasControl.external"),

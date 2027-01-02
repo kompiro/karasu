@@ -23,7 +23,7 @@ system Example {
 - 語は `-` も含められる（`font-size`、`[team-1]`）。`.` の後に語が続くと、ドット記法の id としてつながる（`OrderDB.OrderTable`）。
 - `-` は数字の前では符号付きの数（`-20px`）を、`->` / `-->` では矢印を始める。値の中では、すぐ後に語が続く `-` はその語の先頭になる。CSS と同じである（`font-family: -apple-system`、[#3430](https://github.com/kompiro/karasu/issues/3430)）。それ以外の `-` や `--` は、語を始めない非 ASCII 文字と同じく、どの位置も受け付けないトークンになる。値の中では `style-token-type-mismatch` として報告され、その宣言は効かない（`label-offset: - 20px` は `20px` として読まれず、拒否される）。selector では `-` で語を始められない（`[-x]` や `#-x` は拒否される）。
 
-文字列は二重引用符で囲み、`.krs` の文字列と同じに読む（[syntax.ja.md § 文字列値とエスケープ](syntax.ja.md#文字列値とエスケープ)）: `\n` は改行、`\"` は二重引用符、`\\` はバックスラッシュで、それ以外の `\X` は `X` になる。そのため、モデルから写した引用符つきの id や値は、シートでも同じ意味になる（`edge#"a\nb"->c` は `"a\nb"` から出るエッジを指す）。`karasu fmt` は文字列の値を、このエスケープを使って 1 行に書き戻す（[#3523](https://github.com/kompiro/karasu/issues/3523)）。
+文字列は二重引用符で囲み、`.krs` の文字列と同じに読む（[syntax.ja.md § 文字列値とエスケープ](syntax.ja.md#文字列値とエスケープ)）: `\n` は改行、`\"` は二重引用符、`\\` はバックスラッシュで、それ以外の `\X` は `X` になる。そのため、モデルから写した引用符つきの id や値は、シートでも同じ意味になる（`edge#"a\nb"->c` は `"a\nb"` から出るエッジを指す）。`karasu fmt` は文字列の値を、このエスケープを使って 1 行に書き戻す（[#3523](https://github.com/kompiro/karasu/issues/3523)）。`url()` の引数は、CSS と同じく引用符無しでも一重引用符でも書け、そのときエスケープは無い（`url(database)`、`url('database')`）。
 
 > Related TPLs: [TPL-2707](../test-perspectives/TPL-2707-lexer-must-not-drop-what-the-parser-must-refuse.md)（lexer が捨てた文字は拒否できない）、[TPL-2509](../test-perspectives/TPL-2509-kebab-name-positions-share-one-lexical-rule.md)（名前の位置はすべて 1 つの字句規則で名前を読む）
 

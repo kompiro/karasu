@@ -16,12 +16,12 @@ function makeMockClient(): { on: ReturnType<typeof vi.fn>; write: ReturnType<typ
 
 describe("FileWatcher", () => {
   let watcher: FileWatcher;
-  const linkedDocuments = vi.fn<() => Promise<ReadonlySet<string>>>();
+  const referencedFiles = vi.fn<() => Promise<ReadonlySet<string>>>();
 
   beforeEach(() => {
-    linkedDocuments.mockReset().mockResolvedValue(new Set(["notes/A.md"]));
+    referencedFiles.mockReset().mockResolvedValue(new Set(["notes/A.md"]));
     mockFsWatcher = new EventEmitter();
-    watcher = new FileWatcher("/test/dir", linkedDocuments);
+    watcher = new FileWatcher("/test/dir", referencedFiles);
     watcher.start();
   });
 
@@ -182,15 +182,15 @@ describe("FileWatcher", () => {
 
       mockFsWatcher.emit("change", "/test/dir/notes/A.md");
       mockFsWatcher.emit("change", "/test/dir/notes/B.md");
-      expect(linkedDocuments).toHaveBeenCalledTimes(1);
+      expect(referencedFiles).toHaveBeenCalledTimes(1);
 
-      linkedDocuments.mockResolvedValue(new Set(["notes/B.md"]));
+      referencedFiles.mockResolvedValue(new Set(["notes/B.md"]));
       mockFsWatcher.emit("change", "/test/dir/index.krs");
       client.write.mockClear();
       mockFsWatcher.emit("change", "/test/dir/notes/B.md");
       await settle();
 
-      expect(linkedDocuments).toHaveBeenCalledTimes(2);
+      expect(referencedFiles).toHaveBeenCalledTimes(2);
       const written = client.write.mock.calls.map(([text]) => text as string);
       expect(written.filter((text) => text.includes("notes/B.md"))).toHaveLength(1);
     });
@@ -198,7 +198,7 @@ describe("FileWatcher", () => {
     it("knows a linked document by a name composed otherwise (macOS)", async () => {
       const client = makeMockClient();
       watcher.addClient(client as unknown as ServerResponse);
-      linkedDocuments.mockResolvedValue(new Set(["\u30ac.md"]));
+      referencedFiles.mockResolvedValue(new Set(["\u30ac.md"]));
       mockFsWatcher.emit("change", "/test/dir/\u30ab\u3099.md");
       await settle();
       expect(client.write).toHaveBeenCalledOnce();
@@ -221,7 +221,7 @@ describe("FileWatcher", () => {
       const client = makeMockClient();
       watcher.addClient(client as unknown as ServerResponse);
 
-      linkedDocuments.mockRejectedValueOnce(new Error("EACCES"));
+      referencedFiles.mockRejectedValueOnce(new Error("EACCES"));
       mockFsWatcher.emit("change", "/test/dir/notes/A.md");
       await settle();
       expect(client.write).not.toHaveBeenCalled();
@@ -233,7 +233,40 @@ describe("FileWatcher", () => {
 
     it("does not read the models while nobody listens", () => {
       mockFsWatcher.emit("change", "/test/dir/notes/A.md");
-      expect(linkedDocuments).not.toHaveBeenCalled();
+      expect(referencedFiles).not.toHaveBeenCalled();
+    });
+  });
+
+  // #4501: a picture goes the way of a document, and a changed sheet can name another one.
+  describe(".svg events", () => {
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+
+    it.each(["change", "add", "unlink"])("broadcasts %s for a named file only", async (event) => {
+      const client = makeMockClient();
+      watcher.addClient(client as unknown as ServerResponse);
+      referencedFiles.mockResolvedValue(new Set(["icons/pay.svg"]));
+
+      mockFsWatcher.emit(event, "/test/dir/logo.svg");
+      mockFsWatcher.emit(event, "/test/dir/icons/pay.svg");
+      await settle();
+
+      expect(client.write).toHaveBeenCalledOnce();
+      expect(client.write.mock.calls[0][0]).toContain('"path":"icons/pay.svg"');
+    });
+
+    it("reads the sheets again after one changed", async () => {
+      const client = makeMockClient();
+      watcher.addClient(client as unknown as ServerResponse);
+
+      mockFsWatcher.emit("change", "/test/dir/a.svg");
+      referencedFiles.mockResolvedValue(new Set(["a.svg"]));
+      mockFsWatcher.emit("change", "/test/dir/theme.krs.style");
+      client.write.mockClear();
+      mockFsWatcher.emit("change", "/test/dir/a.svg");
+      await settle();
+
+      expect(referencedFiles).toHaveBeenCalledTimes(2);
+      expect(client.write).toHaveBeenCalledOnce();
     });
   });
 

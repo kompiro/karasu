@@ -68,6 +68,8 @@ export interface LayoutNode {
   properties: LayoutNodeProperties;
   descriptionSummary?: string;
   linkCount: number;
+  /** What the table of an entity links to (#4532). Its documents share the card's 📖. */
+  tableLinks?: readonly LinkEntry[];
   hasChildren: boolean;
   hasDescription: boolean;
   x: number;
