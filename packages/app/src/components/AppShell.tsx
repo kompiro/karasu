@@ -90,7 +90,7 @@ interface AppShellProps {
   /** The host cannot write files yet: GUI writes (edge direction) are not offered. */
   readOnly?: boolean;
   /**
-   * Bumped by a host whose files change behind `fs` (the VS Code webview), so
+   * Bumped by a host whose files change behind `fs` (`karasu serve`), so
    * the project is read again for the exports and Show All Layers (#3311, #4564).
    */
   sourceRevision?: number;

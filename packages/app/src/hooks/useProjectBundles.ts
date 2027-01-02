@@ -13,7 +13,7 @@ import { useDebouncedValue } from "./useDebouncedValue.js";
 
 /**
  * What no diagram is drawn from: snapshots, the text pasted to compare with, documents
- * and the project list. Every other path counts, since an import may have any name.
+ * and the project list. Every other path counts, whatever its folder or extension.
  */
 const NOT_DRAWN_FROM = /\/\.snapshots(?:\/|$)|\/\.karasu-paste-compare\.krs$|\.(?:md|json)$/i;
 
@@ -28,8 +28,8 @@ const USERS: readonly PreviewToolbarAction[] = ["share", "export", "allLayers"];
  *
  * The project is read again once its files have been still for `DEBOUNCE_MS`, the window
  * the visible view has (#2758). Until the new read ends, the builders of the last one are
- * served, and they stay when it fails, which the preview reports: it reads the same
- * files. `revision` is for a host that changes files behind `fs` and says so by bumping it.
+ * served, and they stay when the entry cannot be read. An import that cannot be read is
+ * left out, as in the preview. `revision` is for a host that changes files behind `fs` and says so by bumping it.
  */
 export function useProjectBundles(
   entryPath: string | null,
