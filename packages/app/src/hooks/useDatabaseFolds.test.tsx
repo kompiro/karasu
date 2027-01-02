@@ -221,6 +221,17 @@ describe("a database canvas in the app (#4540)", () => {
     expect(page.view().svg).toContain("data-collapse-group");
   });
 
+  it("folds no group that was not there when the reader folded all", async () => {
+    const page = await show(model(20, "table Ext [external] {}\n"));
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(page.view().collapsedCategories.size).toBe(1);
+    await page.go({ path: [] });
+    await page.press(() => page.view().setGroupBy("boundary"));
+    await page.go({ path: DB });
+    expect(page.view().groupBy).toBe("boundary");
+    expect(cardsIn(page.view().svg)).toHaveLength(12);
+  });
+
   it("does not take the team chosen at the root when it has more lines", async () => {
     const page = await show(model(80), { path: [] });
     await page.press(() => page.view().setGroupBy("team"));

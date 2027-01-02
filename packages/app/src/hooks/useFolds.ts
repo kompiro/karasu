@@ -309,8 +309,12 @@ export function useFoldControls(
     categoryIds.every((c) => collapsedCategories.has(c));
   const replaceGroups = groups.replace;
   const collapseGroupsAll = useCallback(
-    (ids?: readonly string[]) => (database ? foldAllTables(ids !== undefined) : replaceGroups(ids)),
-    [database, foldAllTables, replaceGroups],
+    (ids?: readonly string[]) => {
+      // With no axis there are no groups to fold, and none of a later axis either.
+      if (!database) replaceGroups(ids);
+      else if (tableAxis !== "none") foldAllTables(ids !== undefined);
+    },
+    [database, tableAxis, foldAllTables, replaceGroups],
   );
   const collapseCategoriesAll = categories.replace;
   const replaceExpansions = expansions.replace;
