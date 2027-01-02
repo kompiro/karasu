@@ -18,7 +18,7 @@ import type {
   EntityViewCompileResult,
 } from "@karasu-tools/core";
 import type { AppAction, ActiveView } from "../state/app-reducer.js";
-import type { GroupByMode } from "../state/preview-context.js";
+import type { GroupByMode, ModelGroupByMode } from "../state/group-by-mode.js";
 import { useSystemView } from "./useSystemView.js";
 import { useHasEntityView } from "./useEntityView.js";
 import type { Folds } from "./useFolds.js";
@@ -33,6 +33,7 @@ import {
   shouldAutoSwitchToDeploy,
   shouldAutoSwitchToOrg,
 } from "./useAutoSwitchView.js";
+import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
 import { useRecompile } from "./useRecompile.js";
 import { useResolvedCompareSource } from "./useResolvedCompareSource.js";
 import type { CompareSource } from "../fs/compare-source.js";
@@ -50,6 +51,7 @@ interface UseAppViewsArgs {
   autoSwitches: number;
   selectedDeployBlockId: string | null;
   highlightedNodeId: string | null;
+  highlightedNodePath?: string | null;
   displayMode: DisplayMode;
   /** Effective diagram theme; the org-tree view follows it (Issue #1479). */
   theme: DiagramTheme;
@@ -138,6 +140,8 @@ export interface SystemViewBundle {
   onCollapseAllToggle: () => void;
   /** System-view grouping axis and its setter (Issue #1858). */
   groupBy: GroupByMode;
+  /** The axis of every level but a `database` that has its own (#4540). */
+  modelGroupBy: ModelGroupByMode;
   setGroupBy: (mode: GroupByMode) => void;
   /** Facets selected for the overlay, and the toggle (#2174). */
   selectedFacets: readonly string[];
@@ -155,6 +159,10 @@ export interface SystemViewBundle {
   hasTeamAxis: boolean;
   /** Whether the boundary axis has data (a `boundary` block) — gates the "boundary" option (#1822 P2b). */
   hasBoundaryAxis: boolean;
+  /** Whether this is a `database` canvas whose tables have a domain (#4540). */
+  hasDomainAxis: boolean;
+  /** The picture to export: that of a folded `database` canvas has every table. */
+  getExportSvg: () => string;
 }
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
@@ -213,9 +221,22 @@ function comparedSides(
   compareEntryPath: string | null,
   compareFs: FileSystemProvider | null,
 ) {
+  // `compile*Diff` takes a single FS that must resolve BOTH the before- and
+  // after-side entry paths. For a snapshot compare source, `compareFs` is a
+  // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
+  // delegates every other read to the base `fs` — a strict superset of `fs`.
+  // The base `fs` cannot serve the virtual snapshot path, so the diff must
+  // always run on the overlay regardless of swap direction. Swapping this to
+  // the base `fs` broke the swapped render for snapshot sources (Issue #1402).
+  const effCompareFs = compareFs;
   return swapped && compareEntryPath !== null && compareFs !== null
-    ? { effEntryPath: compareEntryPath, effFs: compareFs, effCompareEntryPath: entryPath }
-    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath };
+    ? {
+        effEntryPath: compareEntryPath,
+        effFs: compareFs,
+        effCompareEntryPath: entryPath,
+        effCompareFs,
+      }
+    : { effEntryPath: entryPath, effFs: fs, effCompareEntryPath: compareEntryPath, effCompareFs };
 }
 
 /**
@@ -234,6 +255,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     autoSwitches,
     selectedDeployBlockId,
     highlightedNodeId,
+    highlightedNodePath = null,
     displayMode,
     theme,
     currentFilePath,
@@ -257,15 +279,7 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
 
   const sides = comparedSides(args, compareEntryPath, compareFs);
-  const { effEntryPath, effFs, effCompareEntryPath } = sides;
-  // `compile*Diff` takes a single FS that must resolve BOTH the before- and
-  // after-side entry paths. For a snapshot compare source, `compareFs` is a
-  // `SnapshotOverlayFs` that serves the virtual `/.snapshot-view/…` path AND
-  // delegates every other read to the base `fs` — a strict superset of `fs`.
-  // The base `fs` cannot serve the virtual snapshot path, so the diff must
-  // always run on the overlay regardless of swap direction. Swapping this to
-  // the base `fs` broke the swapped render for snapshot sources (Issue #1402).
-  const effCompareFs = compareFs;
+  const { effEntryPath, effFs, effCompareEntryPath, effCompareFs } = sides;
 
   const {
     compiledEntryPath: systemCompiledEntryPath,
@@ -287,24 +301,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     physicalTargets,
     nodeFileIndex,
     nodeFileIndexByPath,
-    collapsedCategories,
-    toggleCategory,
-    groupBy,
-    setGroupBy,
-    selectedFacets,
-    toggleFacet,
-    facets,
-    facetOverview,
-    toggleGroup,
     folds,
-    expandedContainers,
-    toggleExpand,
-    anyCollapsible,
-    allCollapsed,
-    expansionOverload,
-    onCollapseAllToggle,
     nodeDiff: systemNodeDiff,
     nodeDiffByPath: systemNodeDiffByPath,
+    ...viewControls
   } = useSystemView(
     effEntryPath,
     effFs,
@@ -314,7 +314,15 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     effCompareFs,
     theme,
     viewResets,
+    compareSource,
   );
+  useUnfoldHighlighted({
+    nodeId: highlightedNodeId,
+    nodePath: highlightedNodePath,
+    folds,
+    isSystemView: activeView === "system",
+    dispatch,
+  });
   const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
   const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 
@@ -484,24 +492,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
       nodeFileIndexByPath,
       nodeDiff: systemNodeDiff,
       nodeDiffByPath: systemNodeDiffByPath,
-      collapsedCategories,
-      toggleCategory,
-      groupBy,
-      setGroupBy,
-      selectedFacets,
-      toggleFacet,
-      facets,
-      facetOverview,
       hasTeamAxis: hasOrgDiagram,
       hasBoundaryAxis: hasBoundaries,
-      toggleGroup,
       folds,
-      expandedContainers,
-      toggleExpand,
-      anyCollapsible,
-      allCollapsed,
-      expansionOverload,
-      onCollapseAllToggle,
+      ...viewControls,
     },
     deploy: {
       settledEntryPath: openEntryOf(deploySettledEntryPath),

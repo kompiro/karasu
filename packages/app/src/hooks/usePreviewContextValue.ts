@@ -51,6 +51,8 @@ interface UsePreviewContextValueArgs {
     | "facetOverview"
     | "hasTeamAxis"
     | "hasBoundaryAxis"
+    | "hasDomainAxis"
+    | "getExportSvg"
     | "anyCollapsible"
     | "allCollapsed"
     | "expansionOverload"
@@ -131,6 +133,57 @@ function useNodeHighlightProps({
   );
 }
 
+/** What groups, folds and opens the system view, as one value that changes with any of it. */
+function useGroupingProps(system: UsePreviewContextValueArgs["system"]) {
+  const {
+    toggleCategory: onCategoryToggle,
+    toggleGroup: onGroupToggle,
+    folds,
+    toggleExpand: onExpandToggle,
+    groupBy,
+    setGroupBy: onGroupByChange,
+    hasTeamAxis,
+    hasBoundaryAxis,
+    hasDomainAxis,
+    anyCollapsible,
+    allCollapsed,
+    expansionOverload,
+    onCollapseAllToggle,
+  } = system;
+  return useMemo(
+    () => ({
+      onCategoryToggle,
+      onGroupToggle,
+      folds,
+      onExpandToggle,
+      groupBy,
+      onGroupByChange,
+      hasTeamAxis,
+      hasBoundaryAxis,
+      hasDomainAxis,
+      anyCollapsible,
+      allCollapsed,
+      expansionOverload,
+      onCollapseAllToggle,
+    }),
+    [
+      onCategoryToggle,
+      onGroupToggle,
+      folds,
+      onExpandToggle,
+      groupBy,
+      onGroupByChange,
+      hasTeamAxis,
+      hasBoundaryAxis,
+      hasDomainAxis,
+      anyCollapsible,
+      allCollapsed,
+      expansionOverload,
+      onCollapseAllToggle,
+    ],
+  );
+}
+
 /**
  * Assembles the {@link PreviewContextValue} consumed by `PreviewColumn`. This
  * is the 35-property object with the wide dependency array that previously
@@ -183,6 +236,7 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
   } = args;
 
   const highlight = useNodeHighlightProps(args);
+  const grouping = useGroupingProps(system);
   return useMemo<PreviewContextValue>(
     () => ({
       activeView,
@@ -200,22 +254,12 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
         onDeployButtonClick: nav.handleDeployButtonClick,
         onTeamButtonClick: nav.handleTeamButtonClick,
         onGhostClick: nav.handleGhostClick,
-        onCategoryToggle: system.toggleCategory,
-        onGroupToggle: system.toggleGroup,
-        folds: system.folds,
-        onExpandToggle: system.toggleExpand,
-        groupBy: system.groupBy,
-        onGroupByChange: system.setGroupBy,
+        ...grouping,
         selectedFacets: system.selectedFacets,
         onFacetToggle: system.toggleFacet,
         facets: system.facets,
         facetOverview: system.facetOverview,
-        hasTeamAxis: system.hasTeamAxis,
-        hasBoundaryAxis: system.hasBoundaryAxis,
-        anyCollapsible: system.anyCollapsible,
-        allCollapsed: system.allCollapsed,
-        expansionOverload: system.expansionOverload,
-        onCollapseAllToggle: system.onCollapseAllToggle,
+        getExportSvg: system.getExportSvg,
         ...highlight,
         nodeDiff: system.nodeDiff,
         nodeDiffByPath: system.nodeDiffByPath,
@@ -308,22 +352,12 @@ export function usePreviewContextValue(args: UsePreviewContextValueArgs): Previe
       org.settledEntryPath,
       org.orgTreeSvg,
       org.toggleTeamExpand,
-      system.toggleCategory,
-      system.toggleGroup,
-      system.folds,
-      system.toggleExpand,
-      system.groupBy,
-      system.setGroupBy,
+      grouping,
       system.selectedFacets,
       system.toggleFacet,
       system.facets,
       system.facetOverview,
-      system.hasTeamAxis,
-      system.hasBoundaryAxis,
-      system.anyCollapsible,
-      system.allCollapsed,
-      system.expansionOverload,
-      system.onCollapseAllToggle,
+      system.getExportSvg,
       org.orgTreeExportSvg,
       org.teamDependencySvg,
       org.hasTeamDependencyView,

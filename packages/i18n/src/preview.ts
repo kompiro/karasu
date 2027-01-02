@@ -44,6 +44,7 @@ export type PreviewTranslations = {
   "preview.groupBy.none": string;
   "preview.groupBy.team": string;
   "preview.groupBy.boundary": string;
+  "preview.groupBy.domain": string;
   "preview.groupBy.collapseAll": string;
   "preview.groupBy.expandAll": string;
   "preview.expansion.overloadHint": string;
@@ -145,6 +146,7 @@ export const previewEn: PreviewTranslations = {
   "preview.groupBy.none": "None",
   "preview.groupBy.team": "Team",
   "preview.groupBy.boundary": "Boundary",
+  "preview.groupBy.domain": "Domain",
   "preview.groupBy.collapseAll": "Collapse all",
   "preview.groupBy.expandAll": "Expand all",
   "preview.expansion.overloadHint":
@@ -241,6 +243,7 @@ export const previewJa: PreviewTranslations = {
   "preview.groupBy.none": "なし",
   "preview.groupBy.team": "チーム",
   "preview.groupBy.boundary": "境界",
+  "preview.groupBy.domain": "ドメイン",
   "preview.groupBy.collapseAll": "すべて畳む",
   "preview.groupBy.expandAll": "すべて展開",
   "preview.expansion.overloadHint": "多くのコンテナを展開中 — Collapse all で俯瞰に戻れます",

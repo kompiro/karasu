@@ -15,26 +15,8 @@ import type {
 } from "@karasu-tools/core";
 import type { ActiveView, HighlightAttribute } from "./app-reducer.js";
 import type { SharePayload } from "../utils/inline-share.js";
+import type { GroupByMode } from "./group-by-mode.js";
 import type { Folds } from "../hooks/useFolds.js";
-
-/**
- * System-view grouping axis. `"team"` groups by owning team (#1858, P2a);
- * `"boundary"` groups by declared `boundary` block (#1822, P2b).
- */
-export type GroupByMode = "none" | "team" | "boundary";
-
-/**
- * The core grouping axis for a Group-by view-state value: `"none"` means no
- * axis, any other mode passes through unchanged. The single conversion point
- * for every surface that forwards the selector's value into core (`compile`
- * options, the export builders via `useViewSvg`), so a new
- * axis added to {@link GroupByMode} flows through without editing call sites —
- * a per-site hardcode (`=== "team" ? "team" : undefined`) silently dropped the
- * boundary axis from the export surfaces (#2033, TPL-219).
- */
-export function groupByAxis(groupBy: GroupByMode): Exclude<GroupByMode, "none"> | undefined {
-  return groupBy === "none" ? undefined : groupBy;
-}
 
 interface SystemViewData {
   svg: string;
@@ -81,6 +63,10 @@ interface SystemViewData {
   hasTeamAxis?: boolean;
   /** Whether the boundary axis has data — gates the "boundary" option (#1822 P2b). */
   hasBoundaryAxis?: boolean;
+  /** Whether the canvas is a `database` whose tables have a domain (#4540). */
+  hasDomainAxis?: boolean;
+  /** The picture to export, when it is not the one on screen (#4540). */
+  getExportSvg?: () => string;
   /** Whether anything (a team frame or external/infra band) is collapsible (#1872). */
   anyCollapsible?: boolean;
   /** True when every team frame AND external/infra category is collapsed (#1872). */

@@ -8,7 +8,6 @@
 
 import type { Diagnostic } from "../types/ast.js";
 import type { Warning } from "../types/warnings.js";
-import { mergeMembership, parseBoundaryScopeKey } from "../types/ast.js";
 import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
@@ -28,6 +27,9 @@ import { type DiagramTheme, resolvePalette } from "../renderer/palette.js";
 import { renderOrgView as _renderOrgView } from "../renderer/org-renderer.js";
 import { renderDeploy } from "../renderer/deploy-renderer.js";
 import { extractComparedViews } from "../view/compare-slices.js";
+import type { RenderOptions } from "../renderer/render-options.js";
+import type { DatabaseFoldOptions, DatabaseView } from "./database-fold-types.js";
+import { drawDatabase, mergeStoreDomains, resolveDatabaseFolds } from "./database-folds.js";
 import { foreignEdges, viewSpelledEdges, type ViewPath } from "../view/view-slice.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { resolveDeployDiffStyles } from "../renderer/deploy-styles.js";
@@ -42,6 +44,7 @@ import { diffSystemViewSlices, type EdgeDiffMeta, type NodeDiffMeta } from "../d
 import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
 import { toDiffStateMaps } from "../diff/diff-state-maps.js";
 import { diffOrgViews } from "../diff/org-view-diff.js";
+import { mergeBoundarySides } from "./diff-boundary-sides.js";
 import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
@@ -160,6 +163,7 @@ function unionRanking(
 export interface SystemDiffCompileResult {
   diagramType: "system";
   svg: string;
+  databaseView?: DatabaseView;
   diagnostics: Diagnostic[];
   /** The after model's warnings, once per diff (#2879). */
   warnings: Warning[];
@@ -194,6 +198,8 @@ export interface CompileSystemDiffOptions {
    * for the default un-grouped layout.
    */
   groupBy?: "team" | "boundary";
+  /** As `CompileOptions.databaseFolds`, over the tables and lines of both sides (#4540). */
+  databaseFolds?: DatabaseFoldOptions;
   /**
    * Facet ids selected for the overlay (#2174). Diff mode gets it for the same
    * reason `groupBy` does (#1873): the compare view is a system view, and a
@@ -239,7 +245,6 @@ export async function compileSystemDiff(
     displayMode,
     emptyStateLabels,
     theme,
-    groupBy,
     selectedFacets,
     collapsedGroups,
     collapsedCategories,
@@ -260,7 +265,7 @@ export async function compileSystemDiff(
     beforeResolved.krsFile,
     afterResolved.krsFile,
     viewPath ?? [],
-    groupBy ? undefined : expandedContainers,
+    options.groupBy ? undefined : expandedContainers,
   );
   const { systems: beforeSystems, slice: beforeSlice } = before;
   const { systems: afterSystems, slice: afterSlice } = after;
@@ -416,43 +421,26 @@ export async function compileSystemDiff(
     selectedFacets,
   );
 
-  const mergedBoundaryMembership = new Map<string, string[]>();
-  for (const [id, boundaryIds] of afterResolved.krsFile.boundaryMembership) {
-    mergedBoundaryMembership.set(id, [...boundaryIds]);
-  }
-  for (const key of removedKeys) {
-    if (mergedBoundaryMembership.has(key)) continue;
-    const formerBoundaries = beforeResolved.krsFile.boundaryMembership.get(key);
-    if (formerBoundaries !== undefined) {
-      mergeMembership(mergedBoundaryMembership, key, formerBoundaries);
-    }
-  }
-  // Same backfill for the scoped boundary axis (#2036). It is keyed by scope, so
-  // the before-side membership is restored under its own scope key — the same
-  // key the removed node's canvas is drawn with — rather than flattened. Scoped
-  // and top-level indexes are disjoint (a scoped member never appears in the
-  // flat `boundaryMembership`), so without this a node whose only membership was
-  // a scoped `boundary` would drop out of its frame in diff view.
-  const mergedScopedBoundaryMembership = new Map<string, Map<string, string[]>>();
-  for (const [scope, membership] of afterResolved.krsFile.scopedBoundaryMembership) {
-    const copy = new Map<string, string[]>();
-    for (const [id, boundaryIds] of membership) copy.set(id, [...boundaryIds]);
-    mergedScopedBoundaryMembership.set(scope, copy);
-  }
-  for (const [scope, membership] of beforeResolved.krsFile.scopedBoundaryMembership) {
-    const scopePath = parseBoundaryScopeKey(scope);
-    for (const [id, boundaryIds] of membership) {
-      // A scoped member is a card on its scope's canvas, so its state is the
-      // card's own, not the bare id's (which another system's card may answer).
-      if (diffed.nodesByPath.get(nodePathRefId([...scopePath, id]))?.state !== "removed") continue;
-      let target = mergedScopedBoundaryMembership.get(scope);
-      if (target === undefined) {
-        target = new Map<string, string[]>();
-        mergedScopedBoundaryMembership.set(scope, target);
-      }
-      if (!target.has(id)) mergeMembership(target, id, boundaryIds);
-    }
-  }
+  const boundarySides = mergeBoundarySides(
+    beforeResolved.krsFile,
+    afterResolved.krsFile,
+    removedKeys,
+    diffed.nodesByPath,
+  );
+
+  const folds = resolveDatabaseFolds(
+    diffed.slice,
+    mergeStoreDomains(before, after, nodeDiffState),
+    {
+      ...boundarySides,
+      ownerIndex: teams.ownerIndex,
+      nodeDiffState,
+      edgeDiffState,
+      nodeDiffMetaByPath: diffed.nodesByPath,
+    },
+    options,
+  );
+  const groupBy = folds ? folds.groupBy : options.groupBy;
 
   // Declared group order follows the same shape as the index merges above: the
   // after model declares the order, and a group it no longer declares at all is
@@ -473,8 +461,7 @@ export async function compileSystemDiff(
   // longer declares at all backfills its label from before, mirroring the
   // index merges above (#2133). Groups still declared in after are NOT
   // backfilled even when unlabeled there — deleting a label must fall back to
-  // the id, not resurrect the before label (the #1886 stale-state guard,
-  // applied to the label space).
+  // the id, not resurrect the before label (the #1886 stale-state guard).
   const groupLabels = buildGroupLabelIndex(afterResolved.krsFile, groupBy);
   const beforeGroupLabels = buildGroupLabelIndex(beforeResolved.krsFile, groupBy);
   if (groupLabels && beforeGroupLabels) {
@@ -495,7 +482,7 @@ export async function compileSystemDiff(
     }
   }
 
-  const svg = render(diffed.slice, styles, undefined, teams.ownerIndex, displayMode, undefined, {
+  const renderOptions: RenderOptions = {
     nodeDiffState,
     edgeDiffState,
     nodeDiffMeta: diffed.nodes,
@@ -504,8 +491,7 @@ export async function compileSystemDiff(
     theme,
     groupBy,
     facetOverlay: mergedFacetOverlay,
-    boundaryMembership: mergedBoundaryMembership,
-    scopedBoundaryMembership: mergedScopedBoundaryMembership,
+    ...boundarySides,
     declaredGroupOrder: mergedDeclaredGroupOrder,
     groupLabels,
     teamLabels: teams.labels,
@@ -519,11 +505,18 @@ export async function compileSystemDiff(
     // Compare mode draws the 縮退 tab like any other surface, so it reports the
     // membership too (#2179) — a tab with no diagnostic is the TPL-1983 split.
     diagnosticSink: diagnostics,
-  });
+  };
+  const draw = (over?: RenderOptions) =>
+    injectDiffStyle(
+      render(diffed.slice, styles, undefined, teams.ownerIndex, displayMode, undefined, {
+        ...renderOptions,
+        ...over,
+      }),
+    );
 
   return {
     diagramType: "system",
-    svg: injectDiffStyle(svg),
+    ...(folds ? drawDatabase(folds, draw) : { svg: draw() }),
     diagnostics,
     warnings: collectAfterWarnings(afterResolved, theme, options.annotationBadgeLabels),
     nodeDiff: diffed.nodes,

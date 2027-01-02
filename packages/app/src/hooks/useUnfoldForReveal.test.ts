@@ -11,15 +11,20 @@ const ask = () => act(() => requestReveal("Admin", "Shop.Admin"));
 function mountPane(first: { svg: string; areDrawn?: boolean; svgViewPath?: string[] | null }) {
   const root = document.createElement("div");
   const svgRef = { current: root };
-  const clear = vi.fn<() => void>();
+  const unfold = vi.fn<(nodeId: string) => void>();
   const hook = renderHook(
     ({ svg, areDrawn = true, svgViewPath = [] }: typeof first) => {
       root.innerHTML = `<svg>${svg}</svg>`;
-      useUnfoldForReveal({ svgRef, svg, svgViewPath, folds: { areDrawn, clear } });
+      useUnfoldForReveal({
+        svgRef,
+        svg,
+        svgViewPath,
+        folds: { areDrawn, unfold, tableState: () => undefined, tableAxis: undefined },
+      });
     },
     { initialProps: first },
   );
-  return { ...hook, clear };
+  return { ...hook, unfold };
 }
 
 afterEach(() => {
@@ -31,62 +36,62 @@ describe("useUnfoldForReveal (#4479)", () => {
   it("opens the folds of a level that is drawn without the card", () => {
     const pane = mountPane({ svg: FOLDED });
     ask();
-    expect(pane.clear).toHaveBeenCalledOnce();
+    expect(pane.unfold).toHaveBeenCalledExactlyOnceWith("Admin");
   });
 
   it("leaves another level, a drawn card and a request without a path alone", () => {
     const other = mountPane({ svg: FOLDED, svgViewPath: ["Shop", "Orders"] });
     ask();
-    expect(other.clear).not.toHaveBeenCalled();
+    expect(other.unfold).not.toHaveBeenCalled();
     other.unmount();
     const drawn = mountPane({ svg: FOLDED + CARD });
     ask();
     act(() => requestReveal("Admin"));
-    expect(drawn.clear).not.toHaveBeenCalled();
+    expect(drawn.unfold).not.toHaveBeenCalled();
   });
 
   it("waits for the level of the card", () => {
     const pane = mountPane({ svg: "", svgViewPath: null });
     ask();
-    expect(pane.clear).not.toHaveBeenCalled();
+    expect(pane.unfold).not.toHaveBeenCalled();
     pane.rerender({ svg: FOLDED });
-    expect(pane.clear).toHaveBeenCalledOnce();
+    expect(pane.unfold).toHaveBeenCalledOnce();
   });
 
   it("opens a fold that was made before the request and is drawn after it", () => {
     // The group is folded, and the diagram still draws the card in it.
     const pane = mountPane({ svg: CARD, areDrawn: false });
     ask();
-    expect(pane.clear).not.toHaveBeenCalled();
+    expect(pane.unfold).not.toHaveBeenCalled();
     pane.rerender({ svg: FOLDED });
-    expect(pane.clear).toHaveBeenCalledOnce();
+    expect(pane.unfold).toHaveBeenCalledOnce();
   });
 
   it("is over once the card was drawn, whatever takes the card away later", () => {
     const pane = mountPane({ svg: CARD });
     ask();
     pane.rerender({ svg: FOLDED });
-    expect(pane.clear).not.toHaveBeenCalled();
+    expect(pane.unfold).not.toHaveBeenCalled();
   });
 
   it("does not take a drawing that failed for one without the card", () => {
     const pane = mountPane({ svg: "" });
     ask();
-    expect(pane.clear).not.toHaveBeenCalled();
+    expect(pane.unfold).not.toHaveBeenCalled();
   });
 
   it("answers a request made before the pane is there, and only once", () => {
     ask();
     const first = mountPane({ svg: FOLDED });
-    expect(first.clear).toHaveBeenCalledOnce();
+    expect(first.unfold).toHaveBeenCalledOnce();
     first.unmount();
     // The reader folded the group again and came back from another view.
-    expect(mountPane({ svg: FOLDED }).clear).not.toHaveBeenCalled();
+    expect(mountPane({ svg: FOLDED }).unfold).not.toHaveBeenCalled();
   });
 
   it("opens nothing for a node that no group can hold", () => {
     const pane = mountPane({ svg: FOLDED, svgViewPath: ["Shop", "Orders", "Billing"] });
     act(() => requestReveal("Invoice", "Shop.Orders.Billing.Invoice", { folds: false }));
-    expect(pane.clear).not.toHaveBeenCalled();
+    expect(pane.unfold).not.toHaveBeenCalled();
   });
 });

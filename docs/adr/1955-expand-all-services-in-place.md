@@ -12,8 +12,8 @@ related_to:
 scope:
   packages: [app]
 assumptions:
-  - "symbol: packages/app/src/hooks/useSystemView.ts :: extractCollapsibles"
-  - "symbol: packages/app/src/hooks/useSystemView.ts :: onCollapseAllToggle"
+  - "symbol: packages/app/src/utils/collapsibles.ts :: extractCollapsibles"
+  - "symbol: packages/app/src/hooks/useFolds.ts :: onCollapseAllToggle"
   - "file: docs/acceptance/1955-expand-all-services.md"
 ---
 

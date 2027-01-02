@@ -767,6 +767,7 @@ describe("PreviewColumn", () => {
       // Open every data gate so the offered set is the declared set.
       props.systemView.hasTeamAxis = true;
       props.systemView.hasBoundaryAxis = true;
+      props.systemView.hasDomainAxis = true;
       const { getByLabelText } = renderPreview(props);
       const select = getByLabelText("Group by") as HTMLSelectElement;
       const values = Array.from(select.options).map((o) => o.value);

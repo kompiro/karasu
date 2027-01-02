@@ -171,11 +171,7 @@ export function unionProjectedRelations(
 export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[]): KrsEdge[] {
   if (store.kind !== "database") return [];
   const leafIds = new Set(store.children.map(nodeId));
-  const leafOf = (entity: KrsNode): string | undefined => {
-    const ref = entity.kind === "entity" ? entity.tableRef : undefined;
-    if (!ref || ref.parent !== store.id || !leafIds.has(ref.child)) return undefined;
-    return ref.child;
-  };
+  const leafOf = (entity: KrsNode) => storeLeafOf(entity, store, leafIds);
   const seen = new Set<string>();
   const projected: KrsEdge[] = [];
   for (const system of systems) {
@@ -199,6 +195,52 @@ export function projectStoreRelations(store: KrsNode, systems: readonly KrsNode[
     }
   }
   return projected;
+}
+
+/** The one domain of each table of a store, and what each domain is called, by its key. */
+export interface StoreDomains {
+  axis: ReadonlyMap<string, string>;
+  labels: ReadonlyMap<string, string>;
+}
+
+/**
+ * The domain whose entities map to each table of `store` (#4540), keyed by the domain's
+ * path. A table that entities of several domains map to has none: to pick one would say
+ * that this domain owns it, which the model does not.
+ */
+export function storeDomains(store: KrsNode | null, systems: readonly KrsNode[]): StoreDomains {
+  if (store?.kind !== "database") return { axis: new Map(), labels: new Map() };
+  const leafIds = new Set(store.children.map(nodeId));
+  // By its path: a system written in two blocks has an entry for each part of the domain.
+  const entriesOf = new Map<string, Map<string, DomainEntityEntry>>();
+  for (const entry of systems.flatMap(buildDomainEntityIndex)) {
+    for (const entity of entry.entities.values()) {
+      const leaf = storeLeafOf(entity, store, leafIds);
+      if (leaf === undefined) continue;
+      const entries = entriesOf.get(leaf) ?? new Map<string, DomainEntityEntry>();
+      entriesOf.set(leaf, entries.set(nodePathRefId(entry.path), entry));
+    }
+  }
+  const single = [...entriesOf].flatMap(([leaf, entries]) =>
+    entries.size === 1 ? [...entries].map(([group, entry]) => ({ leaf, group, entry })) : [],
+  );
+  const drawn = new Map(single.map(({ group, entry }) => [group, entry]));
+  return {
+    axis: new Map(single.map(({ leaf, group }) => [leaf, group])),
+    labels: new Map(
+      [...drawn].map(([group, e]) => [group, ghostDomainLabel(e, [...drawn.values()])]),
+    ),
+  };
+}
+
+/** The leaf of `store` that an entity is recorded in. */
+function storeLeafOf(
+  entity: KrsNode,
+  store: KrsNode,
+  leafIds: ReadonlySet<string>,
+): string | undefined {
+  const ref = entity.kind === "entity" ? entity.tableRef : undefined;
+  return ref?.parent === store.id && leafIds.has(ref.child) ? ref.child : undefined;
 }
 
 /** The entity an edge's `target` names, among the domains of one system. */

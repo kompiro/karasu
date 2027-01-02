@@ -7,7 +7,6 @@
 
 import { resolveDeployStyles } from "../renderer/deploy-styles.js";
 import type { ParseResult, KrsFile, Diagnostic } from "../types/ast.js";
-import { collapsedTeamKeys } from "../types/group-key.js";
 import type { StyleSheet, ResolvedStyles } from "../types/style.js";
 import type { FileSystemProvider } from "../fs/types.js";
 import { Parser } from "../parser/parser.js";
@@ -19,11 +18,7 @@ import {
 import { resolveStyles } from "../resolver/style-resolver.js";
 import { collectModelWarnings, resolvedStyleWarningToWarning } from "../resolver/model-warnings.js";
 import { render, legendScopeForLogicalSlice } from "../renderer/svg-renderer.js";
-import {
-  buildGroupLabelIndex,
-  buildTeamLabelIndex,
-  declaredGroupOrderOf,
-} from "../renderer/group-labels.js";
+import { buildTeamLabelIndex } from "../renderer/group-labels.js";
 import {
   buildDrillDownSvg as _buildDrillDownSvg,
   buildDrillDownSvgOrg as _buildDrillDownSvgOrg,
@@ -57,7 +52,7 @@ import {
 } from "../view/view-slice.js";
 import { withUnassignedSystem } from "../view/unassigned-system.js";
 import { extractOrgView } from "../view/org-view-extract.js";
-import { extractModelDeployView } from "../view/deploy-view-extract.js";
+import { extractModelDeployView, type DeployViewSlice } from "../view/deploy-view-extract.js";
 import { withLazyTeamDependencies } from "./lazy-team-dependencies.js";
 import { ImportResolver } from "../fs/import-resolver.js";
 import { getBuiltinStyleSheet, type AnnotationBadgeLabels } from "../builtins/default-style.js";
@@ -82,6 +77,8 @@ export type {
 import type { CompileOptions, CompileResult } from "./compile-types.js";
 import { buildNodeMetadata } from "./system-node-metadata.js";
 import { compileEntityView } from "./entity-view.js";
+import { drawCanvas } from "./database-folds.js";
+import type { RenderOptions } from "../renderer/render-options.js";
 import { alignTopLevelPaths } from "./align-top-level-paths.js";
 import { emptyNodeFileIndexes, type NodeFileIndexes } from "../fs/node-file-index.js";
 
@@ -97,32 +94,26 @@ interface PreparedCompileInput {
   fileIndexes: NodeFileIndexes;
 }
 
-/** What `render` needs to frame the groups of `groupBy` and fold the collapsed ones. */
-function groupingOptions(
-  krsFile: KrsFile,
-  groupBy: CompileOptions["groupBy"],
-  collapsedGroups: CompileOptions["collapsedGroups"],
-) {
-  const declaredGroupOrder = declaredGroupOrderOf(krsFile, groupBy);
-  return {
-    groupBy,
-    boundaryMembership: krsFile.boundaryMembership,
-    scopedBoundaryMembership: krsFile.scopedBoundaryMembership,
-    declaredGroupOrder,
-    groupLabels: buildGroupLabelIndex(krsFile, groupBy),
-    collapsedGroups:
-      groupBy === "team" && collapsedGroups
-        ? collapsedTeamKeys(collapsedGroups, declaredGroupOrder)
-        : collapsedGroups,
-  };
-}
-
 /** Every facet the model knows, with its label where one is declared. */
 function facetEntries(krsFile: KrsFile): { id: string; label?: string }[] {
   return knownFacetIds(krsFile).map((id) => {
     const declared = krsFile.facets.find((f) => f.id === id);
     return declared?.label ? { id, label: declared.label } : { id };
   });
+}
+
+/**
+ * The node ids the system view matches its own nodes against. A container
+ * contributes its realized node's id, which is not always the container's
+ * id: identity can need spelling this id space has no word for — a
+ * qualified path (#2549) or quotes around a dot-carrying segment (#2714).
+ * A container whose bare id is shared contributes nothing, so neither
+ * bare-id node lights the deploy-jump button; the button's own id space
+ * cannot tell the two apart, and lighting both was the previous, wrong
+ * answer.
+ */
+function deployedNodeIds({ containers }: DeployViewSlice): Set<string> {
+  return new Set(containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])));
 }
 
 /**
@@ -146,7 +137,6 @@ function _compileFromPreparedInput(
     nodeControls,
     groupBy,
     selectedFacets,
-    collapsedGroups,
     expandedContainers,
   } = opts;
 
@@ -218,17 +208,7 @@ function _compileFromPreparedInput(
   // for a model whose only boundaries are scoped.
   const hasBoundaries = krsFile.boundaries.length > 0 || krsFile.scopedBoundaryMembership.size > 0;
   const deployBlocks = krsFile.deploys.map((d) => ({ id: d.id, label: d.label ?? d.id }));
-  // The node ids the system view matches its own nodes against. A container
-  // contributes its realized node's id, which is not always the container's
-  // id: identity can need spelling this id space has no word for — a
-  // qualified path (#2549) or quotes around a dot-carrying segment (#2714).
-  // A container whose bare id is shared contributes nothing, so neither
-  // bare-id node lights the deploy-jump button; the button's own id space
-  // cannot tell the two apart, and lighting both was the previous, wrong
-  // answer.
-  const serviceIdsWithDeploy = new Set(
-    deploySliceForStyle.containers.flatMap((c) => (c.nodeId === undefined ? [] : [c.nodeId])),
-  );
+  const serviceIdsWithDeploy = deployedNodeIds(deploySliceForStyle);
   const ownerIndex = krsFile.ownerTeamKeys;
   const teamLabels = buildTeamLabelIndex(krsFile);
 
@@ -286,7 +266,7 @@ function _compileFromPreparedInput(
     krsFile.nodePathRanking,
   );
   mergeResolvedStyleWarnings(styles);
-  const svg = render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
+  const options: RenderOptions = {
     emptyLabels: emptyStateLabels,
     legends: krsFile.legends,
     styleSheets: resolveSheets,
@@ -298,13 +278,21 @@ function _compileFromPreparedInput(
     collapsedCategories,
     interactive,
     nodeControls,
-    ...groupingOptions(krsFile, groupBy, collapsedGroups),
     teamLabels,
     // A membership the banded view could not frame is only knowable after
     // layout, so `render` reports it here rather than the parser (#2179).
     diagnosticSink: diagnostics,
     facetOverlay: resolveFacetOverlay(krsFile, selectedFacets),
-  });
+  };
+  const { svg, ...ofDatabase } = drawCanvas(
+    { krsFile, slice: viewSlice, systems: effectiveSystems },
+    opts,
+    (grouping) =>
+      render(viewSlice, styles, serviceIdsWithDeploy, ownerIndex, displayMode, undefined, {
+        ...options,
+        ...grouping,
+      }),
+  );
   const clientStorage = storageMeta.buildClientStorageContext(krsFile, physicalTargets);
   const metadataOf = (slice: ViewSlice) =>
     buildNodeMetadata(
@@ -324,6 +312,7 @@ function _compileFromPreparedInput(
     diagnostics,
     nodeMetadata,
     nodeMetadataByPath,
+    ...ofDatabase,
     entityView: compileEntityView(
       { krsFile, systems: effectiveSystems, physicalTargets, sheets: resolveSheets },
       projectDiagnostics,

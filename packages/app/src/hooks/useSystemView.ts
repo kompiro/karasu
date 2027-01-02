@@ -11,15 +11,13 @@ import {
   type SystemNode,
   type PhysicalTargetIndex,
   type NodeDiffMeta,
-  type CategoryId,
   type FacetOverviewEntry,
   type EntityViewCompileResult,
   type SystemCompileResult,
+  type DatabaseView,
 } from "@karasu-tools/core";
-import { useCallback, useMemo, useState } from "react";
-import { groupByAxis, type GroupByMode } from "../state/preview-context.js";
-import { useCollapsibleSet } from "./useCollapsibleSet.js";
-import { useFolds, type Folds } from "./useFolds.js";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useFoldControls, useFolds, type DatabaseDrawing, type FoldControls } from "./useFolds.js";
 import { useLastEntityView } from "./useEntityView.js";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
@@ -31,6 +29,8 @@ import {
 } from "./useDebouncedCompile.js";
 
 interface SystemViewState {
+  /** Present while `svg` is a `database` canvas (#4540). */
+  database?: DatabaseDrawing;
   svg: string;
   /** The level `svg` draws. Behind `viewPath` while the next one compiles (#3083). */
   svgViewPath: readonly string[];
@@ -95,65 +95,10 @@ interface SystemViewState {
   settledOpening: number;
 }
 
-/**
- * Simultaneous in-place expansions past which the UI shows a soft scoped-glance
- * nudge (#1923). Not a hard cap — the user can open more; the hint just points
- * them at Collapse all (TPL-1223).
- */
-const EXPANSION_OVERLOAD_THRESHOLD = 4;
-
 /** What is listed when the project could not be compiled at all. */
 const COMPILE_FAILED: Diagnostic[] = [
   { severity: "error", code: "app-project-compile-error", params: {} },
 ];
-
-/** Reverse `svg-builder`'s `escapeXml` — the only 4 entities it emits, `&amp;` last. */
-function decodeXmlEntities(s: string): string {
-  return s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&");
-}
-
-/**
- * Both collapse axes' ids in one pass over the rendered SVG:
- *  - team/group boundary frames (`data-collapse-group`, #1858) — decoded from
- *    the renderer's XML escaping (`svg-builder.ts` `escapeXml`) so a special-char
- *    id (e.g. `R&D`) matches the real id the core / DOM-based per-group toggle
- *    use, not its escaped `R&amp;D` form;
- *  - external/infra category bands (`data-collapse-category`, #1821) — only the
- *    two known category ids, which never carry XML-special characters.
- *
- * Both are complete in either direction (a collapsed frame/band keeps its
- * attribute so its `⊕` expand control still works) and axis-agnostic — read
- * from what is actually drawn, so the bulk toggle needs no change when another
- * Group-by axis lands (the `boundary` axis did, and this needed none). See
- * ADR-2120 (`docs/adr/2120-group-by-bulk-collapse.md`).
- *
- * `serviceIds` are every in-place-expandable service (`data-expand-node`,
- * #1921/#1923) — the renderer emits it only in the ungrouped top view, in every
- * system frame (both on a collapsed `⊕` box and an expanded `⊖` frame), so this is
- * the full set the bulk "Expand all" acts on and is naturally empty under Group by
- * and on drill-down pages. See ADR-1955 (#1955) and ADR-4096.
- */
-function extractCollapsibles(svg: string): {
-  groupIds: string[];
-  categoryIds: CategoryId[];
-  serviceIds: string[];
-} {
-  const groupIds = new Set<string>();
-  const categoryIds = new Set<CategoryId>();
-  const serviceIds = new Set<string>();
-  for (const m of svg.matchAll(/data-collapse-(group|category)="([^"]+)"/g)) {
-    if (m[1] === "group") groupIds.add(decodeXmlEntities(m[2]));
-    else if (m[2] === "external" || m[2] === "infra") categoryIds.add(m[2]);
-  }
-  for (const m of svg.matchAll(/data-expand-node="([^"]+)"/g)) {
-    serviceIds.add(decodeXmlEntities(m[1]));
-  }
-  return { groupIds: [...groupIds], categoryIds: [...categoryIds], serviceIds: [...serviceIds] };
-}
 
 /**
  * What the view publishes of the model. One list for the state and its fingerprint,
@@ -170,6 +115,41 @@ const publishedModelOf = (base: SystemCompileResult) => ({
   nodeFileIndexByPath: base.nodeFileIndexByPath,
 });
 
+/** What the view publishes of a `database` canvas: all but how it opened and the function. */
+const databaseDrawingOf = ({
+  groupBy,
+  foldedGroups,
+  groupsOf,
+  categoryOf,
+  hasDomainAxis,
+}: DatabaseView): DatabaseDrawing => ({
+  groupBy,
+  foldedGroups,
+  groupsOf,
+  categoryOf,
+  hasDomainAxis,
+});
+
+/** The last `database` canvas without errors: its folds, and the picture to export (#4540). */
+function useLastDatabase() {
+  // By the SVG it goes with: the last one stays on screen while the source has errors.
+  const last = useRef<{ svg: string; view: DatabaseView } | null>(null);
+  return useMemo(
+    () => ({
+      remember: (svg: string, view: DatabaseView | undefined): void => {
+        last.current = view ? { svg, view } : null;
+      },
+      /** What `svg` was drawn with; `undefined` when it is not that canvas. */
+      drawingOf: (svg: string): DatabaseDrawing | undefined =>
+        last.current?.svg === svg ? databaseDrawingOf(last.current.view) : undefined,
+      /** With nothing folded. */
+      exportOf: (svg: string): string =>
+        last.current?.svg === svg ? last.current.view.renderUnfolded() : svg,
+    }),
+    [],
+  );
+}
+
 export function useSystemView(
   entryPath: string | null,
   fs: FileSystemProvider | null,
@@ -184,53 +164,19 @@ export function useSystemView(
    * (ADR-4289).
    */
   opening = 0,
-): SystemViewState & {
-  recompile: () => void;
-  collapsedCategories: ReadonlySet<CategoryId>;
-  toggleCategory: (category: CategoryId) => void;
-  groupBy: GroupByMode;
-  setGroupBy: (mode: GroupByMode) => void;
-  /** Facets selected for the overlay (#2174). Orthogonal to `groupBy`. */
-  selectedFacets: readonly string[];
-  toggleFacet: (facetId: string) => void;
-  toggleGroup: (groupId: string) => void;
-  folds: Folds;
-  /** Service ids currently expanded in place (#1921/#1923). Several at once in Phase 2. */
-  expandedContainers: ReadonlySet<string>;
-  /** Expand/collapse a service in place; multiple may be open at once (#1923). */
-  toggleExpand: (serviceId: string) => void;
-  /** True when enough containers are expanded to warrant the soft scoped-glance hint (#1923). */
-  expansionOverload: boolean;
-  /** Ids of every collapsible team boundary frame in the current render (#1872). */
-  groupIds: string[];
-  /**
-   * Whether the bulk toggle is relevant in the current view — at least one team
-   * frame, one external/infra category band, an active in-place expansion, OR a
-   * drillable service to expand (#1872/#1955). Gates the toggle so it shows even
-   * in an un-grouped view whose only bulk action is Expand-all-services.
-   */
-  anyCollapsible: boolean;
-  /**
-   * True when everything is folded to the scoped-glance overview — every team
-   * frame AND category band collapsed AND no service expanded (#1872/#1955).
-   * Drives the bulk toggle's Collapse-all ⇄ Expand-all state.
-   */
-  allCollapsed: boolean;
-  /**
-   * From the overview, expand everything (unfold team frames + category bands and
-   * expand every drillable service in place); otherwise collapse everything back
-   * to the overview (#1872/#1955).
-   */
-  onCollapseAllToggle: () => void;
-} {
+  /** What the reader took to compare with: a path alone also names older content (#4540). */
+  comparison: unknown = null,
+): SystemViewState &
+  FoldControls & {
+    recompile: () => void;
+    /** Facets selected for the overlay (#2174). Orthogonal to `groupBy`. */
+    selectedFacets: readonly string[];
+    toggleFacet: (facetId: string) => void;
+    /** The picture to export: that of a folded `database` canvas has every table. */
+    getExportSvg: () => string;
+  } {
   const emptyStateLabels = useEmptyStateLabels();
   const annotationBadgeLabels = useAnnotationBadgeLabels();
-
-  // System-view grouping axis (Issue #1858). "team" recompiles with the core
-  // `groupBy` option so the diagram re-lays-out into team bands with boundary
-  // frames; "none" is the default kind-tier layout. A view-state option like
-  // `collapsedCategories` — the `.krs` is untouched.
-  const [groupBy, setGroupBy] = useState<GroupByMode>("none");
 
   // Facets selected for the overlay (#2174). View state in the same sense as
   // `groupBy` and `collapsedCategories` — the `.krs` is untouched. Not
@@ -244,29 +190,18 @@ export function useSystemView(
     );
   }, []);
 
-  const { categories, groups, key: foldsKey, clear: clearFolds } = useFolds(groupBy);
-  const collapsedCategories = categories.set;
-  const toggleCategory = categories.toggle;
-  const collapsedGroups = groups.set;
-  const toggleGroup = groups.toggle;
-
-  // Containers expanded in place (Issue #1921 / #1923). Each shows its domain
-  // children inside a boundary frame while siblings stay collapsed; toggled via
-  // the on-SVG ⊕/⊖ `data-expand-node` control. Phase 2 lifts the single-expand
-  // cap so several can be open at once (true mixed-LOD); the scoped-glance guard
-  // is soft — "Collapse all" clears them and a warning fires when many are open
-  // (TPL-1223). View state, like the collapse axes — the `.krs` is
-  // untouched.
-  const expansions = useCollapsibleSet<string>();
-  const expandedContainers = expansions.set;
-  const toggleExpand = expansions.toggle;
-  const expandKey = expansions.key;
-
   // Structural key for `viewPath` so that a fresh `[]` from `SET_ACTIVE_VIEW`
   // does not restart the in-flight debounce when the previous value was also
   // empty. Without this, switching view tabs while the initial compile is
   // pending keeps resetting the 300ms timer and never renders an SVG. See #1171.
   const viewPathKey = viewPath.join("/");
+  const foldState = useFolds({
+    // Not the entry path, which a swap of the compared sides changes.
+    canvas: [opening, viewPath],
+    comparedWith: [comparison, compareEntryPath],
+  });
+  const { foldsKey, expandKey } = foldState;
+  const lastDatabase = useLastDatabase();
   const currentKey = `${entryPath}:system:${viewPathKey}:cmp=${compareEntryPath ?? ""}:folds=${foldsKey}:expanded=${expandKey}:facets=${facetsKey}`;
 
   const lastEntityView = useLastEntityView();
@@ -285,16 +220,7 @@ export function useSystemView(
       emptyStateLabels,
       annotationBadgeLabels,
       theme,
-      collapsedCategories,
-      // Off-sentinel gate (#1822 P2b): pass the axis through for any non-"none"
-      // value ("team" | "boundary") so a new axis is not silently dropped. The
-      // core `groupBy` union is widened in lockstep (TPL-219);
-      // `groupByAxis` is the shared conversion with the export surfaces (#2033).
-      groupBy: groupByAxis(groupBy),
-      collapsedGroups: groupBy !== "none" ? collapsedGroups : undefined,
-      // In-place expansion is Phase 1-scoped to the ungrouped system view
-      // (#1921); suppressed under any Group-by axis.
-      expandedContainers: groupBy !== "none" ? undefined : expandedContainers,
+      ...foldState.compileOptions(),
       // Orthogonal to the Group-by axis on purpose: the overlay paints per
       // element and never touches band geometry, so both are usable at once.
       selectedFacets,
@@ -317,10 +243,7 @@ export function useSystemView(
             emptyStateLabels,
             annotationBadgeLabels,
             theme,
-            collapsedCategories,
-            groupBy: groupBy === "none" ? undefined : groupBy,
-            collapsedGroups: groupBy !== "none" ? collapsedGroups : undefined,
-            expandedContainers: groupBy !== "none" ? undefined : expandedContainers,
+            ...foldState.compileOptions(),
             selectedFacets,
             interactive: true,
             nodeControls: true,
@@ -332,8 +255,10 @@ export function useSystemView(
     const nodeDiff: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiff;
     const nodeDiffByPath: Map<string, NodeDiffMeta> | undefined = diff?.nodeDiffByPath;
 
+    const databaseView = diff ? diff.databaseView : sysBase.databaseView;
+    const database = databaseView && databaseDrawingOf(databaseView);
     const model = publishedModelOf(sysBase);
-    const toState = (s: string): SystemViewState => ({
+    const toState = (s: string, drawn = database): SystemViewState => ({
       svg: s,
       svgViewPath: viewPath,
       svgFoldsKey: foldsKey,
@@ -346,6 +271,7 @@ export function useSystemView(
       physicalTargets: sysBase.physicalTargets,
       nodeDiff,
       nodeDiffByPath,
+      database: drawn,
       compiledEntryPath: entryPath,
       compiledOpening: opening,
       settledEntryPath: entryPath,
@@ -364,11 +290,16 @@ export function useSystemView(
           nodeMetadataByPath: sysBase.nodeMetadataByPath,
           physicalTargets: sysBase.physicalTargets,
           entityView: sysBase.entityView,
-          model,
+          model: { ...model, database },
         },
       )}`,
-      onAccepted: () => lastEntityView.remember(currentKey, sysBase),
-      errorState: (svgToShow) => toState(svgToShow),
+      onAccepted: () => {
+        lastEntityView.remember(currentKey, sysBase);
+        if (diagnostics.some((d) => d.severity === "error")) return;
+        foldState.remember(databaseView);
+        lastDatabase.remember(svg, databaseView);
+      },
+      errorState: (shown) => toState(shown, lastDatabase.drawingOf(shown)),
       okState: () => toState(svg),
       getSvg: (s) => s.svg,
       getDiagnostics: (s) => s.diagnostics,
@@ -416,70 +347,18 @@ export function useSystemView(
       theme,
       compareEntryPath,
       compareFs,
+      comparison,
       emptyStateLabels,
       annotationBadgeLabels,
       foldsKey,
       expandKey,
-      // Without this the debounce never restarts on a facet toggle, so the
-      // selection changes and the diagram does not — the control looks dead.
+      // Without this a facet toggle changes the selection and not the diagram.
       // `currentKey` alone is not enough: it is read inside the debounced
       // callback for the stale-SVG lookup, not used as an effect dependency.
       facetsKey,
     ],
   });
-  // Bulk collapse (#1872) + bulk expand-all-services (#1955). All id lists come
-  // from the rendered SVG in one pass, so they are axis-agnostic and always match
-  // what is actually on screen. "Collapse all" spans both collapse axes — team
-  // frames (#1858) and external/infra categories (#1821) — plus in-place
-  // expansions, and its Expand-all direction also opens every drillable service
-  // in place (#1955), so its label ("all") is honest. It is offered whenever
-  // anything is collapsible OR expandable (even an un-grouped view whose only
-  // bulk action is expanding its services). The per-axis state / controls stay
-  // orthogonal (ADR-1858 §3); only this convenience toggle bridges them.
-  const { groupIds, categoryIds, serviceIds } = useMemo(
-    () => extractCollapsibles(result.svg),
-    [result.svg],
-  );
-  // In-place expansions count as "collapsible" too: Collapse all clears them,
-  // giving a one-click return to the scoped-glance overview (#1923). Drillable
-  // services count as well (#1955): even an un-grouped view with no frames/bands
-  // but expandable services offers the toggle, so its Expand-all direction can
-  // open them all at once.
-  const anyCollapsible =
-    groupIds.length > 0 ||
-    categoryIds.length > 0 ||
-    expandedContainers.size > 0 ||
-    serviceIds.length > 0;
-  const allCollapsed =
-    anyCollapsible &&
-    expandedContainers.size === 0 &&
-    groupIds.every((id) => collapsedGroups.has(id)) &&
-    categoryIds.every((c) => collapsedCategories.has(c));
-  const collapseGroupsAll = groups.replace;
-  const collapseCategoriesAll = categories.replace;
-  const replaceExpansions = expansions.replace;
-  const areDrawn = result.svgFoldsKey === foldsKey;
-  const folds = useMemo<Folds>(() => ({ areDrawn, clear: clearFolds }), [areDrawn, clearFolds]);
-  const onCollapseAllToggle = useCallback(() => {
-    if (allCollapsed) {
-      collapseGroupsAll();
-      collapseCategoriesAll();
-      replaceExpansions(serviceIds); // expand every drillable service in place (#1955)
-    } else {
-      collapseGroupsAll(groupIds);
-      collapseCategoriesAll(categoryIds);
-      replaceExpansions(); // fold every expanded container back to the overview
-    }
-  }, [
-    allCollapsed,
-    groupIds,
-    categoryIds,
-    serviceIds,
-    collapseGroupsAll,
-    collapseCategoriesAll,
-    replaceExpansions,
-  ]);
-
+  const foldControls = useFoldControls(foldState, result, { viewPath, entryPath, opening });
   // Self-cleaning selection (TPL-1032): a facet edited out of the `.krs` must
   // not linger in the selection, where it would keep a legend row alive for a
   // facet the model no longer has. Intersecting on read rather than syncing on
@@ -490,23 +369,9 @@ export function useSystemView(
 
   return {
     ...result,
-    collapsedCategories,
-    toggleCategory,
-    groupBy,
-    setGroupBy,
+    ...foldControls,
+    getExportSvg: useCallback(() => lastDatabase.exportOf(result.svg), [lastDatabase, result.svg]),
     selectedFacets: liveSelectedFacets,
     toggleFacet,
-    toggleGroup,
-    folds,
-    expandedContainers,
-    toggleExpand,
-    // Soft scoped-glance guard (#1923 / TPL-1223): many simultaneous
-    // expansions push past the "limit what's shown at once" principle, so the
-    // UI nudges the viewer to Collapse all — no hard cap.
-    expansionOverload: expandedContainers.size >= EXPANSION_OVERLOAD_THRESHOLD,
-    groupIds,
-    anyCollapsible,
-    allCollapsed,
-    onCollapseAllToggle,
   };
 }

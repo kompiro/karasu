@@ -237,7 +237,18 @@ sheet can change them.
 
 - When a recorded edge and a projected one join the same two tables, only the
   recorded one is drawn.
-- **Folded groups**: with **Group by: Boundary**, each ⊖ folds a frame to one card and
+- **A canvas with many lines opens folded**: when a `database` canvas would draw more
+  than 60 lines, its tables open as one card per boundary. With three boundaries or
+  fewer, they open as one card per domain: the domain of the entity that the table
+  belongs to. When that gives fewer than two groups, the other way is used, and a canvas
+  that neither can split into two groups opens with every table.
+  **Group by** shows which one is in use, and you can choose the other, or **None**
+  for every table. What you choose and open here stays for this canvas until you open
+  another file or reload the page, and is not carried to other levels. Going over 60
+  lines while you edit does not fold the canvas you have open.
+- **Going to a folded table**: an Outline entry, a shared link, an id in a project
+  document or the cursor in VS Code opens only the group that holds the table.
+- **Folded groups**: with **Group by: Boundary** or **Domain**, each ⊖ folds a frame to one card and
   **Collapse all** folds every frame. A line to or from a folded card stands for all the relations between the two
   cards and shows how many they are, or the label of the relation when it stands for a single one that has a label. Press it, or its label, to list them; the label takes **Enter** and **Space** too. It has the
   default colour only when all of them are confirmed: one `[projected]` or
@@ -289,7 +300,8 @@ the toolbar made it wrap to a second row at ordinary window widths.
 
 - **Group by** (System view, when the model has an `organization` block) —
   choose **Team** to wrap each owning team's services in a collapsible boundary
-  frame. Each frame has a ⊖/⊕ toggle.
+  frame. Each frame has a ⊖/⊕ toggle. On a `database` canvas it also offers **Domain**
+  (see [above](#edge-colours-on-a-database-canvas)).
 - **Facets** (System view, when the model declares or references a `facet`) —
   pick one or more facets to highlight. Members get a coloured ring, everything
   else dims, and the legend gains a colour key. The menu stays open so you can
@@ -342,7 +354,8 @@ On a narrow window these wrap below the drill path rather than squeezing it.
 
 #### Toolbar — what takes the diagram elsewhere, and how you look at it
 
-- **Export** — save the current view as **SVG**. The split-button menu also
+- **Export** — save the current view as **SVG**. On a `database` canvas the file has
+  every table, also when groups are folded on screen. The split-button menu also
   exports the drill-down tree, a single SVG bundling **all** views, **draw.io**
   (mxGraph XML) for further manual editing, and **Open All Views**, which opens
   that same all-views bundle in a new tab instead of downloading it.

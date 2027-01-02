@@ -27,6 +27,7 @@ import type { MappedTable } from "../view/mapped-table.js";
 import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
+import type { DatabaseFoldOptions, DatabaseView } from "./database-fold-types.js";
 import type { ClientStorageEntry, ClientStorageTarget } from "./client-storage-metadata.js";
 
 export interface NodeMetadata {
@@ -170,6 +171,12 @@ export interface CompileOptions {
    */
   collapsedGroups?: ReadonlySet<string>;
   /**
+   * Lets a `database` canvas with many lines open folded (#4540), and carries what the
+   * reader did on it. On that canvas it stands in for `collapsedGroups`, and the axis
+   * chosen here for `groupBy`. Omitted, as the CLI does, every table is drawn.
+   */
+  databaseFolds?: DatabaseFoldOptions;
+  /**
    * System-view service ids expanded in place (Issue #1921). Each named service
    * is drawn with its domain children inside a boundary frame while siblings
    * stay collapsed; cross-boundary edges re-anchor to the exact internal domain.
@@ -219,6 +226,8 @@ export interface SystemCompileResult {
    * `viewPath` that drills to exactly that node.
    */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** Present on a `database` canvas that `databaseFolds` was given for. */
+  databaseView?: DatabaseView;
   /** Present when `viewPath` names a domain that owns entities. */
   entityView?: EntityViewCompileResult;
   hasDeployDiagram: boolean;

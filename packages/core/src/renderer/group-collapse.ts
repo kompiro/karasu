@@ -31,13 +31,18 @@ export function groupStubId(groupId: string, scope?: string): string {
     : `__group_collapsed_${groupId}__`;
 }
 
-function stubNode(groupId: string, count: number, scope?: string): KrsNode {
+function stubNode(
+  groupId: string,
+  count: number,
+  scope: string | undefined,
+  label: string | undefined,
+): KrsNode {
   return makeStubNode({
     id: groupStubId(groupId, scope),
     kind: "service",
     // displayGroupId strips the scope qualifier of a scoped boundary's group
     // id (#2036) so the stub reads `<boundary> (N)`, not the encoded scope.
-    label: `${displayGroupId(groupId)} (${count})`,
+    label: `${label ?? displayGroupId(groupId)} (${count})`,
     tags: [GROUP_STUB_TAG],
   });
 }
@@ -98,6 +103,8 @@ export function collapseGroups(
    * "this node's group is collapsed", exactly as before.
    */
   membership?: ReadonlyMap<string, readonly string[]>,
+  /** What a stub is called, for a group whose id is not what its author calls it (#4540). */
+  stubLabels?: ReadonlyMap<string, string>,
 ): GroupCollapseResult {
   const stubGroup = new Map<string, string>();
   if (!collapsed || collapsed.size === 0) {
@@ -147,7 +154,7 @@ export function collapseGroups(
     // which is also why a collapsed boundary whose members all stayed visible
     // through another expanded frame emits no stub at all rather than `A (0)`
     // (#2180). Nothing folded, so nothing stands in for it.
-    kept.push(stubNode(groupId, count, stubScope));
+    kept.push(stubNode(groupId, count, stubScope, stubLabels?.get(groupId)));
     stubGroup.set(groupStubId(groupId, stubScope), groupId);
   }
 

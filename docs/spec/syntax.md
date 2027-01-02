@@ -314,8 +314,19 @@ whose target is a leaf of **another** `database` is not drawn on either canvas;
 it gets the ordinary `edge-endpoint-not-at-scope` warning, since a `table`'s
 peers are its own store's leaves.
 
-**Folded groups.** Grouped by boundary, each frame of the canvas can be folded to
-one card, `id (number of its tables)`. Folded cards share rows with the tables of
+**A dense canvas opens folded in the app.** In the app, in `karasu serve` and in the
+VS Code preview, a canvas with more than 60 lines opens with its tables folded into
+groups: by `boundary` when at least four boundaries hold a table of the store, else
+by the domain of the entity that maps to the table. When that gives fewer than two
+groups the other one is used, and when neither gives two the canvas opens with every
+table. A table that entities of two or more domains map to belongs to no domain and
+stays a card. In compare mode the lines and groups of both sides count, and a group
+with a change in it opens from the start. Files show every table: those the CLI
+writes, the exports of several views, and **Export SVG**, which draws the canvas with
+every group open and leaves the screen as it is.
+
+**Folded groups.** Grouped by boundary or by domain, each frame of the canvas can be folded to
+one card, `name (number of its tables)`, where the name is the boundary's id or the domain's label. Folded cards share rows with the tables of
 no group, instead of taking a row each. No relation is lost in the fold:
 
 - All the relations of one kind (`->` or `-->`) from one card to another are one
@@ -1927,7 +1938,8 @@ boundary frame around it, exactly as the team axis does — both axes resolve
 **per view, at every drill-down level** (see the `contains` bullet below), and
 the two axes are **mutually exclusive** (you pick one at a time) and
 **independent** (a node can sit in team A under *Group by: team* and boundary X
-under *Group by: boundary*).
+under *Group by: boundary*). In the app, the canvas of a `database` can also be
+grouped by **domain** (see "A dense canvas opens folded in the app", above).
 
 ```krs
 boundary payments {

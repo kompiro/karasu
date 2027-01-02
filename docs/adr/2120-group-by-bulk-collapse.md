@@ -11,9 +11,9 @@ scope:
   concerns: []
 assumptions:
   - "symbol: packages/app/src/hooks/useSystemView.ts :: useSystemView"
-  - "grep: packages/app/src/hooks/useSystemView.ts :: data-collapse-group"
-  - "symbol: packages/app/src/hooks/useSystemView.ts :: anyCollapsible"
-  - "symbol: packages/app/src/state/preview-context.tsx :: groupByAxis"
+  - "grep: packages/app/src/utils/collapsibles.ts :: data-collapse-group"
+  - "symbol: packages/app/src/hooks/useFolds.ts :: anyCollapsible"
+  - "symbol: packages/app/src/state/group-by-mode.ts :: groupByAxis"
   - "file: docs/acceptance/1872-group-collapse-all.md"
 ---
 

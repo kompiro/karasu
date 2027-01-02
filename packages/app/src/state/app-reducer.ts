@@ -220,6 +220,17 @@ function documentKeyFor({ currentFilePath, documentKey }: AppState, path: string
   return path === documentKey ? `${path}/` : path;
 }
 
+/** The same object when it was not moved: a new one is another compare (#4540). */
+function comparedAfterMove(
+  source: CompareSource | null,
+  from: string,
+  to: string,
+): CompareSource | null {
+  if (source?.kind !== "file") return source;
+  const path = pathAfterMove(source.path, from, to);
+  return path === source.path ? source : { ...source, path };
+}
+
 function entryAfterOpening(path: string, entry: string | null): string | null {
   if (path === "") return null;
   return isKrsFile(path) ? path : entry;
@@ -234,6 +245,26 @@ function withProjects(state: AppState, projects: Project[]): AppState {
   if (!currentProject) return { ...state, projects };
   const listed = projects.find(({ id }) => id === currentProject.id) ?? currentProject;
   return { ...state, projects, currentProject: listed };
+}
+
+/** What is left open when a file or a folder is deleted. */
+function afterDeletion(state: AppState, deleted: string): AppState {
+  const { currentFilePath, lastKrsFilePath, compareSource } = state;
+  const comparedIsGone = compareSource?.kind === "file" && isAtOrBelow(compareSource.path, deleted);
+  const openIsGone = !!currentFilePath && isAtOrBelow(currentFilePath, deleted);
+  const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, deleted);
+  return {
+    ...state,
+    // Another file is drawn when the entry alone is gone too (#4540).
+    ...((openIsGone || entryIsGone) && resetView(state)),
+    ...(openIsGone && {
+      currentFilePath: "",
+      documentKey: "",
+      fileContent: "",
+    }),
+    lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
+    ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
+  };
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -277,9 +308,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const openPath = currentFilePath && pathAfterMove(currentFilePath, action.from, action.to);
       const entryPath = lastKrsFilePath && pathAfterMove(lastKrsFilePath, action.from, action.to);
       const openIsMoved = openPath !== currentFilePath;
+      // Without its extension it is no entry: another file is drawn (#4540).
+      const entryIsLost = !!entryPath && !isKrsFile(entryPath);
       return {
         ...state,
-        ...(openIsMoved && resetView(state)),
+        ...((openIsMoved || entryIsLost) && resetView(state)),
         currentFilePath: openPath,
         // A rename can take the extension away, or give it to the open file.
         lastKrsFilePath:
@@ -288,31 +321,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
             : entryPath && isKrsFile(entryPath)
               ? entryPath
               : null,
-        compareSource:
-          compareSource?.kind === "file"
-            ? { ...compareSource, path: pathAfterMove(compareSource.path, action.from, action.to) }
-            : compareSource,
+        compareSource: comparedAfterMove(compareSource, action.from, action.to),
       };
     }
 
-    case "FILE_OR_FOLDER_DELETED": {
-      const { currentFilePath, lastKrsFilePath, compareSource } = state;
-      const comparedIsGone =
-        compareSource?.kind === "file" && isAtOrBelow(compareSource.path, action.path);
-      const openIsGone = !!currentFilePath && isAtOrBelow(currentFilePath, action.path);
-      const entryIsGone = !!lastKrsFilePath && isAtOrBelow(lastKrsFilePath, action.path);
-      return {
-        ...state,
-        ...(openIsGone && {
-          ...resetView(state),
-          currentFilePath: "",
-          documentKey: "",
-          fileContent: "",
-        }),
-        lastKrsFilePath: openIsGone || entryIsGone ? null : lastKrsFilePath,
-        ...(comparedIsGone && { compareSource: null, diffSwapped: false }),
-      };
-    }
+    case "FILE_OR_FOLDER_DELETED":
+      return afterDeletion(state, action.path);
 
     case "UPDATE_FILE_CONTENT":
       if (action.path !== state.currentFilePath) return state;

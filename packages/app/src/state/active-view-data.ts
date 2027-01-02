@@ -6,7 +6,8 @@ import type {
   CategoryId,
   FacetOverviewEntry,
 } from "@karasu-tools/core";
-import { usePreview, type GroupByMode, type PreviewContextValue } from "./preview-context.js";
+import { usePreview, type PreviewContextValue } from "./preview-context.js";
+import { type GroupByMode } from "./group-by-mode.js";
 import type { HighlightAttribute } from "./app-reducer.js";
 import type { Folds } from "../hooks/useFolds.js";
 
@@ -72,6 +73,9 @@ export interface ActiveViewData {
   hasTeamAxis?: boolean;
   /** system: whether the boundary axis has data — gates the "boundary" option (#1822 P2b). */
   hasBoundaryAxis?: boolean;
+  hasDomainAxis?: boolean;
+  /** system: the picture to export, when it is not the one on screen (#4540). */
+  getExportSvg?: () => string;
   /** system: whether anything (a team frame or external/infra band) is collapsible (#1872). */
   anyCollapsible?: boolean;
   /** system: true when every team frame AND external/infra category is collapsed (#1872). */
@@ -166,6 +170,8 @@ export function selectActiveViewData(ctx: PreviewContextValue): ActiveViewData {
         facetOverview: systemView.facetOverview,
         hasTeamAxis: systemView.hasTeamAxis,
         hasBoundaryAxis: systemView.hasBoundaryAxis,
+        hasDomainAxis: systemView.hasDomainAxis,
+        getExportSvg: systemView.getExportSvg,
         anyCollapsible: systemView.anyCollapsible,
         allCollapsed: systemView.allCollapsed,
         expansionOverload: systemView.expansionOverload,

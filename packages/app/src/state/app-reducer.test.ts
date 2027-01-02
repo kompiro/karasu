@@ -171,6 +171,21 @@ describe("appReducer — activeView / highlightedNodeId", () => {
     ])("does not count %s", (_name, action) => {
       expect(appReducer(open, action).viewResets).toBe(3);
     });
+
+    // A style is open beside the diagram of a.krs, and the diagram of another file follows.
+    const beside = { ...open, currentFilePath: "/p/a.krs.style", lastKrsFilePath: "/p/a.krs" };
+
+    it.each<[string, AppAction]>([
+      ["a deletion", { type: "FILE_OR_FOLDER_DELETED", path: "/p/a.krs" }],
+      [
+        "a rename without its extension",
+        { type: "FILE_OR_FOLDER_MOVED", from: "/p/a.krs", to: "/p/a.txt" },
+      ],
+    ])("counts %s of the diagram's file while another is open (#4540)", (_name, action) => {
+      const next = appReducer(beside, action);
+      expect(next).toMatchObject({ activeView: "system", viewResets: 4, lastKrsFilePath: null });
+      expect(next.currentFilePath).toBe("/p/a.krs.style");
+    });
   });
 
   describe("SELECT_FILE", () => {
@@ -441,6 +456,16 @@ describe("appReducer — diff swap (Issue #765)", () => {
     const next = appReducer(state, { type: "SET_CURRENT_PROJECT", project: PROJECT });
     expect(next.diffSwapped).toBe(false);
   });
+});
+
+// #4540: another object is another compare, and decides the folds again.
+it("FILE_OR_FOLDER_MOVED keeps the compare source that it does not move", () => {
+  const compareSource = { kind: "file", path: "/p/a.krs" } as const;
+  const state = stateWith({ compareSource });
+  const move = (from: string) =>
+    appReducer(state, { type: "FILE_OR_FOLDER_MOVED", from, to: "/p/c.krs" }).compareSource;
+  expect(move("/p/b.krs")).toBe(compareSource);
+  expect(move("/p/a.krs")).toEqual({ kind: "file", path: "/p/c.krs" });
 });
 
 // #4478: another tab may change the list at any time.

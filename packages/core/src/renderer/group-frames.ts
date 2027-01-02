@@ -3,7 +3,7 @@
  * the frame-geometry constants, the multi-containment reach machinery, and the
  * shared frame builder both layout pipelines mint their frames with (TPL-219).
  */
-import { displayGroupId } from "../types/group-key.js";
+import { displayGroupId, type GroupAxis } from "../types/group-key.js";
 import { CONTAINER_LABEL_HEIGHT } from "./layout-constants.js";
 import type { LayoutNode, ContainerRect, Rect } from "./layout-types.js";
 
@@ -126,9 +126,10 @@ export function buildGroupFrames(
   /**
    * Which axis these frames are grouped on (#2269), recorded on each frame so
    * the renderer knows which id space `groupId` names when it looks up a style
-   * override. Omitted by callers that mint frames off neither axis.
+   * override. Omitted by callers that mint frames off neither axis. No rule names the
+   * frame of a domain (#4540), so that axis is not recorded.
    */
-  groupAxis?: "team" | "boundary",
+  groupAxis?: GroupAxis,
 ): { degraded: { nodeId: string; boundaryId: string }[] } {
   const degraded: { nodeId: string; boundaryId: string }[] = [];
   for (const groupId of groupOrder) {
@@ -168,7 +169,7 @@ export function buildGroupFrames(
       // recorded rect on the paths that never reach.
       ...(coverage.length > 1 ? { coverage } : {}),
       ...(reach ? { hueIndex: reach.hueIndexOf(groupId) } : {}),
-      ...(groupAxis ? { groupAxis } : {}),
+      ...(groupAxis && groupAxis !== "domain" ? { groupAxis } : {}),
       ...(meta?.expanded
         ? { expanded: true, nodeId: meta.nodeId ?? groupId, nodePath: meta.nodePath }
         : {}),

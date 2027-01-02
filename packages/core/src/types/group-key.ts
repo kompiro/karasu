@@ -1,6 +1,9 @@
 import type { KrsFile, TeamNode } from "./ast.js";
 import { boundaryScopeKey } from "./ast.js";
 
+/** What a canvas can be grouped by. `domain` is for the tables of a `database` (#4540). */
+export type GroupAxis = "team" | "boundary" | "domain";
+
 /**
  * Group id of a *scoped* boundary on the grouping axis: the declaring scope
  * path plus the boundary id, in the same injective JSON encoding as
