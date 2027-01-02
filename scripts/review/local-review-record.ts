@@ -557,16 +557,42 @@ const git = (...args: string[]): string => execFileSync("git", args, { encoding:
 
 const USAGE = `usage:
   local-review-record.ts render --findings <file.json> [--base <ref>] [--head <rev>]
-      [--reviewers <text>] [--cli-skipped <reason>] [--waived <reason>]
+      [--reviewers <text>] [--waived <reason>]
       [--verification <text>] [--into <pr-body-file>]
   local-review-record.ts answer --into <pr-body-file> --row <n> --disposition <text>
 
 <file.json> is an array of {reviewer, sev, where, finding, disposition}.
 Without --into the block is printed; with it, the file's record is replaced
 (or the block appended) in place, ready for gh pr edit --body-file.
+Without --reviewers, the Reviewers: line of the replaced record is kept; a new record
+names /engineering:code-review and the CLI only.
 A disposition that ends in a principle id, e.g. "→ #3900: <reason> (P1a)", also goes into
 the ## Decided by Claude section, which is written right before the record.
 answer changes the disposition of one row (the # column) and writes both blocks again.`;
+
+/** The options of render. Each takes a value. */
+const RENDER_OPTIONS = [
+  "--findings",
+  "--base",
+  "--head",
+  "--reviewers",
+  "--waived",
+  "--verification",
+  "--into",
+];
+
+/** What is wrong with the options of render: a name it does not know, or one without its value. */
+function optionProblem(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i += 2) {
+    const [name, value] = argv.slice(i, i + 2);
+    if (!RENDER_OPTIONS.includes(name)) return `unknown option: ${name}`;
+    // Another option, mistyped or not, is not a value: the one before it lost its own.
+    if (!value?.trim() || value.startsWith("--")) return `no value for ${name}`;
+  }
+  return undefined;
+}
+
+const DEFAULT_REVIEWERS = "/engineering:code-review (fresh subagent), coderabbit CLI --deep";
 
 /** The exit code for `body`: 1, with the reasons on stderr, when the PR's check would fail on it. */
 function reportErrors(body: string): number {
@@ -605,6 +631,11 @@ function main(argv: string[]): number {
     console.error(USAGE);
     return 2;
   }
+  const problem = optionProblem(rest);
+  if (problem !== undefined) {
+    console.error(`${problem}\n${USAGE}`);
+    return 2;
+  }
   const findingsFile = flag(rest, "--findings");
   if (findingsFile === undefined) {
     console.error(USAGE);
@@ -612,12 +643,20 @@ function main(argv: string[]): number {
   }
   const head = git("rev-parse", flag(rest, "--head") ?? "HEAD");
   const base = git("merge-base", flag(rest, "--base") ?? "origin/main", head);
-  const cliSkipped = flag(rest, "--cli-skipped");
+  const into = flag(rest, "--into");
+  const before = into === undefined ? "" : readFileSync(into, "utf-8");
+  const previous = parseRecord(before);
+  if ("error" in previous && before.search(OPEN) >= 0) {
+    console.error(
+      `${previous.error}: remove that record from the body, then render with --reviewers`,
+    );
+    return 1;
+  }
+  // A record written again keeps saying who ran. A new one names /branch-review
+  // and /code-review only when --reviewers does, so a forgotten run stays visible.
   const reviewers =
     flag(rest, "--reviewers") ??
-    `/engineering:code-review (fresh subagent), ${
-      cliSkipped === undefined ? "coderabbit CLI --deep" : `coderabbit CLI skipped: ${cliSkipped}`
-    }`;
+    ("record" in previous ? previous.record.reviewers : DEFAULT_REVIEWERS);
   const block = renderRecord({
     base,
     head,
@@ -626,14 +665,10 @@ function main(argv: string[]): number {
     findings: JSON.parse(readFileSync(findingsFile, "utf-8")) as Finding[],
     verification: flag(rest, "--verification"),
   });
-  const into = flag(rest, "--into");
   // Both blocks are read back from what is written, as the check reads them.
   const parsed = parseRecord(block);
   const findings = "record" in parsed ? parsed.record.findings : [];
-  const body = upsertDecisions(
-    upsertRecord(into === undefined ? "" : readFileSync(into, "utf-8"), block),
-    findings,
-  );
+  const body = upsertDecisions(upsertRecord(before, block), findings);
   if (into === undefined) console.log(body.trim());
   else writeFileSync(into, body);
   return reportErrors(body);

@@ -55,14 +55,14 @@ The Review tier check also asks, whatever the tier (docs/process/review.md):
 
 <!--
 Below High, the check "Review tier" reads the local review record
-from this body (docs/process/review.md "ローカルレビューの記録"): what
-/engineering:code-review and the CodeRabbit CLI found on the branch diff, what
+from this body (docs/process/review.md "ローカルレビューの記録"): what the
+step 8 reviewers and the CodeRabbit CLI found on the branch diff, what
 Claude found by itself while working and did not fix here (reviewer `impl`), and
 the disposition of each finding (fixed in <sha> / declined: <reason> (P1f) /
 → #<issue>: <reason> (P1a), with the principle of docs/process/decisions.md). A problem
 this PR did not bring in gets an Issue only when that page's table says so;
 otherwise it stays here as declined: <reason> (P1a). Write it with
-  node scripts/review/local-review-record.ts render --findings <file.json> --into <body file>
+  node scripts/review/local-review-record.ts render --findings <file.json> --reviewers "<who ran>" --into <body file>
 which replaces this section's record or appends one, folded into <details>
 under the heading. On High it is optional, but Claude's PRs keep it. The same
 command writes `## Decided by Claude` right before it, from the rows that name a

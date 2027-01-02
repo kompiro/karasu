@@ -199,7 +199,8 @@ Low の PR は draft を経ずに作り、マージは merger に任せる。`ri
 git fetch origin main
 git diff --stat origin/main...HEAD; git diff origin/main...HEAD   # 差分を読む
 node scripts/review/tier.ts classify                    # 1. Low であることを確認
-# 2. /engineering:code-review と CLI の指摘をローカルレビューの記録として本文に書く
+# 2. /engineering:code-review・/branch-review と CLI の指摘をローカルレビューの記録として本文に書く
+#    （当てたレビュアーは render の --reviewers で渡す。docs/process/review.md「手順 8 の 1 回目に足すレビュアー」）
 gh pr create --label "risk: low" --title "docs(adr): ..." --body-file <本文>
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/review/await-low-merge.ts <N>   # 3. run_in_background で待つ
 ```
@@ -310,7 +311,8 @@ Low でなければ、出た段階のラベルを付けて draft で作り、`gh
 - PR を作った後に差分を足すときは、そのまま push してよい。push すると記録が HEAD を覆わなくなるので、
   記録を作り直すまで merger はマージしない。push の前に merger が判定していても、マージは判定した head の SHA に
   固定されているので、足したコミットは入らない。push より先にマージされていたら、足す差分は新しい PR で出す。
-  push 後は手順 1（段階の判定）からやり直し、足したコミットの指摘と対応で記録を作り直す。
+  push 後は手順 1（段階の判定）からやり直し、足したコミットの指摘と対応で記録を作り直す
+  （足したコミットには `/engineering:code-review` だけを当て、`/branch-review` は当て直さない）。
   - Low のとき: 本文の記録を作り直し、手順 3 のスクリプトをもう一度走らせる
   - Low でないとき: `gh pr ready <N> --undo` で draft に戻し、ラベルを出た段階に付け替えて `gh pr ready <N>` で
     外し、通常の PR として扱う。`risk: high` / `risk: design` なら、CodeRabbit のレビューはこのときに走る
