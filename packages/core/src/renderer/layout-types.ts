@@ -1,39 +1,19 @@
 import type { GroupAxis } from "../types/group-key.js";
 import type { StoreDomains } from "../view/entity-relations.js";
 import type { FoldedGroup, FrameEnd, MergedLine } from "./card-edge.js";
-import type {
-  LogicalNodeKind,
-  DeployNodeKind,
-  CommonProperties,
-  ClientResource,
-  ClientCapability,
-  LinkEntry,
-} from "../types/ast.js";
+import type { LogicalNodeKind, DeployNodeKind, LinkEntry } from "../types/ast.js";
 import type { DomainEdgeDetail } from "../view/view-slice.js";
 import type { EdgeDirection, ResolvedLayoutHints } from "../types/style.js";
 import type { CategoryId } from "./category-collapse.js";
 import type { GroupLabelIndex } from "./group-labels.js";
 import type { CrossingMarks } from "./crossing-mark-types.js";
+
 export type { HopMark, JunctionMark, TrunkBand, CrossingMarks } from "./crossing-mark-types.js";
 import type { RealizedNode } from "./realized-node.js";
 import type { WithheldLabel } from "./withheld-label.js";
 export type { WithheldLabel } from "./withheld-label.js";
-
-export type LayoutNodeProperties = CommonProperties & {
-  role?: string;
-  /** Owning team id (the `data-team-button`) and its full path, organization first (#4237). */
-  team?: string;
-  teamPath?: readonly string[];
-  /**
-   * Owning team's declared `label`; the chip falls back to {@link team}, so a card
-   * and a `Group by: team` frame title name a team the same way (Issue #2157).
-   */
-  teamLabel?: string;
-  /** Client-only: operation-tied storage resources rendered inline on the card. */
-  resources?: ClientResource[];
-  /** Client-only: device / browser capabilities rendered inline on the card. */
-  capabilities?: ClientCapability[];
-};
+import type { LayoutNodeProperties } from "./layout-node-properties.js";
+export type { LayoutNodeProperties } from "./layout-node-properties.js";
 
 /**
  * Org-chart node kinds that appear in layouts produced for the org view
