@@ -4,7 +4,7 @@
 - **ステータス**: 検討中
 - **関連**:
   - 引き金 Issue: [#4448](https://github.com/kompiro/karasu/issues/4448)
-  - 関連 ADR: [ADR-1870](../adr/1870-domain-entity-modeling.md)（entity と関連）、[ADR-1820](../adr/1820-notation-promotion-gate.md)（記法の昇格）、[ADR-2124](../adr/2124-version-vocabulary.md)（言語の版）、[ADR-2585](../adr/2585-store-scoped-er-view.md)（ストアスコープの ER ビュー）、[ADR-4102](../adr/4102-compare-edges-one-by-one.md)（compare は線 1 本ずつ）、[ADR-4098](../adr/4098-self-loop-around-a-corner.md)（自分への線）、[ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas）、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)（両方向の線）
+  - 関連 ADR: [ADR-1870](../adr/1870-domain-entity-modeling.md)（entity と関連）、[ADR-1096](../adr/1096-edge-id-selector.md)（edge の id）、[ADR-1820](../adr/1820-notation-promotion-gate.md)（記法の昇格）、[ADR-2124](../adr/2124-version-vocabulary.md)（言語の版）、[ADR-2585](../adr/2585-store-scoped-er-view.md)（ストアスコープの ER ビュー）、[ADR-4102](../adr/4102-compare-edges-one-by-one.md)（compare は線 1 本ずつ）、[ADR-4098](../adr/4098-self-loop-around-a-corner.md)（自分への線）、[ADR-3022](../adr/3022-edge-label-disclosure.md)（focus canvas）、[ADR-3027](../adr/3027-mutual-edge-pair-merge.md)（両方向の線）
   - 関連 TPL: [TPL-3752](../test-perspectives/TPL-3752-optional-trailing-token-stops-at-next-statement.md)、[TPL-3072](../test-perspectives/TPL-3072-parser-error-drops-exactly-the-rejected-construct.md)、[TPL-1503](../test-perspectives/TPL-1503-accepted-vocabulary-must-have-effect.md)、[TPL-1882](../test-perspectives/TPL-1882-entity-carries-no-attributes.md)、[TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md)、[TPL-2585](../test-perspectives/TPL-2585-partial-mapping-view-states-its-denominator.md)、[TPL-3022](../test-perspectives/TPL-3022-withheld-content-stays-reachable.md)、[TPL-1927](../test-perspectives/TPL-1927-routing-measures-crossings-and-penetrations.md)、[TPL-1954](../test-perspectives/TPL-1954-new-route-shape-participates-in-overlap-passes.md)、[TPL-1886](../test-perspectives/TPL-1886-rekey-transform-preserves-per-element-decoration.md)
   - コード: `packages/core/src/parser/edge-parser.ts`、`packages/core/src/types/edge.ts`、`packages/core/src/formatter/formatter.ts`、`packages/core/src/resolver/canonical-id.ts`、`packages/core/src/view/entity-relations.ts`、`packages/core/src/renderer/`
 
@@ -53,7 +53,7 @@ spike（`spike/4448-one-of-notation`）で parser と AST を試し、上の例�
 - `entity` の関連だけに足す。service や domain の依存には足さない
 - experimental として出し、言語の版は 2.0 のままにする。昇格するときは後方互換な追加として v2.1 に載せる（ADR-1820、ADR-2124）
 - 1 つの関連は 1 回の宣言で書く。ADR-1870 の「関連 1 つ = edge 1 本」を、`.krs` の書き方では保つ。AST では候補ごとに edge を作るので、ここだけ離れる。ADR-2585 が残した「多態 FK は表現しない」も、本設計で改める
-- この記法を使わないモデルは、図も出力も変えず、新しい error も出さない。言語 2.0 の仕様は `|` を読み飛ばすと書いているので、今読めるファイルは読めるままにする
+- この記法を使わないモデルは、図も出力も変えず、新しい error も出さない。言語 2.0 の仕様は `|` を読み飛ばすと書いているので、今読めるファイルは読めるままにする。例外は「記法」に書く 1 つの形だけである
 - ADR-2585 決定 5 の「同じ table の組は 1 本」は、候補の枝には当てない
 
 ## 検討した選択肢
@@ -117,16 +117,18 @@ MenuItemTarget
 
 `...` を選ぶのは、「続きがある」と読めて、新しい単語も予約語も要らないからである。`*` は「何でもよい」と読め、`other` は同じ id の entity と区別できない。
 
-`|` を見るのは、entity の関連の候補を読む所と、ほかの edge で `|` の後に id が続くかを確かめる所だけにする。それ以外の場所にある `|` は今と同じく読み飛ばす。`A -> B |` のような書きかけは今は診断なしで `A -> B` と読めるので、読み方は変えずに警告だけを足す。`A -> B | C -> D` のように id の後に矢印が続くときも、今と同じく 2 つの関連と読み、同じ警告を出す。
+`|` を見るのは、entity の関連の候補を読む所と、ほかの edge で `|` の後に候補（引用符の無い id か `...`）が続くかを確かめる所だけにする。それ以外の場所にある `|` は今と同じく読み飛ばす。`A -> B |` のような書きかけは今は診断なしで `A -> B` と読めるので、読み方は変えずに警告だけを足す。`A -> B | C -> D` のように id の後に矢印が続くときも、今と同じく 2 つの関連と読み、同じ警告を出す。`|` の後の `#x` も、候補ではなく今と同じ edge の id と読み、同じ警告を出す。
+
+例外は、entity の関連の `A -> B | "x"` である。今は `"x"` を `B` のラベルと読むが、`"x"` という id の候補と読むように変える。id は引用符でも書けるので、ここだけラベルと読むと、引用符の要る id を候補に書けない。`|` の直後にラベルを置く書き方に意味は無いので、実際に使われているとは考えにくい。使われていれば、`"x"` という entity が見つからないという今の診断で気付ける。
 
 ### 診断
 
-| 診断（名前は仮）             | 重さ    | 出る条件                                                                                             | モデルへの影響                                                                   |
-| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `one-of-not-in-entity`       | error   | `entity` の外の edge で、`\|` の後に候補がある。今も余った id が error になる形                      | その参照をまるごと除く。最初の候補だけを残すと、書いていない関連を描くことになる |
-| `one-of-malformed`           | error   | `...` が最後でない。名前のある候補が無い                                                             | 同上                                                                             |
-| `one-of-missing-candidate`   | warning | entity の関連で、`\|` と同じ行に候補が無い                                                           | その `\|` を無いものとして読む。今と同じモデルになる                             |
-| `one-of-duplicate-candidate` | warning | 同じ entity が 1 つの参照に 2 回ある。`B` と `Domain.B` のような書き方の違いも、解決した相手で比べる | 2 回目を無視する。残りが 1 つで `...` も無ければ、ふつうの関連として描く         |
+| 診断（名前は仮）             | 重さ    | 出る条件                                                                                                | モデルへの影響                                                                   |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `one-of-not-in-entity`       | error   | `entity` の外の edge で、`\|` の後に候補がある。`...` も候補に数える。どちらも今は error になる形である | その参照をまるごと除く。最初の候補だけを残すと、書いていない関連を描くことになる |
+| `one-of-malformed`           | error   | `...` が最後でない。名前のある候補が無い                                                                | 同上                                                                             |
+| `one-of-missing-candidate`   | warning | entity の関連で、`\|` と同じ行に候補が無い                                                              | その `\|` を無いものとして読む。今と同じモデルになる                             |
+| `one-of-duplicate-candidate` | warning | 同じ entity が 1 つの参照に 2 回ある。`B` と `Domain.B` のような書き方の違いも、解決した相手で比べる    | 2 回目を無視する。残りが 1 つで `...` も無ければ、ふつうの関連として描く         |
 
 相手が見つからない、届かない、という今の診断は候補ごとに出る。見つからない候補の線だけが消え、ほかの候補と印は残る。
 
@@ -160,16 +162,16 @@ MenuItemTarget
 
 ### ほかの面
 
-| 面                                  | 扱い                                                                                                                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| database のキャンバス               | 両端に table の対応がある候補だけを投影し、幹と `one-of` を描く。重なりの扱いは下に書く                                                                                                                              |
-| 畳んだ group（#4539、#4540、#4541） | 2 つ以上の候補が同じ畳んだカードに入るとき、その参照は 1 つと数える。まとめた線に `one-of` は書かず、押したときの一覧で「次のうち 1 つ」と示す                                                                       |
-| compare（database のキャンバス）    | 候補を 1 本ずつ比べ、`...` の枝も 1 本と数える。線を見分ける組に「one-of の候補かどうか」を足すので、`A -> B` と `A -> C` を `A -> B \| C` に直すと変更として見える。候補を 1 つ足したときは、その枝だけが追加になる |
-| `coverage`                          | 記録との比較は、候補ごとの組をこれまでどおり比べる。ドメインの関連の数は、候補がいくつあっても参照 1 つを 1 と数える。結果の形は変えない                                                                             |
-| `karasu apply`                      | 参照 1 つを 1 つの宣言として足す、消す、置き換える                                                                                                                                                                   |
-| `translate --from db`               | 出さない。`<x>_type` と `<x>_id` の列は見つけられても、候補は DDL に無い                                                                                                                                             |
-| draw.io                             | エンティティビューは今も書き出さない。database のキャンバスを書き出すときは枝を 1 本ずつの線にし、共通のラベルの前に `one-of` と書く                                                                                 |
-| エディタ                            | app と VS Code の色付けに `\|` と `...` を足す。補完と定義への移動は、カーソルの位置の単語だけを見るので変更は要らない                                                                                               |
+| 面                                  | 扱い                                                                                                                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| database のキャンバス               | 両端に table の対応がある候補だけを投影し、幹と `one-of` を描く。重なりの扱いは下に書く                                                                                                                         |
+| 畳んだ group（#4539、#4540、#4541） | 2 つ以上の候補が同じ畳んだカードに入るとき、その参照は 1 つと数える。まとめた線に `one-of` は書かず、押したときの一覧で「次のうち 1 つ」と示す                                                                  |
+| compare（database のキャンバス）    | 候補を 1 本ずつ比べ、`...` の枝も 1 本と数える。線を見分ける組に、下で決める参照の組を足すので、`A -> B` と `A -> C` を `A -> B \| C` に直すと変更として見える。候補を 1 つ足したときは、その枝だけが追加になる |
+| `coverage`                          | 記録との比較は、候補ごとの組をこれまでどおり比べる。ドメインの関連の数は、候補がいくつあっても参照 1 つを 1 と数える。結果の形は変えない                                                                        |
+| `karasu apply`                      | 参照 1 つを 1 つの宣言として足す、消す、置き換える                                                                                                                                                              |
+| `translate --from db`               | 出さない。`<x>_type` と `<x>_id` の列は見つけられても、候補は DDL に無い                                                                                                                                        |
+| draw.io                             | エンティティビューは今も書き出さない。database のキャンバスを書き出すときは枝を 1 本ずつの線にし、共通のラベルの前に `one-of` と書く                                                                            |
+| エディタ                            | app と VS Code の色付けに `\|` と `...` を足す。補完と定義への移動は、カーソルの位置の単語だけを見るので変更は要らない                                                                                          |
 
 **database のキャンバスでの重なり**
 
@@ -195,7 +197,7 @@ MenuItemTarget
 | IDEF1X            | 関連どうしの制約を書く印は無い。上位の entity を作り、サブタイプに分けて書く | karasu は上位の entity を作らず、継承も表さない   |
 | UML               | 2 つの関連の間に破線を引き、`{xor}` と書く                                   | karasu は 1 つの参照として書く                    |
 
-同じ PR で、`[projected]` の節にある多態参照の 1 行と、字句の表の `|` の扱いも書き換える。新しい診断は `docs/spec/diagnostics.md` / `.ja.md` に足す。`docs/roadmap.md` の experimental の表にも 1 行足す。昇格の判断材料は、karasu-nest の corpus での利用、混乱や bug の Issue、この記法に触れるリリースの直前、の 3 つとする。
+同じ PR で、`[projected]` の節にある多態参照の 1 行と、字句の表の `|` の扱いも書き換える。新しい診断は `docs/spec/diagnostics.md` / `.ja.md` に足す。`edge#A->B` が 1 本に決まらないときの規則は、`syntax.md`、`style.md`、`diagnostics.md` の `ambiguous-edge-base` の行に、候補の枝の例外を書く。`docs/roadmap.md` の experimental の表にも 1 行足す。昇格の判断材料は、karasu-nest の corpus での利用、混乱や bug の Issue、この記法に触れるリリースの直前、の 3 つとする。
 
 ### スライス（実装ステップ）
 
@@ -209,7 +211,7 @@ A では最初に、幹と枝の配線だけを Twenty と WordPress の例で�
 
 ### 実装の指針
 
-1. lexer に `|` と `...` の token を足し、`parseEdge` で候補を読む。ほかの場所の `|` は parser に渡す前に落とし、`lexer-discard.test.ts` が守る「今読めるファイルが同じに読める」ことを parser のテストへ移す。error になった参照はちょうど 1 つ分だけ除く（TPL-3072）
+1. lexer に `...` の token を足し、`parseEdge` で候補を読む。`|` はこれからも token にせず、次の token に「前に `|` があった」印と位置を付ける。印を見るのは候補を読む所と edge の検査だけなので、先読みをするほかの所は変わらない。今読めるファイルが同じに読めることは、`lexer-discard.test.ts` に加えて、`A -> B |`、`| #x`、`| C -> D`、`| "x"` の形で parser のテストにする。error になった参照はちょうど 1 つ分だけ除く（TPL-3072）
 2. 枝分かれは、線を引く前に参照ごとの分かれ目を決め、枝の始点をそこに替えて今の配線に渡す。線の形ごとに処理を足さない（TPL-1954）
 3. edge を書き換えるか統合する処理（ghost、畳み込み、投影、ファイルをまたぐ統合、`apply`）が `oneOf` を保つことを、処理ごとにテストする（TPL-1886）
 4. AT: `docs/acceptance/` に新規ファイル。TC は次のとおり
@@ -220,7 +222,7 @@ A では最初に、幹と枝の配線だけを Twenty と WordPress の例で�
 
 ### 影響範囲・マイグレーション
 
-- 既存ユーザーへの影響: entity の関連に余分な `|` があるファイルで、警告が 1 件増える。モデルと図は変わらない
+- 既存ユーザーへの影響: entity の関連に余分な `|` があるファイルで、警告が 1 件増える。モデルと図は、`A -> B | "x"` の形（「記法」の例外）を除いて変わらない
 - この記法を使ったファイルは、古い版の CLI、app、拡張では error になる。仕様の experimental の注記に書く
 - changeset: A と B は `@karasu-tools/core` と `karasu` の minor。A は拡張の色付けが変わるので `karasu-vscode` も名指す。C は `karasu-skills`
 
