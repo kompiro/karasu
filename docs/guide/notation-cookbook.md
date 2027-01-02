@@ -137,7 +137,8 @@ database AnalyticsDB [external] {  // a managed third-party store
 **Why** — `[external]` draws the node with a dashed, gray-toned border so a reader
 instantly sees the system boundary. External stores are also excluded from the
 `shared-infra-fan-in` diagnostic (idiom #4) — sharing a vendor API across services
-is expected, not a design smell.
+is expected, not a design smell. On an `entity`, the tag also says that no store in the
+model has to declare its `table`, so `unresolved-table-ref` stays silent.
 
 ## 4. Shared infrastructure (fan-in)
 
