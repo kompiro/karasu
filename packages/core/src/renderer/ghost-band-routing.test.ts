@@ -390,6 +390,36 @@ ${below.map((d) => `    domain ${d} {\n      entity ${d}0 {}\n    }`).join("\n")
   });
 });
 
+describe("ghost band routing on rows of single cards (#4541)", () => {
+  // The cards stand in rows wider than the focus frame and no frame holds them, as the
+  // folded domains of a dense entity view do. A gutter beside the focus frame meets them.
+  const domains = Array.from({ length: 24 }, (_, i) => `D${i}`);
+  const src = `system S {
+  service A {
+    domain Hub {
+      entity E0 { E0 -> E1 }
+      entity E1 { E1 -> E2 }
+      entity E2 {}
+    }
+  }
+  service B {
+${domains.map((d, i) => `    domain ${d} { entity ${d}x { ${d}x -> Hub.E${i % 3} } }`).join("\n")}
+  }
+}`;
+  const { res } = layoutOf(src, (s) => extractEntityView(s, ["S", "A", "Hub"]));
+
+  it("has two rows or more, wider than the focus frame", () => {
+    const cards = [...res.nodes.values()].filter((n) => n.ghostBand !== undefined);
+    expect(new Set(cards.map((n) => n.y + n.height)).size).toBeGreaterThan(1);
+    expect(Math.min(...cards.map((n) => n.x))).toBeLessThan(focusOf(res).x);
+  });
+
+  it("runs no line behind a card", () => {
+    expect(bandEdges(res)).toHaveLength(domains.length);
+    expect(bandPenetrations(res)).toEqual([]);
+  });
+});
+
 describe("ghost band routing beside a ghost system (#3881)", () => {
   // The service view fixture with a caller system: the frame around the band
   // grows round the band's routes, and the caller's frame keeps its distance.

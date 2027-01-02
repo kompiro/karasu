@@ -36,6 +36,22 @@ import {
 } from "./band-routing.js";
 
 /**
+ * The cards of a side of the band that stacks them in two rows or more, as frames
+ * the gutters run beyond (#4541). A gutter beside the focus frame meets the row
+ * nearest to it for every card of a row further out.
+ */
+function farBandCards(nodes: ReadonlyMap<string, LayoutNode>): ContainerRect[] {
+  const cards = [...nodes.values()].filter((n) => n.ghostBand !== undefined);
+  return (["above", "below"] as const).flatMap((side) => {
+    const own = cards.filter((n) => n.ghostBand === side);
+    const stacked = own.some((a) => own.some((b) => a.y + a.height <= b.y));
+    return stacked ? own.map((n) => ({ ...rectOf(n), id: n.id, label: "", ghost: false })) : [];
+  });
+}
+
+const rectOf = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height });
+
+/**
  * The second run of the chain (#3881): the ghost band's edges only, each pass
  * given the canvas's routed edges as fixed occupants (`BAND_PHASE`). The
  * band's frames join the obstacles here, with the per-endpoint exemption, so a
@@ -74,7 +90,12 @@ export function routeBandEdges(
   );
   // A band edge leaves the focus frame, so its gutters run outside it and the
   // band: those frames are the content edge they are measured from.
-  const outside: ContainerRect[] = [...groupFrames, ...opts.band.frames, ...opts.band.inner];
+  const outside: ContainerRect[] = [
+    ...groupFrames,
+    ...opts.band.frames,
+    ...opts.band.inner,
+    ...farBandCards(nodes),
+  ];
   const obstaclesFor = (edge: LayoutEdge): ObstacleQuery =>
     obstacleIndex.forEdge(edge.from, edge.to);
   distributePorts(nodes, band, ports);
