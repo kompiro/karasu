@@ -17,6 +17,7 @@ import { resolveFacetOverlay } from "./facet-overlay.js";
 import { buildGroupLabelIndex, buildTeamLabelIndex, declaredGroupOrderOf } from "./group-labels.js";
 import type { DisplayMode } from "./layout-types.js";
 import type { DiagramTheme } from "./palette.js";
+import type { RenderOptions } from "./render-options.js";
 import { legendScopeForLogicalSlice, render } from "./svg-renderer.js";
 import "./shapes.js"; // ensure built-in shapes are registered
 
@@ -54,25 +55,32 @@ export interface EntityViewAppearance {
   emptyLabels?: EmptyStateLabels;
 }
 
+/** What one picture of an entity view differs by from another. */
+export type EntityViewPicture = Pick<
+  RenderOptions,
+  "collapsedGhostFrames" | "interactive" | "diagnosticSink"
+>;
+
 /**
- * Draws the entity view of the domain at `viewPath`, and reports what it could not
- * draw to `diagnostics`. `undefined` when the path names no domain that owns
- * entities.
+ * The entity view of the domain at `viewPath`, and what draws it. What it could not draw
+ * goes to `diagnostics`, unless the picture names a sink of its own. `undefined` when the
+ * path names no domain that owns entities.
  */
-export function drawEntityView(
+export function entityViewOf(
   { krsFile, systems, physicalTargets, sheets }: EntityViewModel,
   viewPath: ViewPath,
   { displayMode, theme, groupBy, selectedFacets, nodeControls, emptyLabels }: EntityViewAppearance,
   diagnostics: Diagnostic[],
-): { slice: ViewSlice; svg: string } | undefined {
+): { slice: ViewSlice; draw: (picture?: EntityViewPicture) => string } | undefined {
   const slice = extractEntityView(systems, viewPath, physicalTargets);
   if (slice.childNodes.length === 0) return undefined;
   const { stylesOf } = pageStyles(systems, sheets, krsFile.nodePathRanking, diagnostics);
   const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
+  const styles = stylesOf(slice);
   // Grouping resolves per view: entity members frame here, like any other
-  // level (#1983). No `interactive` / `collapsedGroups` — frames only, the
-  // collapse ⊖ control stays a system-view affordance (ADR-1821).
-  const svg = render(slice, stylesOf(slice), undefined, ownerIndex, displayMode, new Map(), {
+  // level (#1983). No `collapsedGroups`: of this view only the frames of the
+  // foreign domains fold (#4541), for a viewer that can press their controls.
+  const options: RenderOptions = {
     theme,
     nodeControls,
     emptyLabels,
@@ -88,8 +96,15 @@ export function drawEntityView(
     // This view frames boundaries too, so it reports a membership it could not
     // draw rather than showing the `◇` tab with nothing to explain it (#2179).
     diagnosticSink: diagnostics,
-  });
-  return { slice, svg };
+  };
+  return {
+    slice,
+    draw: (picture) =>
+      render(slice, styles, undefined, ownerIndex, displayMode, new Map(), {
+        ...options,
+        ...picture,
+      }),
+  };
 }
 
 /**
@@ -115,7 +130,7 @@ export function renderEntityView(
   selectedFacets?: readonly string[],
 ): EntityViewResult {
   const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
-  const drawn = drawEntityView(
+  const view = entityViewOf(
     {
       krsFile,
       systems: withUnassignedSystem(krsFile),
@@ -127,8 +142,8 @@ export function renderEntityView(
     diagnostics,
   );
   return {
-    svg: drawn?.svg ?? buildNoDiagramSvg(emptyStateLabels, true, theme),
+    svg: view?.draw() ?? buildNoDiagramSvg(emptyStateLabels, true, theme),
     diagnostics,
-    hasContent: drawn !== undefined,
+    hasContent: view !== undefined,
   };
 }

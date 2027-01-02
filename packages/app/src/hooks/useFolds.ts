@@ -9,32 +9,10 @@ import {
 import { groupByAxis, type GroupByMode, type ModelGroupByMode } from "../state/group-by-mode.js";
 import { extractCollapsibles } from "../utils/collapsibles.js";
 import { useCollapsibleSet } from "./useCollapsibleSet.js";
+import type { FoldedCanvas } from "./useCanvasFolds.js";
 import { useDatabaseFolds } from "./useDatabaseFolds.js";
-
-/** The groups and categories folded in the system view, as one value (#4479). */
-export interface Folds {
-  /**
-   * False while a change of the folds, or of what the view groups by, is not drawn yet,
-   * and while the source has errors: folds changed then would blank the last picture.
-   */
-  readonly areDrawn: boolean;
-  /**
-   * Opens what can hold a node that is not drawn: the groups of a table on a `database`
-   * canvas (#4540), else every fold, drawn or not.
-   */
-  readonly unfold: (nodeId: string) => void;
-  /**
-   * Whether a table is drawn on the `database` canvas on screen or is in a folded group,
-   * and then whether the reader folded it or the canvas did as it opened; `undefined` for
-   * a node that no group of that canvas holds, and on any other canvas.
-   */
-  readonly tableState: (
-    nodeId: string,
-    nodePath: string | null,
-  ) => "drawn" | "folded" | "folded-by-reader" | undefined;
-  /** What the `database` canvas on screen is grouped by. */
-  readonly tableAxis: GroupByMode | undefined;
-}
+import { useEntityFolds } from "./useEntityFolds.js";
+import type { Folds } from "./fold-types.js";
 
 /** What the system view offers to group, fold and open what it draws. */
 export interface FoldControls {
@@ -115,7 +93,7 @@ const EXPANSION_OVERLOAD_THRESHOLD = 4;
  * view compiles with, because each is a layout transform; the `.krs` is untouched. A
  * `database` canvas has an axis and groups of its own (#4540).
  */
-export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
+export function useFolds(canvas: FoldedCanvas) {
   // System-view grouping axis (Issue #1858). "team" recompiles with the core
   // `groupBy` option so the diagram re-lays-out into team bands with boundary
   // frames; "none" is the default kind-tier layout. A view-state option like
@@ -134,6 +112,7 @@ export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
   // untouched.
   const expansions = useCollapsibleSet<string>();
   const databaseFolds = useDatabaseFolds(canvas);
+  const entityFolds = useEntityFolds(canvas);
   return {
     groupBy,
     setModelGroupBy,
@@ -141,13 +120,20 @@ export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
     groups,
     expansions,
     databaseFolds,
+    /** Those of the entity view, the other drawing of a domain (#4541). */
+    entityFolds,
     /** Changes with any of them but the expansions. */
-    foldsKey: `${groupBy}|${groups.key}|${categories.key}|${databaseFolds.key}`,
+    foldsKey: `${groupBy}|${groups.key}|${categories.key}|${databaseFolds.key}|${entityFolds.key}`,
     expandKey: expansions.key,
     remember: databaseFolds.remember,
     compileOptions: (): Pick<
       CompileOptions,
-      "collapsedCategories" | "groupBy" | "collapsedGroups" | "expandedContainers" | "databaseFolds"
+      | "collapsedCategories"
+      | "groupBy"
+      | "collapsedGroups"
+      | "expandedContainers"
+      | "databaseFolds"
+      | "entityViewFolds"
     > => ({
       collapsedCategories: categories.set,
       // Off-sentinel gate (#1822 P2b): pass the axis through for any non-"none"
@@ -160,6 +146,7 @@ export function useFolds(canvas: Parameters<typeof useDatabaseFolds>[0]) {
       // (#1921); suppressed under any Group-by axis.
       expandedContainers: groupBy !== "none" ? undefined : expansions.set,
       databaseFolds: databaseFolds.options(),
+      entityViewFolds: entityFolds.options(),
     }),
   };
 }
@@ -193,7 +180,7 @@ function useFoldsValue({
   return useMemo<Folds>(
     () => ({
       areDrawn,
-      tableAxis,
+      axis: tableAxis,
       unfold: (nodeId) => {
         const holders = database?.groupsOf.get(nodeId) ?? [];
         const category = database?.categoryOf.get(nodeId);
@@ -210,7 +197,7 @@ function useFoldsValue({
           replaceCategories([...collapsedCategories].filter((c) => c !== category));
         }
       },
-      tableState: (nodeId, nodePath) => {
+      cardState: (nodeId, nodePath) => {
         const holders = database?.groupsOf.get(nodeId) ?? [];
         const category = database?.categoryOf.get(nodeId);
         if (holders.length === 0 && category === undefined) return undefined;
@@ -237,8 +224,11 @@ function useFoldsValue({
 }
 
 /** Another file can have the same level, and is compiled apart from the path (TPL-1534). */
-const isDrawingOf = (
-  { compiledEntryPath, compiledOpening }: FoldedDrawing,
+export const isDrawingOf = (
+  {
+    compiledEntryPath,
+    compiledOpening,
+  }: Pick<FoldedDrawing, "compiledEntryPath" | "compiledOpening">,
   { entryPath, opening }: Pick<OpenCanvas, "entryPath" | "opening">,
 ): boolean => compiledEntryPath === entryPath && compiledOpening === opening;
 
@@ -290,7 +280,8 @@ export function useFoldControls(
     !drawing.database ||
     (database !== undefined && isOfOpenFile && tableAxis === (database.groupBy ?? "none"));
   const isGroupFolded = useCallback(
-    (id: string) => (database ? isTableGroupFolded(database, id) : collapsedGroups.has(id)),
+    (id: string) =>
+      database ? isTableGroupFolded(database.foldedGroups, id) : collapsedGroups.has(id),
     [database, isTableGroupFolded, collapsedGroups],
   );
   const toggleGroup = useCallback(

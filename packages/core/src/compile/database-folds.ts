@@ -6,6 +6,7 @@
 import type { KrsFile, KrsNode } from "../types/ast.js";
 import type { CompileOptions } from "./compile-types.js";
 import type { DatabaseAxis, DatabaseOpening, DatabaseView } from "./database-fold-types.js";
+import { MAX_OPEN_DATABASE_LINES, MIN_BOUNDARIES_TO_FOLD_BY, MIN_GROUPS } from "./fold-limits.js";
 import { groupingOptions } from "./grouping-options.js";
 import { canvasEdgesOf } from "../renderer/card-edge.js";
 import { categoryOf } from "../renderer/category-collapse.js";
@@ -22,13 +23,6 @@ import type { ComparedSide } from "../view/compare-slices.js";
 import { storeDomains, type StoreDomains } from "../view/entity-relations.js";
 import { canvasScopeOf } from "../view/unassigned-system.js";
 import type { ViewSlice } from "../view/view-slice.js";
-
-/** A `database` canvas with more lines than this opens folded. */
-const MAX_OPEN_DATABASE_LINES = 60;
-/** With fewer boundaries than this, the domains of the entities fold the tables. */
-const MIN_BOUNDARIES_TO_FOLD_BY = 4;
-/** One card for the whole database says nothing. */
-const MIN_GROUPS = 2;
 
 type Membership = ReadonlyMap<string, readonly string[]>;
 

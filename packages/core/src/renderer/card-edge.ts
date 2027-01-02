@@ -23,7 +23,10 @@ export interface FoldedRelation {
   diffState?: string;
 }
 
-/** What a line that ends on a folded card of a `database` canvas has besides (#4539). */
+/**
+ * What a line that ends on a folded card has besides: on a `database` canvas (#4539) and in
+ * an entity view (#4541).
+ */
 export interface MergedLine {
   /** Every relation the line stands for. */
   foldedRelations?: FoldedRelation[];
@@ -31,9 +34,9 @@ export interface MergedLine {
   mergedStyleKey?: string;
 }
 
-/** What a folded card of a `database` canvas stands for (#4539). */
+/** What such a folded card stands for. */
 export interface FoldedGroup {
-  /** The group, as `collapsedGroups` names it. Unset on the card of a category. */
+  /** The group, as `collapsedGroups` or `collapsedGhostFrames` names it. Unset on the card of a category. */
   groupId?: string;
   /** The relations between its members, which no line on the canvas shows. */
   inside: number;

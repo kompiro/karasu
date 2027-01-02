@@ -21,7 +21,8 @@ import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode, ModelGroupByMode } from "../state/group-by-mode.js";
 import { useSystemView } from "./useSystemView.js";
 import { useHasEntityView } from "./useEntityView.js";
-import type { Folds } from "./useFolds.js";
+import { useEntityFoldsOnScreen, type EntityFoldControls } from "./useEntityFolds.js";
+import type { Folds } from "./fold-types.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
 import { useOrgView } from "./useOrgView.js";
@@ -163,6 +164,8 @@ export interface SystemViewBundle {
   hasDomainAxis: boolean;
   /** The picture to export: that of a folded `database` canvas has every table. */
   getExportSvg: () => string;
+  /** What folds the foreign domains of the entity view (#4541). */
+  entityFolds: EntityFoldControls;
 }
 
 /** Exported for `usePreviewContextValue`'s `deploy` arg (#2015 point 8). */
@@ -316,13 +319,12 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
     viewResets,
     compareSource,
   );
-  useUnfoldHighlighted({
-    nodeId: highlightedNodeId,
-    nodePath: highlightedNodePath,
-    folds,
-    isSystemView: activeView === "system",
-    dispatch,
-  });
+  const highlighted = { nodeId: highlightedNodeId, nodePath: highlightedNodePath, dispatch };
+  useUnfoldHighlighted({ ...highlighted, folds, isShown: activeView === "system" });
+  useEntityFoldsOnScreen(
+    { ...highlighted, isShown: activeView === "system" && isEntityViewOpen },
+    viewControls.entityFolds,
+  );
   const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
   const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 

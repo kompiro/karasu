@@ -1072,6 +1072,15 @@ wraps into rows to keep the canvas screen-shaped. A **bare** id that does not ma
 cross-domain — it is dropped from the entity view (write it qualified to surface
 the relation).
 
+**Many foreign entities open folded in the app.** In the app, in `karasu serve` and
+in the VS Code preview, an entity view with 20 or more foreign entities opens with
+each frame of a foreign domain folded to one card, `name (number of its entities)`.
+A domain with a frame above and one below has a card on each side. A ghost without a
+frame stays as it is. The lines to a folded card are merged as on a `database` canvas
+(see "Folded groups" under [Store-scoped ER view](#store-scoped-er-view-entity-relations-projected-onto-a-database-canvas)),
+so no relation is lost in the fold. Files show every foreign entity: those the CLI writes,
+the exports of several views, and **Export SVG**.
+
 > Related TPLs: [TPL-1936](../test-perspectives/TPL-1936-cross-domain-entity-reference-qualified.md) — a cross-domain entity relation must use a qualified `DomainId.EntityId` target; a bare id is intra-domain only and is dropped (not ghosted) across a domain boundary.
 
 **Placement.** `entity` is valid **only** as a `domain` child. Declaring one

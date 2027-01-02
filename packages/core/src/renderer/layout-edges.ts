@@ -4,7 +4,6 @@
  * port resolver (#2422), and the shared routing candidate chain both
  * pipelines run (TPL-219).
  */
-import type { KrsEdge } from "../types/ast.js";
 import type { DomainEdgeDetail, ViewSlice } from "../view/view-slice.js";
 import { edgeKindKey } from "../view/edge-key.js";
 import { routeOrthogonalEdges } from "./edge-routing-channels.js";
@@ -51,7 +50,9 @@ export function computeLayoutEdges(
   // Boundary-frame boxes for in-place-expanded containers (#1921), so a
   // service-level edge whose endpoint was expanded anchors on the frame border
   // instead of dropping.
-  expandedFrames?: Map<string, { x: number; y: number; width: number; height: number }>,
+  expandedFrames: Map<string, { x: number; y: number; width: number; height: number }> | undefined,
+  /** Of the entity view: from ghost key, or folded card's (#4541), to local entity id, or back. */
+  ghostEntityEdges: readonly CardEdge[],
 ): LayoutEdge[] {
   const layoutEdges: LayoutEdge[] = [];
   // The service of this page is the frame. A card with its id is a child of it, so
@@ -190,10 +191,7 @@ export function computeLayoutEdges(
   // domain endpoint must re-anchor to its stub like the service ones (#1874).
   pushGhostEdges(viewSlice.ghostDomainEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
-  // Ghost entity edges (entity view). Endpoints are pre-normalized in
-  // extractEntityView: the foreign endpoint is the ghost's key
-  // (`DomainId.EntityId`, or more of the path), the local endpoint is the bare entity id.
-  pushGhostEdges(viewSlice.ghostEntityEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
+  pushGhostEdges(ghostEntityEdges, layoutNodes, layoutEdges, remapGhostEndpoint);
 
   return layoutEdges;
 }
@@ -222,6 +220,17 @@ export function edgeDetailOf(
   };
 }
 
+/** What tells a line that stands for several relations from one of them (#4539). */
+function mergedLineOf(
+  edge: CardEdge,
+): Pick<LayoutEdge, "syntheticLabel" | "foldedRelations" | "mergedStyleKey"> {
+  return {
+    ...(edge.syntheticLabel ? { syntheticLabel: true } : {}),
+    ...(edge.foldedRelations ? { foldedRelations: edge.foldedRelations } : {}),
+    ...(edge.mergedStyleKey !== undefined ? { mergedStyleKey: edge.mergedStyleKey } : {}),
+  };
+}
+
 /**
  * Append muted (top/bottom-anchored) ghost edges to `layoutEdges`. Shared by the
  * ghost-domain and ghost-entity edge lists; both are laid out identically (a
@@ -229,7 +238,7 @@ export function edgeDetailOf(
  * Endpoints missing from `layoutNodes` are skipped.
  */
 function pushGhostEdges(
-  edges: KrsEdge[],
+  edges: readonly CardEdge[],
   layoutNodes: Map<string, LayoutNode>,
   layoutEdges: LayoutEdge[],
   remapGhostEndpoint: (id: string) => string,
@@ -255,6 +264,7 @@ function pushGhostEdges(
         x: toNode.x + toNode.width / 2,
         y: fromIsAbove ? toNode.y : toNode.y + toNode.height,
       },
+      ...mergedLineOf(edge),
       ghost: true,
       // Both lists this serves are band relations: the chain routes them (#2823).
       band: true,
@@ -384,9 +394,7 @@ export function computeEdgePoints(
     toPoint,
     cyclic: edge.cyclic,
     ...(edge.canonicalId !== undefined ? { canonicalId: edge.canonicalId } : {}),
-    ...(edge.syntheticLabel ? { syntheticLabel: true } : {}),
-    ...(edge.foldedRelations ? { foldedRelations: edge.foldedRelations } : {}),
-    ...(edge.mergedStyleKey !== undefined ? { mergedStyleKey: edge.mergedStyleKey } : {}),
+    ...mergedLineOf(edge),
     ...edgeDetailOf(edge),
   };
 }

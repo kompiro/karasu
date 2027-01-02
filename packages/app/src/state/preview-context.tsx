@@ -16,7 +16,8 @@ import type {
 import type { ActiveView, HighlightAttribute } from "./app-reducer.js";
 import type { SharePayload } from "../utils/inline-share.js";
 import type { GroupByMode } from "./group-by-mode.js";
-import type { Folds } from "../hooks/useFolds.js";
+import type { EntityFoldControls } from "../hooks/useEntityFolds.js";
+import type { Folds } from "../hooks/fold-types.js";
 
 interface SystemViewData {
   svg: string;
@@ -213,6 +214,8 @@ export interface PreviewContextValue {
   entityView?: EntityViewCompileResult;
   /** Whether the level on the view path has an entity view (gates the toggle and the link). */
   hasEntityView: boolean;
+  /** What folds the foreign domains of the entity view (#4541). */
+  entityFolds?: EntityFoldControls;
 
   /**
    * Path of the `.krs.style` file the GUI append writer should target,

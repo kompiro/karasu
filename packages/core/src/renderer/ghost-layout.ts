@@ -6,7 +6,7 @@
 import type { ViewSlice, GhostSystem } from "../view/view-slice.js";
 import type { LayoutNode, ContainerRect } from "./layout-types.js";
 import { nodePathRefId } from "../parser/node-path.js";
-import { placeGhostBand } from "./ghost-band.js";
+import { placeGhostBand, type BandInput } from "./ghost-band.js";
 
 export { bandGapReservations } from "./band-reservations.js";
 import {
@@ -116,11 +116,20 @@ const GHOST_SYSTEM_GAP = 80;
  * at — the run-level inputs `layoutInner` holds.
  */
 interface GhostBandRun {
+  /** The entity view's foreign entities and their relations, folded where they are (#4541). */
+  entities: Pick<BandInput, "items" | "edges">;
   remap: (id: string) => string;
   widthBudget: number;
   /** Room reserved before band rows by `layout()`'s second placement (#3881). */
   bandGaps?: ReadonlyMap<string, number>;
 }
+
+/** What {@link placeGhostBand} takes of a run, whichever ghosts it places. */
+const limitsOf = ({ remap, widthBudget, bandGaps }: GhostBandRun) => ({
+  remap,
+  widthBudget,
+  bandGaps,
+});
 
 /**
  * Place the service view's cross-service ghost domains in the band around the
@@ -144,40 +153,7 @@ function placeGhostDomains(
         groupLabel: gd.parentServiceLabel,
       })),
       edges: viewSlice.ghostDomainEdges,
-      ...run,
-    },
-    layoutNodes,
-    containers,
-    ctx,
-  );
-}
-
-/**
- * Place the entity view's cross-domain ghost entities in the band around the
- * main container (#2823), framed per owning domain. Keyed by the qualified
- * `DomainId.EntityId`, or more of the path, (not the bare id) because entity ids are only
- * warning-level unique — the matching `ghostEntityEdges` endpoints use the
- * same qualified key for foreign endpoints.
- * @returns whether the width budget cut a band row or a frame's columns.
- */
-function placeGhostEntities(
-  viewSlice: ViewSlice,
-  layoutNodes: Map<string, LayoutNode>,
-  containers: ContainerRect[],
-  ctx: MeasureContext,
-  run: GhostBandRun,
-): boolean {
-  return placeGhostBand(
-    {
-      items: viewSlice.ghostEntities.map((ge) => ({
-        node: ge.node,
-        key: ge.key,
-        sourcePath: ge.path,
-        groupId: ge.parentDomainId,
-        groupLabel: ge.parentDomainLabel,
-      })),
-      edges: viewSlice.ghostEntityEdges,
-      ...run,
+      ...limitsOf(run),
     },
     layoutNodes,
     containers,
@@ -199,7 +175,14 @@ function placeGhostBands(
   run: GhostBandRun,
 ): boolean {
   const domains = placeGhostDomains(viewSlice, layoutNodes, containers, ctx, run);
-  const entities = placeGhostEntities(viewSlice, layoutNodes, containers, ctx, run);
+  // Keyed by the qualified `DomainId.EntityId`, or more of the path, as entity ids are only
+  // warning-level unique; the edges end on the same keys.
+  const entities = placeGhostBand(
+    { ...run.entities, ...limitsOf(run) },
+    layoutNodes,
+    containers,
+    ctx,
+  );
   return domains || entities;
 }
 

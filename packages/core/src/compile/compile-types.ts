@@ -28,6 +28,7 @@ import type { ViewPath } from "../view/view-slice.js";
 import type { EmptyStateLabels } from "../renderer/empty-state-labels.js";
 import type { PhysicalTargetIndex } from "../spec/infra-index.js";
 import type { DatabaseFoldOptions, DatabaseView } from "./database-fold-types.js";
+import type { EntityViewFoldOptions, EntityViewFolds } from "./entity-fold-types.js";
 import type { ClientStorageEntry, ClientStorageTarget } from "./client-storage-metadata.js";
 
 export interface NodeMetadata {
@@ -177,6 +178,12 @@ export interface CompileOptions {
    */
   databaseFolds?: DatabaseFoldOptions;
   /**
+   * Lets an entity view with many foreign entities open with the frames of their domains
+   * folded (#4541), and carries what the reader did on it. Omitted, as the CLI does, every
+   * foreign entity is drawn.
+   */
+  entityViewFolds?: EntityViewFoldOptions;
+  /**
    * System-view service ids expanded in place (Issue #1921). Each named service
    * is drawn with its domain children inside a boundary frame while siblings
    * stay collapsed; cross-boundary edges re-anchor to the exact internal domain.
@@ -210,6 +217,8 @@ export interface EntityViewCompileResult {
    * Order` there and `entity Order` here have one path (TPL-2818).
    */
   nodeMetadataByPath: Map<string, NodeMetadata>;
+  /** Present when `entityViewFolds` was given. */
+  folds?: EntityViewFolds;
 }
 
 export interface SystemCompileResult {

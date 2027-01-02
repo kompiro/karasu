@@ -573,6 +573,8 @@ export interface LayoutOptions {
   /** What `groupBy: "domain"` groups by: each table of a `database` canvas (#4540). */
   storeDomains?: StoreDomains;
   collapsedGroups?: ReadonlySet<string>;
+  /** The frames of an entity view's ghost band that are folded to a card, by id (#4541). */
+  collapsedGhostFrames?: ReadonlySet<string>;
   /**
    * Per-edge diff state keyed by `edgeKey` (compare/diff mode). Passed
    * through to `collapseGroups` so a collapsed team's re-targeted stub edges

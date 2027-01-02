@@ -137,6 +137,12 @@ export interface RenderOptions {
   teamLabels?: ReadonlyMap<string, string>;
   collapsedGroups?: ReadonlySet<string>;
   /**
+   * The frames of an entity view's foreign domains that are folded to a card, by id
+   * (#4541). Set, if empty, where the frames can be folded: they, and not the frames of
+   * `groupBy`, then have the ⊖ of an `interactive` render.
+   */
+  collapsedGhostFrames?: ReadonlySet<string>;
+  /**
    * Whether the in-place expansion ⊕/⊖ controls may be drawn (Issue #1921).
    * `render()` sets it from the slice so the affordance only appears on the root,
    * where expansion is actually derived.

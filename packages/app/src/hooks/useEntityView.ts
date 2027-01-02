@@ -26,9 +26,14 @@ export function useLastEntityView() {
   const last = useRef<{ key: string; view: EntityViewCompileResult | undefined } | null>(null);
   return useMemo(
     () => ({
-      /** Takes note of a compile of the level `key` that is going to be shown. */
-      remember(key: string, compiled: Compiled): void {
-        if (!hasErrors(compiled)) last.current = { key, view: compiled.entityView };
+      /**
+       * Takes note of a compile of the level `key` that is going to be shown, unless it
+       * has errors. Returns whether it did.
+       */
+      remember(key: string, compiled: Compiled): boolean {
+        if (hasErrors(compiled)) return false;
+        last.current = { key, view: compiled.entityView };
+        return true;
       },
       /**
        * The view to show for `compiled`. With errors it is the last drawing of the
@@ -41,6 +46,14 @@ export function useLastEntityView() {
             ? last.current.view
             : compiled.entityView && { ...compiled.entityView, svg: "" };
         return kept && { ...kept, diagnostics: findingsOf(compiled) };
+      },
+      /**
+       * The picture to export for the one on screen: with no domain folded (#4541). Asked
+       * of the last compile, as an edit inside a folded domain can leave `svg` as it was.
+       */
+      exportOf(svg: string): string {
+        const view = last.current?.view;
+        return (view?.svg === svg && view.folds?.renderUnfolded()) || svg;
       },
     }),
     [],

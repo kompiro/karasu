@@ -18,7 +18,6 @@ import {
 import type { GroupBand } from "./group-layout.js";
 import { layoutFrameEdges } from "./system-frame-edges.js";
 import { groupLabelsFor } from "./group-labels.js";
-import { foldFacetMembership } from "./facet-overlay.js";
 import { withChildAnchoredEdges } from "../view/anchored-edges.js";
 import { keyCardsOfOneId } from "./node-style.js";
 import { frameCardsOf, splicedPath, systemFrameKey, type ViewSlice } from "../view/view-slice.js";
@@ -40,7 +39,7 @@ import {
 } from "./layout-geometry.js";
 import { drawLoops, NO_BAND, portResolver, runRoutingChain } from "./layout-edges.js";
 import {
-  canvasFacetMembership,
+  foldCardFacets,
   canvasLayoutHints,
   canvasMembershipFor,
   collapseAndAssignGroupLayers,
@@ -278,8 +277,7 @@ export function layoutMultipleSystems(
     // re-anchor after the loop (#1884 for groups, #2646 for categories).
     const foldOf = (id: string): string => groupRemap(sysCollapsedCat.remapEndpoint(id));
     recordSystemFolds(crossSystemRemap, sys, systemNodes, foldOf);
-    const facetsOf = canvasFacetMembership(options, framePathOf);
-    const folded = foldFacetMembership(systemNodes, foldOf, facetsOf, options.facetOrder ?? []);
+    const folded = foldCardFacets(systemNodes, options, foldOf, framePathOf);
     for (const [k, v] of folded ?? []) foldedFacetMembership.set(k, v);
 
     // Only include intra-system edges for layout ordering. In group-by mode the

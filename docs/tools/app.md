@@ -164,6 +164,18 @@ The three dimensions behind System / Deploy / Org are explained in
   nodes outside it that it connects to are drawn faded. Click one to move to the level it is on, where it is
   highlighted. The entity view stays open when you click a faded entity. The
   browser's Back returns.
+- **Folded domains in an entity view** — when 20 or more entities of other domains
+  connect to a domain, its entity view opens with each frame of another domain folded
+  to one card that says how many entities it stands for. A domain with two entities
+  or more on both sides has a card above and one below. The only entity of a domain on its
+  side stays as it is. Press a card to open that frame alone, and ⊖ to fold it again; **Expand all**
+  opens every one. A line to a folded card works as on a `database` canvas: it says how
+  many relations it stands for, and a press lists them. A frame you open stays open until
+  you open another file or reload the page, or an edit turns its relations round so that
+  it stands on the other side. Reaching 20 while you edit does not fold
+  the view you have seen. An id in a project document, a shared link or the cursor in VS Code opens the
+  frame that holds the entity. While the source has errors, the last picture stays and the
+  cards do not open.
 - **Node details** — click a leaf node (or its info button) to open a side panel
   with the node's id, description, tags, and related connections.
   In the entity view of a domain, the panel of an entity also names the table it maps to
@@ -329,7 +341,9 @@ the toolbar made it wrap to a second row at ordinary window widths.
   bands expands in one click. Opening many services deliberately trips the
   overload hint; Collapse all is the one-click way back to the overview.
 - **Entities** (System view, while drilled into a domain that has entities) —
-  swap the usecase view for the domain's entity view.
+  swap the usecase view for the domain's entity view. While it is on, **Collapse all /
+  Expand all** folds and opens the other domains in it, and is there only when one has
+  a frame.
 - **📖 documents** (System view, while the level's node has documents to open) — opens
   one beside the diagram. Inside a node its own card is not drawn, so its documents are here;
   at the top level, those of the systems. A document of a system that cannot be opened is
@@ -355,7 +369,8 @@ On a narrow window these wrap below the drill path rather than squeezing it.
 #### Toolbar — what takes the diagram elsewhere, and how you look at it
 
 - **Export** — save the current view as **SVG**. On a `database` canvas the file has
-  every table, also when groups are folded on screen. The split-button menu also
+  every table, and in an entity view every entity of other domains, also when they
+  are folded on screen. The split-button menu also
   exports the drill-down tree, a single SVG bundling **all** views, **draw.io**
   (mxGraph XML) for further manual editing, and **Open All Views**, which opens
   that same all-views bundle in a new tab instead of downloading it.

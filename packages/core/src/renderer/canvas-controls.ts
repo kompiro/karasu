@@ -1,6 +1,7 @@
 import { nodePathRefId } from "../parser/node-path.js";
 import { CATEGORY_STUB_TAG, categoryOf, type CategoryId } from "./category-collapse.js";
-import type { LayoutNode, LayoutResult } from "./layout-types.js";
+import type { ContainerRect, LayoutNode, LayoutResult } from "./layout-types.js";
+import type { RenderOptions } from "./render-options.js";
 import { el, escapeXml } from "./svg-builder.js";
 import type { DiagramPalette } from "./palette.js";
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
@@ -177,8 +178,13 @@ function clusterByXGap(nodes: LayoutNode[], gap: number): LayoutNode[][] {
 export function renderCategoryControls(
   layoutResult: LayoutResult,
   palette: DiagramPalette,
-  labels?: EmptyStateLabels,
+  {
+    collapsedGhostFrames,
+    emptyLabels: labels,
+  }: Pick<RenderOptions, "collapsedGhostFrames" | "emptyLabels">,
 ): string {
+  // An entity view folds its foreign domains, and no category (#4541).
+  if (collapsedGhostFrames !== undefined) return "";
   const byCat = new Map<CategoryId, LayoutNode[]>();
   for (const [, node] of layoutResult.nodes) {
     if (node.tags?.includes(CATEGORY_STUB_TAG)) continue; // already collapsed
@@ -244,26 +250,35 @@ export function renderCategoryControls(
   return el("g", { class: "krs-category-controls" }, style, ...groups);
 }
 
+/** What a press on the ⊖ of `container` folds; `undefined` for a frame that has none. */
+function foldTargetOf(container: ContainerRect, foldsGhostFrames: boolean): string | undefined {
+  if (foldsGhostFrames) return container.ghostBand === undefined ? undefined : container.id;
+  // In-place expansion frames are their own control axis (`data-expand-node`,
+  // renderExpandControls) — never a team collapse target (#1921).
+  return container.group && !container.expanded ? container.groupId : undefined;
+}
+
 /**
  * A ⊖/⊕ toggle at the top-right of each team boundary frame (system-view Group
- * by, #1858 slice B). Shows ⊖ when the group is expanded (click collapses it to
+ * by, #1858 slice B), or of each foreign domain of an entity view (#4541). Shows ⊖ when the group is expanded (click collapses it to
  * its `<Team> (N)` stub) and ⊕ when collapsed (click expands). Carries
  * `data-collapse-group` for the app's click delegation. Interactive chrome only.
  */
 export function renderGroupControls(
   layoutResult: LayoutResult,
   palette: DiagramPalette,
-  collapsedGroups: ReadonlySet<string> | undefined,
-  labels?: EmptyStateLabels,
+  {
+    collapsedGroups,
+    collapsedGhostFrames,
+    emptyLabels: labels,
+  }: Pick<RenderOptions, "collapsedGroups" | "collapsedGhostFrames" | "emptyLabels">,
 ): string {
   const buttons: string[] = [];
   for (const container of layoutResult.containers) {
-    if (!container.group || container.groupId === undefined) continue;
-    // In-place expansion frames are their own control axis (`data-expand-node`,
-    // renderExpandControls) — never a team collapse target (#1921).
-    if (container.expanded) continue;
+    const groupId = foldTargetOf(container, collapsedGhostFrames !== undefined);
+    if (groupId === undefined) continue;
     // Collapsed → ⊕ (click expands); expanded → ⊖ (click collapses).
-    const collapsed = collapsedGroups?.has(container.groupId) ?? false;
+    const collapsed = collapsedGroups?.has(groupId) ?? false;
     const bx = container.x + container.width - 2;
     const by = container.y + 2;
     buttons.push(
@@ -271,7 +286,7 @@ export function renderGroupControls(
         "g",
         {
           class: "krs-group-collapse",
-          "data-collapse-group": container.groupId,
+          "data-collapse-group": groupId,
           "data-collapsed": collapsed ? "" : undefined,
           role: "button",
           "aria-label": controlName(collapsed, container.label, labels),
@@ -289,7 +304,7 @@ export function renderGroupControls(
 
 /**
  * `card`, drawn for `node`, as what opens its group when the node is a folded one of a
- * `database` canvas (#4539). Such a group has no frame to carry a ⊕, so the whole card
+ * `database` canvas (#4539) or of an entity view (#4541). Such a group has no frame to carry a ⊕, so the whole card
  * is the control: with every group folded, "Expand all" reads the groups from here too.
  * The title tells how many relations are inside, in a static file as well.
  */

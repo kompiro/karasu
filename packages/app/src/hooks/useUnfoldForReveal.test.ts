@@ -11,7 +11,7 @@ const ask = () => act(() => requestReveal("Admin", "Shop.Admin"));
 function mountPane(first: { svg: string; areDrawn?: boolean; svgViewPath?: string[] | null }) {
   const root = document.createElement("div");
   const svgRef = { current: root };
-  const unfold = vi.fn<(nodeId: string) => void>();
+  const unfold = vi.fn<(nodeId: string, nodePath: string | null) => void>();
   const hook = renderHook(
     ({ svg, areDrawn = true, svgViewPath = [] }: typeof first) => {
       root.innerHTML = `<svg>${svg}</svg>`;
@@ -19,7 +19,7 @@ function mountPane(first: { svg: string; areDrawn?: boolean; svgViewPath?: strin
         svgRef,
         svg,
         svgViewPath,
-        folds: { areDrawn, unfold, tableState: () => undefined, tableAxis: undefined },
+        folds: { areDrawn, unfold, cardState: () => undefined, axis: undefined },
       });
     },
     { initialProps: first },
@@ -36,7 +36,7 @@ describe("useUnfoldForReveal (#4479)", () => {
   it("opens the folds of a level that is drawn without the card", () => {
     const pane = mountPane({ svg: FOLDED });
     ask();
-    expect(pane.unfold).toHaveBeenCalledExactlyOnceWith("Admin");
+    expect(pane.unfold).toHaveBeenCalledExactlyOnceWith("Admin", "Shop.Admin");
   });
 
   it("leaves another level, a drawn card and a request without a path alone", () => {

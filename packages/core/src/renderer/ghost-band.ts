@@ -19,7 +19,6 @@
  *
  * Edges are not routed here: `pushGhostEdges` still joins the facing sides.
  */
-import type { KrsNode } from "../types/ast.js";
 import type { LayoutNode, ContainerRect } from "./layout-types.js";
 import {
   CONTAINER_PADDING,
@@ -29,6 +28,8 @@ import {
 } from "./layout-constants.js";
 import { frameTitleWidth, subLabelWidth } from "./rendering-constants.js";
 import { gridColumnCount } from "./layer-layout-logics.js";
+import type { FoldedCard } from "./folded-relations.js";
+import { bandSidesOf, ghostFrameId, type BandSide } from "./ghost-side.js";
 import { makeLayoutNode, measureNode, type MeasureContext } from "./layout-measure.js";
 
 /** Gap between the focus side (its outermost inner frame) and the first band row. */
@@ -37,18 +38,19 @@ const GHOST_ROW_GAP = 60;
 /** Room between a frame's side and its title. */
 const FRAME_TITLE_INSET = 12;
 
-type BandSide = "above" | "below";
-
-interface BandItem {
-  node: KrsNode;
+export interface BandItem {
+  /** A folded one stands for the whole frame it came from (#4541). */
+  node: FoldedCard;
   /** Layout key the ghost is stored under, and that its edges' endpoints remap to. */
   key: string;
-  /** See `LayoutNode.sourcePath`. */
-  sourcePath: readonly string[];
+  /** See `LayoutNode.sourcePath`. A folded card shows no single node. */
+  sourcePath?: readonly string[];
   /** The owning domain (entity view) or service (service view) — the frame's identity. */
   groupId: string;
   /** Its label: the frame title, or a lone card's sub-label. */
   groupLabel: string;
+  /** Set on a folded card: the side its members took, which its own lines may not add up to. */
+  side?: BandSide;
 }
 
 export interface BandInput {
@@ -66,11 +68,6 @@ export interface BandInput {
   bandGaps?: ReadonlyMap<string, number>;
 }
 
-/** The side a ghost goes to, from how many of its relations come in and go out. */
-function bandSideOf(incoming: number, outgoing: number): BandSide {
-  return incoming > outgoing ? "above" : "below";
-}
-
 /** One thing a band row holds: a framed group or a lone card. */
 interface BandBox {
   width: number;
@@ -81,12 +78,6 @@ interface BandBox {
   partnerX: number;
   /** Store the cards (and the frame) with this box's top-left at (x, y). */
   place: (x: number, y: number) => void;
-}
-
-interface GhostTally {
-  incoming: number;
-  outgoing: number;
-  partnerXs: number[];
 }
 
 /**
@@ -114,15 +105,15 @@ export function placeGhostBand(
   const innerBottom = Math.max(...inner.map((c) => c.y + c.height), ghostsBottom);
   const centreX = focus.x + focus.width / 2;
 
-  const tallies = tallyGhosts(input, layoutNodes);
+  const partnerXs = partnerXsOf(input, layoutNodes);
+  const sides = bandSidesOf(new Set(items.map((i) => i.key)), input.edges);
   const meanX = (xs: readonly number[]) =>
     xs.length === 0 ? centreX : xs.reduce((a, b) => a + b, 0) / xs.length;
 
   // Group per (side, owning group), in discovery order.
   const groups = new Map<string, { side: BandSide; members: BandItem[]; order: number }>();
   items.forEach((item, order) => {
-    const t = tallies.get(item.key);
-    const side = bandSideOf(t?.incoming ?? 0, t?.outgoing ?? 0);
+    const side = item.side ?? sides.get(item.key)!;
     const id = `${side}\u0000${item.groupId}`;
     const group = groups.get(id) ?? { side, members: [], order };
     group.members.push(item);
@@ -134,13 +125,13 @@ export function placeGhostBand(
   let widthBound = false;
   const boxes: Record<BandSide, BandBox[]> = { above: [], below: [] };
   for (const { side, members, order } of groups.values()) {
-    const partnerX = meanX(members.flatMap((m) => tallies.get(m.key)?.partnerXs ?? []));
+    const partnerX = meanX(members.flatMap((m) => partnerXs.get(m.key) ?? []));
     const cards = members
       .map((m, i) => ({
         m,
         i,
         dims: measureNode(m.node, undefined, ctx, m.sourcePath),
-        x: meanX(tallies.get(m.key)?.partnerXs ?? []),
+        x: meanX(partnerXs.get(m.key) ?? []),
       }))
       .sort((a, b) => a.x - b.x || a.i - b.i);
     const store = (c: (typeof cards)[number], x: number, y: number, subLabel?: string) =>
@@ -150,7 +141,7 @@ export function placeGhostBand(
           label: c.m.node.label ?? c.m.node.id,
           annotations: ctx.effectiveAnnotations(c.m.node),
           ...(subLabel !== undefined ? { subLabel } : {}),
-          sourcePath: c.m.sourcePath,
+          ...(c.m.sourcePath !== undefined ? { sourcePath: c.m.sourcePath } : {}),
           tableLinks: ctx.tableLinksOf?.(c.m.node),
           x,
           y,
@@ -163,14 +154,15 @@ export function placeGhostBand(
     if (cards.length === 1) {
       const [card] = cards;
       // The line under the card can be the wider of the two (`Web › Account`),
-      // and the next card's line is at the same height.
-      const width = Math.max(card.dims.width, subLabelWidth(card.m.groupLabel));
+      // and the next card's line is at the same height. A folded card has no line.
+      const subLabel = card.m.node.folded ? undefined : card.m.groupLabel;
+      const width = Math.max(card.dims.width, subLabel ? subLabelWidth(subLabel) : 0);
       boxes[side].push({
         width,
         height: card.dims.height,
         order,
         partnerX,
-        place: (x, y) => store(card, x + (width - card.dims.width) / 2, y, card.m.groupLabel),
+        place: (x, y) => store(card, x + (width - card.dims.width) / 2, y, subLabel),
       });
       continue;
     }
@@ -202,8 +194,7 @@ export function placeGhostBand(
       partnerX,
       place: (x, y) => {
         containers.push({
-          // Side and group both: one group can frame ghosts above and below.
-          id: `ghost-band:${side}:${groupId}`,
+          id: ghostFrameId(side, groupId),
           label: groupLabel,
           x,
           y,
@@ -252,27 +243,23 @@ export function placeGhostBand(
   return widthBound;
 }
 
-/** Count each ghost's incoming / outgoing relations and collect its partners' centre x. */
-function tallyGhosts(
+/** The centre x of each ghost's partners on the canvas, one for each relation. */
+function partnerXsOf(
   { items, edges, remap }: BandInput,
   layoutNodes: ReadonlyMap<string, LayoutNode>,
-): Map<string, GhostTally> {
+): Map<string, number[]> {
   const keys = new Set(items.map((i) => i.key));
-  const tallies = new Map<string, GhostTally>();
+  const partnerXs = new Map<string, number[]>();
   for (const edge of edges) {
     const from = remap(edge.from);
     const to = remap(edge.to);
     const ghost = keys.has(from) ? from : keys.has(to) ? to : undefined;
     if (ghost === undefined) continue;
-    const tally = tallies.get(ghost) ?? { incoming: 0, outgoing: 0, partnerXs: [] };
-    // The ghost holds the reference (it is `from`): the relation comes into this canvas.
-    if (ghost === from) tally.incoming++;
-    else tally.outgoing++;
     const partner = layoutNodes.get(ghost === from ? to : from);
-    if (partner) tally.partnerXs.push(partner.x + partner.width / 2);
-    tallies.set(ghost, tally);
+    if (!partner) continue;
+    partnerXs.set(ghost, [...(partnerXs.get(ghost) ?? []), partner.x + partner.width / 2]);
   }
-  return tallies;
+  return partnerXs;
 }
 
 /** Greedy left-to-right rows of at most `limit` width; a box wider than the limit gets its own row. */
