@@ -165,13 +165,16 @@ The three dimensions behind System / Deploy / Org are explained in
   highlighted. The entity view stays open when you click a faded entity. The
   browser's Back returns.
 - **Folded domains in an entity view** — when 20 or more entities of other domains
-  connect to a domain, its entity view opens with each of those domains folded to one
-  card that says how many entities it stands for. Press a card to open that domain
-  alone, and ⊖ to fold it again; **Expand all** opens every one. A line to a folded card works as
-  on a `database` canvas: it says how many relations it stands for, and a press lists
-  them. What you open stays until you open another file or reload the page, and going
-  over 20 while you edit does not fold the view you have open. An id in a project
-  document or the cursor in VS Code opens the domain that holds the entity.
+  connect to a domain, its entity view opens with each frame of another domain folded
+  to one card that says how many entities it stands for. A domain with entities on both
+  sides has a card above and one below, and the only entity of a domain on its side stays
+  as it is. Press a card to open that frame alone, and ⊖ to fold it again; **Expand all**
+  opens every one. A line to a folded card works as on a `database` canvas: it says how
+  many relations it stands for, and a press lists them. A frame you open stays open until
+  you open another file or reload the page, and reaching 20 while you edit does not fold
+  the view you have seen. An id in a project document or the cursor in VS Code opens the
+  frame that holds the entity. While the source has errors, the last picture stays and the
+  cards do not open.
 - **Node details** — click a leaf node (or its info button) to open a side panel
   with the node's id, description, tags, and related connections.
   In the entity view of a domain, the panel of an entity also names the table it maps to

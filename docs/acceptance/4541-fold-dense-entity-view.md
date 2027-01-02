@@ -33,13 +33,17 @@ type: product
 
   > ✅ Automated — `packages/e2e/tests/at-4541-fold-dense-entity-view.spec.ts` › `“Expand all” opens every domain, and is there for the entity view alone (AC-2)`、`packages/app/src/components/PreviewColumn.test.tsx` › `expands all of the drawing on screen, and not of the other one`、`packages/app/src/hooks/useEntityFolds.test.tsx` › `leaves the folds of the other drawings of the level alone`
 
-- [x] 編集で 20 件に達しても、開いているビューは畳まれない。ファイルを開き直すか、比較に出入りすると判定し直す
+- [x] 編集で 20 件に達しても、一度表示したビューは畳まれない。まだ表示していないビューは、表示したときの件数で決まる。ファイルを開き直すか、比較に出入りすると判定し直す
 
-  > ✅ Automated — `packages/app/src/hooks/useEntityFolds.test.tsx` › `does not fold what is on screen when an edit adds the 20th entity`、`decides again on the way into a compare and out, and keeps what the reader opened`
+  > ✅ Automated — `packages/app/src/hooks/useEntityFolds.test.tsx` › `does not fold what is on screen when an edit adds the 20th entity`、`decides by the entities there are when the reader turns it on`、`decides again on the way into a compare and out, and keeps what the reader opened`
 
 - [x] 図が入れ替わる前の画面で押しても、次のファイルと階層の状態は変わらない
 
   > ✅ Automated — `packages/app/src/hooks/useEntityFolds.test.tsx` › `takes no press on the picture of the file or the level before`
+
+- [x] パースエラーで前の図が残っている間は、押しても図が消えない。`[external]` の entity には、畳めない ⊖ が出ない
+
+  > ✅ Automated — `packages/app/src/hooks/useEntityFolds.test.tsx` › `takes no press while the source has errors, and keeps the picture`、`packages/core/src/compile/entity-folds.test.ts` › `has no ⊖ for external entities, which it cannot fold`
 
 ### AC-3: 畳まれた entity を指すと、そのドメインだけが開く
 

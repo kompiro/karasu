@@ -178,8 +178,13 @@ function clusterByXGap(nodes: LayoutNode[], gap: number): LayoutNode[][] {
 export function renderCategoryControls(
   layoutResult: LayoutResult,
   palette: DiagramPalette,
-  labels?: EmptyStateLabels,
+  {
+    collapsedGhostFrames,
+    emptyLabels: labels,
+  }: Pick<RenderOptions, "collapsedGhostFrames" | "emptyLabels">,
 ): string {
+  // An entity view folds its foreign domains, and no category (#4541).
+  if (collapsedGhostFrames !== undefined) return "";
   const byCat = new Map<CategoryId, LayoutNode[]>();
   for (const [, node] of layoutResult.nodes) {
     if (node.tags?.includes(CATEGORY_STUB_TAG)) continue; // already collapsed

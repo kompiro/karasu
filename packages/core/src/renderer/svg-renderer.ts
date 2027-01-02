@@ -430,7 +430,7 @@ export function renderFromLayout(
   // each open `external` / `infra` group on the system view (Issue #1821).
   // Interactive chrome only — omitted from static outputs (export / render / CLI).
   if (options?.interactive) {
-    const categoryControls = renderCategoryControls(layoutResult, palette, options.emptyLabels);
+    const categoryControls = renderCategoryControls(layoutResult, palette, options);
     if (categoryControls) parts.push(categoryControls);
     const groupControls = renderGroupControls(layoutResult, palette, options);
     if (groupControls) parts.push(groupControls);

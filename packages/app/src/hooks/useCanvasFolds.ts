@@ -57,6 +57,7 @@ export function useCanvasFolds<Opening, Reader extends ReaderFolds>(
 
   return {
     reader,
+    canvasKey,
     change,
     /** Changes with what the reader folded and opened on this canvas. */
     key: useMemo(() => JSON.stringify([reader.foldsAll, [...(reader.groups ?? [])]]), [reader]),

@@ -4,7 +4,7 @@ import { renderHook, act, cleanup } from "@testing-library/react";
 import { InMemoryFileSystemProvider } from "@karasu-tools/core";
 import type { AppAction } from "../state/app-reducer.js";
 import { useSystemView } from "./useSystemView.js";
-import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
+import { useEntityFoldsOnScreen } from "./useEntityFolds.js";
 
 // An entity view with many foreign entities opens folded, and the reader's folds are kept (#4541).
 
@@ -58,6 +58,8 @@ interface Shown {
   opening?: number;
   entry?: string;
   highlight?: { id: string; path: string | null } | null;
+  /** Whether the entity view is on, and not the usecase view. */
+  isShown?: boolean;
 }
 
 async function show(source: string, first: Shown = {}) {
@@ -66,7 +68,14 @@ async function show(source: string, first: Shown = {}) {
   await fs.writeFile(ENTRY, source);
   const dispatch = vi.fn<(action: AppAction) => void>();
   const hook = renderHook(
-    ({ path = CORE, compareWith = null, opening = 0, entry = ENTRY, highlight = null }: Shown) => {
+    ({
+      path = CORE,
+      compareWith = null,
+      opening = 0,
+      entry = ENTRY,
+      highlight = null,
+      isShown = true,
+    }: Shown) => {
       const view = useSystemView(
         entry,
         fs,
@@ -78,13 +87,15 @@ async function show(source: string, first: Shown = {}) {
         opening,
         null,
       );
-      useUnfoldHighlighted({
-        nodeId: highlight?.id ?? null,
-        nodePath: highlight?.path ?? null,
-        folds: view.entityFolds.folds,
-        isShown: true,
-        dispatch,
-      });
+      useEntityFoldsOnScreen(
+        {
+          nodeId: highlight?.id ?? null,
+          nodePath: highlight?.path ?? null,
+          isShown,
+          dispatch,
+        },
+        view.entityFolds,
+      );
       return view;
     },
     { initialProps: first },
@@ -168,6 +179,28 @@ describe("an entity view in the app (#4541)", () => {
     expect(foreignIn(page.svg())).toHaveLength(20);
     await page.go({ opening: 1 });
     expect(foreignIn(page.svg())).toEqual([]);
+  });
+
+  it("decides by the entities there are when the reader turns it on", async () => {
+    const page = await show(model(19), { isShown: false });
+    await page.edit(ENTRY, model(20));
+    await page.go({});
+    expect(foreignIn(page.svg())).toEqual([]);
+    await page.edit(ENTRY, model(19));
+    expect(foreignIn(page.svg())).toEqual([]);
+  });
+
+  it("takes no press while the source has errors, and keeps the picture", async () => {
+    const page = await show(model(20));
+    const drawn = page.svg();
+    const usecases = page.view().svg;
+    await page.edit(ENTRY, model(20, "entity"));
+    await page.press(() => page.folds().toggleGroup(TARGETS));
+    await page.press(() => page.folds().onCollapseAllToggle());
+    expect(page.svg()).toBe(drawn);
+    expect(page.view().svg).toBe(usecases);
+    await page.edit(ENTRY, model(20));
+    expect(page.svg()).toBe(drawn);
   });
 
   it("decides from the first picture without errors", async () => {

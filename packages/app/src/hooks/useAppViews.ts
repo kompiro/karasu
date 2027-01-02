@@ -21,7 +21,7 @@ import type { AppAction, ActiveView } from "../state/app-reducer.js";
 import type { GroupByMode, ModelGroupByMode } from "../state/group-by-mode.js";
 import { useSystemView } from "./useSystemView.js";
 import { useHasEntityView } from "./useEntityView.js";
-import type { EntityFoldControls } from "./useEntityFolds.js";
+import { useEntityFoldsOnScreen, type EntityFoldControls } from "./useEntityFolds.js";
 import type { Folds } from "./fold-types.js";
 import { useDeployView } from "./useDeployView.js";
 import { teamLevelPath } from "./useCrossNavigation.js";
@@ -321,11 +321,10 @@ export function useAppViews(args: UseAppViewsArgs): UseAppViewsResult {
   );
   const highlighted = { nodeId: highlightedNodeId, nodePath: highlightedNodePath, dispatch };
   useUnfoldHighlighted({ ...highlighted, folds, isShown: activeView === "system" });
-  useUnfoldHighlighted({
-    ...highlighted,
-    folds: viewControls.entityFolds.folds,
-    isShown: activeView === "system" && isEntityViewOpen,
-  });
+  useEntityFoldsOnScreen(
+    { ...highlighted, isShown: activeView === "system" && isEntityViewOpen },
+    viewControls.entityFolds,
+  );
   const drawnLevel = systemCompiledEntryPath === effEntryPath ? svgViewPath : null;
   const hasEntityView = useHasEntityView(resolvedSystems, viewPath, drawnLevel, entityView);
 

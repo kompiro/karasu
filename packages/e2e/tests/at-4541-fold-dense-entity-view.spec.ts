@@ -85,6 +85,7 @@ test("an id in a document opens the domain of its entity alone (AC-3)", async ({
   await expect(page.locator('[data-source-node-path="Shop.App.Targets.T3"]')).toHaveClass(
     /karasu-highlighted/,
   );
+  await expect(page).toHaveURL(/#krs-entity-Core:T3(\?|$)/);
   await expect(foreign(page)).toHaveCount(6);
   await expect(page.locator(".breadcrumb-current")).toHaveText("Core");
 });

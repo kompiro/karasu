@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   parseNodePathRefId,
   type EntityViewCompileResult,
@@ -7,14 +7,42 @@ import {
 } from "@karasu-tools/core";
 import { extractCollapsibles } from "../utils/collapsibles.js";
 import { useCanvasFolds, type FoldedCanvas } from "./useCanvasFolds.js";
+import { useUnfoldHighlighted } from "./useUnfoldHighlighted.js";
 import type { Folds } from "./fold-types.js";
 
 const UNTOUCHED: EntityViewReader = {};
 const NO_FRAMES: readonly string[] = [];
 
-/** Which foreign domains of each entity view are folded (#4541). */
-export const useEntityFolds = (canvas: FoldedCanvas) =>
-  useCanvasFolds<EntityViewOpening, EntityViewReader>(canvas, UNTOUCHED);
+/**
+ * Which foreign domains of each entity view are folded (#4541). Every compile of a domain
+ * has its entity view, also while another drawing is on screen, so how one opens is kept
+ * only from when the reader has seen it.
+ */
+export function useEntityFolds(canvas: FoldedCanvas) {
+  const folds = useCanvasFolds<EntityViewOpening, EntityViewReader>(canvas, UNTOUCHED);
+  const { canvasKey, options } = folds;
+  const seen = useRef(new Set<string>());
+  return {
+    ...folds,
+    options: () => {
+      const { opening, reader } = options();
+      return seen.current.has(canvasKey) ? { opening, reader } : { reader };
+    },
+    markSeen: useCallback(() => void seen.current.add(canvasKey), [canvasKey]),
+  };
+}
+
+/** Keeps how the entity view on screen opened, and opens the domain of a highlighted entity. */
+export function useEntityFoldsOnScreen(
+  highlighted: Omit<Parameters<typeof useUnfoldHighlighted>[0], "folds">,
+  { folds, markSeen }: EntityFoldControls,
+): void {
+  const { isShown } = highlighted;
+  useEffect(() => {
+    if (isShown) markSeen();
+  }, [isShown, markSeen]);
+  useUnfoldHighlighted({ ...highlighted, folds });
+}
 
 /** What folds and opens the foreign domains of the entity view on screen. */
 export interface EntityFoldControls {
@@ -24,6 +52,8 @@ export interface EntityFoldControls {
   anyCollapsible: boolean;
   allCollapsed: boolean;
   onCollapseAllToggle: () => void;
+  /** Keeps how the view opened, through the edits from here on. */
+  markSeen: () => void;
   /** The picture to export: the one on screen with every foreign entity. */
   getExportSvg: () => string;
 }
@@ -40,7 +70,7 @@ interface EntityDrawing {
 
 /** The controls over those folds, for the drawing on screen. */
 export function useEntityFoldControls(
-  { isFolded, isFoldedByReader, setFolded, foldAll }: ReturnType<typeof useEntityFolds>,
+  { isFolded, isFoldedByReader, setFolded, foldAll, markSeen }: ReturnType<typeof useEntityFolds>,
   { view, isLive, isSettled, exportOf }: EntityDrawing,
 ): EntityFoldControls {
   const svg = view?.svg ?? "";
@@ -51,19 +81,20 @@ export function useEntityFoldControls(
     (id: string) => isFolded(drawnFolded, id),
     [isFolded, drawnFolded],
   );
-  const areDrawn =
-    isLive && isSettled && !view?.diagnostics.some(({ severity }) => severity === "error");
+  // With errors, other folds than the last picture has would take it off the screen.
+  const canFold = isLive && !view?.diagnostics.some(({ severity }) => severity === "error");
+  const areDrawn = canFold && isSettled;
   const anyCollapsible = frames.length > 0;
   const allCollapsed = anyCollapsible && frames.every(isFrameFolded);
   const toggleGroup = useCallback(
     (id: string) => {
-      if (isLive) setFolded([id], !isFrameFolded(id));
+      if (canFold) setFolded([id], !isFrameFolded(id));
     },
-    [isLive, setFolded, isFrameFolded],
+    [canFold, setFolded, isFrameFolded],
   );
   const onCollapseAllToggle = useCallback(() => {
-    if (isLive) foldAll(!allCollapsed);
-  }, [isLive, foldAll, allCollapsed]);
+    if (canFold) foldAll(!allCollapsed);
+  }, [canFold, foldAll, allCollapsed]);
   const folds = useMemo<Folds>(() => {
     /** Only a path names a foreign entity: another domain may have one of its id. */
     const frameAt = (nodeId: string, nodePath: string | null) =>
@@ -93,8 +124,9 @@ export function useEntityFoldControls(
       anyCollapsible,
       allCollapsed,
       onCollapseAllToggle,
+      markSeen,
       getExportSvg,
     }),
-    [toggleGroup, folds, anyCollapsible, allCollapsed, onCollapseAllToggle, getExportSvg],
+    [toggleGroup, folds, anyCollapsible, allCollapsed, onCollapseAllToggle, markSeen, getExportSvg],
   );
 }

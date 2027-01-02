@@ -14,7 +14,7 @@
     "packages/app/src/components/first-run/FirstRunExperience.tsx::FirstRunExperience": 271,
     "packages/app/src/components/focus-canvas/FocusCanvas.tsx::FocusCanvas": 343,
     "packages/app/src/components/focus-canvas/node-focus.ts::attachNodeFocus": 223,
-    "packages/app/src/hooks/useAppViews.ts::useAppViews": 283,
+    "packages/app/src/hooks/useAppViews.ts::useAppViews": 282,
     "packages/app/src/hooks/useHistoryNavigation.ts::useHistoryNavigation": 583,
     "packages/app/src/hooks/useOrgView.ts::useOrgView": 214,
     "packages/app/src/hooks/usePreviewContextValue.ts::usePreviewContextValue": 207,

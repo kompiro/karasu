@@ -265,6 +265,18 @@ describe("what a folded entity view keeps (#4541)", () => {
   });
 });
 
+describe("the controls of an entity view (#4541)", () => {
+  it("has no ⊖ for external entities, which it cannot fold", () => {
+    const external = "entity Out [external] { Out -> Core.Hub }";
+    const source = model({ foreign: 20, callers: external, core: "entity Own [external] {}" });
+    for (const entityViewFolds of [{}, { reader: { foldsAll: false } }]) {
+      const { svg } = draw(source, entityViewFolds);
+      expect(svg).toContain("data-collapse-group");
+      expect(svg).not.toContain("data-collapse-category");
+    }
+  });
+});
+
 describe("outputs that draw every foreign entity (#4541)", () => {
   const source = model({ foreign: 20 });
 

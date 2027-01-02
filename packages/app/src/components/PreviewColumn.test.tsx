@@ -486,6 +486,7 @@ describe("PreviewColumn", () => {
             anyCollapsible: true,
             allCollapsed: true,
             onCollapseAllToggle: vi.fn<() => void>(),
+            markSeen: () => {},
             getExportSvg: () => "<svg>every entity</svg>",
           },
           systemView: {
