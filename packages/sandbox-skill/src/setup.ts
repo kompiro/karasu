@@ -66,10 +66,12 @@ function shellQuote(path: string): string {
 /** Puts `./karasu` and `./handover` into the working folder: no later step has to know where the skill is. */
 export function writeCommands(skillDir: string, workDir: string): void {
   mkdirSync(workDir, { recursive: true });
+  // The Node.js that was just checked, which need not be the one on the PATH.
+  const node = shellQuote(process.execPath);
   const commands = { karasu: "vendor/karasu/dist/index.js", handover: "scripts/handover.mjs" };
   for (const [name, script] of Object.entries(commands)) {
     const file = join(workDir, name);
-    writeFileSync(file, `#!/bin/sh\nexec node ${shellQuote(join(skillDir, script))} "$@"\n`);
+    writeFileSync(file, `#!/bin/sh\nexec ${node} ${shellQuote(join(skillDir, script))} "$@"\n`);
     chmodSync(file, 0o755);
   }
 }

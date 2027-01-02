@@ -21,7 +21,8 @@ const PAGE_CSS = `html,body{margin:0}
  */
 export function escapeRawCharacters(js: string): string {
   return js.replace(RAW_CHARACTERS, (character, at: number) => {
-    const backslashes = /\\*$/.exec(js.slice(Math.max(0, at - 16), at))![0].length;
+    let backslashes = 0;
+    while (js[at - 1 - backslashes] === "\\") backslashes++;
     if (backslashes % 2 === 1) {
       throw new Error(`a backslash before a raw ${unicodeEscape(character)} cannot be escaped`);
     }

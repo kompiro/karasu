@@ -20,7 +20,10 @@ describe("one-file viewer build", () => {
   });
 
   it("fails on a raw character after a backslash, where an escape means something else", () => {
-    expect(() => escapeRawCharacters('"\\\u200b"')).toThrow(/\\u200b/);
+    for (const count of [1, 17]) {
+      const js = `"${"\\".repeat(count)}\u200b"`;
+      expect(() => escapeRawCharacters(js)).toThrow(/\\u200b/);
+    }
   });
 
   it("allows the page's own scripts by their hash, and no address", () => {

@@ -90,8 +90,9 @@ describe("setup of the sandbox skill (#4569)", () => {
       );
     }
     writeCommands(skill, work);
-    const run = (name: string) =>
-      execFileSync(join(work, name), ["a b", "$c"], { cwd: dir, encoding: "utf8" });
+    // Without a `node` on the PATH: they use the one that ran the setup.
+    const options = { cwd: dir, encoding: "utf8", env: { PATH: "/nowhere" } } as const;
+    const run = (name: string) => execFileSync(join(work, name), ["a b", "$c"], options);
     expect(run("karasu")).toBe("vendor/karasu/dist/index.js a b|$c\n");
     expect(run("handover")).toBe("scripts/handover.mjs a b|$c\n");
   });
