@@ -182,7 +182,7 @@ system S {
     ]);
   });
 
-  it("lists every usecase of a storage, also those that share a label (#4550)", () => {
+  it("lists every usecase of a storage, and names the domain of those that share a label (#4550)", () => {
     const save = (id: string) =>
       `usecase ${id} { label "Save" resource WebApp.Theme { operations update } }`;
     const src = `
@@ -190,7 +190,7 @@ system S {
   client WebApp [web] { resource localStorage Theme "karasu-theme" }
   service App {
     domain D1 { ${save("SaveA")} }
-    domain D2 { ${save("SaveB")} }
+    domain D2 { label "Look" ${save("SaveB")} }
     domain D3 { usecase Load { resource WebApp.Theme { operations read } } }
   }
 }
@@ -198,7 +198,28 @@ system S {
     const result = compile(src, { viewPath: ["S"] });
     if (result.diagramType !== "system") throw new Error("expected a system result");
     expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
-      ["Save", "Save", "Load"],
+      ["Save (D1)", "Save (Look)", "Load"],
+    ]);
+  });
+
+  it("names no domain when the usecases that share a label reference different storages", () => {
+    const src = `
+system S {
+  client WebApp [web] {
+    resource localStorage Theme "karasu-theme"
+    resource localStorage Lang "karasu-lang"
+  }
+  service App {
+    domain D1 { usecase Save { resource WebApp.Theme { operations update } } }
+    domain D2 { usecase Save { resource WebApp.Lang { operations update } } }
+  }
+}
+`;
+    const result = compile(src, { viewPath: ["S"] });
+    if (result.diagramType !== "system") throw new Error("expected a system result");
+    expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
+      ["Save"],
+      ["Save"],
     ]);
   });
 
