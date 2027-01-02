@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -564,6 +564,38 @@ describe("principle ids (#3896)", () => {
         const broken = readFileSync(into, "utf-8");
         expect(() => reviewersAfter("--reviewers", both)).toThrow(/not closed.*remove that record/);
         expect(readFileSync(into, "utf-8")).toBe(broken);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("refuses an option without its value, and leaves the body alone (#3684)", () => {
+      const dir = mkdtempSync(join(tmpdir(), "local-review-record-"));
+      const script = fileURLToPath(new URL("./local-review-record.ts", import.meta.url));
+      const into = join(dir, "body.md");
+      const findings = join(dir, "findings.json");
+      const text = "## Summary\n\nText.\n";
+      const render = (...args: string[]) =>
+        spawnSync("node", [script, "render", "--base", "HEAD", "--findings", findings, ...args], {
+          encoding: "utf-8",
+        });
+      try {
+        writeFileSync(findings, "[]");
+        writeFileSync(into, text);
+        for (const [name, ...args] of [
+          ["--reviewers", "--into", into, "--reviewers"],
+          ["--waived", "--into", into, "--waived"],
+          ["--reviewers", "--reviewers", "--into", into],
+          ["--waived", "--waived", "--verification", "--into", into],
+          ["--reviewers", "--reviewers", "", "--into", into],
+        ]) {
+          const run = render(...args);
+          expect(run.status).toBe(2);
+          expect(run.stderr).toContain(`no value for ${name}\nusage:`);
+          expect(readFileSync(into, "utf-8")).toBe(text);
+        }
+        expect(render("--into", into, "--waived", "docs only").status).toBe(0);
+        expect(readFileSync(into, "utf-8")).toContain("Waived: docs only");
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

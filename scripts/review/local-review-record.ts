@@ -581,6 +581,17 @@ const RENDER_OPTIONS = [
   "--into",
 ];
 
+/** What is wrong with the options of render: a name it does not know, or one without its value. */
+function optionProblem(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i += 2) {
+    const [name, value] = argv.slice(i, i + 2);
+    if (!RENDER_OPTIONS.includes(name)) return `unknown option: ${name}`;
+    // The name of another option is not a value: the one before it lost its own.
+    if (!value?.trim() || RENDER_OPTIONS.includes(value)) return `no value for ${name}`;
+  }
+  return undefined;
+}
+
 const DEFAULT_REVIEWERS = "/engineering:code-review (fresh subagent), coderabbit CLI --deep";
 
 /** The exit code for `body`: 1, with the reasons on stderr, when the PR's check would fail on it. */
@@ -620,9 +631,9 @@ function main(argv: string[]): number {
     console.error(USAGE);
     return 2;
   }
-  const unknown = rest.find((arg, i) => i % 2 === 0 && !RENDER_OPTIONS.includes(arg));
-  if (unknown !== undefined) {
-    console.error(`unknown option: ${unknown}\n${USAGE}`);
+  const problem = optionProblem(rest);
+  if (problem !== undefined) {
+    console.error(`${problem}\n${USAGE}`);
     return 2;
   }
   const findingsFile = flag(rest, "--findings");
