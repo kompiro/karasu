@@ -238,8 +238,8 @@ draft (gh pr create --draft) and take it out of draft with gh pr ready (docs/pro
 (HEAD at ${head:0:7}). A Low PR is created without --draft only after its local review \
 (.claude/rules/adr.md): run /engineering:code-review and /branch-review on git diff $base_ref...HEAD, \
 commit the fixes, then run the CLI once \
-(coderabbit review --agent --deep --base $base_ref --committed), then create it again. If the CLI cannot run \
-here (not installed, not authenticated, out of quota), tell the user, label the PR risk: medium and create it \
+(coderabbit review --agent --deep --base $base_ref --committed), commit its fixes, then create it again. If the \
+CLI cannot run here (not installed, not authenticated, out of quota), tell the user, label the PR risk: medium and create it \
 as a draft: Review tier refuses a Low record that skipped the CLI."
   exit 0
 fi

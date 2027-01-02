@@ -108,7 +108,8 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
 ## 3. ローカルレビューを `review-<N>` に頼む（手順 8・9）
 
 `docs/process.md` 手順 7 を終えたら、`ListAgents` で `review-<N>` の行がちょうど 1 つあるかを確かめる。無ければ
-今までどおり自分の subagent と CLI で手順 8・9 を行う。
+今までどおり自分の subagent と CLI で手順 8・9 を行う。1 回目に足す `/branch-review` などは、どちらの場合も自分で当てる
+（`review.md`「手順 8 の 1 回目に足すレビュアー」）。
 
 - 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD を書く。
   2 回目と 3 回目は、修正で触れたファイルを添える
