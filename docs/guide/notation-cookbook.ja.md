@@ -113,8 +113,8 @@ deploy "production" {
 **When** — システムが依存するが所有はしない、サードパーティ API・マネージド SaaS・
 外部ストア。
 
-**パターン** — ノード id に `[external]` を付ける。`service` と infra kind
-（`database` / `queue` / `storage`）に適用できる。
+**パターン** — ノード id に `[external]` を付ける。`service`、`client`、infra kind
+（`database` / `queue` / `storage`）、`resource`、`entity` に適用できる。
 
 ```krs
 system Shop {

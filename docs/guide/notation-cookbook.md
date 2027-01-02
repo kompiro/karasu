@@ -121,8 +121,8 @@ analysis. No tag means the store *is* the system of record. See
 **When** — a third-party API, a managed SaaS, or a store your system depends on but
 does not own.
 
-**Pattern** — suffix the node id with `[external]`. It applies to `service` and to
-the infra kinds `database` / `queue` / `storage`.
+**Pattern** — suffix the node id with `[external]`. It applies to `service`,
+`client`, the infra kinds `database` / `queue` / `storage`, `resource`, and `entity`.
 
 ```krs
 service PaymentGateway [external] {

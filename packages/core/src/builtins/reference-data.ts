@@ -205,7 +205,7 @@ export const REFERENCE_DATA = {
   tags: [
     {
       name: "external",
-      appliesTo: ["service", "client", "database", "queue", "storage", "resource"],
+      appliesTo: ["service", "client", "database", "queue", "storage", "resource", "entity"],
       description: { en: "Outside the system boundary", ja: "システム境界の外側" },
       defaultEffect: {
         en: "Dashed border, gray-toned color",
