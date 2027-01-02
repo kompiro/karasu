@@ -186,6 +186,8 @@ export interface CoverageReport {
   /**
    * Client storages per client that declares any (#3794), independent of
    * whether the model declares infra. Empty when no client declares storage.
+   * A client whose id an infra block also uses is not listed: a reference to
+   * that id names the block, so no usecase can reach the client's storages.
    */
   clientStores: ClientStoreCoverage[];
 }

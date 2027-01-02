@@ -113,6 +113,10 @@ Open `index.krs` so it is the current file.
 
 > ✅ Automated — `packages/e2e/tests/at-0058-diff-colors.spec.ts` › `added node and edge are green, a label change is amber, unchanged is dimmed (TC-1/TC-3/TC-5)`
 
+- [x] On the page of a domain, the card of a `resource` carries the label of its own side (#4551). One that only the before side references keeps the label it had, also when its table or storage is gone or has another label now. One that both sides reference is `changed` when the label it draws changed
+
+> ✅ Automated — `packages/core/src/compile/compare-resource-labels.test.ts` › `the label of a resource card in a compare (#4551)`
+
 ### TC-4: Annotation-only change renders as a badge diff
 
 - [x] `Orders` body is **not** amber — the main rect carries `data-diff-state="unchanged"` so churn on `@deprecated` alone doesn't repaint the whole node

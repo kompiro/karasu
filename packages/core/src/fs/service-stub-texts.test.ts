@@ -167,3 +167,138 @@ describe("services without content: the first that has each (#3720)", () => {
     expect(a.label).toBe("Second");
   });
 });
+
+// The definition a path import goes through is the one whose body the service
+// there has. That service can be put together from several files, and then the
+// declaration that arrived first need not be it.
+describe("a path import through a service put together from two files (#4547)", () => {
+  const inSystem = (service: string) => `system S {\n${service}}\n`;
+  const part = (label?: string, description?: string) =>
+    `service A {\n${lines(label, description)}domain P {}\n}\n`;
+  const sources = {
+    "part.krs": inSystem(part("Part", "From the part")),
+    "d.krs": inSystem(definition("Def", "From the definition")),
+    "top.krs": definition("Def", "From the definition"),
+  };
+  const toPart = `import { S.A.P } from "./part.krs"\n`;
+  const middles: Record<string, string> = {
+    "the whole file": `${toPart}import "./d.krs"\n`,
+    "its system": `${toPart}import { S } from "./d.krs"\n`,
+    "a path to the service": `${toPart}import { S.A } from "./d.krs"\n`,
+    "a bare id in a system": `${toPart}import { A } from "./d.krs"\n`,
+    "a bare id at the top level": `${toPart}import { A } from "./top.krs"\n`,
+    "a bare id in a system, on the line before": `import { A } from "./d.krs"\n${toPart}`,
+    "a bare id at the top level, on the line before": `import { A } from "./top.krs"\n${toPart}`,
+  };
+  const through = `import { S.A.D } from "./mid.krs"\n`;
+  const entries: Record<string, Record<string, string>> = {
+    "on its own": { "index.krs": through },
+    "into a service without content, after it": { "index.krs": `${inSystem(stub())}${through}` },
+    "through one more file": {
+      "index.krs": `import { S.A.D } from "./hop.krs"\n`,
+      "hop.krs": through,
+    },
+  };
+
+  for (const [how, mid] of Object.entries(middles)) {
+    for (const [name, entry] of Object.entries(entries)) {
+      it(`a part, then the definition by ${how}: the definition's, ${name}`, async () => {
+        const { a, diagnostics } = await resolveA({ ...sources, ...entry, "mid.krs": mid });
+        expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+        expect(a.children.map((c) => c.id)).toEqual(["D"]);
+        expect(diagnostics).toEqual([]);
+      });
+    }
+  }
+
+  // The service arrives whole, but there it is only what path imports reached.
+  for (const [name, mid] of Object.entries({
+    "the definition": `import { S.A.D } from "./d.krs"\n`,
+    "a service put together from two files": `import { S.A.D } from "./assembled.krs"\n`,
+  })) {
+    for (const line of ["import ", "import { S } from ", "import { S.A } from "]) {
+      it(`into a service without content, by ${line}a file whose path import goes through ${name}`, async () => {
+        const { a, diagnostics } = await resolveA({
+          ...sources,
+          "assembled.krs": middles["the whole file"],
+          "mid.krs": mid,
+          "index.krs": `${inSystem(stub())}${line}"./mid.krs"\n`,
+        });
+        expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+        expect(a.children.map((c) => c.id)).toEqual(["D"]);
+        expect(diagnostics).toEqual([]);
+      });
+      it(`on its own, by ${line}a file whose path import goes through ${name}`, async () => {
+        const { a, diagnostics } = await resolveA({
+          ...sources,
+          "assembled.krs": middles["the whole file"],
+          "mid.krs": mid,
+          "index.krs": `${line}"./mid.krs"\n`,
+        });
+        expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+        expect(diagnostics).toEqual([]);
+      });
+    }
+  }
+
+  it("the part writes neither: the definition's, not none", async () => {
+    for (const mid of Object.values(middles)) {
+      const files = { ...sources, "part.krs": inSystem(part()), "mid.krs": mid };
+      const { a } = await resolveA({ ...files, "index.krs": through });
+      expect(texts(a)).toEqual({ label: "Def", description: "From the definition" });
+    }
+  });
+
+  it("the definition writes neither: not the part's, and a stub's where there is one", async () => {
+    const files = { ...sources, "d.krs": inSystem(definition()), "mid.krs": middles["its system"] };
+    const own = await resolveA({ ...files, "index.krs": through });
+    expect(texts(own.a)).toEqual({ label: undefined, description: undefined });
+    const filled = await resolveA({
+      ...files,
+      "index.krs": `${through}${inSystem(stub("Stub", "From the stub"))}`,
+    });
+    expect(texts(filled.a)).toEqual({ label: "Stub", description: "From the stub" });
+  });
+
+  it("two path imports through two definitions: the first one's", async () => {
+    const [toMid, both] = [through, { ...sources, "mid.krs": middles["the whole file"] }];
+    const partFirst = await resolveA({ ...both, "index.krs": `${toPart}${toMid}` });
+    expect(partFirst.a.label).toBe("Part");
+    const midFirst = await resolveA({ ...both, "index.krs": `${toMid}${toPart}` });
+    expect(midFirst.a.label).toBe("Def");
+  });
+
+  it("shows what the file it goes through shows, whichever two imports are there", async () => {
+    const everyForm = (file: string, child: string) =>
+      ["", "{ S } from ", "{ S.A } from ", "{ A } from ", `{ S.A.${child} } from `].map(
+        (what) => `import ${what}"./${file}"\n`,
+      );
+    const imports = [
+      ...everyForm("part.krs", "P"),
+      ...everyForm("d.krs", "D"),
+      `import { A } from "./top.krs"\n`,
+    ];
+    const differ: string[] = [];
+    let partFirst = 0;
+    for (const first of imports) {
+      for (const second of imports) {
+        // The edge asks for a top-level `A`, so each form puts one into `S`.
+        const mid = `${first}${second}system S {\nA -> B\nservice B {}\n}\n`;
+        const shown = (await resolveA({ ...sources, "index.krs": mid })).a;
+        expect(shown.children).not.toHaveLength(0);
+        const ids = shown.children.map((c) => c.id).join();
+        if (ids === "P,D" && shown.label === "Def") partFirst++;
+        for (const { id } of shown.children) {
+          const index = `import { S.A.${id} } from "./mid.krs"\n`;
+          const { a } = await resolveA({ ...sources, "mid.krs": mid, "index.krs": index });
+          const [got, want] = [a, shown].map((node) => JSON.stringify(texts(node)));
+          if (got !== want) differ.push(`${mid}${index}${got}, not ${want}`);
+        }
+      }
+    }
+    expect(differ).toEqual([]);
+    // The shape of #4547 is among them: the part arrived first, and the
+    // service shows the definition.
+    expect(partFirst).toBeGreaterThan(0);
+  });
+});

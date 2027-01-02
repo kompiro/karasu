@@ -51,7 +51,8 @@ kompiro が新しいセッションで `/local-review <N>` を打つと始まる
 
 ## 3. レビューする
 
-その worktree で、base との差分（`git diff origin/main...HEAD`）に当てる。
+その worktree で、base との差分（`git diff origin/main...HEAD`）に当てる。依頼に base が書いてあれば、先に `git fetch origin <base>` を打ち、
+この節の `origin/main` を `origin/<base>` に替える。
 
 - `step8`: 毎回、実装の文脈を持たない新しい subagent で `/engineering:code-review` を当てる。メッセージに修正で触れた
   ファイルが添えてあれば（2 回目と 3 回目、PR を作ったあとの差し戻しの修正の確認は 1 回目から）、`k` に関わらず

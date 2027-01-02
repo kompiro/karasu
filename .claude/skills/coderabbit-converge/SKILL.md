@@ -5,7 +5,7 @@ description: >
   human relaying them: wait for CodeRabbit (including its rate limit), read and act on the
   review threads, push once per round, ask for a re-review only after fixing a Critical or
   Major finding, and notify the maintainer only when the PR is ready for them or needs their
-  judgment. Run it after /engineering:code-review has been applied to the branch diff against
+  judgment. Run it after the reviews of docs/process.md step 8 have been applied to the branch diff against
   its base and the PR was taken out of draft (gh pr ready), or when resuming a PR that is still
   in CodeRabbit rounds. Only High PRs (label `risk: high`, or no tier label) have rounds.
   One CodeRabbit CLI run before ready is expected when the CLI is available, but a PR without it
@@ -60,10 +60,10 @@ PR の変更が同じなら、スクリプトはそのコミットを出力の `
 - PR が High（`risk: high` ラベル、または段階のラベルが無い）。Design・Medium・Low の PR にはラウンドが無いので
   回さない。Design で届いた 1 回のレビューは、指摘に対応して記録に足すだけにする
 - PR が open で draft でない（CodeRabbit は draft をレビューしない）。stack なら最下層の 1 本
-- `/engineering:code-review` は ready より前に、base ブランチとの差分（`git diff origin/main...HEAD`）へ当てて
+- 手順 8 のレビュー（`/engineering:code-review` と `/branch-review` など）は ready より前に、base ブランチとの差分（`git diff origin/main...HEAD`）へ当てて
   修正を push 済みになっている（通常の PR は draft PR を作る前、stack は最下層の draft を外す前）。まだなら、
   先に当てて修正を push し、`gh pr ready` してから始める（`docs/process.md` の PR ワークフロー、ADR-2898 / ADR-3052）
-  すでに ready で `/engineering:code-review` がまだなら、その修正は単独で push せず、最初のラウンドの
+  すでに ready で手順 8 がまだなら、その修正は単独で push せず、最初のラウンドの
   修正と一緒に下の「3. 指摘に対応する」の 1 回の push に含める
 - CodeRabbit CLI（`coderabbit review --agent --deep --base origin/main --committed`）も ready より前に
   同じ差分へ 1 回だけ当ててある（`docs/process.md` の手順 9、ADR-3326）。CLI が使えない環境（未インストール・

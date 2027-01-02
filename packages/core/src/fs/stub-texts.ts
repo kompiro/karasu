@@ -23,12 +23,41 @@ export interface DeclaredBlocks {
   restatable<T extends KrsNode>(owner: KrsFile, list: T[], block: T, at?: number): T;
 }
 
-/** The {@link StubTexts} of every block the merge made. */
+/**
+ * What decides the `label` and `description` of every block the merge made: the
+ * {@link StubTexts} that arrived at it, and its definition (#3720).
+ */
 export class StubTextRecord {
   private texts = new WeakMap<KrsNode, StubTexts>();
+  /** Of the blocks without a body, see {@link definitionOf}. */
+  private definitions = new WeakMap<KrsNode, KrsNode>();
 
-  /** `isStub` tells a declaration without content, as parsed. */
-  constructor(private readonly isStub: (node: KrsNode) => boolean) {}
+  /**
+   * `isStub` tells a declaration without content, as parsed, and `bodyOf` is
+   * that of `BlockOwnership`.
+   */
+  constructor(
+    private readonly isStub: (node: KrsNode) => boolean,
+    private readonly bodyOf: (node: KrsNode) => KrsNode | undefined,
+  ) {}
+
+  /**
+   * The declaration whose `label` and `description`, as written and never as a
+   * merge filled them in, `node` shows: its body, or where it has none that of
+   * the first block with one that a path import went through. What that block
+   * *stands for* does not tell: a service put together from several files stands
+   * for a declaration of each, in the order they arrived, and shows the one its
+   * body is from (#4547).
+   */
+  private definitionOf(node: KrsNode): KrsNode | undefined {
+    return this.bodyOf(node) ?? this.definitions.get(node);
+  }
+
+  /** `block` takes the definition of `other`, where it has none. */
+  private inheritDefinition(block: KrsNode, other: KrsNode): void {
+    const definition = this.definitionOf(block) ? undefined : this.definitionOf(other);
+    if (definition) this.definitions.set(block, definition);
+  }
 
   /** `undefined` where no declaration without content that writes either arrived at `node`. */
   of(node: KrsNode): StubTexts | undefined {
@@ -41,8 +70,9 @@ export class StubTextRecord {
     return texts;
   }
 
-  /** What the declarations without content behind `other` write has arrived at `block` too. */
+  /** What `other` has of these arrived at `block` too: whole, or a path import went through it. */
   add(block: KrsNode, other: KrsNode): void {
+    this.inheritDefinition(block, other);
     const theirs = this.of(other);
     const mine = this.of(block);
     if (!theirs || theirs === mine) return;
@@ -55,8 +85,9 @@ export class StubTextRecord {
     }
   }
 
-  /** `to`, which takes the position of `from`, carries what `from` does. */
+  /** `to`, a place made for `from` or what takes its position, carries what `from` does. */
   copy(from: KrsNode, to: KrsNode): void {
+    this.inheritDefinition(to, from);
     const texts = this.of(from);
     if (texts) this.texts.set(to, texts);
   }
@@ -68,14 +99,12 @@ export class StubTextRecord {
     return texts !== undefined && (!known || givesText(known, texts));
   }
 
-  /**
-   * Whether `node` arriving at `held`, whose definition is `definition`, would
-   * change the `label` or `description` it shows.
-   */
-  changesShown(held: KrsNode, node: KrsNode, definition: KrsNode | undefined): boolean {
+  /** Whether `node` arriving at `held` would change the `label` or `description` it shows. */
+  changesShown(held: KrsNode, node: KrsNode): boolean {
     const theirs = this.of(node);
     const mine = this.of(held);
     if (!theirs || theirs === mine || (mine && !givesText(mine, theirs))) return false;
+    const definition = this.definitionOf(held);
     return (
       (theirs.label !== undefined &&
         mine?.label === undefined &&
@@ -87,14 +116,16 @@ export class StubTextRecord {
   }
 
   /**
-   * The `label` and `description` `node` shows: what `definition` writes, else
-   * what the declarations without content behind it write. `undefined` where
-   * none of those writes either and `node` does not stand for a definition it
-   * lacks the values of (`standsFor`).
+   * The `label` and `description` the service `node` shows: what its definition
+   * writes, else what the declarations without content behind it write.
+   * `undefined` where `node` already has them: its definition is its body, or it
+   * has none, and no declaration without content writes either. Asked once
+   * nothing more arrives.
    */
-  shown(node: KrsNode, definition: KrsNode | undefined, standsFor: boolean): StubTexts | undefined {
+  shown(node: KrsNode): StubTexts | undefined {
     const stub = this.of(node);
-    if (!stub && !standsFor) return undefined;
+    const definition = this.definitionOf(node);
+    if (!stub && definition === this.bodyOf(node)) return undefined;
     return {
       label: definition?.label ?? stub?.label,
       description: definition?.properties.description ?? stub?.description,
