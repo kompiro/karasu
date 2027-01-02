@@ -45,6 +45,7 @@ import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
 import { toDiffStateMaps } from "../diff/diff-state-maps.js";
 import { diffOrgViews } from "../diff/org-view-diff.js";
 import { mergeBoundarySides } from "./diff-boundary-sides.js";
+import { fillRemovedCardStyles } from "./diff-removed-styles.js";
 import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
@@ -299,12 +300,9 @@ export async function compileSystemDiff(
     NO_CYCLIC_TAG,
   );
 
-  // A removed card is drawn with the style it had, by its own path (#3197).
-  // `styles` comes from the after model, where a removed card has no path
-  // entry, so the renderer fell back to the bare id, which a same-named card in
-  // another frame answers on the multi-system root (ADR-2934). The same sheets
-  // resolve the before model; only removed cards' paths are taken from it, the
-  // way owner, boundary and facet membership are backfilled below.
+  // A removed card is drawn with the style it had (#3197). The same sheets resolve the
+  // before model; only the removed cards' values are taken from it, the way owner,
+  // boundary and facet membership are backfilled below.
   const beforeStyles = resolveStyles(
     beforeSystems,
     resolveSheets,
@@ -315,16 +313,7 @@ export async function compileSystemDiff(
     beforeResolved.krsFile.nodePathRanking,
     NO_CYCLIC_TAG,
   );
-  for (const [key, meta] of diffed.nodesByPath) {
-    if (meta.state !== "removed" || styles.nodesByPath.has(key)) continue;
-    const style = beforeStyles.nodesByPath.get(key);
-    if (style === undefined) continue;
-    styles.nodesByPath.set(key, style);
-    const painted = beforeStyles.paintedColorsByPath.get(key);
-    if (painted !== undefined) styles.paintedColorsByPath.set(key, painted);
-    const hints = beforeStyles.layoutHintsByPath.get(key);
-    if (hints !== undefined) styles.layoutHintsByPath.set(key, hints);
-  }
+  fillRemovedCardStyles(styles, beforeStyles, beforeSlice, diffed.nodesByPath);
 
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 

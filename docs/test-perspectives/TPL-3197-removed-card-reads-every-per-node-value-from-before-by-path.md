@@ -11,6 +11,7 @@ known_consumers:
   - compile-system-diff
 discovered_from:
   - issue: "#3197"
+  - issue: "#4552"
   - root_cause_file: "packages/core/src/compile/compile-diff.ts :: compileSystemDiff"
 related_to:
   - TPL-3126
@@ -32,10 +33,13 @@ compare モードは after の model から index と style を作り、before �
 
 発見事例（#3197）: `compileSystemDiff` は owner・boundary・scoped boundary・facet を `removed` のカードの path で before から補っていたが、style だけは after の model からしか解決していなかった。削除された `Admin.Mail [external]` は `Shop.Mail` の無地で、逆に削除された無地の `Shop.Mail` は生き残った `Admin.Mail` の赤で描かれた。
 
+発見事例（#4552）: 補いを before の path キーの map だけから引いていた。usecase の中の `resource` をページに出したカードは、usecase の横に立つので、自分の path がどの node の path でもない。before のページでも path では見つからず、id と annotation で引かれている。補いが空振りして、削除されたカードは既定の灰色で描かれ、同じテーブルを指す別の domain の参照や同じ id の entity が after に残っていれば、その色・バッジ・`column` で描かれた。**補う値は「before の path キーの map にあるもの」ではなく、before のページがそのカードに引く値**である。
+
 ## 想定される失敗モード
 
 - 削除されたカードが、別の枠にある同名のカードの色・形・バッジで描かれる（見た目は「削除された別の何か」に見える）
 - 同名のカードが 1 つしか無い fixture では bare id と path が同じ答えを返し、柵が素通りする
+- どの node の path でもない path を持つカード（`resource`）が、before の path キーの map に無いので補われない（#4552）
 - per-node の値を 1 種類足したとき、after からの解決だけを書き、before からの補いを足し忘れる
 
 ## チェックリスト
@@ -44,13 +48,15 @@ compare モードの描画に per-node の値を足す・変えるとき:
 
 - [ ] その値を `removed` のカードの path で before から補っているか（after 側に path がある値は上書きしない）
 - [ ] fixture に「別の system に同じ id のカードがあり、片方だけを削除する」ケースを、両方向（スタイルのある側を消す / ない側を消す）で入れたか
+- [ ] before のページがその値を path 以外（id と annotation）でも引くなら、同じ順で補っているか。fixture に `resource` のカードを入れたか（#4552）
 - [ ] 補う値と補わない値の境界（after を正とする値、たとえばラベルや宣言の順）を、意図して決めているか [judgment]
 
 ## 既知の対処パターン
 
 - `compileSystemDiff` は before 側のモデルを同じシート（before + after を連結した `assembleDiffSheets`）で解決し、`removed` のカードの path について `nodesByPath` / `paintedColorsByPath` / `layoutHintsByPath` を補う（#3197）。owner・boundary・facet の補いと同じ形
+- `fillRemovedCardStyles`（`compile/diff-removed-styles.ts`）は、削除されたカードの style を、ふつうのページと同じ関数（`resolveNodeStyle` と `cardAnnotationsOf`）で before から引く（#4552）。引き方を写さずに同じ関数を呼ぶので、ふつうのページの引き方が変わっても食い違わない
 
 ## 関連テスト
 
-- `packages/core/src/renderer/removed-card-style-by-path.test.ts`（同名のカードが別の system にあるとき、削除されたカードが自分のスタイルで描かれる。両方向）
+- `packages/core/src/renderer/removed-card-style-by-path.test.ts`（同名のカードが別の system にあるとき、削除されたカードが自分のスタイルで描かれる。両方向。`resource` のカード（#4552）と、`examples/` の全ページで中身をすべて消したときの柵も同じファイル）
 - `packages/core/src/renderer/multi-system-root-diff.test.ts`（owner・facet・boundary の補い。#3126）
