@@ -132,3 +132,12 @@ export function edgeOwnStyleKey(edge: KrsEdge & { written?: KrsEdge }): string {
 function quoteEdgeEndpoint(endpoint: string): string {
   return endpoint.includes("->") || /["\\#]/.test(endpoint) ? quotedIdLiteral(endpoint) : endpoint;
 }
+
+/** The marks that say a relation is not confirmed, strongest first (ADR-2585). */
+export const UNCONFIRMED_MARKS = ["projected", "inferred"] as const;
+export type UnconfirmedMark = (typeof UNCONFIRMED_MARKS)[number];
+
+/** The key of a merged line's style (#4539): its kind, and its strongest mark if any. */
+export function mergedStyleKey(kind: EdgeKind, mark: UnconfirmedMark | undefined): string {
+  return mark === undefined ? kind : `${kind}[${mark}]`;
+}

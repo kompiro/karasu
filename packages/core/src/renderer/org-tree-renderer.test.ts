@@ -256,6 +256,7 @@ function makeStyles(
     edges: new Map(),
     boundaryFrames: { base: {}, byId: new Map() },
     teamFrames: { base: {}, byId: new Map() },
+    mergedEdges: new Map(),
     paintedColors: new Map(),
     paintedColorsByPath: new Map(),
     defaultNodeStyle: base,

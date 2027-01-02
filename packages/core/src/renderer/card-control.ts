@@ -1,7 +1,8 @@
 import { DEFAULT_EMPTY_STATE_LABELS, type EmptyStateLabels } from "./empty-state-labels.js";
 
-/** The names of what a card draws to be pressed. Its corner icons and its chips. */
+/** The names of what a card draws to be pressed (its corner icons and its chips), and of a label that lists. */
 type CardControlLabel =
+  | "controlEdgeList"
   | "controlDetails"
   | "controlDeploy"
   | "controlDocuments"
@@ -12,7 +13,7 @@ type CardControlLabel =
 export type ControlAttributes = { role?: "button"; tabindex?: "0"; "aria-label"?: string };
 
 /**
- * Names a control of a card (#4495). `undefined` stands for a viewer that answers none
+ * Names a control of a card (#4495), or the label of a line (#4539). `undefined` stands for a viewer that answers none
  * (a static SVG): the chips are drawn there too, as text and not as buttons.
  */
 export type NameCardControl =

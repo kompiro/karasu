@@ -15,6 +15,7 @@
  */
 
 import type { ResolvedEdgeStyle } from "../types/style.js";
+import { edgeListAttributes } from "./edge-detail-attributes.js";
 import type { Point } from "./edge-geometry.js";
 import type { LayoutEdge } from "./layout-types.js";
 
@@ -102,11 +103,14 @@ export interface CanvasLabel {
  *   authored text, so it is not on the group as `data-edge-label` (ADR-1554)
  *   and a viewer has nothing to disclose it from. It is also never truncated.
  * - A label that is the **click target** of the aggregated-edge detail panel
- *   (`domainEdges`, ADR-463). Leaving it off the canvas would leave an
+ *   (`domainEdges`, ADR-463; `foldedRelations`, #4539). Leaving it off the canvas would leave an
  *   invisible control.
  */
 export function canvasLabel(
-  edge: Pick<LayoutEdge, "label" | "syntheticLabel" | "domainEdges" | "pairHalf">,
+  edge: Pick<
+    LayoutEdge,
+    "label" | "syntheticLabel" | "domainEdges" | "foldedRelations" | "pairHalf"
+  >,
   style: Pick<ResolvedEdgeStyle, "labelMaxChars" | "labelDisplay">,
   /** Direction of the segment the label sits on; read only on a paired half. */
   segDir?: Point,
@@ -116,7 +120,7 @@ export function canvasLabel(
   const prefix = cue.cue ?? "";
   if (edge.syntheticLabel) return { text: prefix + edge.label, display: "always", ...cue };
   const shown = displayEdgeLabel(edge.label, style.labelMaxChars);
-  const isControl = edge.domainEdges !== undefined && edge.domainEdges.length > 0;
+  const isControl = edgeListAttributes(edge) !== undefined;
   const display = isControl ? "always" : style.labelDisplay;
   return shown === edge.label
     ? { text: prefix + shown, display, ...cue }

@@ -36,7 +36,7 @@ karasu のリポジトリで使う skill は `.claude/skills/` 配下にあり�
 | Skill | 用途 |
 |---|---|
 | `/impl`, `/local-review`, `/verify` | 実装・ローカルレビュー・検証のセッションを、Issue か PR の番号を渡して始める |
-| `/branch-review` | ブランチの差分か過去の PR のレビュー |
+| `/branch-review` | ブランチの差分か過去の PR のレビュー（`docs/process.md` の手順 8 で当てる） |
 | `/coderabbit-converge` | High の PR の CodeRabbit のラウンド |
 | `/pr-verify` | マージ前の PR の確認 |
 | `/gh-stack` | stacked PR の操作（`github/gh-stack` の skill のコピー） |

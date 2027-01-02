@@ -1,6 +1,6 @@
 import { useId, useMemo } from "react";
 import { ghostKeyName } from "@karasu-tools/core";
-import type { DomainEdgeDetail } from "@karasu-tools/core";
+import type { DomainEdgeDetail, FoldedRelation } from "@karasu-tools/core";
 import { useTranslation } from "../i18n/index.js";
 import type { EdgeDetails, SingleEdgeDetail } from "../utils/edge-detail.js";
 import { isShownLink } from "../utils/linked-documents.js";
@@ -20,10 +20,11 @@ type EdgeDetailPanelProps = DetailPanelPlace &
     relations?: Relations;
   };
 
-/** The details of an edge: its label, description and links, then the domain edges folded into it. */
+/** The details of an edge: its label, description and links, then the edges it stands for. */
 export function EdgeDetailPanel({
   edge,
   domainEdges,
+  foldedRelations,
   onClose,
   relations,
   ...place
@@ -34,7 +35,9 @@ export function EdgeDetailPanel({
   // not import the translation table, so it stays English until a label is injected the
   // way `emptyStateLabels` is (docs/spec/i18n.md § core). The panel is on the app side of
   // that line and is translated.
-  const count = domainEdges && t("edgeDetail.domainEdges.count", { count: domainEdges.length });
+  const count = domainEdges
+    ? t("edgeDetail.domainEdges.count", { count: domainEdges.length })
+    : foldedRelations && t("edgeDetail.foldedRelations.count", { count: foldedRelations.length });
   const arrow = edge?.kind === "async" ? "⇢" : "→";
 
   return (
@@ -51,10 +54,30 @@ export function EdgeDetailPanel({
 
       {edge && <AuthoredDetails edge={edge} />}
 
-      {domainEdges && (
+      {count && (
         <div className="node-detail-section">
           {edge && <div className="node-detail-section-title">{count}</div>}
-          <DomainEdgeList domainEdges={domainEdges} />
+          <ul className="edge-detail-list">
+            {domainEdges?.map((e) => (
+              <ListedEdge
+                key={`${e.fromDomainId}->${e.toDomainId}#${e.label ?? ""}`}
+                route={`${e.fromDomainLabel} → ${e.toDomainLabel}`}
+                label={e.label}
+                diffState={e.diffState}
+              />
+            ))}
+            {foldedRelations?.map((e, index) => (
+              <ListedEdge
+                // Two relations of one pair can be written the same. The list never reorders.
+                // eslint-disable-next-line react/no-array-index-key
+                key={index}
+                route={`${e.fromLabel} ${e.kind === "async" ? "⇢" : "→"} ${e.toLabel}`}
+                label={e.label}
+                diffState={e.diffState}
+                marks={e.marks}
+              />
+            ))}
+          </ul>
         </div>
       )}
 
@@ -96,25 +119,28 @@ function AuthoredDetails({ edge }: { edge: SingleEdgeDetail }) {
 
 const MARKERS = { added: "+", removed: "-" } as const;
 
-function DomainEdgeList({ domainEdges }: { domainEdges: DomainEdgeDetail[] }) {
+interface ListedEdgeProps {
+  route: string;
+  label?: string;
+  diffState?: DomainEdgeDetail["diffState"] | FoldedRelation["diffState"];
+  /** The tags that say a relation is not confirmed, as the model writes them. */
+  marks?: FoldedRelation["marks"];
+}
+
+/** One of the edges that a line stands for. */
+function ListedEdge({ route, label, diffState, marks }: ListedEdgeProps) {
   return (
-    <ul className="edge-detail-list">
-      {domainEdges.map((e) => (
-        <li
-          key={`${e.fromDomainId}->${e.toDomainId}#${e.label ?? ""}`}
-          className={`edge-detail-item ${e.diffState ? `edge-detail-item--${e.diffState}` : ""}`.trim()}
-        >
-          {e.diffState && (
-            <span className="edge-detail-marker" aria-hidden="true">
-              {e.diffState === "added" || e.diffState === "removed" ? MARKERS[e.diffState] : " "}
-            </span>
-          )}
-          <span className="edge-detail-route">
-            {e.fromDomainLabel} → {e.toDomainLabel}
-          </span>
-          {e.label && <span className="edge-detail-label-text">"{e.label}"</span>}
-        </li>
-      ))}
-    </ul>
+    <li className={`edge-detail-item ${diffState ? `edge-detail-item--${diffState}` : ""}`.trim()}>
+      {diffState && (
+        <span className="edge-detail-marker" aria-hidden="true">
+          {diffState === "added" || diffState === "removed" ? MARKERS[diffState] : " "}
+        </span>
+      )}
+      <span className="edge-detail-route">
+        {route}
+        {marks?.map((mark) => ` [${mark}]`).join("")}
+      </span>
+      {label && <span className="edge-detail-label-text">"{label}"</span>}
+    </li>
   );
 }

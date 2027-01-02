@@ -2,7 +2,7 @@ import { displayGroupId } from "../types/group-key.js";
 import type { KrsNode, KrsEdge } from "../types/ast.js";
 import { unionEdgeFacets } from "../types/ast.js";
 import { foldedEdge } from "./card-edge.js";
-import { diffStateFolder, makeStubNode } from "./collapse-stub.js";
+import { diffStateFolder, makeStubNode, type SwallowedEdges } from "./collapse-stub.js";
 
 /**
  * Per-group collapse for the system-view "Group by: team" mode (Issue #1858,
@@ -65,6 +65,11 @@ interface GroupCollapseResult {
    * undecorated, matching the pre-collapse render). Empty otherwise.
    */
   foldedEdgeDiffState: Map<string, string>;
+  /**
+   * What the collapse left out of `edges` one by one: the edges each re-targeted line
+   * stands for, and the ones inside each stub, by its id (#4539).
+   */
+  swallowed: SwallowedEdges;
 }
 
 /**
@@ -102,6 +107,7 @@ export function collapseGroups(
       stubGroup,
       remapEndpoint: (id) => id,
       foldedEdgeDiffState: new Map(),
+      swallowed: { byLine: new Map(), inside: new Map() },
     };
   }
 
@@ -151,6 +157,7 @@ export function collapseGroups(
   };
   const outEdges: KrsEdge[] = [];
   const stubEdges = new Map<string, KrsEdge>();
+  const swallowed: SwallowedEdges = { byLine: new Map(), inside: new Map() };
   // The original diff states that fold onto each stub edge (#1886), re-keyed
   // by the render lookup form (`diffStateFolder`, shared with the category axis).
   const diffFold = diffStateFolder(edgeDiffState);
@@ -164,7 +171,11 @@ export function collapseGroups(
       outEdges.push(edge);
       continue;
     }
-    if (from === to) continue; // both endpoints folded into the same stub
+    if (from === to) {
+      // Both endpoints folded into the same stub.
+      swallowed.inside.set(from, (swallowed.inside.get(from) ?? 0) + 1);
+      continue;
+    }
     // Re-key this re-targeted edge's diff state onto the stub edge (decoration
     // keyed on the pre-collapse endpoints would otherwise miss the stub id and
     // render undecorated - TPL-1886).
@@ -172,6 +183,7 @@ export function collapseGroups(
     const key = `${from} ${to} ${edge.kind}`;
     const foldedInto = stubEdges.get(key);
     if (foldedInto) {
+      swallowed.byLine.get(foldedInto)?.push(edge);
       // Facet membership folds onto the stub edge the way diff state does just
       // above: it is a set, so the union is true of the bundle, and dropping it
       // with the duplicate would make collapsing a group take the overlay away
@@ -182,6 +194,7 @@ export function collapseGroups(
     }
     const stub = foldedEdge(edge, from, to);
     stubEdges.set(key, stub);
+    swallowed.byLine.set(stub, [edge]);
     outEdges.push(stub);
   }
 
@@ -191,5 +204,6 @@ export function collapseGroups(
     stubGroup,
     remapEndpoint: remap,
     foldedEdgeDiffState: diffFold.folded(),
+    swallowed,
   };
 }

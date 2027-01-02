@@ -5,10 +5,10 @@
 > `docs/process.md` と同じ規律で書く。「今どうするか」だけを書き、経緯は ADR / Issue に置く
 > （[ADR-2351](../adr/2351-process-md-holds-instructions.md)）。
 
-**CodeRabbit の初回レビューは `/engineering:code-review` の修正を反映したコードに当てる。** CodeRabbit が
+**CodeRabbit の初回レビューは、手順 8 のレビューの修正を反映したコードに当てる。** CodeRabbit が
 自分でレビューするのは、High と Design の PR が draft を外れたときの 1 回だけで、それ以降は頼んだときだけ
 レビューする。どちらも review 枠を 1 回使い（rate limit で弾かれた試行は使わない）、枠の補充レートは直近 7 日の
-利用量が増えるほど下がる。PR を ready で開いてから `/engineering:code-review` を当てると、直す前の
+利用量が増えるほど下がる。PR を ready で開いてから手順 8 のレビューを当てると、直す前の
 コードと直した後のコードで 2 回使う。レビューは PR を作る前に base ブランチとの差分へ当てるので、
 修正は PR の最初の push に含まれる。順序の決定と計測値は
 [ADR-2898](../adr/2898-draft-first-code-review.md)、レビュー対象を base との差分にした決定は
@@ -26,6 +26,11 @@ Medium と Low では CLI が CodeRabbit の唯一の目になる。
 で実行する（理由を付けない ready は拒否される）。Low の PR は CLI を飛ばせない（下の「リスク段階」）ので、
 draft を経ずに作る Low の ADR の PR でも CLI が使えなければ、`risk: medium` に上げて draft で作る。決定は
 [ADR-3326](../adr/3326-coderabbit-cli-once-before-ready.md) と ADR-3342。
+
+**手順 8〜10 のコマンドが比べる相手に書いた `origin/main` は、PR の base を指す。** base が `main` でなければ、先に
+`git fetch origin <base>` を打ち、ここと [decisions.md](decisions.md) のどのコマンドでも `origin/<base>` に替える。`--base` を取る `tier.ts` の
+コマンドと記録の `render` は、書かなければ `origin/main` と比べるので `--base origin/<base>` を付ける。`/branch-review` にはブランチ名の後に
+`base=origin/<base>` を付け、`review-<N>` への依頼には base も書く。合意済みの Design Doc の版を読む `origin/main` だけは替えない。
 
 ### リスク段階
 
@@ -266,21 +271,21 @@ High 以外では Review tier がこれを検査する。High でも、Claude �
 生成物が head から生成し直した結果とちょうど一致することを `Validate` が確かめるので、読む差分が無い。
 
 ```
-node scripts/review/local-review-record.ts render --findings <findings.json> --into <本文ファイル>
+node scripts/review/local-review-record.ts render --findings <findings.json> --reviewers "<当てたレビュアー>" --into <本文ファイル>
 gh pr edit <n> --body-file <本文ファイル>
 ```
 
 `render` は見出しの下を `<details>` に畳み、summary に指摘の件数と対応の内訳を書く（#3875）。
 `Reviewers:`・`Waived:`・`Verification:` の行と表のセルは、`<` の直後にゼロ幅スペースを入れて書くので、
 渡した文にタグがあっても畳みは閉じず、読み戻すときに取り除く。記録を直すときは本文を手で書き換えず、`render` を
-やり直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
+やり直す。`render` が前の記録を読めないと言ったときだけ、その記録を本文から消し、`--reviewers` を付けて作り直す。1 行の対応だけなら `answer --into <本文ファイル> --row <#> --disposition <対応>` で直せる。PR 本文の
 `## TPL impact` も同じく `<details>` に畳み、summary に `Cited: <引用した TPL の ID>` か `N/A` を書く。
 
 `<findings.json>` は `{reviewer, sev, where, finding, disposition}` の配列で、対応は `fixed in <sha>`・
 `declined: <理由>`・`→ #<Issue>: <理由>` のどれかで書き、後の 2 つには当てた原則の ID を付ける（`→ #3900: <理由> (P1a)`）。
 Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書く。kompiro に聞いた指摘には付けず、`declined: asked in For Reviewers` などと書く（[decisions.md](decisions.md)「決めたことを残す」）。ID の付いた行があれば、`render` は `## Decided by Claude` 節も作って記録の
-直前に置く。レビュアーは `engineering`（/engineering:code-review）、`code-review`（組み込みの
-`/code-review`。下の「手順 8 で組み込みの `/code-review` も当てる PR」）、`cli`
+直前に置く。レビュアーは `engineering`（/engineering:code-review）、`branch-review`
+（/branch-review）、`code-review`（組み込みの `/code-review`。この 2 つは下の「手順 8 の 1 回目に足すレビュアー」）、`cli`
 （CodeRabbit CLI）、`coderabbit`（PR での CodeRabbit のレビュー）、`design`（Design Doc との照合）、`impl`（作業中に Claude が
 自分で見つけた問題）と書く。対応の
 `no deviation` は `design` の行にだけ使える。Design での CodeRabbit の 1 回の指摘も同じ表に
@@ -298,28 +303,43 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 - 記録を作れない事情（人間が手で作った PR など）は `Waived: <理由>` と書く
 - 記録は自己申告で、check が見るのは形式と、記録が HEAD を覆っているかだけである
 
-#### 手順 8 で組み込みの `/code-review` も当てる PR
+#### 手順 8 の 1 回目に足すレビュアー
 
-**到達状態**: 手順 8 に入る時点の段階が High で、そのときの差分（`git diff --name-only origin/main...HEAD`）に `packages/` の下の
-ファイルがある PR では、記録の `Reviewers:` に `/code-review high` があり、その指摘が `code-review` の行として対応つきで入っている
-（指摘が 0 件なら `Reviewers:` だけ）。決定は [ADR-4194](../adr/4194-code-review-in-step-8.md)。
+**到達状態**: 手順 8 を行ったどの PR でも、記録の `Reviewers:` に `/branch-review` がある。手順 8 に入る時点の段階が High で、
+そのときの base との差分（`git diff --no-renames --name-only origin/main...HEAD`。`packages/` の外へ移したファイルも移動元が出る）に
+`packages/` の下のファイルがある PR では、`/code-review high` もある。
+それぞれの指摘は `branch-review`・`code-review` の行として対応つきで入っている（0 件なら `Reviewers:` だけ）。決定は
+[ADR-3684](../adr/3684-branch-review-beside-engineering-review.md) と [ADR-4194](../adr/4194-code-review-in-step-8.md)。
 
-- **当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と差分で決める。
-  後で段階や差分が変わっても判定し直さない
-- **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回だけ当てる。実装しているセッションが
-  Skill ツールで `/code-review high origin/main...HEAD` を呼ぶ（`review-<N>` に手順 8 を頼んでいても、これは自分で呼ぶ）。
-  範囲で渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない。直したあとに
-  当て直さない（直した箇所は手順 8 の 2 回目以降が見る）
+| 当てる PR | 呼び方 |
+| --- | --- |
+| すべて（段階を問わない） | `/branch-review <作業ブランチ名>` |
+| High で `packages/` を変える | `/code-review high origin/main...HEAD`（作業ブランチの worktree で） |
+
+- **`/code-review` を当てるかの判定**：手順 8 に入る前に `node scripts/review/tier.ts classify` で段階を出し、そのときの段階と
+  差分で決める。後で段階や差分が変わっても判定し直さない
+- **当てる時点**：`/engineering:code-review` の 1 回目と同じ HEAD に、指摘を直す前に 1 回ずつ当てる。実装しているセッションが、
+  `/engineering:code-review` を subagent か `review-<N>` に頼むのと同じ応答の中で、まとめて Skill ツールで呼ぶ（`review-<N>` には
+  頼まない）。2 つは 1 つずつ動く。fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、
+  応答を分けると、ほかのレビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
+  2 回目以降が見る）。PR を作ったあとに足したコミットにも当てない
+- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が `main` でないときの
+  書き方は、この文書の冒頭にある。
+  `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
+- **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
+  origin より遅れていると、`/branch-review` だけが origin のコミットを読む。そのときはブランチを origin に揃え、古い HEAD を
+  読んだほうのレビュアーを当て直す
 - **fork で動いたか**：Skill の結果が `forked execution` でなければ、呼んだセッションの中で実装の文脈ごと動いている。
-  指摘は同じに扱い、`Reviewers:` に `/code-review high (inline)` と書く
-- **記録**：レビュアーは `code-review`。指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。重大度は、
-  `/code-review` が付けた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、重大度の名前が無い指摘は
-  `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。`render` の既定の `Reviewers:` に `/code-review high` は入らないので、指摘が 0 件でも
-  次の `--reviewers` を渡す（fork で動かなかったときは `/code-review high (inline)` に、CLI を飛ばしたときは最後を
-  `coderabbit CLI skipped: <理由>` に書き換える）
+  指摘は同じに扱い、`Reviewers:` に `/branch-review (inline)`・`/code-review high (inline)` と書く
+- **記録**：指摘はほかのレビュアーのものと同じに確かめて扱う（上の「指摘の重大度と対応」）。`/branch-review` の重大度は
+  そのまま書く。`/code-review` の重大度は、付いた名前を記録の 4 つの名前に写して書く。`important` と `pre_existing` と、
+  重大度の名前が無い指摘は `Major`、`nit` は `Minor` で、名前を写すだけで重さは付け替えない。記録を初めて作るときは、指摘が 0 件でも、
+  `render` に `--reviewers` を次の形で渡す。既定の `Reviewers:` は `/engineering:code-review` と CLI だけを書く（当てていないレビュアーを当てたと
+  書かないため）。`/code-review` を当てていなければ外し、CLI を飛ばしたときは、最後を `coderabbit CLI skipped: <理由>` に
+  書き換える。作り直すときは、`--reviewers` を渡さなければ前の行が残る
 
   ```
-  --reviewers "/engineering:code-review (fresh subagent), /code-review high, coderabbit CLI --deep"
+  --reviewers "/engineering:code-review (fresh subagent), /branch-review (forked), /code-review high, coderabbit CLI --deep"
   ```
 
 ### セッション同士のやりとり
@@ -361,7 +381,7 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   kompiro に知らせる（`review-<N>` は依頼を送らない）。`declined` を受けたセッションは依頼をやり直さない。相手が待機状態になったことは、作業を
   終えた合図にしない（`notify_when_idle` は使わない）
 - **ローカルレビュー**：`impl-<N>` は手順 8 の各回を、手順 8 を終えてから手順 9 の CLI を、`review-<N>` に頼む（ブランチ・
-  worktree・HEAD を書く）。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
+  worktree・HEAD を書く）。1 回目に足すレビュアー（上の節）は頼まず、自分で当てる。返事を待つあいだはブランチにコミットしない。`review-<N>` はその worktree で、手順 8 の回には
   毎回新しい subagent で `/engineering:code-review` を、CLI には `coderabbit review --agent --deep --base origin/main --committed`
   を当てる。`review-result` には、`{reviewer, sev, where, finding}` の配列、レビューしたコミット、CLI の依頼なら当てたか
   （当てなかったなら理由）を入れる。手順 8 の回の返事には書かない（`impl-<N>` はこれで返事の種類を見分ける）。`review-<N>` はファイルを書き換えず、対応も決めない。`review-<N>` が当てた CLI のレビューは

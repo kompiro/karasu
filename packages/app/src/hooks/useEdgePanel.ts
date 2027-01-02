@@ -1,9 +1,16 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type RefObject } from "react";
 import { canFocus, edgesBetween, readFocusSource } from "../components/focus-canvas/build.js";
 import type { Focus } from "../components/focus-canvas/focus-types.js";
 import { lineInfoKey } from "../components/focus-canvas/info-button.js";
 import { followVisit, type Visit, visitOf } from "../components/focus-canvas/use-focus-trail.js";
-import type { EdgeDetails, EdgeLine } from "../utils/edge-detail.js";
+import { takesFocus } from "../keyboard/return-place.js";
+import {
+  lineAt,
+  listedTwinOf,
+  readEdgeList,
+  type EdgeDetails,
+  type EdgeLine,
+} from "../utils/edge-detail.js";
 import type { DetailPanelState, PanelPlace } from "./detail-panel-state.js";
 import type { OpenedFocus, PlaceOnCanvas } from "./useOverCanvas.js";
 
@@ -13,6 +20,7 @@ interface UseEdgePanelArgs {
   calcAnchor: (target: Element) => PanelPlace | null;
   detailPanel: DetailPanelState | null;
   setDetailPanel: (panel: DetailPanelState) => void;
+  focusRequestsRef: RefObject<number>;
 }
 
 /**
@@ -38,6 +46,7 @@ export function useEdgePanel({
   calcAnchor,
   detailPanel,
   setDetailPanel,
+  focusRequestsRef,
 }: UseEdgePanelArgs) {
   const panel = detailPanel?.kind === "edge" ? detailPanel : null;
   const drawn = panel?.svg;
@@ -63,9 +72,9 @@ export function useEdgePanel({
       details: EdgeDetails,
       line: EdgeLine | null,
       target: Element,
-      over?: { focus: OpenedFocus; place: PlaceOnCanvas },
+      over?: { focus: OpenedFocus; place?: PlaceOnCanvas },
     ) => {
-      const anchor = calcAnchor(over?.place.at ?? target);
+      const anchor = calcAnchor(over?.place?.at ?? target);
       if (!anchor) return;
       const source = readFocusSource(svg);
       const focus: Focus | null = line && { kind: "edge", from: line.from, to: line.to };
@@ -77,14 +86,28 @@ export function useEdgePanel({
         svg,
         focus: over?.focus,
         ...anchor,
-        ...(over && { overCanvas: over.place.overCanvas }),
+        ...(over?.place && { overCanvas: over.place.overCanvas }),
       });
     },
     [calcAnchor, setDetailPanel, svg, systems],
   );
 
+  /** Opens what the line with the label `label` stands for. `byKey`: focus moves in, and back to it. */
+  const openEdgeList = useCallback(
+    (label: Element, byKey: boolean) => {
+      const list = readEdgeList(label);
+      if (!list) return;
+      const layer = label.closest("svg")?.parentElement ?? null;
+      const giveBack = () => takesFocus(listedTwinOf(label, layer));
+      const focus = byKey && { id: (focusRequestsRef.current += 1), returnTo: label, giveBack };
+      openEdgePanel(list, lineAt(label), label, focus ? { focus } : undefined);
+    },
+    [openEdgePanel, focusRequestsRef],
+  );
+
   return {
     openEdgePanel,
+    openEdgeList,
     /** What the ⓘ of the panel's line is found by, on the canvas on screen. */
     edgeInfoKey:
       panel?.line && now

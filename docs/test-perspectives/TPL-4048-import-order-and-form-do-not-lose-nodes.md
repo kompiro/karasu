@@ -12,6 +12,7 @@ known_consumers:
 discovered_from:
   - issue: "#4048"
   - issue: "#4183"
+  - issue: "#4547"
   - root_cause_adr: "ADR-1381"
 related_to:
   - TPL-1381
@@ -46,13 +47,14 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - 衝突を、出会ったファイルの merge ごとに報告する。同じ衝突が何度も出て、ファイルによって残す側が違うと、エントリに残った宣言まで直すように読める（#4183）
 - 中身を置き換える経路が、ほかの経路の足した部分を捨てる。順序を入れ替えると残る（#4045）
 - 「定義は別にある」とだけ言う宣言を、中身のある宣言と同じに数える。定義が届くと衝突になるか、名指しなら定義のほうが診断なしに捨てられる（#4045）
+- 合わせたノードをさらに import した側が、どの宣言の `label` を見せるかを、背後にある宣言の並び（届いた順）から決め直す。import 元が自分で見せるものと違う値が、診断なしに出る（#4547）
 
 ## チェックリスト
 
 - [ ] 同じノードを持ち込む書き方を 2 つずつ、**両方の順序で**組み合わせ、単独で持ち込めるものがすべてそろい、同じ宣言が 2 つに増えない
 - [ ] 届いたのに結果に無いノードがあるとき、そのノードか祖先に診断がある
 - [ ] 順序を入れ替えても、衝突の有無が同じである。衝突が無ければ、ノードの集合（重複も数える）と、出る診断のコードと対象の id も同じである
-- [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る
+- [ ] 別のファイルが一部を足したマージ結果を import する形も、上の組み合わせに入る。そのノードを通るだけの import も、import 元が自分で見せるのと同じ `label` / `description` を見せる
 - [ ] 新しい書き方を足したら、上の組み合わせの一覧に入る
 
 2 つの宣言の場所が重なったときにどちらの境界と facet が残るかは、[#4070](https://github.com/kompiro/karasu/issues/4070) が直るまで除く。
@@ -63,6 +65,7 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - 「既に同じ id がある」ときの処理を 1 つにまとめ、経路には「何をどこに置くか」だけを決めさせる
 - 一部を置くために作った親と、本体を持つノードを区別する。前者は本体が届いたら埋める
 - 中身の無い宣言は、本体とは別に記録する。タグのように、その宣言に書かれたものが勝つ項目は、届いた順序によらずその記録から決める
+- どの宣言の値を見せるかは、背後にある宣言の集まりとは別に記録し、そのノードから作ったノードへ引き継ぐ（`StubTextRecord`、`packages/core/src/fs/stub-texts.ts`）。集まりの並びから読み直さない
 - 合わせられない部分は、その場所で報告する。衝突は merge のあいだ集めておき、エントリのモデルができてから、そこに残らなかった宣言の `loc` で 1 回だけ報告する（`CollisionReports`、`packages/core/src/fs/collision-reports.ts`）
 - `NodeArrival`（`packages/core/src/fs/node-arrival.ts`）がこの規則を持ち、`BlockOwnership` が「どの宣言の本体を持つか」を記録する。同じ id の別の宣言が並べるトップレベルでは、`TopLevelIndex` が「同じ宣言のノード」を探す。`deploy` のユニットと `organization` の team は `DeployOrgMerge`（`packages/core/src/fs/deploy-org-merge.ts`）が合わせ、衝突を同じ形で報告する
 
@@ -74,6 +77,7 @@ ADR-1381 は、同じ宣言が 2 回届いたら 1 つにまとめ、別々の�
 - `packages/core/src/fs/import-not-placed.test.ts`：素の id の行き先の `system` が無い形と、診断の出ない形。`import-arrival.test.ts` は、`system` の無い entry で、ノードが欠けたときにだけ診断が出ることを組み合わせで確かめる
 - `packages/core/src/fs/import-resolver.test.ts`：個別の形の回帰テスト。組み合わせを網羅してはいない
 - `packages/core/src/fs/import-merge-tables.test.ts`：再オープンの規則の表
+- `packages/core/src/fs/service-stub-texts.test.ts`：「a path import through a service put together from two files (#4547)」。2 つの import を組み合わせた中間のファイルを path import が通るとき、中間のファイルが自分で見せるのと同じ `label` / `description` になることを、形の全部の組で確かめる（4 つ目の項目の後半）。形の一覧は手で持つ表なので、印は付けない
 
 ## 派生元 spec
 

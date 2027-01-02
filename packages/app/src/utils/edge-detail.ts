@@ -1,5 +1,6 @@
-import type { DomainEdgeDetail, LinkEntry } from "@karasu-tools/core";
+import type { DomainEdgeDetail, FoldedRelation, LinkEntry } from "@karasu-tools/core";
 import { CARD_EDGE, edgeEndOf } from "../components/focus-canvas/edge-selectors.js";
+import { twinOf } from "../keyboard/control-rows.js";
 import { isShownLink } from "./linked-documents.js";
 
 /**
@@ -16,10 +17,21 @@ export interface SingleEdgeDetail {
   links: Pick<LinkEntry, "url" | "label" | "document">[];
 }
 
-/** What a detail panel shows of an edge: what its author wrote, the domain edges folded into it, or both. */
+/**
+ * What a drawn line stands for besides itself: the domain edges of an aggregated edge,
+ * or the relations of a line that ends on a folded card of a `database` canvas (#4539).
+ */
+export type EdgeList =
+  | { domainEdges: DomainEdgeDetail[]; foldedRelations?: undefined }
+  | { domainEdges?: undefined; foldedRelations: FoldedRelation[] };
+
+/** What a detail panel shows of an edge: what its author wrote, what it stands for, or both. */
 export type EdgeDetails =
-  | { edge: SingleEdgeDetail; domainEdges?: DomainEdgeDetail[] }
-  | { edge?: undefined; domainEdges: DomainEdgeDetail[] };
+  | ({ edge: SingleEdgeDetail } & (
+      | EdgeList
+      | { domainEdges?: undefined; foldedRelations?: undefined }
+    ))
+  | ({ edge?: undefined } & EdgeList);
 
 /** Tells an edge between two cards from the others: its cards (`edgeEndOf`), its kind and its label. */
 export interface EdgeLine {
@@ -53,25 +65,60 @@ export function readEdgeDetail(edge: Element): SingleEdgeDetail {
   };
 }
 
-/** The domain edges that the label `group` of an aggregated edge stands for; null when it names none. */
-export function readDomainEdges(group: Element | null): DomainEdgeDetail[] | null {
-  const raw = group?.getAttribute("data-domain-edges");
-  if (!raw) return null;
+/** The label of a line that stands for more than itself. It says what in its attribute. */
+export const LISTED_LABEL = ":is([data-domain-edges], [data-folded-relations])";
+
+/**
+ * The label whose list a press on `target` opens: the one pressed, or the one of the
+ * merged line pressed. The ends of that line can be folded cards, so the Relations
+ * canvas has nothing more to say about it.
+ */
+export function listedLabelAt(target: Element): Element | null {
+  return (
+    target.closest(LISTED_LABEL) ??
+    target.closest(CARD_EDGE)?.querySelector("[data-folded-relations]") ??
+    null
+  );
+}
+
+/** What the line with the label `group` stands for; null when it names nothing. */
+export function readEdgeList(group: Element | null): EdgeList | null {
+  const domainEdges = group?.getAttribute("data-domain-edges");
+  const foldedRelations = group?.getAttribute("data-folded-relations");
   try {
-    return JSON.parse(raw) as DomainEdgeDetail[];
+    if (domainEdges) return { domainEdges: JSON.parse(domainEdges) as DomainEdgeDetail[] };
+    if (foldedRelations) {
+      return { foldedRelations: JSON.parse(foldedRelations) as FoldedRelation[] };
+    }
   } catch {
-    return null; // malformed JSON: as for an edge without them
+    // malformed JSON: as for a line that stands for itself
   }
+  return null;
+}
+
+/**
+ * The label of a new drawing in `layer` that stands for `label`, which was pressed from the
+ * keyboard: that of the line between the same two cards.
+ */
+export function listedTwinOf(label: Element, layer: Element | null): Element | undefined {
+  const lineOf = (el: Element) => {
+    const line = lineAt(el);
+    // An id can have a space in it.
+    return line && JSON.stringify([line.from, line.to, line.kind]);
+  };
+  return twinOf(label, layer, (drawing) =>
+    [...drawing.querySelectorAll(LISTED_LABEL)].filter((el) => lineOf(el) === lineOf(label)),
+  );
 }
 
 /** All there is to read about an edge besides its label; null when that is nothing. */
 export function readEdgeDetails(edge: Element): EdgeDetails | null {
   const own = readEdgeDetail(edge);
-  const domainEdges = readDomainEdges(edge.querySelector("[data-domain-edges]"));
+  const list = readEdgeList(edge.querySelector(LISTED_LABEL));
   // A link the panel leaves out is nothing to open it for.
   const hasOwn = !!own.description?.trim() || own.links.some(isShownLink);
-  if (domainEdges === null) return hasOwn ? { edge: own } : null;
-  return hasOwn || own.label ? { edge: own, domainEdges } : { domainEdges };
+  if (list === null) return hasOwn ? { edge: own } : null;
+  return hasOwn || own.label ? { edge: own, ...list } : list;
 }
 
 /** The line that `target` is part of; null for one that does not run between two cards. */

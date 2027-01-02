@@ -1,4 +1,5 @@
-import { edgeDetailAttributes } from "./edge-detail-attributes.js";
+import { edgeDetailAttributes, listingLabel } from "./edge-detail-attributes.js";
+import type { ControlAttributes } from "./card-control.js";
 import type { ResolvedEdgeStyle } from "../types/style.js";
 import { arrowMarkerId } from "./arrow-markers.js";
 import type { HopMark, LayoutEdge } from "./layout-types.js";
@@ -178,6 +179,8 @@ export function renderEdge(
   ends: { from: EdgeEnd; to: EdgeEnd } = { from: { id: edge.from }, to: { id: edge.to } },
   /** See {@link edgeDetailAttributes}. */
   withDocuments = false,
+  /** What makes the label of a line that lists a button; empty where the viewer answers no press. */
+  listButton: ControlAttributes = {},
 ): string {
   const { fromPoint, toPoint } = edge;
   const points: Point[] = [fromPoint, ...(edge.waypoints ?? []), toPoint];
@@ -318,32 +321,7 @@ export function renderEdge(
             escapeXml(drawn.text.slice(drawn.cue.length))
         : escapeXml(drawn.text),
     );
-
-    if (edge.domainEdges && edge.domainEdges.length > 0) {
-      // Wrap in a clickable group so PreviewPane can open a detail panel on click.
-      // A transparent hit rect widens the click target beyond the text bounding box.
-      const hitRect = el("rect", {
-        class: "krs-edge__label-hit", // left unstroked in compare mode (#4173)
-        x: midX - 60,
-        y: midY - 20,
-        width: 120,
-        height: 18,
-        fill: "transparent",
-        "pointer-events": "all",
-      });
-      parts.push(
-        el(
-          "g",
-          {
-            "data-domain-edges": JSON.stringify(edge.domainEdges),
-            style: "cursor:pointer",
-          },
-          hitRect + "\n" + labelText,
-        ),
-      );
-    } else {
-      parts.push(labelText);
-    }
+    parts.push(listingLabel(edge, listButton, labelText, { x: midX, y: midY }));
   }
 
   return el(

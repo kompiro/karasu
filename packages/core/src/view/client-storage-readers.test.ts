@@ -6,7 +6,8 @@
  * block and a client share the id (TPL-1720).
  */
 import { describe, it, expect } from "vitest";
-import { compile } from "../compile/compile.js";
+import { compile, compileProject } from "../compile/compile.js";
+import { InMemoryFileSystemProvider } from "../fs/in-memory-provider.js";
 import { extractView } from "./view-extract.js";
 import { withUnassignedSystem } from "./unassigned-system.js";
 import { Parser } from "../parser/parser.js";
@@ -178,6 +179,97 @@ system S {
     expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
       ["Save"],
       undefined,
+    ]);
+  });
+
+  it("lists every usecase of a storage, and names the domain of those that share a label (#4550)", () => {
+    const save = (id: string) =>
+      `usecase ${id} { label "Save" resource WebApp.Theme { operations update } }`;
+    const src = `
+system S {
+  client WebApp [web] { resource localStorage Theme "karasu-theme" }
+  service App {
+    domain D1 { ${save("SaveA")} }
+    domain D2 { label "Look" ${save("SaveB")} }
+    domain D3 { usecase Load { resource WebApp.Theme { operations read } } }
+  }
+}
+`;
+    const result = compile(src, { viewPath: ["S"] });
+    if (result.diagramType !== "system") throw new Error("expected a system result");
+    expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
+      ["Save (D1)", "Save (Look)", "Load"],
+    ]);
+  });
+
+  it("names no domain when the usecases that share a label reference different storages", () => {
+    const src = `
+system S {
+  client WebApp [web] {
+    resource localStorage Theme "karasu-theme"
+    resource localStorage Lang "karasu-lang"
+  }
+  service App {
+    domain D1 { usecase Save { resource WebApp.Theme { operations update } } }
+    domain D2 { usecase Save { resource WebApp.Lang { operations update } } }
+  }
+}
+`;
+    const result = compile(src, { viewPath: ["S"] });
+    if (result.diagramType !== "system") throw new Error("expected a system result");
+    expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
+      ["Save"],
+      ["Save"],
+    ]);
+  });
+
+  it("lists a usecase once when two of its lines reference the storage", () => {
+    const src = `
+system S {
+  client WebApp [web] { resource localStorage Theme "karasu-theme" }
+  service App {
+    domain Look {
+      usecase SetTheme {
+        resource WebApp.Theme { operations read }
+        resource WebApp.Theme { operations update }
+      }
+    }
+  }
+}
+`;
+    const result = compile(src, { viewPath: ["S"] });
+    if (result.diagramType !== "system") throw new Error("expected a system result");
+    expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
+      ["SetTheme"],
+    ]);
+  });
+
+  it("lists a usecase once when an import places its service in two systems", async () => {
+    const fs = new InMemoryFileSystemProvider();
+    await fs.writeFile(
+      "/p/app.krs",
+      `service App {
+  domain Look { usecase SetTheme { resource WebApp.Theme { operations update } } }
+}`,
+    );
+    await fs.writeFile(
+      "/p/index.krs",
+      `import { App } from "./app.krs"
+system Shop {
+  client WebApp [web] { resource localStorage Theme "karasu-theme" }
+  WebApp -> App
+}
+system Admin {
+  client Console [web] {}
+  Console -> App
+}`,
+    );
+    const result = await compileProject("/p/index.krs", fs, { viewPath: ["Shop"] });
+    if (result.diagramType !== "system") throw new Error("expected a system result");
+    // Both systems hold the service, so the walk does meet the usecase twice.
+    expect(result.systems.map((s) => s.children.some((c) => c.id === "App"))).toEqual([true, true]);
+    expect(result.nodeMetadata.get("WebApp")?.resources?.map((r) => r.usecases)).toEqual([
+      ["SetTheme"],
     ]);
   });
 

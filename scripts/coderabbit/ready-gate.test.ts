@@ -201,7 +201,7 @@ describe("gh wrapper: gh pr ready", () => {
     const result = run("gh pr ready 12", gh, reviews());
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("PR #12");
-    expect(result.stderr).toContain("/engineering:code-review");
+    expect(result.stderr).toContain("/engineering:code-review and /branch-review");
     expect(result.stderr).toContain(
       `coderabbit review --agent --deep --base-commit ${BASE} --committed`,
     );
@@ -554,6 +554,7 @@ describe("gh wrapper: gh pr create", () => {
     expect(result.status).toBe(1);
     // Refused for the review, not because a misread base could not be found.
     expect(result.stderr).toContain("no completed local CodeRabbit CLI review");
+    expect(result.stderr).toContain("/engineering:code-review and /branch-review");
     expect(calls(gh)).toEqual([]);
   });
 

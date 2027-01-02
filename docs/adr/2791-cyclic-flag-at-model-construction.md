@@ -21,7 +21,7 @@ assumptions:
   - "symbol: packages/core/src/resolver/edge-warnings.ts :: findCyclicDependencies"
   - "symbol: packages/core/src/compile/compile-diff.ts :: NO_CYCLIC_TAG"
   - "symbol: packages/core/src/diff/view-diff.ts :: withoutCyclic"
-  - "grep: packages/core/src/resolver/style-resolver.ts :: cyclicTag && edge\\.cyclic"
+  - "grep: packages/core/src/resolver/edge-selector.ts :: cyclicTag && edge\\.cyclic"
   - "file: packages/core/src/resolver/model-immutability.test.ts"
   - "file: packages/core/src/parser/cyclic-dependencies.test.ts"
   - "file: docs/test-perspectives/TPL-2791-read-passes-do-not-write-the-model.md"
