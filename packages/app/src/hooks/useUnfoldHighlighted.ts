@@ -32,11 +32,13 @@ export function useUnfoldHighlighted({
       answered.current = null;
       return;
     }
+    const highlight = JSON.stringify([nodeId, nodePath]);
+    // Another highlight between two of one table, also one that is no table here.
+    if (answered.current !== highlight) answered.current = null;
     // Not on a picture that is about to change, nor on the last one before an error.
     const state = folds.areDrawn ? folds.tableState(nodeId, nodePath) : undefined;
     if (state === undefined) return;
-    const highlight = JSON.stringify([nodeId, nodePath]);
-    if (answered.current !== highlight) {
+    if (answered.current === null) {
       answered.current = highlight;
       if (state === "folded") folds.unfold(nodeId);
     } else if (state === "folded") {

@@ -266,6 +266,16 @@ describe("a highlighted table in a folded group (#4540)", () => {
     expect(cardsIn(page.view().svg)).toEqual([]);
   });
 
+  it("opens the group again after the highlight was on a node of another canvas", async () => {
+    const page = await show(model(80), { highlight: { id: "t5", path: null } });
+    await page.go({ highlight: { id: "App", path: "Shop/App" } });
+    await page.press(() => page.view().onCollapseAllToggle());
+    expect(cardsIn(page.view().svg)).toEqual([]);
+    await page.go({ highlight: { id: "t5", path: null } });
+    expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
   it("opens the group of a table that a document asks for", async () => {
     const page = await show(model(80));
     await page.press(() => page.view().folds.unfold("t5"));
@@ -413,7 +423,6 @@ describe("a database canvas in compare mode (#4540)", () => {
     // Another paste without leaving the compare.
     await page.edit(BEFORE, withChange.replace("t1 -> t5\n", ""));
     await page.go({ compareWith: BEFORE, comparison: { paste: 3 } });
-    await page.press(() => page.view().recompile());
     expect(cardsIn(page.view().svg)).toEqual(["t1", "t5", "t9"]);
   });
 

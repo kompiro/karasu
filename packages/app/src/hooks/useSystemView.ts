@@ -343,12 +343,12 @@ export function useSystemView(
       theme,
       compareEntryPath,
       compareFs,
+      comparison,
       emptyStateLabels,
       annotationBadgeLabels,
       foldsKey,
       expandKey,
-      // Without this the debounce never restarts on a facet toggle, so the
-      // selection changes and the diagram does not — the control looks dead.
+      // Without this a facet toggle changes the selection and not the diagram.
       // `currentKey` alone is not enough: it is read inside the debounced
       // callback for the stale-SVG lookup, not used as an effect dependency.
       facetsKey,
