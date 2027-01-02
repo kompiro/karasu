@@ -51,7 +51,7 @@ type: product
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a usecase, where an entity has taken its id`
 
-- [x] AT-I: 同じ場合に、削除された usecase のカードは、before で入っていた facet・boundary・team のまま描かれ、after の entity のものに入らない
+- [x] AT-I: 同じ場合に、削除された usecase のカードは、before で入っていた facet・boundary・team のまま描かれ、after の entity のものに入らない（boundary が 2 つ以上あったカードは、削除されると最初の 1 つの枠だけに戻る。ADR-1886 の補いを配置に使うときの前からの決まり）
 
   > ✅ Automated — `packages/core/src/renderer/removed-card-style-by-path.test.ts` › `what only before has looks as it does on before's page (#4552)` › `is a usecase that %s, where an entity has taken its id` / `is in its own %s, not in that of an entity of its id`
 
