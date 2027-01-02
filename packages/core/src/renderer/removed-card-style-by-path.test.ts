@@ -116,7 +116,7 @@ function cardX(svg: string, path: string): number {
 // so no node has its path. Before's page finds its look by id and annotations, and a
 // removed one has to be looked up the same way.
 describe("a removed resource card looks as it does on before's page (#4552)", () => {
-  const SHEET = `resource { background-color: #111111; }
+  const RULES = `resource { background-color: #111111; }
 resource[table] { background-color: #222222; }
 resource@deprecated { background-color: #333333; column: right; }
 entity { background-color: #444444; }
@@ -148,7 +148,7 @@ system S {
   /** The card `id` of the page of `D`: on before's own page, and removed in the compare. */
   async function bothCards(before: Model, after: Model, id: string) {
     const fs = new InMemoryFileSystemProvider();
-    await fs.writeFile("/theme.krs.style", SHEET);
+    await fs.writeFile("/theme.krs.style", RULES);
     await fs.writeFile("/before.krs", model(before));
     await fs.writeFile("/after.krs", model(after));
     const own = await compileProject("/before.krs", fs, { viewPath: pageOfD });
