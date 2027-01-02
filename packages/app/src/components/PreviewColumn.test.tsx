@@ -486,6 +486,7 @@ describe("PreviewColumn", () => {
             anyCollapsible: true,
             allCollapsed: true,
             onCollapseAllToggle: vi.fn<() => void>(),
+            isOnScreen: true,
             markSeen: () => {},
             getExportSvg: () => "<svg>every entity</svg>",
           },
@@ -497,16 +498,17 @@ describe("PreviewColumn", () => {
           },
         });
 
-      it("expands all of the drawing on screen, and not of the other one", () => {
+      it("expands all of the drawing on screen, and not of the other one", async () => {
+        const user = userEvent.setup();
         const entities = foldable(true);
         renderPreview(entities);
-        fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+        await user.click(screen.getByRole("button", { name: "Expand all" }));
         expect(entities.entityFolds!.onCollapseAllToggle).toHaveBeenCalledOnce();
         expect(entities.systemView.onCollapseAllToggle).not.toHaveBeenCalled();
         cleanup();
         const usecases = foldable(false);
         renderPreview(usecases);
-        fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+        await user.click(screen.getByRole("button", { name: "Collapse all" }));
         expect(usecases.systemView.onCollapseAllToggle).toHaveBeenCalledOnce();
         expect(usecases.entityFolds!.onCollapseAllToggle).not.toHaveBeenCalled();
       });
@@ -518,10 +520,10 @@ describe("PreviewColumn", () => {
         expect(screen.queryByRole("button", { name: /Collapse all|Expand all/ })).toBeNull();
       });
 
-      it("exports the picture with every domain open", () => {
+      it("exports the picture with every domain open", async () => {
         const props = foldable(true);
         renderPreview(props);
-        fireEvent.click(screen.getByRole("button", { name: "Export SVG" }));
+        await userEvent.setup().click(screen.getByRole("button", { name: "Export SVG" }));
         expect(props.onExportSvg).toHaveBeenCalledExactlyOnceWith(
           "<svg>every entity</svg>",
           expect.stringMatching(/-entity\.svg$/),

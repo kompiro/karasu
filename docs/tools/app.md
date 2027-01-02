@@ -166,9 +166,9 @@ The three dimensions behind System / Deploy / Org are explained in
   browser's Back returns.
 - **Folded domains in an entity view** — when 20 or more entities of other domains
   connect to a domain, its entity view opens with each frame of another domain folded
-  to one card that says how many entities it stands for. A domain with entities on both
-  sides has a card above and one below, and the only entity of a domain on its side stays
-  as it is. Press a card to open that frame alone, and ⊖ to fold it again; **Expand all**
+  to one card that says how many entities it stands for. A domain with two entities
+  or more on both sides has a card above and one below. The only entity of a domain on its
+  side stays as it is. Press a card to open that frame alone, and ⊖ to fold it again; **Expand all**
   opens every one. A line to a folded card works as on a `database` canvas: it says how
   many relations it stands for, and a press lists them. A frame you open stays open until
   you open another file or reload the page, or an edit turns its relations round so that

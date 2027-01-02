@@ -190,6 +190,16 @@ describe("an entity view in the app (#4541)", () => {
     expect(foreignIn(page.svg())).toEqual([]);
   });
 
+  it("decides by the entities there are on the way back to a level it was never on for", async () => {
+    const page = await show(model(19), { isShown: false });
+    page.open({ path: ["Shop", "App"], isShown: false });
+    await settle();
+    await page.edit(ENTRY, model(20));
+    page.open({ isShown: true });
+    await settle();
+    expect(foldedIn(page.svg())).toEqual([CALLERS, TARGETS]);
+  });
+
   it("takes no press while the source has errors, and keeps the picture", async () => {
     const page = await show(model(20));
     const drawn = page.svg();

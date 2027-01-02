@@ -35,12 +35,12 @@ export function useEntityFolds(canvas: FoldedCanvas) {
 /** Keeps how the entity view on screen opened, and opens the domain of a highlighted entity. */
 export function useEntityFoldsOnScreen(
   highlighted: Omit<Parameters<typeof useUnfoldHighlighted>[0], "folds">,
-  { folds, markSeen }: EntityFoldControls,
+  { folds, isOnScreen, markSeen }: EntityFoldControls,
 ): void {
   const { isShown } = highlighted;
   useEffect(() => {
-    if (isShown) markSeen();
-  }, [isShown, markSeen]);
+    if (isShown && isOnScreen) markSeen();
+  }, [isShown, isOnScreen, markSeen]);
   useUnfoldHighlighted({ ...highlighted, folds });
 }
 
@@ -52,6 +52,8 @@ export interface EntityFoldControls {
   anyCollapsible: boolean;
   allCollapsed: boolean;
   onCollapseAllToggle: () => void;
+  /** Whether there is a picture of the level that is open, and not of the one before. */
+  isOnScreen: boolean;
   /** Keeps how the view opened, through the edits from here on. */
   markSeen: () => void;
   /** The picture to export: the one on screen with every foreign entity. */
@@ -83,6 +85,7 @@ export function useEntityFoldControls(
   );
   // With errors, other folds than the last picture has would take it off the screen.
   const canFold = isLive && !view?.diagnostics.some(({ severity }) => severity === "error");
+  const isOnScreen = isLive && svg !== "";
   const areDrawn = canFold && isSettled;
   const anyCollapsible = frames.length > 0;
   const allCollapsed = anyCollapsible && frames.every(isFrameFolded);
@@ -124,9 +127,19 @@ export function useEntityFoldControls(
       anyCollapsible,
       allCollapsed,
       onCollapseAllToggle,
+      isOnScreen,
       markSeen,
       getExportSvg,
     }),
-    [toggleGroup, folds, anyCollapsible, allCollapsed, onCollapseAllToggle, markSeen, getExportSvg],
+    [
+      toggleGroup,
+      folds,
+      anyCollapsible,
+      allCollapsed,
+      onCollapseAllToggle,
+      isOnScreen,
+      markSeen,
+      getExportSvg,
+    ],
   );
 }
