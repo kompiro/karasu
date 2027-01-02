@@ -103,6 +103,8 @@ export function buildDrillDownSvg(
    * shows (TPL-219).
    */
   selectedFacets?: readonly string[],
+  /** The project's `@import`ed sheets, as {@link buildAllViewsSvg} takes them (#4564). */
+  importedSheets?: readonly StyleSheet[],
 ): SvgResult {
   const effectiveSystems = withUnassignedSystem(krsFile);
   // One extractor per build: the model is fixed for the whole walk (#2759).
@@ -115,7 +117,13 @@ export function buildDrillDownSvg(
     };
   }
 
-  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
+  const { sheets, diagnostics } = buildStyles(
+    displayMode,
+    styleSource,
+    theme,
+    badgeLabels,
+    importedSheets,
+  );
   const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const ownerIndex = krsFile.ownerTeamKeys ?? new Map();
   const teamLabels = buildTeamLabelIndex(krsFile);
@@ -200,6 +208,8 @@ export function buildDrillDownSvgOrg(
   emptyStateLabels?: EmptyStateLabels,
   theme?: DiagramTheme,
   badgeLabels?: AnnotationBadgeLabels,
+  /** The project's `@import`ed sheets, as {@link buildAllViewsSvg} takes them (#4564). */
+  importedSheets?: readonly StyleSheet[],
 ): SvgResult {
   const topLevelTeams = krsFile.organizations.flatMap((o) => o.teams);
   if (topLevelTeams.length === 0) {
@@ -213,7 +223,13 @@ export function buildDrillDownSvgOrg(
     };
   }
 
-  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
+  const { sheets, diagnostics } = buildStyles(
+    displayMode,
+    styleSource,
+    theme,
+    badgeLabels,
+    importedSheets,
+  );
   const styles = resolveStyles(krsFile.systems, sheets, [], krsFile.organizations);
   const legendOptions = buildLegendRenderOptions(krsFile, sheets);
 
@@ -416,11 +432,7 @@ export function buildAllViewsSvg(
   theme?: DiagramTheme,
   badgeLabels?: AnnotationBadgeLabels,
   groupBy?: "team" | "boundary",
-  /**
-   * Facet ids selected for the overlay (#2174). Same shape as `groupBy`: viewer
-   * state threaded to every render surface so a static bundle shows what the app
-   * shows (TPL-219).
-   */
+  /** As in {@link buildDrillDownSvg}. */
   selectedFacets?: readonly string[],
   /**
    * The project's `@import`ed `.krs.style` sheets, already parsed by the
