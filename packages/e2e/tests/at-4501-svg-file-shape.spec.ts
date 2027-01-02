@@ -102,6 +102,8 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
   await expect(page.locator(".diagnostics-panel")).not.toContainText("SVG file not found");
 
   await treeItem(page, "pay.svg").click();
+  // Until the editor shows the file, what is typed goes into the one before it.
+  await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("other");
   await replaceEditorContent(page, svgOf("edited"));
   await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toMatch(/edited/);
 
