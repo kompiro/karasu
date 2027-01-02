@@ -658,6 +658,9 @@ const NOT_A_DERIVATION: Record<string, string> = {
   createGhostKeys: "the set of keys a canvas has given out; no output edge or node",
   createFrameKeys: "the set of keys a system frame has given out; no output edge or node",
   ghostKeyName: "spells a key for a reader; no output edge or node",
+  // card-annotations.ts
+  cardAnnotationsOf:
+    "picks a card's own annotations or those of buildInheritedAnnotations (a row); no output edge or node",
   // mapped-table.ts
   mappedTablesOf: "reads the table each entity maps to; no output edge or node",
   // view-slice.ts

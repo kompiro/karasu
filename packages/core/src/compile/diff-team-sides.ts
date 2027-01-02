@@ -43,11 +43,18 @@ function pairMovedTeams(before: KrsFile, after: KrsFile): Map<string, string> {
   return moved;
 }
 
+/** The paths of what only before draws on a compared canvas: its cards, and what is no card. */
+export interface RemovedKeys {
+  cards: ReadonlySet<string>;
+  others: readonly string[];
+}
+
 /**
  * Merge the owners and team labels of both sides. After wins; before fills in
- * the owners of `removedKeys` (paths of nodes the after model does not have) and
- * the labels of teams the after model no longer declares, so a removed node's
- * frame and chip still name its former owner (#1886, #2157).
+ * the owners of the `removed` nodes and the labels of teams the after model no
+ * longer declares, so a removed node's frame and chip still name its former
+ * owner (#1886, #2157). A removed card never has the owner after gives its path:
+ * that is another node, which took its id (#4552).
  *
  * The label guard is on declaration, not on presence in the label map, which
  * only holds teams that declare one: keying off the map would bring back a
@@ -56,11 +63,12 @@ function pairMovedTeams(before: KrsFile, after: KrsFile): Map<string, string> {
 export function mergeTeamSides(
   before: KrsFile,
   after: KrsFile,
-  removedKeys: readonly string[],
+  removed: RemovedKeys,
 ): MergedTeamSides {
   const movedKeys = pairMovedTeams(before, after);
   const ownerIndex = new Map(after.ownerTeamKeys);
-  for (const node of removedKeys) {
+  for (const card of removed.cards) ownerIndex.delete(card);
+  for (const node of [...removed.cards, ...removed.others]) {
     const former = before.ownerTeamKeys.get(node);
     if (former === undefined || ownerIndex.has(node)) continue;
     ownerIndex.set(node, movedKeys.get(former) ?? former);

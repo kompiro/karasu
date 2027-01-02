@@ -3,7 +3,7 @@ import { physicalTargetsOf } from "../spec/infra-index.js";
 import { nodeId } from "./anchored-edges.js";
 import { resolveExpandedServices } from "./expanded-services.js";
 import { createFrameKeys, createGhostKeys, type FrameKeys } from "./ghost-key.js";
-import { withUnassignedSystem } from "./unassigned-system.js";
+import { isUnassignedSystem, withUnassignedSystem } from "./unassigned-system.js";
 import { extractView } from "./view-extract.js";
 import { resolveContainerChain } from "./view-path.js";
 import { systemFrameKey, type ViewPath, type ViewSlice } from "./view-slice.js";
@@ -56,6 +56,19 @@ function frameKeysOf(
 }
 
 /**
+ * `chain`, which starts at a system, with each node as `systems` has it where they still
+ * have one. The "Unassigned" system stays: the paths of its own side are read through it.
+ */
+function chainAmong(systems: readonly KrsNode[], chain: readonly KrsNode[]): KrsNode[] {
+  let peers = systems;
+  return chain.map((node) => {
+    const kept = peers.find((peer) => nodeId(peer) === nodeId(node));
+    peers = kept?.children ?? [];
+    return kept === undefined || isUnassignedSystem(node) ? node : kept;
+  });
+}
+
+/**
  * The view at `path` of the two sides of a compare, for one canvas to draw.
  *
  * The canvas holds the cards of both sides, so the ghosts of each are keyed apart
@@ -84,6 +97,10 @@ export function extractComparedViews(
   // The after side takes its keys first, so a removed user is the one that gives way.
   const afterSlice = sliceOf(afterSystems, after);
   const beforeSlice = sliceOf(beforeOrdered, before);
+  // A page only before has is drawn as before's, inside nodes after may still have.
+  if (afterSlice.containerNode === null) {
+    beforeSlice.ancestorChain = chainAmong(afterSystems, beforeSlice.ancestorChain);
+  }
   return {
     before: { systems: beforeSystems, slice: beforeSlice },
     after: { systems: afterSystems, slice: afterSlice },

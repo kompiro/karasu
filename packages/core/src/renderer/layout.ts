@@ -4,7 +4,7 @@ import { foldFacetMembership } from "./facet-overlay.js";
 import { groupLabelsFor } from "./group-labels.js";
 import { splicedPath, type ViewSlice } from "../view/view-slice.js";
 import { canvasScopeOf, cardPathIn, isUnassignedSystem } from "../view/unassigned-system.js";
-import { buildInheritedAnnotations } from "../resolver/inherited-annotations.js";
+import { cardAnnotationsOf } from "../view/card-annotations.js";
 import { placeNodesInLayers } from "./layer-layout-logics.js";
 import { searchWidthBudget } from "./aspect-search.js";
 import {
@@ -191,23 +191,7 @@ function layoutInner(
   } = options;
   const ownerOf = makeOwnerResolver(ownerIndex, teamLabels);
   const { LAYER_GAP, NODE_GAP, MAX_LAYER_WIDTH } = getLayoutConstants(displayMode);
-  // Build the inherited-annotations map from the focused container's subtree
-  // (or all systems for the root view). Within a single drill-down view, IDs
-  // are unique by construction, so this map can be safely keyed by id and
-  // disambiguates the migration-coexistence scenario where the same `domain
-  // Order` appears under multiple annotated services across the project.
-  const inheritedAnnotations = buildInheritedAnnotations(
-    viewSlice.containerNode ? [viewSlice.containerNode] : viewSlice.systems,
-  );
-  const effectiveAnnotations = (n: KrsNode): string[] => {
-    if (n.annotations.length > 0) return n.annotations;
-    // Two expanded services may each hold a domain of one id (#4383).
-    const spliced = viewSlice.splicedCards?.get(n.id);
-    if (spliced) return [...spliced.serviceAnnotations];
-    // A system's own child inherits nothing; a domain elsewhere may have its id.
-    if ((viewSlice.containerNode?.kind ?? "system") === "system") return n.annotations;
-    return inheritedAnnotations.get(n.id) ?? n.annotations;
-  };
+  const effectiveAnnotations = cardAnnotationsOf(viewSlice);
   const measureCtx: MeasureContext = {
     displayMode,
     shapeForNode: options.shapeForNode,

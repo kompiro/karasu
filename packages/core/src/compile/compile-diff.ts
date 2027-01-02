@@ -45,6 +45,7 @@ import { diffDeployViewSlices } from "../diff/deploy-view-diff.js";
 import { toDiffStateMaps } from "../diff/diff-state-maps.js";
 import { diffOrgViews } from "../diff/org-view-diff.js";
 import { mergeBoundarySides } from "./diff-boundary-sides.js";
+import { fillRemovedStyles } from "./diff-removed-styles.js";
 import { fillRemovedOrgStyles, mergeTeamSides } from "./diff-team-sides.js";
 import { injectDiffStyle } from "../diff/diff-style.js";
 import { nodePathRefId, parseNodePathRefId } from "../parser/node-path.js";
@@ -299,11 +300,8 @@ export async function compileSystemDiff(
     NO_CYCLIC_TAG,
   );
 
-  // A removed card is drawn with the style it had, by its own path (#3197).
-  // `styles` comes from the after model, where a removed card has no path
-  // entry, so the renderer fell back to the bare id, which a same-named card in
-  // another frame answers on the multi-system root (ADR-2934). The same sheets
-  // resolve the before model; only removed cards' paths are taken from it, the
+  // What only before has is drawn with the style it had (#3197). The same sheets resolve
+  // the before model; only the values of removed cards and frames are taken from it, the
   // way owner, boundary and facet membership are backfilled below.
   const beforeStyles = resolveStyles(
     beforeSystems,
@@ -315,16 +313,7 @@ export async function compileSystemDiff(
     beforeResolved.krsFile.nodePathRanking,
     NO_CYCLIC_TAG,
   );
-  for (const [key, meta] of diffed.nodesByPath) {
-    if (meta.state !== "removed" || styles.nodesByPath.has(key)) continue;
-    const style = beforeStyles.nodesByPath.get(key);
-    if (style === undefined) continue;
-    styles.nodesByPath.set(key, style);
-    const painted = beforeStyles.paintedColorsByPath.get(key);
-    if (painted !== undefined) styles.paintedColorsByPath.set(key, painted);
-    const hints = beforeStyles.layoutHintsByPath.get(key);
-    if (hints !== undefined) styles.layoutHintsByPath.set(key, hints);
-  }
+  fillRemovedStyles(styles, beforeStyles, beforeSlice, diffed.nodesByPath);
 
   const { nodeDiffState, edgeDiffState } = toDiffStateMaps(diffed);
 
@@ -359,11 +348,13 @@ export async function compileSystemDiff(
         : nodePathRefId(beforeResolved.krsFile.nodePathIndex.get(id) ?? [id]),
     );
   }
-  const removedKeys = [
-    ...[...diffed.nodesByPath].filter(([, meta]) => meta.state === "removed").map(([key]) => key),
-    ...removedNonCardKeys,
-  ];
-  const teams = mergeTeamSides(beforeResolved.krsFile, afterResolved.krsFile, removedKeys);
+  // What after has under the path of a removed card is no card here, so each merge
+  // drops it for what the card had (#4552).
+  const removedCards = [...diffed.nodesByPath]
+    .filter(([, meta]) => meta.state === "removed")
+    .map(([key]) => key);
+  const removed = { cards: new Set(removedCards), others: removedNonCardKeys };
+  const teams = mergeTeamSides(beforeResolved.krsFile, afterResolved.krsFile, removed);
   // Same backfill for the boundary axis (#1822 P2b): a removed node returns to
   // its former boundary frame instead of the trailing un-grouped band. Now that
   // membership is 1:N the backfill restores the node's whole before-side
@@ -382,8 +373,7 @@ export async function compileSystemDiff(
   // ADR-2934), so a removed card adds what it carried even when a same-named
   // card in another frame survives and answers the bare id (#3126). Entries
   // that are not cards keep the backfill they always had.
-  for (const [key, meta] of diffed.nodesByPath) {
-    if (meta.state !== "removed") continue;
+  for (const key of removed.cards) {
     const former = beforeResolved.krsFile.facetIndexByPath.get(key);
     if (former === undefined) continue;
     const id = lastSegment(key);
@@ -403,10 +393,8 @@ export async function compileSystemDiff(
   for (const [key, facetIds] of afterResolved.krsFile.facetIndexByPath) {
     mergedFacetIndexByPath.set(key, new Set(facetIds));
   }
-  for (const [key, meta] of diffed.nodesByPath) {
-    if (meta.state !== "removed" || mergedFacetIndexByPath.has(key)) continue;
-    const former = beforeResolved.krsFile.facetIndexByPath.get(key);
-    if (former !== undefined) mergedFacetIndexByPath.set(key, new Set(former));
+  for (const key of removed.cards) {
+    mergedFacetIndexByPath.set(key, new Set(beforeResolved.krsFile.facetIndexByPath.get(key)));
   }
   // Declarations come from the after side (labels and colour order follow the
   // current model); only membership is backfilled. A facet that existed only
@@ -421,12 +409,7 @@ export async function compileSystemDiff(
     selectedFacets,
   );
 
-  const boundarySides = mergeBoundarySides(
-    beforeResolved.krsFile,
-    afterResolved.krsFile,
-    removedKeys,
-    diffed.nodesByPath,
-  );
+  const boundarySides = mergeBoundarySides(beforeResolved.krsFile, afterResolved.krsFile, removed);
 
   const folds = resolveDatabaseFolds(
     diffed.slice,

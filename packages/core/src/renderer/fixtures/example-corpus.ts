@@ -46,7 +46,7 @@ function walk(dir: string, out: string[]): string[] {
 }
 
 /** Every file under `examples/` in a file system of its own, and the files, in path order. */
-async function exampleFiles(): Promise<{ fs: InMemoryFileSystemProvider; files: string[] }> {
+export async function exampleFiles(): Promise<{ fs: InMemoryFileSystemProvider; files: string[] }> {
   const files = walk(EXAMPLES, []).sort();
   const fs = new InMemoryFileSystemProvider();
   for (const file of files)
