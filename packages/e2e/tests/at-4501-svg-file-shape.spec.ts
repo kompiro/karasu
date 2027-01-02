@@ -73,7 +73,15 @@ test("the same file shows in the preview, in icon mode, in the exports and behin
   await expect(popup.locator("use").first()).toBeVisible();
   await popup.close();
 
+  // The cards of icon mode have another height. Until they are drawn, the old drawing is there.
+  const height = () =>
+    page
+      .locator('.preview-container svg [data-node-id="Payment"] rect')
+      .first()
+      .getAttribute("height");
+  const inShapeMode = await height();
   await setDisplayMode(page, "icon");
+  await expect.poll(height).not.toBe(inShapeMode);
   await expect.poll(() => shownPicture(cardOf(page, "Payment"))).toBe(href);
 
   const url = await readPrivateUrl(await openShareDialog(page));
@@ -89,7 +97,8 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
   const { "icons/pay.svg": _, ...withoutFile } = SHOP;
   await opfs.seed(seedOf({ ...withoutFile, "icons/other.svg": svgOf("other") }));
   await opfs.gotoApp();
-  await expect(page.locator('.preview-container [data-node-id="Payment"]')).toBeVisible();
+  const payment = page.locator('.preview-container [data-node-id="Payment"]');
+  await expect(payment).toBeVisible();
   await expect(cardOf(page, "Payment")).toHaveCount(0);
   await expect(await openDiagnostics(page)).toContainText("SVG file not found");
 
@@ -109,6 +118,7 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
 
   await replaceEditorContent(page, "not a picture");
   await expect(cardOf(page, "Payment")).toHaveCount(0);
+  await expect(payment).toBeVisible();
   await expect(page.locator(".diagnostics-panel")).toContainText("its root element is not");
 
   await replaceEditorContent(page, svgOf("again"));
@@ -117,6 +127,8 @@ test("adding, editing and deleting the file redraws the node (AT-D, AT-E)", asyn
   page.on("dialog", (dialog) => dialog.accept());
   await treeContextMenuAction(page, "pay.svg", "Delete");
   await expect(cardOf(page, "Payment")).toHaveCount(0);
+  await expect(payment).toBeVisible();
+  await expect(page.locator(".diagnostics-panel")).toContainText("SVG file not found");
 });
 
 test("nothing that writes .krs is offered while an SVG file is open (AT-L)", async ({
@@ -212,7 +224,8 @@ test.describe("an SVG that acts on the page it is in (AT-H)", () => {
     await page.getByRole("button", { name: "Toggle all layers" }).click();
     const layers = page.frameLocator('iframe[title="Full diagram view"]');
     await expect(layers.locator('[data-node-id="S0"] use').first()).toBeVisible();
-    await expect(layers.locator("foreignObject, animate, use script")).toHaveCount(0);
+    await expect(layers.getByText("Service 0").first()).toBeVisible();
+    await expect(layers.locator("foreignObject, animate, use script, use + script")).toHaveCount(0);
     await page.waitForTimeout(300);
     expect(requests).toEqual([]);
     await page.getByRole("button", { name: "Toggle all layers" }).click();
