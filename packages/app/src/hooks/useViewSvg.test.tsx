@@ -1,34 +1,35 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { renderHook, act, cleanup } from "@testing-library/react";
+import { renderHook, cleanup } from "@testing-library/react";
 import {
-  buildAllLayersSvg,
-  buildAllLayersSvgOrg,
-  buildAllViewsSvg,
-  buildDrillDownSvg,
-  buildDrillDownSvgOrg,
+  InMemoryFileSystemProvider,
+  loadProjectBundles,
+  type ProjectBundles,
 } from "@karasu-tools/core";
 import { useViewSvg } from "./useViewSvg.js";
-import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
-import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
-
-// Wrap the model-walking builders in spies so the debounce tests (#2758, at
-// the bottom of this file) can assert how often, and with which content, they
-// run. `vi.fn(original)` keeps the real implementation, so every other test
-// here sees exactly the output it saw before.
-vi.mock("@karasu-tools/core", async (importOriginal) => {
-  const core = await importOriginal<typeof import("@karasu-tools/core")>();
-  return {
-    ...core,
-    buildDrillDownSvg: vi.fn<typeof core.buildDrillDownSvg>(core.buildDrillDownSvg),
-    buildDrillDownSvgOrg: vi.fn<typeof core.buildDrillDownSvgOrg>(core.buildDrillDownSvgOrg),
-    buildAllLayersSvg: vi.fn<typeof core.buildAllLayersSvg>(core.buildAllLayersSvg),
-    buildAllLayersSvgOrg: vi.fn<typeof core.buildAllLayersSvgOrg>(core.buildAllLayersSvgOrg),
-    buildAllViewsSvg: vi.fn<typeof core.buildAllViewsSvg>(core.buildAllViewsSvg),
-  };
-});
 
 afterEach(cleanup);
+
+/** The bundles of a project of one file, each a spy that still builds. */
+async function bundlesOf(source: string) {
+  const fs = new InMemoryFileSystemProvider();
+  await fs.writeFile("/index.krs", source);
+  const { drillDown, orgDrillDown, allLayers, orgAllLayers, allViews } = await loadProjectBundles(
+    "/index.krs",
+    fs,
+  );
+  return {
+    drillDown: vi.fn<ProjectBundles["drillDown"]>(drillDown),
+    orgDrillDown: vi.fn<ProjectBundles["orgDrillDown"]>(orgDrillDown),
+    allLayers: vi.fn<ProjectBundles["allLayers"]>(allLayers),
+    orgAllLayers: vi.fn<ProjectBundles["orgAllLayers"]>(orgAllLayers),
+    allViews: vi.fn<ProjectBundles["allViews"]>(allViews),
+  };
+}
+
+/** How often each bundle of {@link bundlesOf} was built, in the order it lists them. */
+const buildCounts = (bundles: Awaited<ReturnType<typeof bundlesOf>>) =>
+  Object.values(bundles).map((build) => build.mock.calls.length);
 
 /**
  * `useViewSvg` with the All-layers panel open, so `allLayersSvg` is built:
@@ -36,10 +37,8 @@ afterEach(cleanup);
  * bundles as values.
  */
 function useViewSvgOpen(...args: Parameters<typeof useViewSvg>) {
-  const [content, mode, style, theme, groupBy, facets] = args;
-  return useViewSvg(content, mode, style, theme, groupBy, facets, {
-    allLayersOpen: true,
-  });
+  const [bundles, mode, theme, groupBy, facets] = args;
+  return useViewSvg(bundles, mode, theme, groupBy, facets, { allLayersOpen: true });
 }
 
 // Source must have at least one child node so the All Layers SVG renders
@@ -57,23 +56,25 @@ const SOURCE = `system EC {
 }`;
 
 describe("useViewSvg > displayMode threading to Full View / All Layers", () => {
-  it("returns an All Layers SVG that differs between icon and shape modes (regression for #183)", () => {
-    const { result: iconResult } = renderHook(() => useViewSvgOpen(SOURCE, "icon"));
-    const { result: shapeResult } = renderHook(() => useViewSvgOpen(SOURCE, "shape"));
+  it("returns an All Layers SVG that differs between icon and shape modes (regression for #183)", async () => {
+    const bundles = await bundlesOf(SOURCE);
+    const { result: iconResult } = renderHook(() => useViewSvgOpen(bundles, "icon"));
+    const { result: shapeResult } = renderHook(() => useViewSvgOpen(bundles, "shape"));
 
     expect(iconResult.current.allLayersSvg).toBeDefined();
     expect(shapeResult.current.allLayersSvg).toBeDefined();
     expect(iconResult.current.allLayersSvg).not.toBe(shapeResult.current.allLayersSvg);
   });
 
-  it("draws the fixed icon card in All Layers SVG, and a measured card in shape mode", () => {
+  it("draws the fixed icon card in All Layers SVG, and a measured card in shape mode", async () => {
+    const bundles = await bundlesOf(SOURCE);
     // Icon mode sizes every card to the fixed icon card (160×56 without a
     // description); shape mode measures the card from its text. Reading the
     // card back from the emitted SVG keeps the marker on what is drawn
     // (TPL-2385). The card frame itself no longer tells the modes apart —
     // since #2696 a `url()` icon paints its declared frame in both.
-    const { result: icon } = renderHook(() => useViewSvgOpen(SOURCE, "icon"));
-    const { result: shape } = renderHook(() => useViewSvgOpen(SOURCE, "shape"));
+    const { result: icon } = renderHook(() => useViewSvgOpen(bundles, "icon"));
+    const { result: shape } = renderHook(() => useViewSvgOpen(bundles, "shape"));
 
     // Scoped to the node's own group so the marker cannot drift onto a badge
     // or the next node's card if `service` ever stops being drawn as a rect.
@@ -93,9 +94,10 @@ describe("useViewSvg > displayMode threading to Full View / All Layers", () => {
     expect(cardOf(shape.current.allLayersSvg!)).not.toEqual(iconCard);
   });
 
-  it("reactively re-renders All Layers SVG when displayMode flips", () => {
+  it("reactively re-renders All Layers SVG when displayMode flips", async () => {
+    const bundles = await bundlesOf(SOURCE);
     const { result, rerender } = renderHook(
-      ({ mode }: { mode: "icon" | "shape" }) => useViewSvgOpen(SOURCE, mode),
+      ({ mode }: { mode: "icon" | "shape" }) => useViewSvgOpen(bundles, mode),
       { initialProps: { mode: "shape" as "icon" | "shape" } },
     );
 
@@ -109,13 +111,14 @@ describe("useViewSvg > displayMode threading to Full View / All Layers", () => {
     expect(iconSvg).not.toBe(shapeSvg);
   });
 
-  it("forwards displayMode to the system drill-down view as well (cross-surface parity)", () => {
+  it("forwards displayMode to the system drill-down view as well (cross-surface parity)", async () => {
+    const bundles = await bundlesOf(SOURCE);
     // TPL-1001 enumerates "all surfaces consuming displayMode" —
     // useViewSvg covers drill-down, all-layers, and org variants. Cover
     // both system surfaces here so a future refactor that drops
     // displayMode from one but not the other is caught.
-    const { result: icon } = renderHook(() => useViewSvgOpen(SOURCE, "icon"));
-    const { result: shape } = renderHook(() => useViewSvgOpen(SOURCE, "shape"));
+    const { result: icon } = renderHook(() => useViewSvgOpen(bundles, "icon"));
+    const { result: shape } = renderHook(() => useViewSvgOpen(bundles, "shape"));
 
     expect(icon.current.getDrillDownSvg()).toBeDefined();
     expect(shape.current.getDrillDownSvg()).toBeDefined();
@@ -137,10 +140,11 @@ organization Org {
 }`;
 
 describe("useViewSvg > groupBy threading to export SVGs (#1879)", () => {
-  it("threads groupBy: team into the All Layers / drill-down / all-views SVGs", () => {
-    const { result: plain } = renderHook(() => useViewSvgOpen(GROUPED_SOURCE, "shape"));
+  it("threads groupBy: team into the All Layers / drill-down / all-views SVGs", async () => {
+    const bundles = await bundlesOf(GROUPED_SOURCE);
+    const { result: plain } = renderHook(() => useViewSvgOpen(bundles, "shape"));
     const { result: grouped } = renderHook(() =>
-      useViewSvgOpen(GROUPED_SOURCE, "shape", undefined, undefined, "team"),
+      useViewSvgOpen(bundles, "shape", undefined, "team"),
     );
 
     // Without groupBy the exports carry no team frames…
@@ -154,9 +158,10 @@ describe("useViewSvg > groupBy threading to export SVGs (#1879)", () => {
     expect(grouped.current.getAllViewsSvg()).toContain('data-group="true"');
   });
 
-  it("reactively re-renders the export SVGs when groupBy flips", () => {
+  it("reactively re-renders the export SVGs when groupBy flips", async () => {
+    const bundles = await bundlesOf(GROUPED_SOURCE);
     const { result, rerender } = renderHook(
-      ({ g }: { g?: "team" }) => useViewSvgOpen(GROUPED_SOURCE, "shape", undefined, undefined, g),
+      ({ g }: { g?: "team" }) => useViewSvgOpen(bundles, "shape", undefined, g),
       { initialProps: { g: undefined as "team" | undefined } },
     );
 
@@ -165,7 +170,7 @@ describe("useViewSvg > groupBy threading to export SVGs (#1879)", () => {
     expect(result.current.allLayersSvg).toContain('data-group="true"');
   });
 
-  it("threads groupBy: boundary into the export SVGs (#2033)", () => {
+  it("threads groupBy: boundary into the export SVGs (#2033)", async () => {
     // The boundary axis must reach the same export surfaces as team — the
     // AppShell pass-through once hardcoded `=== "team"` and dropped it.
     const BOUNDARY_SOURCE = `system Shop {
@@ -178,9 +183,10 @@ boundary money {
   label "Money"
   contains Billing
 }`;
-    const { result: plain } = renderHook(() => useViewSvgOpen(BOUNDARY_SOURCE, "shape"));
+    const bundles = await bundlesOf(BOUNDARY_SOURCE);
+    const { result: plain } = renderHook(() => useViewSvgOpen(bundles, "shape"));
     const { result: grouped } = renderHook(() =>
-      useViewSvgOpen(BOUNDARY_SOURCE, "shape", undefined, undefined, "boundary"),
+      useViewSvgOpen(bundles, "shape", undefined, "boundary"),
     );
 
     expect(plain.current.allLayersSvg).not.toContain('data-group="true"');
@@ -190,168 +196,57 @@ boundary money {
   });
 });
 
-// ---------------------------------------------------------------------------
-// #2758: the export bundles are built on demand, from settled content
-// ---------------------------------------------------------------------------
-
-// Edits of one model that differ only in a label, so each builds a different
-// SVG and "which edit was built" is visible in the output.
-const EDIT_A = `system EC {
-  service Frontend { label "Frontend A" }
-}`;
-const EDIT_B = EDIT_A.replace("Frontend A", "Frontend B");
-const EDIT_C = EDIT_A.replace("Frontend A", "Frontend C");
-
-/** The five whole-model export builders: drill-down, all-layers, org all-layers, org drill-down, all-views. */
-const EXPORT_BUILDERS = [
-  buildDrillDownSvg,
-  buildAllLayersSvg,
-  buildAllLayersSvgOrg,
-  buildDrillDownSvgOrg,
-  buildAllViewsSvg,
-] as const;
-
-/** Call count of each export builder since the last `vi.clearAllMocks()`. */
-function exportBuildCounts(): number[] {
-  return EXPORT_BUILDERS.map((builder) => vi.mocked(builder).mock.calls.length);
-}
-
-/** Every `.krs` source any export builder was handed since the last clear. */
-function builtSources(): string[] {
-  return EXPORT_BUILDERS.flatMap((builder) => vi.mocked(builder).mock.calls.map((call) => call[0]));
-}
-
-/**
- * A fresh `buildAllViewsSvg` of `source`, with the labels the hook itself
- * passes (the i18n hooks fall back to English outside a provider, exactly as
- * `useViewSvg` does in these tests). The expectation every export is
- * compared against.
- */
-function freshAllViewsSvg(source: string, displayMode: "icon" | "shape" = "shape"): string {
-  const { result: empty } = renderHook(() => useEmptyStateLabels());
-  const { result: badge } = renderHook(() => useAnnotationBadgeLabels());
-  return buildAllViewsSvg(source, undefined, displayMode, empty.current, undefined, badge.current)
-    .svg;
-}
-
 describe("useViewSvg > export bundles are built on demand, from settled content (#2758)", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.clearAllMocks();
-  });
-
-  it("builds nothing on mount and nothing while typing: a getter is the only trigger (TC-A)", () => {
-    vi.useFakeTimers();
-    vi.clearAllMocks();
-    const { result, rerender } = renderHook(
-      ({ content }: { content: string }) => useViewSvg(content, "shape"),
-      { initialProps: { content: EDIT_A } },
-    );
+  it("builds nothing until a getter asks, then that bundle once (TC-B)", async () => {
+    const bundles = await bundlesOf(SOURCE);
+    const { result } = renderHook(() => useViewSvg(bundles, "shape"));
     expect(result.current.exportAvailable).toBe(true);
     expect(result.current.allLayersSvg).toBeUndefined(); // the panel is closed
-    expect(exportBuildCounts()).toEqual([0, 0, 0, 0, 0]);
+    expect(buildCounts(bundles)).toEqual([0, 0, 0, 0, 0]);
 
-    const edits = Array.from({ length: 8 }, (_, i) =>
-      EDIT_A.replace("Frontend A", `Frontend ${i}`),
-    );
-    for (const content of edits) {
-      rerender({ content });
-      act(() => vi.advanceTimersByTime(50)); // 50 ms apart: every edit lands inside the window
-    }
-    act(() => vi.advanceTimersByTime(300)); // and the window settles
-    expect(exportBuildCounts()).toEqual([0, 0, 0, 0, 0]);
-  });
-
-  it("a getter builds its own bundle once and hands the same result back afterwards (TC-B)", () => {
-    const fromA = freshAllViewsSvg(EDIT_A);
-    vi.useFakeTimers();
-    vi.clearAllMocks();
-    const { result } = renderHook(() => useViewSvg(EDIT_A, "shape"));
-
-    expect(result.current.getAllViewsSvg()).toBe(fromA);
-    expect(result.current.getAllViewsSvg()).toBe(fromA);
-    // Only the bundle that was asked for, once.
-    expect(exportBuildCounts()).toEqual([0, 0, 0, 0, 1]);
+    const allViews = result.current.getAllViewsSvg();
+    expect(allViews).toContain("Frontend");
+    expect(result.current.getAllViewsSvg()).toBe(allViews);
+    expect(buildCounts(bundles)).toEqual([0, 0, 0, 0, 1]);
     expect(result.current.getDrillDownSvg()).toBeDefined();
     expect(result.current.getOrgDrillDownSvg()).toBeDefined();
-    expect(exportBuildCounts()).toEqual([1, 0, 0, 1, 1]);
+    expect(buildCounts(bundles)).toEqual([1, 1, 0, 0, 1]);
   });
 
-  it("serves the settled edit: the previous export while typing, the last edit after the window, never the intermediate one (TC-C)", () => {
-    const fromA = freshAllViewsSvg(EDIT_A);
-    const fromB = freshAllViewsSvg(EDIT_B);
-    const fromC = freshAllViewsSvg(EDIT_C);
-    expect(new Set([fromA, fromB, fromC]).size).toBe(3); // the edits are distinguishable
-    vi.useFakeTimers();
-    vi.clearAllMocks();
-    const { result, rerender } = renderHook(
-      ({ content }: { content: string }) => useViewSvg(content, "shape"),
-      { initialProps: { content: EDIT_A } },
-    );
-    expect(result.current.getAllViewsSvg()).toBe(fromA);
-
-    // Two keystrokes inside one window.
-    rerender({ content: EDIT_B });
-    act(() => vi.advanceTimersByTime(100));
-    expect(result.current.getAllViewsSvg()).toBe(fromA);
-    rerender({ content: EDIT_C });
-    act(() => vi.advanceTimersByTime(299));
-    // C has not been still for a whole window yet: still A, and never B.
-    expect(result.current.getAllViewsSvg()).toBe(fromA);
-
-    act(() => vi.advanceTimersByTime(1));
-    expect(result.current.getAllViewsSvg()).toBe(fromC);
-    expect(builtSources()).not.toContain(EDIT_B);
+  it("has nothing to export without a project", () => {
+    const { result } = renderHook(() => useViewSvgOpen(undefined, "shape"));
+    expect(result.current.exportAvailable).toBe(false);
+    expect(result.current.getDrillDownSvg()).toBeUndefined();
+    expect(result.current.allLayersSvg).toBeUndefined();
   });
 
-  it("applies a display-mode flip without waiting for the window (TPL-219 parity) (TC-D)", () => {
-    vi.useFakeTimers();
+  it("applies a display-mode flip at once (TPL-219 parity) (TC-D)", async () => {
+    const bundles = await bundlesOf(SOURCE);
     const { result, rerender } = renderHook(
-      ({ mode }: { mode: "icon" | "shape" }) => useViewSvg(EDIT_A, mode),
+      ({ mode }: { mode: "icon" | "shape" }) => useViewSvg(bundles, mode),
       { initialProps: { mode: "shape" as "icon" | "shape" } },
     );
     const shape = result.current.getAllViewsSvg();
-
     rerender({ mode: "icon" });
-    // No timer advance: a cheap toggle reaches the export on the same render,
-    // so the export shows what the screen shows.
     expect(result.current.getAllViewsSvg()).not.toBe(shape);
-    expect(result.current.getAllViewsSvg()).toBe(freshAllViewsSvg(EDIT_A, "icon"));
   });
 
-  it("builds the All-layers SVG only while the panel is open, from the settled content (TC-E)", () => {
-    vi.useFakeTimers();
-    vi.clearAllMocks();
-    const allLayers = vi.mocked(buildAllLayersSvg);
+  it("builds the All-layers SVGs only while the panel is open (TC-E)", async () => {
+    const bundles = await bundlesOf(SOURCE);
     const { result, rerender } = renderHook(
-      ({ content, open }: { content: string; open: boolean }) =>
-        useViewSvg(content, "shape", undefined, undefined, undefined, undefined, {
-          allLayersOpen: open,
-        }),
-      { initialProps: { content: EDIT_A, open: false } },
+      ({ open }: { open: boolean }) =>
+        useViewSvg(bundles, "shape", undefined, undefined, undefined, { allLayersOpen: open }),
+      { initialProps: { open: false } },
     );
     expect(result.current.allLayersSvg).toBeUndefined();
-    expect(allLayers).not.toHaveBeenCalled();
-
-    rerender({ content: EDIT_A, open: true });
-    expect(result.current.allLayersSvg).toBeDefined();
-    expect(allLayers).toHaveBeenCalledTimes(1);
-
-    // Typing while the panel is open: rebuilt once, after the window, from the last edit.
-    rerender({ content: EDIT_B, open: true });
-    act(() => vi.advanceTimersByTime(100));
-    rerender({ content: EDIT_C, open: true });
-    act(() => vi.advanceTimersByTime(299));
-    expect(allLayers).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(1));
-    expect(allLayers).toHaveBeenCalledTimes(2);
-    expect(allLayers.mock.calls[1][0]).toBe(EDIT_C);
-
-    rerender({ content: EDIT_C, open: false });
+    rerender({ open: true });
+    expect(result.current.allLayersSvg).toContain("Frontend");
+    expect(buildCounts(bundles)).toEqual([0, 0, 1, 1, 0]);
+    rerender({ open: false });
     expect(result.current.allLayersSvg).toBeUndefined();
   });
 
-  it("builds nothing again for an equal facet selection in a new array, and rebuilds for another one (#3974)", () => {
+  it("builds nothing again for an equal facet selection in a new array, and rebuilds for another one (#3974)", async () => {
     // useSystemView filters the selection on every render, so the array is new
     // each time AppShell renders, keystrokes included.
     const FACET_SOURCE = `facet pii { label "Personal data" }
@@ -360,25 +255,24 @@ system EC {
   service Frontend { facets pii }
   service Billing { facets pci }
 }`;
-    vi.useFakeTimers();
-    vi.clearAllMocks();
+    const bundles = await bundlesOf(FACET_SOURCE);
     const { result, rerender } = renderHook(
       ({ facets }: { facets: readonly string[] }) =>
-        useViewSvgOpen(FACET_SOURCE, "shape", undefined, undefined, undefined, facets),
+        useViewSvgOpen(bundles, "shape", undefined, undefined, facets),
       { initialProps: { facets: ["pii"] } },
     );
     const { getDrillDownSvg, getAllViewsSvg, allLayersSvg } = result.current;
     getDrillDownSvg();
     getAllViewsSvg();
     expect(allLayersSvg).toContain('data-facet-ring="pii"');
-    const built = exportBuildCounts();
+    const built = buildCounts(bundles);
 
     rerender({ facets: ["pii"] });
     expect(result.current.getDrillDownSvg).toBe(getDrillDownSvg);
     expect(result.current.getAllViewsSvg).toBe(getAllViewsSvg);
     result.current.getDrillDownSvg();
     result.current.getAllViewsSvg();
-    expect(exportBuildCounts()).toEqual(built);
+    expect(buildCounts(bundles)).toEqual(built);
 
     rerender({ facets: ["pci"] });
     for (const svg of [
@@ -391,7 +285,7 @@ system EC {
     }
   });
 
-  it("keeps the facet rings when quoted ids contain a newline", () => {
+  it("keeps the facet rings when quoted ids contain a newline", async () => {
     const source = `facet "p\\ni" { label "Personal data" }
 system Shop {
   service Orders {
@@ -401,8 +295,9 @@ system Shop {
     }
   }
 }`;
+    const bundles = await bundlesOf(source);
     const { result } = renderHook(() =>
-      useViewSvgOpen(source, "shape", undefined, undefined, undefined, ["p\ni"]),
+      useViewSvgOpen(bundles, "shape", undefined, undefined, ["p\ni"]),
     );
     expect(result.current.allLayersSvg).toContain("data-facet-ring=");
     expect(result.current.getDrillDownSvg()).toContain("data-facet-ring=");

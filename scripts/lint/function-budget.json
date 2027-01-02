@@ -2,7 +2,7 @@
   "max": 150,
   "pins": {
     "packages/app/src/ProjectModeApp.tsx::ProjectModeApp": 284,
-    "packages/app/src/components/AppShell.tsx::AppShell": 444,
+    "packages/app/src/components/AppShell.tsx::AppShell": 443,
     "packages/app/src/components/FacetOverviewPanel.tsx::FacetOverviewPanel": 160,
     "packages/app/src/components/FileTree.tsx::FileTree": 285,
     "packages/app/src/components/NodeDetailPanel.tsx::NodeDetailPanel": 224,
@@ -19,7 +19,6 @@
     "packages/app/src/hooks/useOrgView.ts::useOrgView": 214,
     "packages/app/src/hooks/usePreviewContextValue.ts::usePreviewContextValue": 214,
     "packages/app/src/hooks/useSystemView.ts::useSystemView": 225,
-    "packages/app/src/hooks/useViewSvg.ts::useViewSvg": 170,
     "packages/app/src/state/app-reducer.ts::appReducer": 159,
     "packages/cli/src/serve.ts::serve": 158,
     "packages/core/src/compile/compile-diff.ts::compileSystemDiff": 290,

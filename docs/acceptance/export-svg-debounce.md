@@ -9,6 +9,7 @@ type: product
 - **Related TPLs**: [TPL-219](../test-perspectives/TPL-219-parallel-function-parity.md)（export はスクリーンと同じ表示条件を運ぶ。遅延するのはコンテンツだけで、displayMode / theme / groupBy / facets は live のまま）
 - **対象ファイル**:
   - `packages/app/src/hooks/useViewSvg.ts`（export bundle は getter で要求時に組み立てる。All layers の SVG はパネルが開いている間だけ組み立てる）
+  - `packages/app/src/hooks/useProjectBundles.ts`（書き出しの元になるプロジェクトを、編集が落ち着いてから読み直す。[#4564](https://github.com/kompiro/karasu/issues/4564)）
   - `packages/app/src/hooks/useDebouncedValue.ts`（新規: 値が `delayMs` のあいだ変わらなかったときだけ返す汎用 hook）
   - `packages/app/src/hooks/useDebouncedCompile.ts`（`DEBOUNCE_MS` を export し、可視ビューの compile と同じ窓を共有する）
   - `packages/app/src/state/preview-context.tsx` / `packages/app/src/hooks/usePreviewContextValue.ts` / `packages/app/src/state/active-view-data.ts`（context は SVG 文字列でなく getter と `exportBundlesAvailable` を運ぶ）
@@ -20,23 +21,23 @@ type: product
 
 ### AC-1: 入力で export bundle が組み立てられない
 
-- [x] TC-A: マウントでも、8 回の連続編集の途中でも、窓が明けた後でも、5 つの export builder は 1 度も走らない。`exportAvailable` は content があれば true、All layers の SVG はパネルが閉じていれば undefined
+- [x] TC-A: プロジェクトを読んだだけでは、5 つの export builder は 1 度も走らない。連続した編集では、窓が明けた後にプロジェクトを 1 回だけ読み直す。`exportAvailable` は読めていれば true、All layers の SVG はパネルが閉じていれば undefined
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds nothing on mount and nothing while typing: a getter is the only trigger (TC-A)
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds nothing until a getter asks, then that bundle once (TC-B); `packages/app/src/hooks/useProjectBundles.test.ts` › useProjectBundles (#4564) › reads once for a burst of edits, after the last has been still for the window (TC-C)
 
 - [x] TC-B: getter を呼ぶと、その bundle だけが 1 回組み立てられ、2 回目の呼び出しは同じ結果を返す（他の bundle は走らない）
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › a getter builds its own bundle once and hands the same result back afterwards (TC-B)
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds nothing until a getter asks, then that bundle once (TC-B)
 
 ### AC-2: 落ち着いた内容と export が一致する（stale export なし）
 
-- [x] TC-C: A → B → C と窓の内側で編集すると、窓が明けるまで getter は A の export を返す。明けた後の `getAllViewsSvg()` は C を直接 `buildAllViewsSvg` した結果と一致し、B は 1 度も build されない
+- [x] TC-C: A → B → C と窓の内側で編集すると、窓が明けるまで A の書き出しを保つ。明けた後は C の書き出しになり、B は 1 度も読まれない
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › serves the settled edit: the previous export while typing, the last edit after the window, never the intermediate one (TC-C)
+  > ✅ Automated — `packages/app/src/hooks/useProjectBundles.test.ts` › useProjectBundles (#4564) › reads once for a burst of edits, after the last has been still for the window (TC-C)
 
-- [x] TC-E: All layers の SVG はパネルが開いた時点で組み立てられ、開いたまま編集すると窓が明けた後に最後の編集で 1 回だけ組み立て直され、閉じると undefined に戻る
+- [x] TC-E: All layers の SVG はパネルが開いた時点で組み立てられ、閉じると undefined に戻る
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds the All-layers SVG only while the panel is open, from the settled content (TC-E)
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › builds the All-layers SVGs only while the panel is open (TC-E)
 
 - [x] TC-F: live entity view は usecase ビューと同じコンパイルの結果なので（[#4533](https://github.com/kompiro/karasu/issues/4533)）、同じ窓が明けた後に新しい entity が現れる
 
@@ -48,9 +49,9 @@ type: product
 
 ### AC-3: 非コンテンツ入力は窓を待たずに届く（TPL-219）
 
-- [x] TC-D: displayMode の切り替えはタイマーを進めなくても getter の結果に反映され、その内容は icon mode で直接 build した結果と一致する
+- [x] TC-D: displayMode の切り替えは同じ描画で getter の結果に反映される
 
-  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › applies a display-mode flip without waiting for the window (TPL-219 parity) (TC-D)
+  > ✅ Automated — `packages/app/src/hooks/useViewSvg.test.tsx` › useViewSvg > export bundles are built on demand, from settled content (#2758) › applies a display-mode flip at once (TPL-219 parity) (TC-D)
 
 - [x] groupBy（team / boundary）と facet の切り替えが従来どおり export と entity view に届く（既存テストが getter 経由で通る）
 
@@ -90,5 +91,5 @@ type: product
 ## 検証方法
 
 ```
-cd packages/app && pnpm vitest run src/hooks/useViewSvg.test.tsx src/hooks/useDebouncedValue.test.tsx
+cd packages/app && pnpm vitest run src/hooks/useViewSvg.test.tsx src/hooks/useProjectBundles.test.ts src/hooks/useDebouncedValue.test.tsx
 ```

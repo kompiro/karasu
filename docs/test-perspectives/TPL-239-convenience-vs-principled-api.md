@@ -16,6 +16,7 @@ discovered_from:
   - issue: "#239"
   - issue: "#507"
   - issue: "#4533"
+  - issue: "#4564"
   - root_cause_file: "packages/cli/src/index.ts :: program.parseAsync"
 topic: cli
 scope:
@@ -42,6 +43,8 @@ convenience API は便利でシグネチャが小さいので **consumer が無�
 #239 では preview panel が `compile()` を使っており `import { ... } from "./other.krs"` を無視していた。複数ファイル構成の `.krs` で preview が壊れることに気付くのが遅れた。#507 では CLI エントリが `program.parse()` を使っており async action handler の Promise が await されず、handler 内例外が unhandled rejection として漏れる構造になっていた。
 
 #4533 では、同じ画面の usecase ビューは `compileProject` で描きながら、エンティティビューだけが開いているファイルの文字列を `renderEntityView` に渡していた。`import` したドメインには切り替えボタンが出ず、別のファイルの entity への関連は警告もなく消えた。1 つの画面の中でも、サブモードごとに呼ぶ API を確かめる。
+
+#4564 では、同じ画面の書き出しと all-layers のパネルも、開いているファイルの文字列を受け取っていた。`.krs.style` や `.svg` を開いていると「No diagram」になり、`import` した分は警告もなく抜けた。convenience を選ぶ理由を書いた opt-out のコメントがあっても、その理由で足りない機能は principled の側に足す。
 
 ## 想定される失敗モード
 

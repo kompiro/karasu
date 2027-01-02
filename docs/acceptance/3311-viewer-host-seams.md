@@ -9,7 +9,7 @@
   - `packages/app/src/components/AppShell.tsx`（`onRevealNode` / `readOnly` / `sourceRevision`）
   - `packages/app/src/components/PreviewPane.tsx`（Cmd/Ctrl+クリック、読み取り専用での edge メニュー）
   - `packages/app/src/components/preview-toolbar-slot.ts`、`PreviewToolbar.tsx`、`PreviewViewControls.tsx`（隠す操作の一覧）
-  - `packages/app/src/hooks/useStyleSource.ts`（スタイルの読み直し）
+  - `packages/app/src/hooks/useProjectBundles.ts`（書き出し用のプロジェクトの読み直し）
 
 ## 受け入れ条件
 
@@ -23,7 +23,7 @@
 
 - [x] AT-C: スタイルファイルだけを編集しても図が描き直される
 
-  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `redraws on a style-only edit`、`packages/app/src/hooks/useStyleSource.test.ts` › `re-reads the imported sheets when the revision changes`
+  > ✅ Automated — `packages/app/src/viewer/mount-viewer.test.tsx` › `redraws on a style-only edit`、`packages/app/src/hooks/useProjectBundles.test.ts` › ``reads again when a host without `watch` bumps the revision (#3311)``
 
 - [x] AT-D: 別の entry を開くとビューは初期化される。マウント直後の呼び出しも失われない
 

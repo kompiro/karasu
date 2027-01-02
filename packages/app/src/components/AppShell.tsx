@@ -31,7 +31,7 @@ import { useHighlightedNodeCommands } from "../hooks/useHighlightedNodeCommands.
 import { useHostHighlight } from "../hooks/useHostHighlight.js";
 import { useViewSvg } from "../hooks/useViewSvg.js";
 import { useTheme } from "../theme/index.js";
-import { useStyleSource } from "../hooks/useStyleSource.js";
+import { useProjectBundles } from "../hooks/useProjectBundles.js";
 import { useEditorDocument } from "../hooks/useEditorDocument.js";
 import type { EditorSaves } from "../hooks/useEditorSaves.js";
 import { useEdgeDirectionWriter } from "../hooks/useEdgeDirectionWriter.js";
@@ -90,8 +90,8 @@ interface AppShellProps {
   /** The host cannot write files yet: GUI writes (edge direction) are not offered. */
   readOnly?: boolean;
   /**
-   * Bumped by a host whose files change behind `fs` (the VS Code webview), so
-   * the imported style sheets are read again (#3311).
+   * Bumped by a host whose files change behind `fs` (`karasu serve`), so
+   * the project is read again for the exports and Show All Layers (#3311, #4564).
    */
   sourceRevision?: number;
   /**
@@ -342,7 +342,7 @@ export function AppShell({
 
   const hasParseErrors = views.system.diagnostics.some((d) => d.severity === "error");
 
-  const styleSource = useStyleSource(fileContent, currentFilePath ?? undefined, fs, sourceRevision);
+  const bundles = useProjectBundles(entryPath, fs, sourceRevision);
 
   const { onPickEdgeDirection, styleTargetPath } = useEdgeDirectionWriter({
     fs,
@@ -362,9 +362,8 @@ export function AppShell({
     getAllViewsSvg,
     exportAvailable,
   } = useViewSvg(
-    fileContent,
+    bundles,
     displayMode,
-    styleSource,
     effectiveTheme,
     // Carry the Group-by axis of the levels into the export / all-layers SVGs, so that
     // group frames reach every surface (#1879, #2033): the axis a `database` canvas has of
@@ -439,7 +438,7 @@ export function AppShell({
     // `fileContentRef` is a stable ref object (only `.current` is read here),
     // so listing it satisfies exhaustive-deps without changing memoization.
   }, [entryPath, fs, fileContentRef]);
-  const hasKrsSource = fileContent.trim() !== "";
+  const hasKrsSource = bundles !== undefined || fileContent.trim() !== "";
 
   const displayRoot = hostDisplayRoot ?? displayRootFor(projectRoot, entryPath);
 

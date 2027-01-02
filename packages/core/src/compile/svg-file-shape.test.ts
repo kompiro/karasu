@@ -6,8 +6,8 @@ import {
   buildDrillDownSvg,
   compile,
   compileProject,
-  inlineShapeFiles,
   InMemoryFileSystemProvider,
+  loadProjectBundles,
   registerIcon,
   synthesizeSharePayload,
   withoutPictures,
@@ -168,7 +168,8 @@ describe("an SVG file as a shape (#4501)", () => {
     "puts no element of a hostile file into any drawing: %s",
     async (_, hostile) => {
       const fs = shop(PAYMENT, { "/theme/icons/pay.svg": hostile });
-      const style = await inlineShapeFiles(PAYMENT, "/theme/main.krs.style", fs);
+      const { style } = await synthesizeSharePayload("/index.krs", fs);
+      const bundles = await loadProjectBundles("/index.krs", fs);
       const base64 = PAYMENT.replace(
         "./icons/pay.svg",
         `data:image/svg+xml;base64,${Buffer.from(hostile).toString("base64")}`,
@@ -178,6 +179,9 @@ describe("an SVG file as a shape (#4501)", () => {
         (await compileProject("/index.krs", fs)).svg,
         (await compileProject("/index.krs", fs, { displayMode: "icon" })).svg,
         (await buildAllViewsSvgProject("/index.krs", fs)).svg,
+        bundles.drillDown(),
+        bundles.allLayers(),
+        bundles.allViews(),
         compile(krs, { styleSource: style }).svg,
         compile(krs, { styleSource: base64 }).svg,
         buildAllViewsSvg(krs, style).svg,
@@ -359,24 +363,5 @@ system Shop { service S { domain D {
       const { warnings } = compile(krs, { styleSource: style });
       expect(warnings.map((w) => w.kind)).toContain("style-shape-file-not-found");
     });
-  });
-
-  it("inlineShapeFiles changes the readable paths of a sheet's text and nothing else", async () => {
-    const source = `/* "./a.svg" */
-#A, #B { shape: url("./a.svg"); /* kept */ }
-#C { shape:url( './a.svg' );color: #fff }
-#D { shape: url(./a.svg) }
-#E { shape: url("./none.svg"); }
-#F { shape: url("database"); }
-#G { shape: url("./text.svg"); }
-`;
-    const fs = project({ "/t/a.svg": BLUE, "/t/text.svg": "text" });
-    const uri = `url("${uriOf(BLUE)}")`;
-    expect(await inlineShapeFiles(source, "/t/main.krs.style", fs)).toBe(
-      source
-        .replace('url("./a.svg")', uri)
-        .replace("url( './a.svg' )", uri)
-        .replace("url(./a.svg)", uri),
-    );
   });
 });

@@ -294,6 +294,8 @@ export function buildAllLayersSvg(
    * shows (TPL-219).
    */
   selectedFacets?: readonly string[],
+  /** The project's `@import`ed sheets, as {@link buildAllViewsSvg} takes them (#4564). */
+  importedSheets?: readonly StyleSheet[],
 ): SvgResult {
   const effectiveSystems = withUnassignedSystem(krsFile);
   // One extractor per build: the model is fixed for the whole walk (#2759).
@@ -306,7 +308,13 @@ export function buildAllLayersSvg(
     };
   }
 
-  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
+  const { sheets, diagnostics } = buildStyles(
+    displayMode,
+    styleSource,
+    theme,
+    badgeLabels,
+    importedSheets,
+  );
   const { stylesOf } = pageStyles(effectiveSystems, sheets, krsFile.nodePathRanking, diagnostics);
   const rootNode = effectiveSystems[0];
   const rootLabel = rootNode.label ?? rootNode.id;
@@ -368,6 +376,8 @@ export function buildAllLayersSvgOrg(
   emptyStateLabels?: EmptyStateLabels,
   theme?: DiagramTheme,
   badgeLabels?: AnnotationBadgeLabels,
+  /** The project's `@import`ed sheets, as {@link buildAllViewsSvg} takes them (#4564). */
+  importedSheets?: readonly StyleSheet[],
 ): SvgResult {
   const organizations = krsFile.organizations;
   const topLevelTeams = organizations.flatMap((o) => o.teams);
@@ -378,7 +388,13 @@ export function buildAllLayersSvgOrg(
     };
   }
 
-  const { sheets, diagnostics } = buildStyles(displayMode, styleSource, theme, badgeLabels);
+  const { sheets, diagnostics } = buildStyles(
+    displayMode,
+    styleSource,
+    theme,
+    badgeLabels,
+    importedSheets,
+  );
   const styles = resolveStyles(krsFile.systems, sheets, [], organizations);
   const rootLabel = organizations[0].label ?? organizations[0].id;
   // Names the organization in a top-level team's band, where two can share an id (#4149).

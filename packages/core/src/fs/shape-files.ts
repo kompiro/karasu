@@ -84,32 +84,3 @@ export async function withShapePictures(
   });
   return { ...sheet, rules, unusableShapeFiles };
 }
-
-/**
- * {@link withShapePictures} for the text of a sheet, for a surface that hands core one text
- * without files. Everything but the paths stays as it is written.
- */
-export async function inlineShapeFiles(
-  source: string,
-  sheetPath: string,
-  fs: Pick<FileSystemProvider, "readFile">,
-): Promise<string> {
-  const sheet = StyleParser.parse(source).value;
-  const pictures = await readPictures(sheet, sheetPath, fs);
-  // By offset: the selectors of one rule share its declaration.
-  const edits = new Map<number, { end: number; text: string }>();
-  for (const rule of sheet.rules) {
-    const named = shapeFileOf(rule);
-    const picture = named && pictures.get(named.path);
-    if (!picture || "problem" in picture) continue;
-    const { start, end } = named.node.loc;
-    edits.set(start.offset, { end: end.offset, text: `url("${picture.dataUri}")` });
-  }
-  let result = "";
-  let at = 0;
-  for (const [start, { end, text }] of [...edits].sort(([a], [b]) => a - b)) {
-    result += source.slice(at, start) + text;
-    at = end;
-  }
-  return result + source.slice(at);
-}

@@ -1,23 +1,7 @@
 import { useMemo } from "react";
-import {
-  buildDrillDownSvg,
-  buildDrillDownSvgOrg,
-  buildAllLayersSvg,
-  buildAllLayersSvgOrg,
-  type DisplayMode,
-  type DiagramTheme,
-} from "@karasu-tools/core";
-// The export bundles here are built from the current file's text, like the
-// drill-down and all-layers builders beside it, which have no `…Project` twin.
-// `buildAllViewsSvgProject` takes no groupBy, selected facets or empty-state
-// labels, so switching would also stop the export matching the screen (TPL-219)
-// and make it async.
-// oxlint-disable-next-line no-restricted-imports -- the export bundles read the current file's text like their siblings; the project twin drops groupBy/facets/labels (TPL-239, TPL-219)
-import { buildAllViewsSvg } from "@karasu-tools/core";
+import type { BundleOptions, ProjectBundles } from "@karasu-tools/core";
 import { useEmptyStateLabels } from "../i18n/use-empty-state-labels.js";
 import { useAnnotationBadgeLabels } from "../i18n/use-annotation-badge-labels.js";
-import { DEBOUNCE_MS } from "./useDebouncedCompile.js";
-import { useDebouncedValue } from "./useDebouncedValue.js";
 
 /**
  * Run an export builder, mapping any parse/render failure to `undefined` —
@@ -38,43 +22,39 @@ function lazy<T>(build: () => T): () => T | undefined {
   return () => (cached ??= { value: safeBuild(build) }).value;
 }
 
-/** A getter that never has anything to build (no content yet). */
+/** A getter that never has anything to build (no project yet). */
 const NOTHING = (): undefined => undefined;
 
 export interface ViewSvgOptions {
   /**
    * The All-layers panel is open, so its SVG is on screen and has to exist:
-   * it is rebuilt whenever the settled content changes while the panel is
+   * it is rebuilt whenever the project changes while the panel is
    * open, and never while the panel is closed.
    */
   allLayersOpen?: boolean;
 }
 
 /**
- * The export bundles of the current file.
+ * The whole-model SVGs of the project: the drill-down and all-views exports, and the
+ * All-layers panel. `bundles` is the project the preview shows, whichever file is open
+ * (`useProjectBundles`, #4564).
  *
- * #2758: every whole-model bundle (drill-down, all-layers, all-views) walks
- * every level of the model — on a 10k-line model each takes seconds in the
- * browser — and nothing on screen needs one until the reader asks for it.
- * So the bundles are **built on demand**: the hook returns getters that build
- * on their first call and remember the result until an input changes. An
- * export click pays for its own bundle once; typing pays nothing. The
- * exception is the All-layers panel, whose SVG is on screen while it is open,
- * so that one is built eagerly, and only, while `allLayersOpen` is true.
+ * #2758: each of them walks every level of the model — on a 10k-line model that takes
+ * seconds in the browser — and nothing on screen needs one until the reader asks for it.
+ * So they are **built on demand**: the hook returns getters that build on their first call
+ * and remember the result until an input changes. An export click pays for its own bundle
+ * once. The exception is the All-layers panel, whose SVG is on screen while it is open, so
+ * that one is built eagerly, and only, while `allLayersOpen` is true.
  *
- * Content-derived inputs are additionally *settled* first (unchanged for
- * `DEBOUNCE_MS`, the window `useDebouncedCompile` gives the visible view), so
- * an open All-layers panel follows the same edit the diagram compiled, not
- * every keystroke, and a pending build is dropped when a newer edit arrives (#1534).
- * Everything else — displayMode, theme, groupBy, selectedFacets, labels — stays
- * live: those are cheap toggles, and the export must show what the screen shows (TPL-219).
+ * `bundles` changes only once an edit has settled. Everything else — displayMode, theme,
+ * groupBy, selectedFacets, labels — stays live: those are cheap toggles, and the export
+ * must show what the screen shows (TPL-219).
  */
 export function useViewSvg(
-  fileContent: string | undefined,
-  displayMode: DisplayMode | undefined,
-  styleSource?: string,
-  theme?: DiagramTheme,
-  groupBy?: "team" | "boundary",
+  bundles: ProjectBundles | undefined,
+  displayMode: BundleOptions["displayMode"],
+  theme?: BundleOptions["theme"],
+  groupBy?: BundleOptions["groupBy"],
   /**
    * Facets selected for the overlay (#2174). An export must show what the
    * screen shows — a reader who highlights PII and hits Export expects the
@@ -85,7 +65,7 @@ export function useViewSvg(
 ) {
   const { allLayersOpen = false } = options;
   const emptyStateLabels = useEmptyStateLabels();
-  const badgeLabels = useAnnotationBadgeLabels();
+  const annotationBadgeLabels = useAnnotationBadgeLabels();
   // JSON, not a join: a quoted id may contain any separator, newlines included.
   // Callers build a new array on every render (useSystemView filters it against
   // the model), so every builder below depends on this copy, which changes only
@@ -93,149 +73,57 @@ export function useViewSvg(
   const selectedFacetsKey = JSON.stringify(selectedFacets ?? []);
   const facets = useMemo<string[]>(() => JSON.parse(selectedFacetsKey), [selectedFacetsKey]);
 
-  // The two content-derived inputs travel as one memoized pair so they never
-  // disagree (a `.krs.style` from the next edit paired with the previous
-  // `.krs`).
-  const liveContent = useMemo(() => ({ fileContent, styleSource }), [fileContent, styleSource]);
-  const { fileContent: settledContent, styleSource: settledStyleSource } = useDebouncedValue(
-    liveContent,
-    DEBOUNCE_MS,
+  const orgOptions = useMemo<BundleOptions>(
+    () => ({ displayMode, emptyStateLabels, theme, annotationBadgeLabels }),
+    [displayMode, emptyStateLabels, theme, annotationBadgeLabels],
+  );
+  const systemOptions = useMemo<BundleOptions>(
+    () => ({ ...orgOptions, groupBy, selectedFacets: facets }),
+    [orgOptions, groupBy, facets],
   );
 
   // On-demand bundles. Each getter is re-created when an input changes, which
   // forgets the previous result; nothing runs until a caller asks.
-  const getDrillDownSvg = useMemo(() => {
-    if (!settledContent) return NOTHING;
-    return lazy(
-      () =>
-        buildDrillDownSvg(
-          settledContent,
-          settledStyleSource,
-          displayMode,
-          emptyStateLabels,
-          theme,
-          badgeLabels,
-          groupBy,
-          facets,
-        ).svg,
-    );
-  }, [
-    settledContent,
-    displayMode,
-    settledStyleSource,
-    emptyStateLabels,
-    theme,
-    badgeLabels,
-    groupBy,
-    facets,
-  ]);
+  const getDrillDownSvg = useMemo(
+    () => (bundles ? lazy(() => bundles.drillDown(systemOptions)) : NOTHING),
+    [bundles, systemOptions],
+  );
+  const getAllViewsSvg = useMemo(
+    () => (bundles ? lazy(() => bundles.allViews(systemOptions)) : NOTHING),
+    [bundles, systemOptions],
+  );
+  const getOrgDrillDownSvg = useMemo(
+    () => (bundles ? lazy(() => bundles.orgDrillDown(orgOptions)) : NOTHING),
+    [bundles, orgOptions],
+  );
 
-  const getAllViewsSvg = useMemo(() => {
-    if (!settledContent) return NOTHING;
-    return lazy(
-      () =>
-        buildAllViewsSvg(
-          settledContent,
-          settledStyleSource,
-          displayMode,
-          emptyStateLabels,
-          theme,
-          badgeLabels,
-          groupBy,
-          facets,
-        ).svg,
-    );
-  }, [
-    settledContent,
-    displayMode,
-    settledStyleSource,
-    emptyStateLabels,
-    theme,
-    badgeLabels,
-    groupBy,
-    facets,
-  ]);
-
-  // Org builders take no `groupBy` — grouping is a system-view concept.
-  const getOrgDrillDownSvg = useMemo(() => {
-    if (!settledContent) return NOTHING;
-    return lazy(
-      () =>
-        buildDrillDownSvgOrg(
-          settledContent,
-          settledStyleSource,
-          displayMode,
-          emptyStateLabels,
-          theme,
-          badgeLabels,
-        ).svg,
-    );
-  }, [settledContent, displayMode, settledStyleSource, emptyStateLabels, theme, badgeLabels]);
-
-  // The All-layers panel's content: built while the panel is open, on the
-  // settled content, and not at all while it is closed.
-  const allLayersResult = useMemo(() => {
-    if (!settledContent || !allLayersOpen) return undefined;
-    return safeBuild(() =>
-      buildAllLayersSvg(
-        settledContent,
-        settledStyleSource,
-        displayMode,
-        emptyStateLabels,
-        theme,
-        badgeLabels,
-        groupBy,
-        facets,
-      ),
-    );
-  }, [
-    allLayersOpen,
-    settledContent,
-    displayMode,
-    settledStyleSource,
-    emptyStateLabels,
-    theme,
-    badgeLabels,
-    groupBy,
-    facets,
-  ]);
-
-  const orgAllLayersResult = useMemo(() => {
-    if (!settledContent || !allLayersOpen) return undefined;
-    return safeBuild(() =>
-      buildAllLayersSvgOrg(
-        settledContent,
-        settledStyleSource,
-        displayMode,
-        emptyStateLabels,
-        theme,
-        badgeLabels,
-      ),
-    );
-  }, [
-    allLayersOpen,
-    settledContent,
-    displayMode,
-    settledStyleSource,
-    emptyStateLabels,
-    theme,
-    badgeLabels,
-  ]);
+  // The All-layers panel's content: built while the panel is open, and not at
+  // all while it is closed.
+  const allLayersSvg = useMemo(
+    () =>
+      bundles && allLayersOpen ? safeBuild(() => bundles.allLayers(systemOptions)) : undefined,
+    [bundles, allLayersOpen, systemOptions],
+  );
+  const orgAllLayersSvg = useMemo(
+    () =>
+      bundles && allLayersOpen ? safeBuild(() => bundles.orgAllLayers(orgOptions)) : undefined,
+    [bundles, allLayersOpen, orgOptions],
+  );
 
   return {
-    /** Build (once per settled input set) and return the system drill-down bundle. */
+    /** Build (once per input set) and return the system drill-down bundle. */
     getDrillDownSvg,
-    /** Build (once per settled input set) and return the org drill-down bundle. */
+    /** Build (once per input set) and return the org drill-down bundle. */
     getOrgDrillDownSvg,
-    /** Build (once per settled input set) and return the all-views bundle. */
+    /** Build (once per input set) and return the all-views bundle. */
     getAllViewsSvg,
     /** Present while the All-layers panel is open; `undefined` while it is closed. */
-    allLayersSvg: allLayersResult?.svg,
-    orgAllLayersSvg: orgAllLayersResult?.svg,
+    allLayersSvg,
+    orgAllLayersSvg,
     /**
-     * There is settled content to build a bundle from. What the export
+     * There is a project to build a bundle from. What the export
      * controls enable on; the host may narrow it further (parse errors).
      */
-    exportAvailable: !!settledContent,
+    exportAvailable: bundles !== undefined,
   };
 }

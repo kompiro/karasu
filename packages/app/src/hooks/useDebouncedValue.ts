@@ -12,12 +12,11 @@ import { useEffect, useState } from "react";
  * value can never land after a newer one (the rule #1534 set for the
  * compile hooks).
  *
- * Why it exists (#2758): `useViewSvg` builds the export SVGs in `useMemo`
- * keyed on the live editor content, so every keystroke re-rendered the whole
- * model several times on the main thread before React could paint. Feeding
- * those memos a settled value moves that cost behind the same window the
- * visible view's compile already uses (`useDebouncedCompile`), without
- * changing the memos themselves. Generic on purpose: any input that is
+ * Why it exists (#2758): the export SVGs were built anew at every keystroke,
+ * which rendered the whole model several times on the main thread before React
+ * could paint. `useProjectBundles` reads the project for them once its changes
+ * have settled, in the same window the visible view's compile uses
+ * (`useDebouncedCompile`). Generic on purpose: any input that is
  * expensive to react to and cheap to keep stale can go through it.
  */
 export function useDebouncedValue<T>(value: T, delayMs: number): T {
