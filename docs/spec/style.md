@@ -501,7 +501,9 @@ its end is read as a path too, and no longer names that icon.
 
 The file is drawn as a picture of 20 by 20 px in the card's top-left corner, where
 shape mode puts the pictogram of a built-in icon. It keeps its ratio, and the card, its text and
-its edges are the same as without it. Icon mode draws it at the same place.
+its edges are the same as with a built-in icon. In shape mode they are those of a `box`, so a kind
+drawn with a medallion, such as `user`, `database` or `queue`, loses it. Icon mode draws the
+picture at the same place.
 
 Only the root element of the file is checked. When the XML below it is broken, there
 is no warning, and the program that shows the diagram decides what the corner shows: nothing,
