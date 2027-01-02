@@ -27,6 +27,11 @@ Medium と Low では CLI が CodeRabbit の唯一の目になる。
 draft を経ずに作る Low の ADR の PR でも CLI が使えなければ、`risk: medium` に上げて draft で作る。決定は
 [ADR-3326](../adr/3326-coderabbit-cli-once-before-ready.md) と ADR-3342。
 
+**手順 8〜10 のコマンドが比べる相手に書いた `origin/main` は、PR の base を指す。** base が `main` でなければ、先に
+`git fetch origin <base>` を打ち、ここと [decisions.md](decisions.md) のどのコマンドでも `origin/<base>` に替える。`--base` を取る `tier.ts` の
+コマンドと記録の `render` は、書かなければ `origin/main` と比べるので `--base origin/<base>` を付ける。`/branch-review` にはブランチ名の後に
+`base=origin/<base>` を付け、`review-<N>` への依頼には base も書く。合意済みの Design Doc の版を読む `origin/main` だけは替えない。
+
 ### リスク段階
 
 **到達状態**: どの PR にも段階のラベル（`risk: low` / `risk: design` / `risk: medium` / `risk: high`）が付き、
@@ -306,10 +311,6 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
 それぞれの指摘は `branch-review`・`code-review` の行として対応つきで入っている（0 件なら `Reviewers:` だけ）。決定は
 [ADR-3684](../adr/3684-branch-review-beside-engineering-review.md) と [ADR-4194](../adr/4194-code-review-in-step-8.md)。
 
-この節の `origin/main` は PR の base を指す。base が `main` でなければ、先に `git fetch origin <base>` を打ち、上の差分と `/code-review` の
-範囲では `origin/<base>` に替える。`tier.ts classify`・手順 9 の CLI・記録の `render` には `--base origin/<base>` を、`/branch-review` には
-ブランチ名の後に `base=origin/<base>` を付ける。
-
 | 当てる PR | 呼び方 |
 | --- | --- |
 | すべて（段階を問わない） | `/branch-review <作業ブランチ名>` |
@@ -322,7 +323,8 @@ Issue を起こさずに残す別の問題は `declined: <理由> (P1a)` と書�
   頼まない）。2 つは 1 つずつ動く。fork は、呼んだセッションに届いたメッセージ（`review-result` など）を背景として受け取るので、
   応答を分けると、ほかのレビュアーの指摘を知ったまま読むことになる。全員の指摘が揃ってから直す。直したあとに当て直さない（直した箇所は手順 8 の
   2 回目以降が見る）。PR を作ったあとに足したコミットにも当てない
-- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。
+- **引数**：`/branch-review` にはブランチ名を渡す（引数が無いと、呼んだセッションが今いるフォルダのブランチを読む）。base が `main` でないときの
+  書き方は、この文書の冒頭にある。
   `/code-review` には範囲を渡す（ブランチ名で渡すと、フォルダの `REVIEW.md` を読まない）。`--fix` と `--comment` は付けない
 - **読んだコミット**：`/branch-review` の報告の「対象」の HEAD が、1 回目に当てた HEAD と同じことを確かめる。手元のブランチが
   origin より遅れていると、`/branch-review` だけが origin のコミットを読む。そのときはブランチを origin に揃え、古い HEAD を

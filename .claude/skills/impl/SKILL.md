@@ -111,11 +111,11 @@ kompiro に聞くものは同じに残す。PR を作った後に見つけたも
 今までどおり自分の subagent と CLI で手順 8・9 を行う。1 回目に足す `/branch-review` などは、どちらの場合も自分で当てる
 （`review.md`「手順 8 の 1 回目に足すレビュアー」）。
 
-- 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD を書く。
+- 手順 8 の k 回目は `review-request step8 k=<k> head=<sha>` で始め、ブランチ・worktree のパス・HEAD（base が `main` でなければ base も。CLI の依頼も同じ）を書く。
   2 回目と 3 回目は、修正で触れたファイルを添える
 - 最初の依頼（`k=1`。差し戻しで数え直した `k=1` は除く）を送るのと同じ応答の中で、同じ HEAD に
   `/branch-review <ブランチ名>` を自分で 1 回当てる。High で `packages/` を変える PR では `/code-review high origin/main...HEAD` も当てる（どちらも `review-<N>` には
-  頼まない。base が `main` でないときの書き方も `review.md`「手順 8 の 1 回目に足すレビュアー」にある）。全員の指摘が揃ってから直す
+  頼まない。`review.md`「手順 8 の 1 回目に足すレビュアー」）。全員の指摘が揃ってから直す
 - 手順 8 を終えたと決めたら（指摘が無くなった、残りを却下した、3 回目の指摘を直した）、CLI を
   `review-request cli head=<sha>` で 1 回だけ頼む
 - 送ったら kompiro に 1 行で知らせてターンを終える。返事を待つあいだは、このブランチにコミットしない

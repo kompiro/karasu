@@ -193,7 +193,8 @@ if [ "$action" = "create" ]; then
   [ "$draft" = true ] && exit 0
   if [ "$low" != true ] || [ "$higher" = true ]; then
     echo "gh pr create was refused: create the PR as a draft (gh pr create --draft). Run \
-/engineering:code-review and /branch-review on the branch diff and one CodeRabbit CLI review before taking it out of draft \
+/engineering:code-review and /branch-review on the branch diff (plus /code-review high on a High PR that changes packages/) \
+and one CodeRabbit CLI review before taking it out of draft \
 with gh pr ready (docs/process.md PR workflow). Only a Low PR (--label \"risk: low\" and no other tier label, a Low ADR PR in \
 .claude/rules/adr.md) is created without --draft."
     exit 0
@@ -238,7 +239,7 @@ draft (gh pr create --draft) and take it out of draft with gh pr ready (docs/pro
 (HEAD at ${head:0:7}). A Low PR is created without --draft only after its local review \
 (.claude/rules/adr.md): run /engineering:code-review and /branch-review on git diff $base_ref...HEAD, \
 commit the fixes, then run the CLI once \
-(coderabbit review --agent --deep --base $base_ref --committed), commit its fixes, then create it again. If the \
+(coderabbit review --agent --deep --base $base_ref --committed), commit and push its fixes, then create it again. If the \
 CLI cannot run here (not installed, not authenticated, out of quota), tell the user, label the PR risk: medium and create it \
 as a draft: Review tier refuses a Low record that skipped the CLI."
   exit 0
@@ -302,7 +303,7 @@ reviewed_branch "$head" "$base_ref" && exit 0
 
 echo "gh pr ready was refused: no completed local CodeRabbit CLI review covers PR #$number's branch \
 (head ${head:0:7}). Before taking a PR out of draft (docs/process.md PR workflow): run \
-/engineering:code-review and /branch-review on git diff $base_ref...HEAD, commit the fixes, then run the CLI \
-once (coderabbit review --agent --deep --base-commit $base_ref --committed), commit and push its fixes, and run \
+/engineering:code-review and /branch-review on git diff $base_ref...HEAD (plus /code-review high on a High PR that \
+changes packages/), commit the fixes, then run the CLI once (coderabbit review --agent --deep --base-commit $base_ref --committed), commit and push its fixes, and run \
 gh pr ready again. If the CLI cannot run here (not installed, not authenticated, out of quota), tell \
 the user, then rerun as KARASU_LOCAL_REVIEW_SKIPPED=<reason> gh pr ready ${selector:-$number}${repo:+ --repo $repo}."
